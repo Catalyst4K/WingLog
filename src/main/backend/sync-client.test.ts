@@ -263,7 +263,7 @@ describe('syncPullPage', () => {
 })
 
 describe('Retry-After on a refused call (audit A2)', () => {
-  async function retryAfterOf(header: string | undefined): Promise<number | undefined> {
+    const headers: Record<string, string> = header === undefined ? {} : { 'retry-after': header }
     const headers = header === undefined ? {} : { 'retry-after': header }
     vi.stubGlobal('fetch', fetchMock(503, { error: 'paused' }, headers))
     const err = await syncPullPage('a@b.c', 'tok', 'flight', null).catch((e: unknown) => e)
