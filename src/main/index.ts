@@ -165,7 +165,8 @@ function startDiskSpaceWarning(liveHub: LiveHub, trackingController: TrackingCon
  *
  * @param db The database, for the settings and the skipped version.
  * @param window The window its status goes to.
- * @param isFlightActive Whether a flight is being tracked: an update never installs then.
+ * @param isFlightActive Whether a flight is in progress (loaded with Fly or tracked: the CloseGuard test): an update never installs then.
+ *   The installer starts before the quit, so a cancelled close question could not undo it.
  * @returns The started service.
  */
 function startUpdates(db: WingLogDb, window: BrowserWindow, isFlightActive: () => boolean): UpdateService {
@@ -237,7 +238,7 @@ function registerAppAreas(deps: {
   // The window's edge takes the page's ground colour instead of the system accent (window-edge.ts).
   const refreshWindowEdges = keepWindowEdgesInStep(() => getTheme(db))
   refreshWindowEdges()
-  const updateService = startUpdates(db, window, () => trackingController.getActive() !== undefined)
+  const updateService = startUpdates(db, window, () => getInProgressFlight(db) !== undefined)
   onQuit(app, 'update service stop', () => updateService.stop())
   const offer = backgroundOfferFor(capabilities)
   const trayController = startWindowBehaviour(db, window, trackingController, offer)
