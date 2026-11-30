@@ -320,7 +320,9 @@ async function states(): Promise<string> {
         await phone.getByRole('navigation').waitFor({ timeout: 20_000 })
         // Switching the phone server on must not have dropped the other WingLog: it is measured connected.
         await client.window.getByText(/^Connected to the sim PC/).waitFor({ timeout: 20_000 })
-        results.push(await measure(host.app, '4. Window hidden, a WingLog and a phone connected and following'))
+        results.push(
+          await measure(host.app, '4. Window hidden, a WingLog and a phone connected and following')
+        )
         await host.app.evaluate(({ BrowserWindow }, origin) => {
           BrowserWindow.getAllWindows()
             .filter((w) => w.webContents.getURL().startsWith(origin))
