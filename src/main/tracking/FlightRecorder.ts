@@ -11,6 +11,7 @@ import {
   type PhaseSettings,
   type PhaseState
 } from './flight-phase-step'
+import type { GoAround, NearestAirport } from './approach-step'
 
 export { LEVEL_VS_MS, MOVING_MS } from './flight-phase-step'
 
@@ -18,6 +19,8 @@ export interface FlightRecorderResult {
   phase: FlightPhase
   /** Present only on ticks that should actually be persisted — see downsampling in flight-phase-step.ts. */
   point?: NewTrackPoint
+  /** A go-around this tick found: to be saved on the flight. */
+  goAround?: GoAround
 }
 
 /**
@@ -28,7 +31,13 @@ export interface FlightRecorderResult {
  */
 export class FlightRecorder {
   private state: PhaseState = INITIAL_PHASE_STATE
-  private readonly settings: PhaseSettings = { paused: false, autoShutdown: true, runwayCheck: () => null }
+  private readonly settings: PhaseSettings = {
+    paused: false,
+    autoShutdown: true,
+    runwayCheck: () => null,
+    nearestAirport: () => null,
+    boxEpisodeAtMs: null
+  }
 
   /**
    * `resume` restarts phase detection mid-flight rather than at 'preflight' — used when
@@ -65,6 +74,22 @@ export class FlightRecorder {
    */
   setRunwayCheck(check: (lat: number, lon: number) => boolean | null): void {
     this.settings.runwayCheck = check
+  }
+
+  /** Injected by TrackingController: the nearest airport with a runway, for the approach phase's "near an airport" rules.
+   *
+   * @param lookup The nearest airport to a position (distance in metres), or null when none is known.
+   */
+  setNearestAirport(lookup: (lat: number, lon: number) => NearestAirport | null): void {
+    this.settings.nearestAirport = lookup
+  }
+
+  /** When BeyondATC's latest "Cleared Approach" episode started (epoch ms), or null for none: one of the approach phase's three signals.
+   *
+   * @param startedAtMs The episode's start, or null.
+   */
+  setClearedApproachEpisode(startedAtMs: number | null): void {
+    this.settings.boxEpisodeAtMs = startedAtMs
   }
 
   /**
@@ -127,8 +152,9 @@ export class FlightRecorder {
   ingest(telemetry: SimTelemetry, nowUtc: Date): FlightRecorderResult {
     const step = stepPhase(this.state, telemetry, nowUtc.getTime(), this.settings)
     this.state = step.state
-    return step.record
-      ? { phase: this.state.phase, point: buildTrackPoint(this.flightId, this.state, telemetry, nowUtc) }
-      : { phase: this.state.phase }
+    const result: FlightRecorderResult = { phase: this.state.phase }
+    if (step.record) result.point = buildTrackPoint(this.flightId, this.state, telemetry, nowUtc)
+    if (step.goAround) result.goAround = step.goAround
+    return result
   }
 }

@@ -1,0 +1,402 @@
+import { describe, expect, it } from 'vitest'
+import type { FlightPhase, SimTelemetry } from '@shared/ipc'
+import { METRES_PER_NM } from '@shared/geo'
+import type { GoAround, NearestAirport } from './approach-step'
+import { INITIAL_PHASE_STATE, stepPhase, type PhaseSettings, type PhaseState } from './flight-phase-step'
+
+const T0 = Date.UTC(2026, 10, 21, 12, 0, 0)
+
+/** An airborne sample, descending gently, gear down, with the values the approach rules read. */
+function sample(over: Partial<SimTelemetry> = {}): SimTelemetry {
+  return {
+    latitude: 22.3,
+    longitude: 113.9,
+    altitudeM: 1500,
+    altitudeAglM: 1490,
+    verticalSpeedMs: -3,
+    groundSpeedMs: 100,
+    onGround: false,
+    gearHandlePosition: 1,
+    engineCombustion1: true,
+    slewActive: false,
+    ...over
+  } as SimTelemetry
+}
+
+/** The nearest airport `nm` nautical miles away (ZJSY), or none. */
+const near = (nm: number | null) => (): NearestAirport | null =>
+  nm === null ? null : { icao: 'ZJSY', distanceM: nm * METRES_PER_NM }
+
+/** Everything the run saw. */
+interface Run {
+  state: PhaseState
+  /** The phase after each tick. */
+  phases: FlightPhase[]
+  goArounds: { atTick: number; goAround: GoAround }[]
+}
+
+/**
+ * Runs ticks one second apart from a state.
+ *
+ * @param from Where it starts.
+ * @param ticks The samples.
+ * @param over The settings to change.
+ * @returns The state, the phase after each tick, and each go-around logged with its tick.
+ */
+function run(from: PhaseState, ticks: SimTelemetry[], over: Partial<PhaseSettings> = {}): Run {
+  const settings: PhaseSettings = {
+    paused: false,
+    autoShutdown: true,
+    runwayCheck: () => null,
+    nearestAirport: near(null),
+    boxEpisodeAtMs: null,
+    ...over
+  }
+  let state = from
+  const phases: FlightPhase[] = []
+  const goArounds: Run['goArounds'] = []
+  ticks.forEach((t, i) => {
+    const step = stepPhase(state, t, T0 + i * 1000, settings)
+    state = step.state
+    phases.push(state.phase)
+    if (step.goAround) goArounds.push({ atTick: i, goAround: step.goAround })
+  })
+  return { state, phases, goArounds }
+}
+
+/**
+ * @param count How many samples.
+ * @param over What each sample changes.
+ * @returns That many identical samples.
+ */
+function repeat(count: number, over: Partial<SimTelemetry> = {}): SimTelemetry[] {
+  return Array.from({ length: count }, () => sample(over))
+}
+
+const IN_CRUISE: PhaseState = { ...INITIAL_PHASE_STATE, phase: 'cruise' }
+/** High and level, far up: the highest point the drop is measured from. */
+const HIGH = { altitudeM: 3000, altitudeAglM: 2990, verticalSpeedMs: 0 }
+/** Low and level, near the field: below 4,000 ft AGL (1,219 m) and well below the high point. */
+const LOW = { altitudeM: 900, altitudeAglM: 890, verticalSpeedMs: -1 }
+
+describe('Approach starts on any one of three signals', () => {
+  it('near an airport and low: within 15 nm, below 4,000 ft AGL, not climbing for 10 s, and 150 m below the highest point', () => {
+    const r = run(IN_CRUISE, [...repeat(12, HIGH), ...repeat(12, LOW)], { nearestAirport: near(10) })
+    // The first low sample has had 10+ airborne samples of not climbing: approach on it.
+    expect(r.phases.indexOf('approach')).toBe(12)
+  })
+
+  it('does not start from 16 nm, from above 4,000 ft AGL, or without the descent from the highest point', () => {
+    expect(
+      run(IN_CRUISE, [...repeat(12, HIGH), ...repeat(12, LOW)], { nearestAirport: near(16) }).phases
+    ).not.toContain('approach')
+    const high = { altitudeM: 2000, altitudeAglM: 1500, verticalSpeedMs: 0 }
+    expect(run(IN_CRUISE, repeat(30, high), { nearestAirport: near(5) }).phases).not.toContain('approach')
+    // Low from the start with no height to come down from: the climb-out of the departure airport is not an approach.
+    expect(
+      run(IN_CRUISE, repeat(30, { ...LOW, verticalSpeedMs: 0 }), { nearestAirport: near(5) }).phases
+    ).not.toContain('approach')
+  })
+
+  it('does not start while climbing, and needs 10 samples of not climbing', () => {
+    const climbing = repeat(12, { ...LOW, verticalSpeedMs: 5 })
+    const r = run(IN_CRUISE, [...repeat(12, HIGH), ...climbing], { nearestAirport: near(5) })
+    expect(r.phases).not.toContain('approach')
+    // Nine not-climbing samples are not enough; the tenth is.
+    const nine = run(
+      IN_CRUISE,
+      [...repeat(12, HIGH), ...repeat(1, { ...LOW, verticalSpeedMs: 5 }), ...repeat(9, LOW)],
+      {
+        nearestAirport: near(5)
+      }
+    )
+    expect(nine.phases).not.toContain('approach')
+    const ten = run(
+      IN_CRUISE,
+      [...repeat(12, HIGH), ...repeat(1, { ...LOW, verticalSpeedMs: 5 }), ...repeat(10, LOW)],
+      {
+        nearestAirport: near(5)
+      }
+    )
+    expect(ten.phases.at(-1)).toBe('approach')
+  })
+
+  it('gear down: the lever seen up for 10 airborne seconds, then down, not climbing, inside 15 nm or with no airport known', () => {
+    const up = repeat(12, { ...HIGH, gearHandlePosition: 0 })
+    const down = repeat(12, { ...HIGH, gearHandlePosition: 1 })
+    // No airport known (far from any): counts.
+    expect(run(IN_CRUISE, [...up, ...down]).phases.at(-1)).toBe('approach')
+    // 22 nm out, level, gear down (flight 238): not an approach.
+    expect(run(IN_CRUISE, [...up, ...down], { nearestAirport: near(22) }).phases).not.toContain('approach')
+    // 14 nm out: yes.
+    expect(run(IN_CRUISE, [...up, ...down], { nearestAirport: near(14) }).phases.at(-1)).toBe('approach')
+  })
+
+  it('a fixed-gear aircraft (lever always down) never gets Approach from the gear alone', () => {
+    expect(run(IN_CRUISE, repeat(60, HIGH), { nearestAirport: near(5) }).phases).not.toContain('approach')
+  })
+
+  it('a lever seen up for fewer than 10 seconds does not arm the gear signal', () => {
+    const r = run(IN_CRUISE, [...repeat(9, { ...HIGH, gearHandlePosition: 0 }), ...repeat(15, HIGH)])
+    expect(r.phases).not.toContain('approach')
+  })
+
+  it('the gear memory starts again at a real touchdown', () => {
+    const up = repeat(12, { ...HIGH, gearHandlePosition: 0 })
+    const ground = repeat(5, {
+      onGround: true,
+      altitudeAglM: 0,
+      altitudeM: 10,
+      verticalSpeedMs: 0,
+      groundSpeedMs: 0
+    })
+    // Up in the air, touch down (3+ airborne samples 10+ m up before), then airborne gear-down without raising it again: no approach.
+    const r = run(IN_CRUISE, [...up, ...ground, ...repeat(15, HIGH)])
+    expect(r.phases.slice(up.length + ground.length)).not.toContain('approach')
+  })
+
+  it('a Cleared Approach episode arms the signal; it counts only inside 15 nm and when not climbing', () => {
+    const episode = T0 + 1000
+    // 36 nm out: nothing, however long.
+    expect(
+      run(IN_CRUISE, repeat(40, HIGH), { nearestAirport: near(36), boxEpisodeAtMs: episode }).phases
+    ).not.toContain('approach')
+    // Inside 15 nm: approach at once (10 s not climbing already counted).
+    const r = run(IN_CRUISE, repeat(40, HIGH), { nearestAirport: near(14), boxEpisodeAtMs: episode })
+    expect(r.phases.indexOf('approach')).toBe(9)
+  })
+
+  it('an unknown distance lets the box count, and not the airport signal', () => {
+    const r = run(IN_CRUISE, repeat(20, HIGH), { nearestAirport: near(null), boxEpisodeAtMs: T0 })
+    expect(r.phases.at(-1)).toBe('approach')
+    const lowOnly = run(IN_CRUISE, [...repeat(12, HIGH), ...repeat(12, LOW)], { nearestAirport: near(null) })
+    expect(lowOnly.phases).not.toContain('approach')
+  })
+
+  it('the earliest signal starts it, and the others change nothing after', () => {
+    // The box is within range from the start; the near-and-low would come 12 samples later.
+    const r = run(IN_CRUISE, [...repeat(12, HIGH), ...repeat(12, LOW)], {
+      nearestAirport: near(10),
+      boxEpisodeAtMs: T0
+    })
+    expect(r.phases.indexOf('approach')).toBe(9)
+    expect(r.phases.slice(9).every((p) => p === 'approach')).toBe(true)
+  })
+
+  it('starts from climb and descent too, never from the ground phases', () => {
+    const fromDescent = run({ ...INITIAL_PHASE_STATE, phase: 'descent' }, repeat(15, HIGH), {
+      nearestAirport: near(5),
+      boxEpisodeAtMs: T0
+    })
+    expect(fromDescent.phases.at(-1)).toBe('approach')
+    const fromClimb = run({ ...INITIAL_PHASE_STATE, phase: 'climb' }, repeat(15, HIGH), {
+      nearestAirport: near(5),
+      boxEpisodeAtMs: T0
+    })
+    expect(fromClimb.phases.at(-1)).toBe('approach')
+    const onGround = run(
+      { ...INITIAL_PHASE_STATE, phase: 'taxi' },
+      repeat(15, { onGround: true, altitudeAglM: 0, verticalSpeedMs: 0, groundSpeedMs: 3 }),
+      { nearestAirport: near(1), boxEpisodeAtMs: T0 }
+    )
+    expect(onGround.phases).not.toContain('approach')
+  })
+})
+
+describe('Staying in Approach, touching down, going around', () => {
+  const STARTED = (over: Partial<SimTelemetry> = {}): SimTelemetry[] => [
+    ...repeat(12, HIGH),
+    ...repeat(12, { ...LOW, ...over })
+  ]
+
+  it('level flight stays Approach: there is no way back to cruise', () => {
+    const r = run(IN_CRUISE, [...STARTED(), ...repeat(120, { ...LOW, verticalSpeedMs: 0 })], {
+      nearestAirport: near(10)
+    })
+    expect(r.phases.at(-1)).toBe('approach')
+    expect(r.phases).not.toContain('descent')
+  })
+
+  it('touchdown is landing, and sets hasLanded', () => {
+    const r = run(
+      IN_CRUISE,
+      [...STARTED(), sample({ onGround: true, altitudeAglM: 0, altitudeM: 10, verticalSpeedMs: 0 })],
+      { nearestAirport: near(2) }
+    )
+    expect(r.phases.at(-1)).toBe('landing')
+    expect(r.state.hasLanded).toBe(true)
+  })
+
+  it('a 500 fpm climb for 10 s goes back to Climb and logs a go-around at the lowest point, with the airport', () => {
+    const low = repeat(3, { ...LOW, altitudeAglM: 80, altitudeM: 90, verticalSpeedMs: -2 })
+    const climb = repeat(10, { altitudeAglM: 200, altitudeM: 210, verticalSpeedMs: 3 })
+    const r = run(IN_CRUISE, [...STARTED(), ...low, ...climb], { nearestAirport: near(2) })
+    expect(r.phases.at(-1)).toBe('climb')
+    expect(r.goArounds).toHaveLength(1)
+    // Logged on the tenth climbing sample; stamped with the lowest point's time (the first of the three low samples).
+    expect(r.goArounds[0].atTick).toBe(STARTED().length + low.length + 9)
+    expect(r.goArounds[0].goAround).toEqual({
+      atMs: T0 + STARTED().length * 1000,
+      kind: 'approach',
+      icao: 'ZJSY'
+    })
+  })
+
+  it('nine climbing samples are not a go-around', () => {
+    const low = repeat(3, { ...LOW, altitudeAglM: 80, altitudeM: 90 })
+    const r = run(
+      IN_CRUISE,
+      [...STARTED(), ...low, ...repeat(9, { verticalSpeedMs: 3, altitudeAglM: 200 })],
+      { nearestAirport: near(2) }
+    )
+    expect(r.phases.at(-1)).toBe('approach')
+    expect(r.goArounds).toEqual([])
+  })
+
+  it('a climb from a lowest point above 2,000 ft AGL goes to Climb and is not logged', () => {
+    // A step-down: the lowest point of the approach is 3,000 ft up (914 m), then a climb to a new altitude.
+    const r = run(
+      IN_CRUISE,
+      [
+        ...STARTED({ altitudeAglM: 900, altitudeM: 910 }),
+        ...repeat(10, { verticalSpeedMs: 3, altitudeAglM: 1000 })
+      ],
+      {
+        nearestAirport: near(10)
+      }
+    )
+    expect(r.phases.at(-1)).toBe('climb')
+    expect(r.goArounds).toEqual([])
+  })
+
+  it('a go-around flown gear down does not bring Approach back through the gear', () => {
+    const low = repeat(3, { ...LOW, altitudeAglM: 80, altitudeM: 90 })
+    const climb = repeat(10, { altitudeAglM: 200, altitudeM: 210, verticalSpeedMs: 3 })
+    // Gear stays down through the go-around and the level-off after it: the lever was not seen up again.
+    const after = repeat(40, { altitudeAglM: 600, altitudeM: 610, verticalSpeedMs: 0 })
+    const r = run(IN_CRUISE, [...STARTED(), ...low, ...climb, ...after], { nearestAirport: near(3) })
+    expect(r.phases.slice(STARTED().length + low.length + climb.length)).not.toContain('approach')
+  })
+
+  it('a Cleared Approach episode that arrives during Approach does not bring it back after a go-around', () => {
+    const low = repeat(3, { ...LOW, altitudeAglM: 80, altitudeM: 90 })
+    const climb = repeat(10, { altitudeAglM: 200, altitudeM: 210, verticalSpeedMs: 3 })
+    const after = repeat(40, { altitudeAglM: 600, altitudeM: 610, verticalSpeedMs: 0 })
+    // The episode starts during the approach (tick 20, within STARTED's 24): used up at once.
+    const r = run(IN_CRUISE, [...STARTED(), ...low, ...climb, ...after], {
+      nearestAirport: near(3),
+      boxEpisodeAtMs: T0 + 20_000
+    })
+    expect(r.phases.slice(STARTED().length + low.length + climb.length)).not.toContain('approach')
+  })
+
+  it('a new episode after the go-around brings Approach back once back inside 15 nm and not climbing', () => {
+    const low = repeat(3, { ...LOW, altitudeAglM: 80, altitudeM: 90 })
+    const climb = repeat(10, { altitudeAglM: 200, altitudeM: 210, verticalSpeedMs: 3 })
+    const after = repeat(20, { altitudeAglM: 600, altitudeM: 610, verticalSpeedMs: 0 })
+    const ticks = [...STARTED(), ...low, ...climb, ...after]
+    const settings = { nearestAirport: near(3) }
+    const first = run(IN_CRUISE, ticks.slice(0, STARTED().length + low.length + climb.length), settings)
+    expect(first.phases.at(-1)).toBe('climb')
+    // Continue with the episode now in view (it started after the go-around).
+    let state = first.state
+    const phases: FlightPhase[] = []
+    after.forEach((t, i) => {
+      state = stepPhase(state, t, T0 + (500 + i) * 1000, {
+        paused: false,
+        autoShutdown: true,
+        runwayCheck: () => null,
+        nearestAirport: near(3),
+        boxEpisodeAtMs: T0 + 400_000
+      }).state
+      phases.push(state.phase)
+    })
+    expect(phases.at(-1)).toBe('approach')
+  })
+
+  it('records every second in Approach', () => {
+    const r = run(IN_CRUISE, [...STARTED(), ...repeat(3, { ...LOW, verticalSpeedMs: 0 })], {
+      nearestAirport: near(10)
+    })
+    expect(r.state.phase).toBe('approach')
+    // The state's last point time follows each second (interval 1 s): the run recorded the last tick.
+    expect(r.state.lastPointAtMs).toBe(T0 + (STARTED().length + 2) * 1000)
+  })
+
+  it('resumed into Approach, a go-around is still seen: the lowest point starts at the first sample', () => {
+    const resumed: PhaseState = { ...INITIAL_PHASE_STATE, phase: 'approach' }
+    const r = run(
+      resumed,
+      [
+        ...repeat(3, { ...LOW, altitudeAglM: 150, altitudeM: 160 }),
+        ...repeat(10, { altitudeAglM: 300, altitudeM: 310, verticalSpeedMs: 3 })
+      ],
+      { nearestAirport: near(2) }
+    )
+    expect(r.phases.at(-1)).toBe('climb')
+    expect(r.goArounds).toHaveLength(1)
+  })
+
+  it('the pause and a slew change nothing', () => {
+    const paused = run(IN_CRUISE, repeat(30, HIGH), {
+      nearestAirport: near(5),
+      boxEpisodeAtMs: T0,
+      paused: true
+    })
+    expect(paused.state.phase).toBe('cruise')
+    const slewing = run(IN_CRUISE, repeat(30, { ...HIGH, slewActive: true }), {
+      nearestAirport: near(5),
+      boxEpisodeAtMs: T0
+    })
+    expect(slewing.state.phase).toBe('cruise')
+  })
+})
+
+describe('A go-around after a touchdown', () => {
+  const LANDING: PhaseState = { ...INITIAL_PHASE_STATE, phase: 'landing', hasLanded: true }
+  const rollout = (n: number): SimTelemetry[] =>
+    repeat(n, { onGround: true, altitudeAglM: 0, altitudeM: 10, verticalSpeedMs: 0, groundSpeedMs: 60 })
+  const airborne = (n: number): SimTelemetry[] =>
+    repeat(n, { altitudeAglM: 40, altitudeM: 50, verticalSpeedMs: 4, groundSpeedMs: 70 })
+
+  it('a touch-and-go is logged once it has stayed airborne 12 s, stamped with the lift-off and the airport', () => {
+    const r = run(LANDING, [...rollout(3), ...airborne(15)], { nearestAirport: near(0.5) })
+    expect(r.state.phase).toBe('climb')
+    expect(r.goArounds).toHaveLength(1)
+    expect(r.goArounds[0].goAround).toEqual({ atMs: T0 + 3000, kind: 'afterTouchdown', icao: 'ZJSY' })
+    // Three airborne samples to leave 'landing' (the third counts as the first of ten confirming ones): the twelfth airborne sample.
+    expect(r.goArounds[0].atTick).toBe(3 + 12 - 1)
+  })
+
+  it('a bounce that comes back down is not a go-around', () => {
+    // Four airborne samples (it goes to climb), then back on the ground: backOnGround returns it to landing.
+    const r = run(LANDING, [...rollout(3), ...airborne(4), ...rollout(6)], { nearestAirport: near(0.5) })
+    expect(r.goArounds).toEqual([])
+    expect(r.state.phase).not.toBe('climb')
+  })
+
+  it('a stop-and-go from taxi is a new departure, not a go-around', () => {
+    const r = run(
+      { ...INITIAL_PHASE_STATE, phase: 'taxi', hasLanded: true },
+      [...rollout(2), ...airborne(20)],
+      {
+        nearestAirport: near(0.5)
+      }
+    )
+    expect(r.state.phase).toBe('climb')
+    expect(r.goArounds).toEqual([])
+  })
+
+  it('nothing is logged when no landing came first', () => {
+    const r = run({ ...INITIAL_PHASE_STATE, phase: 'landing', hasLanded: false }, [
+      ...rollout(3),
+      ...airborne(20)
+    ])
+    expect(r.goArounds).toEqual([])
+  })
+
+  it('a missing airport is logged as null', () => {
+    const r = run(LANDING, [...rollout(3), ...airborne(15)])
+    expect(r.goArounds[0].goAround.icao).toBeNull()
+  })
+})

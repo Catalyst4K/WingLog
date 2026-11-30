@@ -335,7 +335,18 @@ export const trackPoint = sqliteTable(
     pitchDeg: real('pitch_deg').notNull(),
     bankDeg: real('bank_deg').notNull(),
     phase: text('phase', {
-      enum: ['preflight', 'pushback', 'taxi', 'takeoff', 'climb', 'cruise', 'descent', 'landing', 'shutdown']
+      enum: [
+        'preflight',
+        'pushback',
+        'taxi',
+        'takeoff',
+        'climb',
+        'cruise',
+        'descent',
+        'approach',
+        'landing',
+        'shutdown'
+      ]
     }).notNull(),
     onGround: integer('on_ground', { mode: 'boolean' }).notNull(),
     fuelKg: real('fuel_kg').notNull(),
