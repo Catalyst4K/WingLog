@@ -1045,7 +1045,7 @@
       "restart": "Zum Aktualisieren neu starten",
       "retry": "Erneut versuchen",
       "failed": "Der Download wurde nicht abgeschlossen. Versuche es erneut oder lade das Update von der Release-Seite herunter.",
-      "flightActive": "Ein Flug wird aufgezeichnet. Beende ihn zuerst und starte dann zum Aktualisieren neu.",
+      "flightActive": "Ein Flug läuft. Beende ihn oder brich ihn ab und starte dann zum Aktualisieren neu.",
       "releasePage": "Release-Seite"
     },
     "settings": {

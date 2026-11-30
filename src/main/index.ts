@@ -4,6 +4,7 @@
  * area's IPC to its `register<Area>Handlers` module in src/main/ipc/. Behaviour lives in those
  * modules and the services, not here.
  */
+import { onQuit } from './logging/on-quit'
 import { runLogged } from './logging/run-logged'
 import { backfillAircraftPhotos } from './aircraft-lookup/photo-backfill'
 import { planespottersUserAgent } from './aircraft-lookup/planespotters-client'
@@ -28,8 +29,10 @@ import { createDb, type WingLogDb } from './db/client'
 import { startStorageMaintenance } from './db/storage-maintenance'
 import type { Database as SqliteDatabase } from 'better-sqlite3'
 import { migrateDb } from './db/migrate'
+import { backfillOperatorIcao } from './db/operator-icao-backfill'
+import { findAirlineForOperator } from './airlines/airline-search'
 import { migrateLegacyUserData } from './db/legacy-userdata'
-import { getFlight, getInProgressFlight, getLiveFlight, setParkedStand } from './db/flight-repo'
+import { getFlight, getLiveFlight, isFlightInProgress, setParkedStand } from './db/flight-repo'
 import {
   getAppLanguage,
   getMinimizeToTray,
@@ -128,6 +131,13 @@ function openDatabase(userDataPath: string): {
   migrateDb(dbPath, join(app.getAppPath(), 'drizzle'))
   const handle = createDb(dbPath)
   seedE2eTaxiNetwork(handle.db, app.isPackaged)
+  // Aircraft saved before the operator ICAO column existed have a name and an IATA code but no ICAO, which leaves Dispatch's Airline ICAO empty.
+  try {
+    const filled = backfillOperatorIcao(handle.db, findAirlineForOperator)
+    if (filled.length > 0) logger.log(`Filled the airline ICAO of ${filled.length} fleet aircraft`)
+  } catch (error) {
+    logger.error('Airline ICAO backfill failed:', error)
+  }
   return { db: handle.db, sqlite: handle.sqlite, dbPath, backedUp }
 }
 
@@ -251,7 +261,7 @@ function startGsxRemote(deps: {
       return (id === undefined ? undefined : getLiveFlight(db, id))?.zfwKg ?? null
     }
   })
-  app.on('before-quit', () => gsxRemote.stop())
+  onQuit(app, 'GSX remote stop', () => gsxRemote.stop())
   return gsxRemote
 }
 
@@ -267,7 +277,7 @@ function startDiskSpaceWarning(liveHub: LiveHub, trackingController: TrackingCon
   registerStorageHandlers(ipcMain, { monitor: diskSpace, liveHub })
   trackingController.on('storageProblem', (failing) => diskSpace.setSaveFailing(failing))
   diskSpace.start()
-  app.on('before-quit', () => diskSpace.stop())
+  onQuit(app, 'disk space stop', () => diskSpace.stop())
 }
 
 /**
@@ -278,7 +288,8 @@ function startDiskSpaceWarning(liveHub: LiveHub, trackingController: TrackingCon
  *
  * @param db The database, for the settings and the skipped version.
  * @param window The window its status goes to.
- * @param isFlightActive Whether a flight is being tracked: an update never installs then.
+ * @param isFlightActive Whether a flight is in progress (loaded with Fly or tracked: the CloseGuard test): an update never installs then.
+ *   The installer starts before the quit, so a cancelled close question could not undo it.
  * @returns The started service.
  */
 function startUpdates(db: WingLogDb, window: BrowserWindow, isFlightActive: () => boolean): UpdateService {
@@ -334,10 +345,8 @@ function startOnlineNetwork(
     urls: resolveFeedUrls(app.isPackaged, process.env),
     atcAreas: areas.current
   })
-  app.on('before-quit', () => {
-    online.stop()
-    areas.stop()
-  })
+  onQuit(app, 'online stop', () => online.stop())
+  onQuit(app, 'ATC areas stop', () => areas.stop())
   registerPrefileHandlers(ipcMain, { db: deps.db, openExternal: (url) => shell.openExternal(url) })
   return { commands: online.commands, atisAt: online.atisAt }
 }
@@ -363,7 +372,7 @@ function startSecondScreen(
   })
   registerLanHandlers(ipcMain, { lan })
   runLogged('second screen at launch', lan.init())
-  app.on('before-quit', () => runLogged('second screen stop', lan.stop()))
+  onQuit(app, 'second screen stop', () => lan.stop())
 }
 
 /**
@@ -470,7 +479,7 @@ function startApp(cloudSession: StoredSession | null): void {
   const { sim, replayStreams } = connectSim()
   registerSimHandlers(ipcMain, { sim, liveHub })
   sim.start()
-  app.on('before-quit', () => sim.stop())
+  onQuit(app, 'sim stop', () => sim.stop())
 
   const trackingController = createTracking(db, sim)
   // Dev build only: diag.log and the full flight capture (src/main/diagnostics/).
@@ -495,7 +504,7 @@ function startApp(cloudSession: StoredSession | null): void {
     navdata: navdataProvider,
     traceWorker: createTraceWorkerRunner()
   })
-  app.on('before-quit', flightServices.stop)
+  onQuit(app, 'flight services stop', flightServices.stop)
 
   const trackingDeps = {
     db,
@@ -526,7 +535,7 @@ function startApp(cloudSession: StoredSession | null): void {
     socketCtor: replayStreams?.beyondAtc.socketCtor,
     port: e2eBeyondAtcPort(process.env.WINGLOG_E2E_BEYONDATC_PORT)
   })
-  app.on('before-quit', () => beyondAtc.stop())
+  onQuit(app, 'BeyondATC stop', () => beyondAtc.stop())
   const onlineNetwork = startOnlineNetwork({ db, liveHub, sim, trackingController, beyondAtc })
   startSecondScreen({
     db,
@@ -542,8 +551,8 @@ function startApp(cloudSession: StoredSession | null): void {
 
   startDiskSpaceWarning(liveHub, trackingController)
 
-  const updateService = startUpdates(db, window, () => trackingController.getActive() !== undefined)
-  app.on('before-quit', () => updateService.stop())
+  const updateService = startUpdates(db, window, () => isFlightInProgress(db))
+  onQuit(app, 'update service stop', () => updateService.stop())
   const trayController = startWindowBehaviour(db, window, trackingController)
   registerSettingsHandlers(ipcMain, { db, trackingController, trayController })
   registerAppHandlers(ipcMain, { updateService })
@@ -589,7 +598,7 @@ function startWindowBehaviour(
   for (const event of ['started', 'stopped', 'completed'] as const) {
     trackingController.on(event, () => controller.updateToolTip())
   }
-  app.on('before-quit', () => controller.dispose())
+  onQuit(app, 'window keeper dispose', () => controller.dispose())
   const closeQuestion = new CloseQuestion({
     send: () => window.webContents.send(IpcChannels.closeConfirmRequested),
     isRendererReady: () => !window.isDestroyed() && !window.webContents.isLoading(),
@@ -599,8 +608,7 @@ function startWindowBehaviour(
   new CloseGuard({
     window,
     // A flight loaded with Fly counts before the sim connects and tracking starts. An e2e run closes the app mid-flight, with no one to answer.
-    isFlightInProgress: () =>
-      !process.env['WINGLOG_E2E_NO_CLOSE_PROMPT'] && getInProgressFlight(db) !== undefined,
+    isFlightInProgress: () => !process.env['WINGLOG_E2E_NO_CLOSE_PROMPT'] && isFlightInProgress(db),
     confirmClose: () => closeQuestion.ask(),
     onError: (error) => logger.warn('close confirmation failed:', error)
   }).start()
