@@ -5,7 +5,7 @@
  * modules and the services, not here.
  */
 import { runLogged } from './logging/run-logged'
-import { onQuit } from './logging/on-quit'
+import { onQuit, onQuitRequested } from './logging/on-quit'
 import { backfillAircraftPhotos } from './aircraft-lookup/photo-backfill'
 import { planespottersUserAgent } from './aircraft-lookup/planespotters-client'
 import { join } from 'node:path'
@@ -241,7 +241,11 @@ function registerAppAreas(deps: {
   const updateService = startUpdates(db, window, () => isFlightInProgress(db))
   onQuit(app, 'update service stop', () => updateService.stop())
   const offer = backgroundOfferFor(capabilities)
-  const trayController = startWindowBehaviour(db, window, trackingController, offer)
+  // macOS: closing hides the window and the Dock shows it again; a quit cancelled at the close question undoes that.
+  const keeper = keepWindowWhenClosed(app, window)
+  const trayController = startWindowBehaviour(db, window, trackingController, offer, () =>
+    keeper?.cancelQuitting()
+  )
   registerSettingsHandlers(ipcMain, {
     db,
     trackingController,
@@ -487,9 +491,6 @@ function startApp(cloudSession: StoredSession | null): void {
 
   // Last, so every channel a started service registered is left alone.
   if (isClient) registerInertHandlers(ipcMain, handledChannels)
-
-  // macOS: the Dock icon shows the window again, and closing hides it, so the services keep sending to the window on screen.
-  keepWindowWhenClosed(app, window)
 }
 
 /**
@@ -500,13 +501,15 @@ function startApp(cloudSession: StoredSession | null): void {
  * @param window The main window.
  * @param trackingController Says whether a flight is being tracked, for the tray's tooltip.
  * @param offer Whether running in the background is offered, which keeps the tray icon up.
+ * @param onQuitCancelled Called when the pilot answers Keep open to a quit that was asked for.
  * @returns The controller, so Settings can apply a change at once.
  */
 function startWindowBehaviour(
   db: WingLogDb,
   window: BrowserWindow,
   trackingController: TrackingController,
-  offer: BackgroundOffer
+  offer: BackgroundOffer,
+  onQuitCancelled: () => void
 ): TrayController {
   const currentIconPath = (): string =>
     appIconPath(
@@ -538,13 +541,16 @@ function startWindowBehaviour(
     showWindow: () => controller.showWindow()
   })
   registerWindowHandlers(ipcMain, { closeQuestion })
-  new CloseGuard({
+  const closeGuard = new CloseGuard({
     window,
     // A flight loaded with Fly counts before the sim connects and tracking starts. An e2e run closes the app mid-flight, with no one to answer.
     isFlightInProgress: () => !process.env['WINGLOG_E2E_NO_CLOSE_PROMPT'] && isFlightInProgress(db),
     confirmClose: () => closeQuestion.ask(),
-    onError: (error) => logger.warn('close confirmation failed:', error)
+    onError: (error) => logger.warn('close confirmation failed:', error),
+    quit: () => app.quit(),
+    onQuitCancelled
   }).start()
+  onQuitRequested(app, 'close guard notes the quit', () => closeGuard.noteQuitRequested())
   return controller
 }
 

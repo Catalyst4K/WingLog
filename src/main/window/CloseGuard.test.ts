@@ -28,17 +28,21 @@ function fakeWindow() {
 describe('CloseGuard', () => {
   let flightActive: boolean
   const onError = vi.fn()
+  const quit = vi.fn()
+  const onQuitCancelled = vi.fn()
 
   function build(answer: () => Promise<boolean>) {
     const win = fakeWindow()
     const confirmClose = vi.fn(answer)
-    new CloseGuard({
+    const guard = new CloseGuard({
       window: win.window,
       isFlightInProgress: () => flightActive,
       confirmClose,
-      onError
+      onError,
+      quit,
+      onQuitCancelled
     }).start()
-    return { ...win, confirmClose }
+    return { ...win, confirmClose, guard }
   }
 
   beforeEach(() => {
@@ -103,5 +107,38 @@ describe('CloseGuard', () => {
     guard.endSession()
     expect(guard.tryClose()).toBe(false)
     expect(guard.confirmClose).not.toHaveBeenCalled()
+  })
+
+  it('a quit that was asked for and confirmed quits the app instead of closing only the window', async () => {
+    flightActive = true
+    const guard = build(() => Promise.resolve(true))
+    guard.guard.noteQuitRequested()
+    expect(guard.tryClose()).toBe(true)
+    await vi.waitFor(() => expect(quit).toHaveBeenCalledTimes(1))
+    expect(guard.close).not.toHaveBeenCalled()
+    // The quit's own close now passes.
+    expect(guard.tryClose()).toBe(false)
+  })
+
+  it('a quit that was asked for and refused tells the keeper, once, and a later plain close is unchanged', async () => {
+    flightActive = true
+    const guard = build(() => Promise.resolve(false))
+    guard.guard.noteQuitRequested()
+    guard.tryClose()
+    await vi.waitFor(() => expect(onQuitCancelled).toHaveBeenCalledTimes(1))
+    expect(quit).not.toHaveBeenCalled()
+
+    // A plain close, answered No, has no quit to cancel.
+    guard.tryClose()
+    await vi.waitFor(() => expect(guard.confirmClose).toHaveBeenCalledTimes(2))
+    expect(onQuitCancelled).toHaveBeenCalledTimes(1)
+  })
+
+  it('a plain close that is confirmed still only closes the window', async () => {
+    flightActive = true
+    const guard = build(() => Promise.resolve(true))
+    guard.tryClose()
+    await vi.waitFor(() => expect(guard.close).toHaveBeenCalledTimes(1))
+    expect(quit).not.toHaveBeenCalled()
   })
 })

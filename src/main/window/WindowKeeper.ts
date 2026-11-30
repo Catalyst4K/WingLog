@@ -6,7 +6,7 @@
  */
 
 import { keepsWindowWhenClosed, type Platform } from '../platform/platform'
-import { onQuit } from '../logging/on-quit'
+import { onQuitRequested, type QuitEmitter } from '../logging/on-quit'
 
 /** The close event, which can be cancelled. */
 export interface KeeperCloseEvent {
@@ -39,9 +39,14 @@ export class WindowKeeper {
     })
   }
 
-  /** The app is quitting (Cmd+Q, the Dock menu, an update): from now on the window may close. */
+  /** A quit was asked for (Cmd+Q, the Dock menu, an update): from now on the window may close, until `cancelQuitting`. */
   markQuitting(): void {
     this.isQuitting = true
+  }
+
+  /** The quit was cancelled at the close question: from now on closing hides the window again. */
+  cancelQuitting(): void {
+    this.isQuitting = false
   }
 
   /** Shows the window again, as the Dock icon asks. */
@@ -53,8 +58,10 @@ export class WindowKeeper {
 }
 
 /** The parts of Electron's `app` the keeper listens to. */
-export interface KeeperApp {
-  on(event: 'before-quit' | 'activate', listener: () => void): void
+export interface KeeperApp extends QuitEmitter {
+  on(event: 'before-quit', listener: () => void): unknown
+  on(event: 'will-quit', listener: () => void): unknown
+  on(event: 'activate', listener: () => void): unknown
 }
 
 /**
@@ -63,11 +70,17 @@ export interface KeeperApp {
  * @param app Electron's app.
  * @param window The main window.
  * @param platform The platform to ask about; defaults to this machine's.
+ * @returns The keeper, or undefined where windows are not kept (so a cancelled quit has nothing to undo).
  */
-export function keepWindowWhenClosed(app: KeeperApp, window: KeptWindow, platform?: Platform): void {
-  if (!keepsWindowWhenClosed(platform)) return
+export function keepWindowWhenClosed(
+  app: KeeperApp,
+  window: KeptWindow,
+  platform?: Platform
+): WindowKeeper | undefined {
+  if (!keepsWindowWhenClosed(platform)) return undefined
   const keeper = new WindowKeeper(window)
   keeper.start()
-  onQuit(app, 'window keeper marks quitting', () => keeper.markQuitting())
+  onQuitRequested(app, 'window keeper marks quitting', () => keeper.markQuitting())
   app.on('activate', () => keeper.reopen())
+  return keeper
 }

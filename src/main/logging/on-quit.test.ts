@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events'
 import { describe, expect, it, vi } from 'vitest'
 import { logger } from './logger'
-import { onQuit } from './on-quit'
+import { onQuit, onQuitRequested } from './on-quit'
 
 describe('onQuit', () => {
   it('runs no step when the quit is cancelled (before-quit fires, will-quit never does)', () => {
@@ -37,6 +37,25 @@ describe('onQuit', () => {
     expect(warn).toHaveBeenCalledWith('[quit: second] failed: Error: boom')
     await vi.waitFor(() => expect(warn).toHaveBeenCalledWith('[quit: third] failed: Error: later'))
     expect(warn).toHaveBeenCalledTimes(2)
+    warn.mockRestore()
+  })
+
+  it('runs a step of onQuitRequested on before-quit, not on will-quit, and a throwing one lets the next run', () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
+    const app = new EventEmitter()
+    const ran: string[] = []
+    onQuitRequested(app, 'mark', () => {
+      ran.push('mark')
+      throw new Error('boom')
+    })
+    onQuitRequested(app, 'note', () => ran.push('note'))
+
+    app.emit('will-quit')
+    expect(ran).toEqual([])
+    expect(() => app.emit('before-quit')).not.toThrow()
+
+    expect(ran).toEqual(['mark', 'note'])
+    expect(warn).toHaveBeenCalledWith('[quit: mark] failed: Error: boom')
     warn.mockRestore()
   })
 })

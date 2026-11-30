@@ -24,22 +24,40 @@ export interface CloseGuardDeps {
   confirmClose: () => Promise<boolean>
   /** Where a failure to ask is logged. */
   onError: (error: unknown) => void
+  /** Quits the app (`app.quit()`): how a confirmed close ends when the pilot asked to quit, not just to close the window. */
+  quit: () => void
+  /** Called when the pilot answers No to a quit that was asked for (Cmd+Q, an update, tray Quit): undo what the quit request set up. */
+  onQuitCancelled?: () => void
 }
 
 /** Holds a close while a flight is in progress, until the pilot confirms. */
 export class CloseGuard {
   private isConfirmed = false
   private isAsking = false
+  private isQuitRequested = false
 
   constructor(private readonly deps: CloseGuardDeps) {}
 
-  /** Starts listening to the window. */
-  start(): void {
+  /**
+   * Starts listening to the window.
+   *
+   * @returns The guard itself.
+   */
+  start(): this {
     this.deps.window.on('close', (event) => this.handleClose(event))
     // Windows is shutting down or logging off: a window that refuses to close would hold it up.
     this.deps.window.on('session-end', () => {
       this.isConfirmed = true
     })
+    return this
+  }
+
+  /**
+   * A quit was asked for (`before-quit`), so the windows are about to be closed by it. A Yes then quits the app instead of only closing the
+   * window: on macOS closing the last window does not quit.
+   */
+  noteQuitRequested(): void {
+    this.isQuitRequested = true
   }
 
   private handleClose(event: CloseEventLike): void {
@@ -50,13 +68,27 @@ export class CloseGuard {
     this.deps
       .confirmClose()
       .then((close) => {
-        if (!close) return
+        if (!close) {
+          this.cancelQuit()
+          return
+        }
         this.isConfirmed = true
-        this.deps.window.close()
+        if (this.isQuitRequested) {
+          this.isQuitRequested = false
+          this.deps.quit()
+        } else {
+          this.deps.window.close()
+        }
       })
       .catch((error: unknown) => this.deps.onError(error))
       .finally(() => {
         this.isAsking = false
       })
+  }
+
+  private cancelQuit(): void {
+    if (!this.isQuitRequested) return
+    this.isQuitRequested = false
+    this.deps.onQuitCancelled?.()
   }
 }
