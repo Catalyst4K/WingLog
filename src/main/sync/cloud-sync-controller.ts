@@ -18,7 +18,7 @@ import {
   syncPullPage,
   syncPush
 } from '../backend/sync-client'
-import { isSessionRefused } from '../backend/backend-error'
+import { BackendError, DEFAULT_RETRY_AFTER_SECONDS, isSessionRefused } from '../backend/backend-error'
 import { clearSession, saveSession, type StoredSession } from '../backend/session-store'
 import { join } from 'node:path'
 import { backupBeforeFirstSync } from '../db/backup'
@@ -53,6 +53,8 @@ export class CloudSyncController {
   private again = false
   private lastSyncedAt: string | null
   private lastError: string | null = null
+  /** When the service asked to be left alone until (a 503, or a 429 with `Retry-After`), epoch milliseconds; automatic syncs skip until then. */
+  private holdUntil = 0
 
   constructor(
     private readonly db: WingLogDb,
@@ -82,6 +84,8 @@ export class CloudSyncController {
     await saveSession(this.userDataPath, session)
     this.session = session
     this.lastError = null
+    // A hold belongs to the account it was set for (a write budget is per account).
+    this.holdUntil = 0
     return this.getStatus()
   }
 
@@ -169,14 +173,17 @@ export class CloudSyncController {
    * Runs a sync cycle, pull then push. When a sync is already running it does not overlap it: it asks for one more straight after, since a
    * change made after the running one's push read what to send would otherwise wait for the periodic sync.
    *
+   * @param options `manual`: the pilot asked (Sync now), so a hold from the service does not stop it. The launch, periodic and after-write syncs
+   *   leave it out, and do nothing while the service has asked to be left alone.
    * @returns The sync status afterwards.
    */
-  async syncNow(): Promise<SyncStatus> {
+  async syncNow(options: { manual?: boolean } = {}): Promise<SyncStatus> {
     if (!this.session) throw new Error(t('errors.notLoggedIn'))
     if (this.syncing) {
       this.again = true
       return this.getStatus()
     }
+    if (!options.manual && Date.now() < this.holdUntil) return this.getStatus()
     this.syncing = true
     try {
       do {
@@ -188,6 +195,22 @@ export class CloudSyncController {
       this.syncing = false
     }
     return this.getStatus()
+  }
+
+  /**
+   * Holds the automatic syncs when the service says it is paused (503) or asks for a wait (429 with `Retry-After`).
+   *
+   * @param err What the failed sync threw.
+   */
+  private noteHold(err: unknown): void {
+    if (!(err instanceof BackendError)) return
+    const seconds =
+      err.status === 503
+        ? (err.retryAfterSeconds ?? DEFAULT_RETRY_AFTER_SECONDS)
+        : err.status === 429
+          ? err.retryAfterSeconds
+          : undefined
+    if (seconds !== undefined) this.holdUntil = Date.now() + seconds * 1000
   }
 
   /** One pull-then-push cycle; a failure is the status's error, never thrown. */
@@ -215,8 +238,10 @@ export class CloudSyncController {
       this.lastSyncedAt = result.syncedAt
       setLastSyncCompletedAt(this.db, result.syncedAt)
       this.lastError = null
+      this.holdUntil = 0
     } catch (err) {
       this.lastError = err instanceof Error ? err.message : String(err)
+      this.noteHold(err)
       // A 401 means the stored token is no longer usable (judged by the status, not the words of the answer) — clear it
       // so the status correctly falls back to "log in again" rather than reporting
       // "logged in" while every future sync silently fails against the same dead token.

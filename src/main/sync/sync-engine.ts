@@ -610,7 +610,8 @@ export function splitPushBatches(rows: SyncRow[]): { batches: SyncRow[][]; overs
   let current: SyncRow[] = []
   let currentBytes = 0
   for (const row of rows) {
-    const bytes = Buffer.byteLength(row.data) + Buffer.byteLength(row.uuid) + Buffer.byteLength(row.updatedAt)
+    // The row as it goes on the wire, with the quotes and backslashes of its data doubled, and the comma between rows.
+    const bytes = Buffer.byteLength(JSON.stringify(row)) + 1
     if (Buffer.byteLength(row.data) > MAX_ROW_DATA_BYTES) {
       oversize.push(row.uuid)
       continue

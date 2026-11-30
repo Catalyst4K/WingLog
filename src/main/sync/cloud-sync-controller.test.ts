@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { createDb, type WingLogDb } from '../db/client'
 import { getLastSyncCompletedAt, getSetting } from '../db/settings-repo'
@@ -254,6 +254,111 @@ describe('CloudSyncController', () => {
     expect(status.lastSyncedAt).toBe('2026-09-11T12:00:00.000Z')
     expect(status.lastError).toBeNull()
     expect(getLastSyncCompletedAt(db)).toBe('2026-09-11T12:00:00.000Z')
+  })
+
+  describe('holding automatic syncs after the service asks to be left alone (audit A2)', () => {
+    const okResult: SyncResult = { syncedAt: '2026-11-30T12:00:00.000Z', tables: {} as SyncResult['tables'] }
+
+    beforeEach(() => {
+      loaded = SESSION
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-11-30T12:00:00Z'))
+    })
+    afterEach(() => vi.useRealTimers())
+
+    it.each([
+      ['a 503 with Retry-After', new BackendError('paused', 503, 3600), 3600],
+      ['a 503 with no Retry-After', new BackendError('paused', 503), 600],
+      ['a 429 with Retry-After', new BackendError('slow down', 429, 120), 120]
+    ])('%s holds launch, periodic and after-write syncs until it has passed', async (_n, err, seconds) => {
+      runCursorSync.mockRejectedValueOnce(err)
+      const controller = new CloudSyncController(db, '/fake/db/path', '/fake/userdata', loaded)
+      await controller.syncNow()
+      expect(runCursorSync).toHaveBeenCalledTimes(1)
+      expect(controller.getStatus().lastError).toBe(err.message)
+
+      runCursorSync.mockResolvedValue(okResult)
+      await controller.syncNow()
+      expect(runCursorSync).toHaveBeenCalledTimes(1)
+
+      vi.setSystemTime(Date.now() + seconds * 1000 - 1)
+      await controller.syncNow()
+      expect(runCursorSync).toHaveBeenCalledTimes(1)
+
+      vi.setSystemTime(Date.now() + 1)
+      await controller.syncNow()
+      expect(runCursorSync).toHaveBeenCalledTimes(2)
+    })
+
+    it('still runs a manual Sync now while held, and a success lifts the hold', async () => {
+      runCursorSync.mockRejectedValueOnce(new BackendError('paused', 503, 3600))
+      const controller = new CloudSyncController(db, '/fake/db/path', '/fake/userdata', loaded)
+      await controller.syncNow()
+
+      runCursorSync.mockResolvedValue(okResult)
+      const status = await controller.syncNow({ manual: true })
+      expect(runCursorSync).toHaveBeenCalledTimes(2)
+      expect(status.lastError).toBeNull()
+
+      await controller.syncNow()
+      expect(runCursorSync).toHaveBeenCalledTimes(3)
+    })
+
+    it('holds nothing for a 429 without Retry-After, or for any other failure', async () => {
+      const controller = new CloudSyncController(db, '/fake/db/path', '/fake/userdata', loaded)
+      for (const err of [
+        new BackendError('slow', 429),
+        new BackendError('boom', 500, 3600),
+        new Error('offline')
+      ]) {
+        runCursorSync.mockRejectedValueOnce(err)
+        await controller.syncNow()
+      }
+      runCursorSync.mockResolvedValue(okResult)
+      await controller.syncNow()
+      expect(runCursorSync).toHaveBeenCalledTimes(4)
+    })
+
+    it('an automatic sync that arrives while a manual one runs is not dropped by the hold: it asks for one more', async () => {
+      runCursorSync.mockRejectedValueOnce(new BackendError('paused', 503, 3600))
+      const controller = new CloudSyncController(db, '/fake/db/path', '/fake/userdata', loaded)
+      await controller.syncNow()
+
+      let finish: (r: SyncResult) => void = () => {}
+      runCursorSync.mockReturnValueOnce(new Promise<SyncResult>((resolve) => (finish = resolve)))
+      runCursorSync.mockResolvedValue(okResult)
+      const manual = controller.syncNow({ manual: true })
+      await controller.syncNow() // the after-write timer, during it
+      finish(okResult)
+      await manual
+      expect(runCursorSync).toHaveBeenCalledTimes(3)
+    })
+
+    it('signing out lifts the hold, so another account is not held for the first one’s budget', async () => {
+      runCursorSync.mockRejectedValueOnce(new BackendError('write budget used', 429, 3600))
+      const controller = new CloudSyncController(db, '/fake/db/path', '/fake/userdata', loaded)
+      await controller.syncNow()
+      await controller.logout()
+      login.mockResolvedValue({ token: 'a1'.repeat(32), expiresAt: '2099-01-01T00:00:00.000Z' })
+      await controller.login('other@example.com', 'pw')
+
+      runCursorSync.mockResolvedValue(okResult)
+      await controller.syncNow()
+      expect(runCursorSync).toHaveBeenCalledTimes(2)
+    })
+
+    it('still signs out on a 401, and holds nothing', async () => {
+      runCursorSync.mockRejectedValueOnce(new BackendError('invalid or expired session', 401))
+      const controller = new CloudSyncController(db, '/fake/db/path', '/fake/userdata', loaded)
+      await controller.syncNow()
+      expect(clearSession).toHaveBeenCalled()
+      expect(controller.getStatus().loggedIn).toBe(false)
+      login.mockResolvedValue({ token: 'a1'.repeat(32), expiresAt: '2099-01-01T00:00:00.000Z' })
+      await controller.login(SESSION.email, 'pw')
+      runCursorSync.mockResolvedValue(okResult)
+      await controller.syncNow()
+      expect(runCursorSync).toHaveBeenCalledTimes(2)
+    })
   })
 
   it('does not start a second sync while one is already running', async () => {

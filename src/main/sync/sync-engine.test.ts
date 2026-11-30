@@ -853,6 +853,17 @@ describe('sync-engine', () => {
       expect(batches.flat()).toHaveLength(12)
     })
 
+    it('counts rows as they go on the wire, so quote-heavy data cannot take a batch past the Worker’s 25 MiB (audit A1)', () => {
+      // Every quote doubles to \" in the JSON, so this data is a million bytes held and two million sent.
+      const quoted = (n: number): SyncRow => ({ ...row(n), data: '"'.repeat(1_000_000) })
+      const { batches } = splitPushBatches(Array.from({ length: 24 }, (_, i) => quoted(i)))
+      expect(batches.length).toBeGreaterThan(1)
+      for (const b of batches) {
+        expect(Buffer.byteLength(JSON.stringify({ rows: b }))).toBeLessThanOrEqual(25 * 1024 * 1024)
+      }
+      expect(batches.flat()).toHaveLength(24)
+    })
+
     it('sets aside a row whose data is over the per-row limit instead of sending it', () => {
       const { batches, oversize } = splitPushBatches([row(1), row(2, MAX_ROW_DATA_BYTES + 1), row(3)])
       expect(oversize).toEqual(['u2'])

@@ -108,7 +108,8 @@ describe('sync IPC handlers', () => {
     expect(cloudSync.signup).toHaveBeenCalledWith('pilot@example.com', 'secret', 'INVITE')
     expect(cloudSync.logout).toHaveBeenCalled()
     expect(cloudSync.deleteAccount).toHaveBeenCalledWith('secret')
-    expect(cloudSync.syncNow).toHaveBeenCalled()
+    // Sync now is the pilot's own ask, so it runs even while the service has asked automatic syncs to wait.
+    expect(cloudSync.syncNow).toHaveBeenCalledWith({ manual: true })
   })
 
   it('refuses sign-in and sign-up arguments that are not text of a sensible length, before the controller is called (audit L7)', () => {
