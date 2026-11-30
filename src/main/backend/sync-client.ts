@@ -4,7 +4,7 @@
  * duplicating it (CLAUDE.md's one-constant-per-base-URL discipline).
  */
 import { BACKEND_BASE_URL } from './backend-client'
-import { BackendError } from './backend-error'
+import { BackendError, parseRetryAfter } from './backend-error'
 import type { KnownCounter } from '../sync/cursor-sync'
 
 /** Every table WingLog syncs between its own computers: the four of cloud-sync.md, and the GSX routines (docs/plans/gsx-routines-sync.md). */
@@ -45,7 +45,11 @@ async function postJson<T>(
   })
   if (!res.ok) {
     const errorBody = (await res.json().catch(() => null)) as { error?: string } | null
-    throw new BackendError(errorBody?.error ?? `Request to ${path} failed (${res.status})`, res.status)
+    throw new BackendError(
+      errorBody?.error ?? `Request to ${path} failed (${res.status})`,
+      res.status,
+      parseRetryAfter(res.headers.get('retry-after'))
+    )
   }
   return res.json() as Promise<T>
 }
@@ -56,10 +60,19 @@ async function postJson<T>(
  * @param email The account.
  * @param password Sent once, never stored.
  * @returns The session token and when it expires.
- * @throws When the backend refuses the sign-in.
+ * @throws When the backend refuses the sign-in, or answers without a token of 64 hex characters and an expiry that is a time.
  */
 export async function login(email: string, password: string): Promise<{ token: string; expiresAt: string }> {
-  return postJson('/auth/login', { email, password })
+  const answer = await postJson<{ token?: unknown; expiresAt?: unknown }>('/auth/login', { email, password })
+  if (
+    typeof answer.token !== 'string' ||
+    !/^[0-9a-f]{64}$/i.test(answer.token) ||
+    typeof answer.expiresAt !== 'string' ||
+    Number.isNaN(Date.parse(answer.expiresAt))
+  ) {
+    throw new Error(BAD_ANSWER)
+  }
+  return { token: answer.token, expiresAt: answer.expiresAt }
 }
 
 /**
@@ -240,7 +253,45 @@ export async function syncPush(
   token: string,
   table: SyncTable,
   rows: SyncRow[]
-): Promise<{ upserted: string[]; rejected: string[]; refused: string[]; head?: number }> {
+): Promise<PushResult> {
+  try {
+    return await pushOnce(email, token, table, rows)
+  } catch (err) {
+    // The Worker measures the body as sent, which can be past what the batch was counted at (audit A1): send the two halves instead. A 413
+    // on a half throws, and so does a single row's.
+    if (!(err instanceof BackendError) || err.status !== 413 || rows.length < 2) throw err
+    const middle = Math.ceil(rows.length / 2)
+    const first = await pushOnce(email, token, table, rows.slice(0, middle))
+    const second = await pushOnce(email, token, table, rows.slice(middle))
+    const head = second.head ?? first.head
+    return {
+      upserted: [...first.upserted, ...second.upserted],
+      rejected: [...first.rejected, ...second.rejected],
+      refused: [...first.refused, ...second.refused],
+      ...(head === undefined ? {} : { head })
+    }
+  }
+}
+
+/** What the backend said of one push. */
+type PushResult = { upserted: string[]; rejected: string[]; refused: string[]; head?: number }
+
+/**
+ * One `/sync/push` request.
+ *
+ * @param email The account.
+ * @param token Its session.
+ * @param table The table to push.
+ * @param rows The rows to send.
+ * @returns What the backend stored, rejected and refused.
+ * @throws When the backend refuses, or answers with something that is not a result.
+ */
+async function pushOnce(
+  email: string,
+  token: string,
+  table: SyncTable,
+  rows: SyncRow[]
+): Promise<PushResult> {
   const result = await postJson<{
     upserted?: unknown
     rejected?: unknown

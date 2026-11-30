@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { BackendError, isSessionRefused } from './backend-error'
+import type { SyncRow } from './sync-client'
 import {
   deleteAccount,
   forgotPassword,
@@ -18,14 +19,31 @@ describe('the tables sent to the cloud', () => {
   })
 })
 
-function fetchMock(status: number, body: unknown) {
+function fetchMock(status: number, body: unknown, headers: Record<string, string> = {}) {
   return vi.fn<
     (
       url: string,
       init?: RequestInit
-    ) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>
-  >(async () => ({ ok: status < 400, status, json: async () => body }))
+    ) => Promise<{
+      ok: boolean
+      status: number
+      json: () => Promise<unknown>
+      headers: { get: (name: string) => string | null }
+    }>
+  >(async () => ({
+    ok: status < 400,
+    status,
+    json: async () => body,
+    headers: { get: (name: string) => headers[name.toLowerCase()] ?? null }
+  }))
 }
+
+/** One answered call, for a test that needs different answers in turn. */
+function answer(body: unknown) {
+  return async () => ({ ok: true, status: 200, json: async () => body, headers: { get: () => null } })
+}
+
+const TOKEN = 'a1'.repeat(32)
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -33,18 +51,36 @@ afterEach(() => {
 
 describe('login', () => {
   it('posts email/password and returns the session', async () => {
-    const mock = fetchMock(200, { token: 'tok', expiresAt: '2026-10-01T00:00:00Z' })
+    const mock = fetchMock(200, { token: TOKEN, expiresAt: '2026-10-01T00:00:00Z' })
     vi.stubGlobal('fetch', mock)
 
     const result = await login('callum@example.com', 'hunter22222222')
 
-    expect(result).toEqual({ token: 'tok', expiresAt: '2026-10-01T00:00:00Z' })
+    expect(result).toEqual({ token: TOKEN, expiresAt: '2026-10-01T00:00:00Z' })
     const [url, init] = mock.mock.calls[0]
     expect(url).toBe('https://api.winglog.co.uk/auth/login')
     expect(JSON.parse(init?.body as string)).toEqual({
       email: 'callum@example.com',
       password: 'hunter22222222'
     })
+  })
+
+  it.each([
+    ['no token', { expiresAt: '2026-10-01T00:00:00Z' }],
+    ['a token that is not 64 hex characters', { token: 'tok', expiresAt: '2026-10-01T00:00:00Z' }],
+    [
+      'a token of the right length that is not hex',
+      { token: 'z'.repeat(64), expiresAt: '2026-10-01T00:00:00Z' }
+    ],
+    ['no expiry', { token: TOKEN }],
+    ['an expiry that is not a time', { token: TOKEN, expiresAt: 'soon' }],
+    ['an expiry that is not text', { token: TOKEN, expiresAt: 12345 }],
+    ['nothing useful', {}]
+  ])('fails the sign-in when the answer has %s, so nothing is saved', async (_name, body) => {
+    vi.stubGlobal('fetch', fetchMock(200, body))
+    await expect(login('callum@example.com', 'hunter22222222')).rejects.toThrow(
+      'The backend answered with something unexpected.'
+    )
   })
 
   it('surfaces the same message on wrong password or unknown account', async () => {
@@ -226,6 +262,37 @@ describe('syncPullPage', () => {
   })
 })
 
+describe('Retry-After on a refused call (audit A2)', () => {
+  async function retryAfterOf(header: string | undefined): Promise<number | undefined> {
+    const headers = header === undefined ? {} : { 'retry-after': header }
+    vi.stubGlobal('fetch', fetchMock(503, { error: 'paused' }, headers))
+    const err = await syncPullPage('a@b.c', 'tok', 'flight', null).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(BackendError)
+    return (err as BackendError).retryAfterSeconds
+  }
+
+  it('carries a whole number of seconds', async () => {
+    expect(await retryAfterOf('60')).toBe(60)
+    expect(await retryAfterOf('3600')).toBe(3600)
+  })
+
+  it('caps it at 24 hours', async () => {
+    expect(await retryAfterOf('86400')).toBe(86_400)
+    expect(await retryAfterOf('999999999')).toBe(86_400)
+  })
+
+  it.each(['soon', '-5', '1.5', '', 'Wed, 21 Oct 2026 07:28:00 GMT', '1e3', '99999999999999999999'])(
+    'takes %j as 600 seconds',
+    async (value) => {
+      expect(await retryAfterOf(value)).toBe(600)
+    }
+  )
+
+  it('is left undefined when the answer has no Retry-After', async () => {
+    expect(await retryAfterOf(undefined)).toBeUndefined()
+  })
+})
+
 describe('syncPush', () => {
   it('posts the table and rows, returns upserted, rejected and refused', async () => {
     const mock = fetchMock(200, { upserted: ['a'], rejected: ['b'], refused: ['c'] })
@@ -241,6 +308,59 @@ describe('syncPush', () => {
       token: 'tok',
       table: 'flight',
       rows
+    })
+  })
+
+  describe('a 413 (audit A1)', () => {
+    const rows = [1, 2, 3, 4, 5].map((n) => ({
+      uuid: `u${n}`,
+      updatedAt: '2026-09-04T00:00:00Z',
+      data: '{}'
+    }))
+    const uuidsSent = (mock: ReturnType<typeof fetchMock>): string[][] =>
+      mock.mock.calls.map(([, init]) =>
+        (JSON.parse(init?.body as string) as { rows: SyncRow[] }).rows.map((r) => r.uuid)
+      )
+
+    it('sends the batch again as two halves and joins what the Worker answered', async () => {
+      const mock = fetchMock(413, { error: 'too large' })
+      mock
+        .mockImplementationOnce(mock.getMockImplementation()!)
+        .mockImplementationOnce(answer({ upserted: ['u1', 'u2', 'u3'], rejected: [], refused: [], head: 4 }))
+        .mockImplementationOnce(answer({ upserted: ['u4'], rejected: ['u5'], refused: [], head: 9 }))
+      vi.stubGlobal('fetch', mock)
+
+      const result = await syncPush('a@b.c', 'tok', 'flight', rows)
+
+      expect(uuidsSent(mock)).toEqual([
+        ['u1', 'u2', 'u3', 'u4', 'u5'],
+        ['u1', 'u2', 'u3'],
+        ['u4', 'u5']
+      ])
+      expect(result).toEqual({ upserted: ['u1', 'u2', 'u3', 'u4'], rejected: ['u5'], refused: [], head: 9 })
+    })
+
+    it('throws when a half is refused too, and halves no further', async () => {
+      const mock = fetchMock(413, { error: 'too large' })
+      vi.stubGlobal('fetch', mock)
+      await expect(syncPush('a@b.c', 'tok', 'flight', rows)).rejects.toMatchObject({ status: 413 })
+      expect(mock).toHaveBeenCalledTimes(2)
+    })
+
+    it('throws a 413 on a single row without retrying', async () => {
+      const mock = fetchMock(413, { error: 'too large' })
+      vi.stubGlobal('fetch', mock)
+      await expect(syncPush('a@b.c', 'tok', 'flight', rows.slice(0, 1))).rejects.toMatchObject({
+        status: 413
+      })
+      expect(mock).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not halve for any other refusal', async () => {
+      const mock = fetchMock(400, { error: 'bad' })
+      vi.stubGlobal('fetch', mock)
+      await expect(syncPush('a@b.c', 'tok', 'flight', rows)).rejects.toMatchObject({ status: 400 })
+      expect(mock).toHaveBeenCalledTimes(1)
     })
   })
 
@@ -281,7 +401,7 @@ describe('syncPush', () => {
     await syncPush('callum@example.com', 'tok', 'flight', [])
     vi.stubGlobal('fetch', fetchMock(200, { rows: [], cursor: 0, more: false }))
     await syncPullPage('callum@example.com', 'tok', 'flight', null)
-    vi.stubGlobal('fetch', fetchMock(200, { token: 't', expiresAt: 'x' }))
+    vi.stubGlobal('fetch', fetchMock(200, { token: TOKEN, expiresAt: '2026-10-01T00:00:00Z' }))
     await login('callum@example.com', 'a password')
     expect(limit.mock.calls.map(([ms]) => ms)).toEqual([120_000, 120_000, 30_000])
     limit.mockRestore()
@@ -289,7 +409,12 @@ describe('syncPush', () => {
   it('says the status when an error answer is not JSON at all', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async () => ({ ok: false, status: 502, json: async () => Promise.reject(new Error('not json')) }))
+      vi.fn(async () => ({
+        ok: false,
+        status: 502,
+        json: async () => Promise.reject(new Error('not json')),
+        headers: { get: () => null }
+      }))
     )
     await expect(syncPush('callum@example.com', 'tok', 'flight', [])).rejects.toThrow(
       'Request to /sync/push failed (502)'

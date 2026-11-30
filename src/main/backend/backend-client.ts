@@ -4,8 +4,8 @@
  * architecture. One constant base URL, per CLAUDE.md's
  * rule for anything that shouldn't be sprinkled through the codebase. The address is
  * the project's own domain, so the Worker can move without an app update. Builds from
- * before 2026-11-09 call the Worker's old workers.dev address, which stays on until
- * they are gone (winglog-backend's docs/plans/cloud-sync-v2.md, "The custom domain").
+ * before 2026-11-09 called the Worker's old workers.dev address, which was switched off
+ * on 2026-11-30 (winglog-backend's docs/plans/security-audit-cost.md, C2).
  */
 export const BACKEND_BASE_URL = 'https://api.winglog.co.uk'
 

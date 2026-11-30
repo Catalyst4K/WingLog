@@ -122,6 +122,6 @@ export function registerSyncHandlers(
       boundedText(password, MAX_PASSWORD_CHARS, 'password')
     )
   )
-  ipcMain.handle(IpcChannels.syncNow, () => cloudSync.syncNow())
+  ipcMain.handle(IpcChannels.syncNow, () => cloudSync.syncNow({ manual: true }))
   ipcMain.handle(IpcChannels.syncStatus, () => cloudSync.getStatus())
 }
