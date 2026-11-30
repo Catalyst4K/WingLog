@@ -50,7 +50,8 @@ If unsure which side something belongs on, it goes in `winglog-backend`.
 **Rules in `winglog-backend`'s `CLAUDE.md` are binding here.** Read it alongside this file.
 It currently holds:
 - the plan-doc workflow;
-- the branching model (`main`/`develop`/`fixes`/`fix/<name>`);
+- the branching model (`main`/`develop`/`fixes`/`fix/<name>`), and the backend's own two branches: work on its `develop`, and a
+  merge into its `main` is the Worker deploy (Workers Builds deploys on push; 2026-11-30);
 - working across two machines;
 - dependency updates (Dependabot);
 - release notes (what goes in them, including which fixes are listed);
