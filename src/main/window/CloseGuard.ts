@@ -80,7 +80,10 @@ export class CloseGuard {
           this.deps.window.close()
         }
       })
-      .catch((error: unknown) => this.deps.onError(error))
+      .catch((error: unknown) => {
+        this.cancelQuit()
+        this.deps.onError(error)
+      })
       .finally(() => {
         this.isAsking = false
       })

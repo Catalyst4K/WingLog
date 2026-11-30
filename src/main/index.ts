@@ -241,11 +241,7 @@ function registerAppAreas(deps: {
   const updateService = startUpdates(db, window, () => isFlightInProgress(db))
   onQuit(app, 'update service stop', () => updateService.stop())
   const offer = backgroundOfferFor(capabilities)
-  // macOS: closing hides the window and the Dock shows it again; a quit cancelled at the close question undoes that.
-  const keeper = keepWindowWhenClosed(app, window)
-  const trayController = startWindowBehaviour(db, window, trackingController, offer, () =>
-    keeper?.cancelQuitting()
-  )
+  const trayController = startWindowBehaviour(db, window, trackingController, offer)
   registerSettingsHandlers(ipcMain, {
     db,
     trackingController,
@@ -501,15 +497,13 @@ function startApp(cloudSession: StoredSession | null): void {
  * @param window The main window.
  * @param trackingController Says whether a flight is being tracked, for the tray's tooltip.
  * @param offer Whether running in the background is offered, which keeps the tray icon up.
- * @param onQuitCancelled Called when the pilot answers Keep open to a quit that was asked for.
  * @returns The controller, so Settings can apply a change at once.
  */
 function startWindowBehaviour(
   db: WingLogDb,
   window: BrowserWindow,
   trackingController: TrackingController,
-  offer: BackgroundOffer,
-  onQuitCancelled: () => void
+  offer: BackgroundOffer
 ): TrayController {
   const currentIconPath = (): string =>
     appIconPath(
@@ -548,9 +542,11 @@ function startWindowBehaviour(
     confirmClose: () => closeQuestion.ask(),
     onError: (error) => logger.warn('close confirmation failed:', error),
     quit: () => app.quit(),
-    onQuitCancelled
+    onQuitCancelled: () => keeper?.cancelQuitting()
   }).start()
   onQuitRequested(app, 'close guard notes the quit', () => closeGuard.noteQuitRequested())
+  // macOS: closing hides the window and the Dock shows it again. After the guard, so a close the guard holds is not hidden first.
+  const keeper = keepWindowWhenClosed(app, window)
   return controller
 }
 

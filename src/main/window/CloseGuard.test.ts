@@ -134,6 +134,15 @@ describe('CloseGuard', () => {
     expect(onQuitCancelled).toHaveBeenCalledTimes(1)
   })
 
+  it('a quit whose question fails is cancelled too, so the keeper is not left thinking the app is quitting', async () => {
+    flightActive = true
+    const guard = build(() => Promise.reject(new Error('no dialog')))
+    guard.guard.noteQuitRequested()
+    guard.tryClose()
+    await vi.waitFor(() => expect(onQuitCancelled).toHaveBeenCalledTimes(1))
+    expect(quit).not.toHaveBeenCalled()
+  })
+
   it('a plain close that is confirmed still only closes the window', async () => {
     flightActive = true
     const guard = build(() => Promise.resolve(true))
