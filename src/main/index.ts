@@ -32,7 +32,7 @@ import { migrateDb } from './db/migrate'
 import { backfillOperatorIcao } from './db/operator-icao-backfill'
 import { findAirlineForOperator } from './airlines/airline-search'
 import { migrateLegacyUserData } from './db/legacy-userdata'
-import { getFlight, getInProgressFlight, getLiveFlight, setParkedStand } from './db/flight-repo'
+import { getFlight, getLiveFlight, isFlightInProgress, setParkedStand } from './db/flight-repo'
 import {
   getAppLanguage,
   getMinimizeToTray,
@@ -288,7 +288,8 @@ function startDiskSpaceWarning(liveHub: LiveHub, trackingController: TrackingCon
  *
  * @param db The database, for the settings and the skipped version.
  * @param window The window its status goes to.
- * @param isFlightActive Whether a flight is being tracked: an update never installs then.
+ * @param isFlightActive Whether a flight is in progress (loaded with Fly or tracked: the CloseGuard test): an update never installs then.
+ *   The installer starts before the quit, so a cancelled close question could not undo it.
  * @returns The started service.
  */
 function startUpdates(db: WingLogDb, window: BrowserWindow, isFlightActive: () => boolean): UpdateService {
@@ -550,7 +551,7 @@ function startApp(cloudSession: StoredSession | null): void {
 
   startDiskSpaceWarning(liveHub, trackingController)
 
-  const updateService = startUpdates(db, window, () => trackingController.getActive() !== undefined)
+  const updateService = startUpdates(db, window, () => isFlightInProgress(db))
   onQuit(app, 'update service stop', () => updateService.stop())
   const trayController = startWindowBehaviour(db, window, trackingController)
   registerSettingsHandlers(ipcMain, { db, trackingController, trayController })
@@ -607,8 +608,7 @@ function startWindowBehaviour(
   new CloseGuard({
     window,
     // A flight loaded with Fly counts before the sim connects and tracking starts. An e2e run closes the app mid-flight, with no one to answer.
-    isFlightInProgress: () =>
-      !process.env['WINGLOG_E2E_NO_CLOSE_PROMPT'] && getInProgressFlight(db) !== undefined,
+    isFlightInProgress: () => !process.env['WINGLOG_E2E_NO_CLOSE_PROMPT'] && isFlightInProgress(db),
     confirmClose: () => closeQuestion.ask(),
     onError: (error) => logger.warn('close confirmation failed:', error)
   }).start()
