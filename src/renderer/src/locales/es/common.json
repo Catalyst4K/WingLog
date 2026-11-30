@@ -1291,7 +1291,7 @@
       "restart": "Reiniciar para actualizar",
       "retry": "Reintentar",
       "failed": "La descarga no se completó. Inténtalo de nuevo o descárgala desde la página de la versión.",
-      "flightActive": "Hay un vuelo en curso. Termínalo o cancélalo primero y luego reinicia para actualizar.",
+      "flightActive": "Hay un vuelo en curso. Finalízalo o cancélalo primero y luego reinicia para actualizar.",
       "releasePage": "Página de la versión"
     },
     "settings": {
