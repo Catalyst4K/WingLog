@@ -84,6 +84,8 @@ export class CloudSyncController {
     await saveSession(this.userDataPath, session)
     this.session = session
     this.lastError = null
+    // A hold belongs to the account it was set for (a write budget is per account).
+    this.holdUntil = 0
     return this.getStatus()
   }
 
@@ -177,11 +179,11 @@ export class CloudSyncController {
    */
   async syncNow(options: { manual?: boolean } = {}): Promise<SyncStatus> {
     if (!this.session) throw new Error(t('errors.notLoggedIn'))
-    if (!options.manual && Date.now() < this.holdUntil) return this.getStatus()
     if (this.syncing) {
       this.again = true
       return this.getStatus()
     }
+    if (!options.manual && Date.now() < this.holdUntil) return this.getStatus()
     this.syncing = true
     try {
       do {

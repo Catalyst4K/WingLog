@@ -279,9 +279,11 @@ describe('Retry-After on a refused call (audit A2)', () => {
   it('caps it at 24 hours', async () => {
     expect(await retryAfterOf('86400')).toBe(86_400)
     expect(await retryAfterOf('999999999')).toBe(86_400)
+    expect(await retryAfterOf('1000000000')).toBe(86_400)
+    expect(await retryAfterOf('99999999999999999999')).toBe(86_400)
   })
 
-  it.each(['soon', '-5', '1.5', '', 'Wed, 21 Oct 2026 07:28:00 GMT', '1e3', '99999999999999999999'])(
+  it.each(['soon', '-5', '1.5', '', 'Wed, 21 Oct 2026 07:28:00 GMT', '1e3'])(
     'takes %j as 600 seconds',
     async (value) => {
       expect(await retryAfterOf(value)).toBe(600)

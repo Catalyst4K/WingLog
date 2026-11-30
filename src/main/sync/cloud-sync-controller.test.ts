@@ -319,12 +319,45 @@ describe('CloudSyncController', () => {
       expect(runCursorSync).toHaveBeenCalledTimes(4)
     })
 
+    it('an automatic sync that arrives while a manual one runs is not dropped by the hold: it asks for one more', async () => {
+      runCursorSync.mockRejectedValueOnce(new BackendError('paused', 503, 3600))
+      const controller = new CloudSyncController(db, '/fake/db/path', '/fake/userdata', loaded)
+      await controller.syncNow()
+
+      let finish: (r: SyncResult) => void = () => {}
+      runCursorSync.mockReturnValueOnce(new Promise<SyncResult>((resolve) => (finish = resolve)))
+      runCursorSync.mockResolvedValue(okResult)
+      const manual = controller.syncNow({ manual: true })
+      await controller.syncNow() // the after-write timer, during it
+      finish(okResult)
+      await manual
+      expect(runCursorSync).toHaveBeenCalledTimes(3)
+    })
+
+    it('signing out lifts the hold, so another account is not held for the first one’s budget', async () => {
+      runCursorSync.mockRejectedValueOnce(new BackendError('write budget used', 429, 3600))
+      const controller = new CloudSyncController(db, '/fake/db/path', '/fake/userdata', loaded)
+      await controller.syncNow()
+      await controller.logout()
+      login.mockResolvedValue({ token: 'a1'.repeat(32), expiresAt: '2099-01-01T00:00:00.000Z' })
+      await controller.login('other@example.com', 'pw')
+
+      runCursorSync.mockResolvedValue(okResult)
+      await controller.syncNow()
+      expect(runCursorSync).toHaveBeenCalledTimes(2)
+    })
+
     it('still signs out on a 401, and holds nothing', async () => {
       runCursorSync.mockRejectedValueOnce(new BackendError('invalid or expired session', 401))
       const controller = new CloudSyncController(db, '/fake/db/path', '/fake/userdata', loaded)
       await controller.syncNow()
       expect(clearSession).toHaveBeenCalled()
       expect(controller.getStatus().loggedIn).toBe(false)
+      login.mockResolvedValue({ token: 'a1'.repeat(32), expiresAt: '2099-01-01T00:00:00.000Z' })
+      await controller.login(SESSION.email, 'pw')
+      runCursorSync.mockResolvedValue(okResult)
+      await controller.syncNow()
+      expect(runCursorSync).toHaveBeenCalledTimes(2)
     })
   })
 

@@ -34,8 +34,9 @@ export const DEFAULT_RETRY_AFTER_SECONDS = 600
 export function parseRetryAfter(header: string | null): number | undefined {
   if (header === null) return undefined
   const text = header.trim()
-  if (!/^[0-9]{1,9}$/.test(text)) return DEFAULT_RETRY_AFTER_SECONDS
-  return Math.min(Number(text), MAX_RETRY_AFTER_SECONDS)
+  if (!/^[0-9]+$/.test(text)) return DEFAULT_RETRY_AFTER_SECONDS
+  // A whole number too long to hold exactly is still far past a day.
+  return text.length > 9 ? MAX_RETRY_AFTER_SECONDS : Math.min(Number(text), MAX_RETRY_AFTER_SECONDS)
 }
 
 /**
