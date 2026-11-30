@@ -4,6 +4,18 @@ import { logger } from './logger'
 import { onQuit } from './on-quit'
 
 describe('onQuit', () => {
+  it('runs no step when the quit is cancelled (before-quit fires, will-quit never does)', () => {
+    const app = new EventEmitter()
+    const ran: string[] = []
+    onQuit(app, 'sim stop', () => ran.push('sim stop'))
+
+    app.emit('before-quit')
+
+    expect(ran).toEqual([])
+    app.emit('will-quit')
+    expect(ran).toEqual(['sim stop'])
+  })
+
   it('runs every step in order even when one throws or rejects, and logs each failure by name', async () => {
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
     const app = new EventEmitter()
@@ -19,7 +31,7 @@ describe('onQuit', () => {
     })
     onQuit(app, 'fourth', () => ran.push('fourth'))
 
-    expect(() => app.emit('before-quit')).not.toThrow()
+    expect(() => app.emit('will-quit')).not.toThrow()
 
     expect(ran).toEqual(['first', 'second', 'third', 'fourth'])
     expect(warn).toHaveBeenCalledWith('[quit: second] failed: Error: boom')

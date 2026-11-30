@@ -101,9 +101,9 @@ export default tseslint.config(
         },
         {
           selector:
-            "CallExpression[callee.property.name=/^(on|once|addListener|prependListener|prependOnceListener)$/][arguments.0.value='before-quit']",
+            'CallExpression[callee.property.name=/^(on|once|addListener|prependListener|prependOnceListener)$/][arguments.0.value=/^(before|will)-quit$/]',
           message:
-            "Register quit steps with onQuit() (logging/on-quit.ts): a bare 'before-quit' listener that throws skips the steps after it (quit-guards.md)."
+            "Register quit steps with onQuit() (logging/on-quit.ts): a bare 'before-quit' or 'will-quit' listener that throws skips the steps after it (quit-guards.md, cancelled-quit.md)."
         }
       ],
       // §5 size and shape

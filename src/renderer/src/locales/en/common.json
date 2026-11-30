@@ -1045,7 +1045,7 @@
       "restart": "Restart to update",
       "retry": "Try again",
       "failed": "The download didn't finish. Try again, or download it from the release page.",
-      "flightActive": "A flight is being tracked. Finish it first, then restart to update.",
+      "flightActive": "A flight is in progress. Finish or cancel it first, then restart to update.",
       "releasePage": "Release page"
     },
     "settings": {
