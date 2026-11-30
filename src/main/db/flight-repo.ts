@@ -227,9 +227,7 @@ export function getInProgressFlight(db: WingLogDb): Flight | undefined {
  * @param db The database.
  * @returns True when a planned or active flight exists.
  */
-export function isFlightInProgress(db: WingLogDb): boolean {
-  return getInProgressFlight(db) !== undefined
-}
+export const isFlightInProgress = (db: WingLogDb): boolean => getInProgressFlight(db) !== undefined
 
 // uuid/updatedAt (winglog-backend/docs/plans/cloud-sync.md) are set explicitly on every
 // write path here rather than left to a DB default — see schema.ts's aircraft.uuid
