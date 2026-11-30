@@ -1,6 +1,11 @@
 import { describe, expect, it, vi, type Mock } from 'vitest'
 import type { UpdateInstallState } from '@shared/ipc'
 import { UpdateService } from './update-check'
+import { sql } from 'drizzle-orm'
+import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
+import { createDb } from '../db/client'
+import { createAircraft } from '../db/aircraft-repo'
+import { createFlight, getInProgressFlight } from '../db/flight-repo'
 import { canInstallInApp, UpdateInstaller, type UpdaterEngine } from './update-install'
 
 const RELEASE = {
@@ -112,6 +117,30 @@ describe('UpdateInstaller', () => {
     await first
     await installer.download('1.5.0')
     expect(engine.downloadUpdate).toHaveBeenCalledTimes(1)
+  })
+
+  // The installer starts before the quit, so a Keep open at the close question could not undo it: the install is refused whenever
+  // the close question would be asked, with CloseGuard's own test (index.ts passes getInProgressFlight), not only while tracking.
+  it('refuses a flight loaded with Fly but not tracked, and installs once none is in progress', async () => {
+    const created = createDb(':memory:')
+    migrate(created.db, { migrationsFolder: 'drizzle' })
+    const db = created.db
+    const aircraft = createAircraft(db, { registration: 'G-UPDT', icaoType: 'C172' })
+    const engine = fakeEngine()
+    const installer = new UpdateInstaller({
+      engine,
+      isFlightActive: () => getInProgressFlight(db) !== undefined
+    })
+    await installer.download('1.5.0')
+
+    // Planned: Fly was pressed, tracking has not started.
+    createFlight(db, { aircraftId: aircraft.id, depIcao: 'EGLL', arrIcao: 'EGCC' })
+    expect(installer.installAndRestart()).toBe('flightActive')
+    expect(engine.quitAndInstall).not.toHaveBeenCalled()
+
+    db.run(sql`UPDATE flight SET status = 'abandoned'`)
+    expect(installer.installAndRestart()).toBe('started')
+    expect(engine.quitAndInstall).toHaveBeenCalledWith(true, true)
   })
 
   it('installs and restarts only when the download is ready and no flight is being tracked', async () => {
