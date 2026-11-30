@@ -52,6 +52,19 @@ describe('useTrackedFlights: a flight ended by another WingLog', () => {
     expect(result.current.trackPoints).toEqual([])
   })
 
+  it('asks again which flight is tracked each time the window is told its data changed, with no tab change (F13)', async () => {
+    const pc = withWinglog()
+    pc.getActive.mockResolvedValue(null)
+    const { result } = renderHook(() => useTrackedFlights(undefined))
+    await act(async () => undefined)
+    expect(result.current.active).toBeNull()
+    const asked = pc.getActive.mock.calls.length
+    pc.getActive.mockResolvedValue(ACTIVE)
+    await pc.dataChanged()
+    expect(pc.getActive.mock.calls.length).toBe(asked + 1)
+    expect(result.current.active).toEqual(ACTIVE)
+  })
+
   it('does not read the whole track again for a change that leaves the same flight tracked', async () => {
     const pc = withWinglog()
     const { result } = renderHook(() => useTrackedFlights(undefined))

@@ -331,21 +331,33 @@ test('a client pairs with the host by address and code, follows its sim and keep
             }
           )
           .toBeGreaterThan(0)
+        // The host's Track page is open and shows no flight; it is not left or reopened while the client starts one (F13).
+        await host.window.getByRole('tab', { name: 'Track' }).click()
+        await expect(host.window.getByRole('button', { name: 'Finish & save' })).toHaveCount(0)
         await client.window.evaluate((id) => window.winglog.trackingStart(id), planned.id)
         await expect
           .poll(() => host.window.evaluate(async () => (await window.winglog.trackingGetActive()) !== null), {
             timeout: 30_000
           })
           .toBe(true)
+        await expect(host.window.getByRole('button', { name: 'Finish & save' })).toBeVisible({
+          timeout: 15_000
+        })
         await client.window.evaluate(() => window.winglog.trackingFinish())
         await expect
           .poll(() => host.window.evaluate(async () => (await window.winglog.trackingGetActive()) === null), {
             timeout: 30_000
           })
           .toBe(true)
+        // A finish emits no track point, so only the data-changed message can take the flight off the host's page, with no tab change (F13).
+        await expect(host.window.getByRole('button', { name: 'Finish & save' })).toHaveCount(0, {
+          timeout: 15_000
+        })
 
         // The host starts tracking a flight; the client's own Track screen reads it as its own flight, found by uuid, with the host's
         // track so far, though the client tracks nothing and its flight ids are not the host's.
+        // The client's Track page is open before the host starts, so it shows the flight with no tab change.
+        await client.window.getByRole('tab', { name: 'Track' }).click()
         const hostFlight = await host.window.evaluate(async () => {
           const aircraft = (await window.winglog.aircraftList()).find((a) => a.registration === 'G-HOST')
           return window.winglog.trackingStartFree({
@@ -358,6 +370,10 @@ test('a client pairs with the host by address and code, follows its sim and keep
           })
         })
         expect(hostFlight).toBeTruthy()
+        // Then the host cancels it and the client's page leaves it (F9).
+        await expect(client.window.getByRole('button', { name: 'Finish & save' })).toBeVisible({
+          timeout: 30_000
+        })
         await expect
           .poll(
             () =>
@@ -384,6 +400,19 @@ test('a client pairs with the host by address and code, follows its sim and keep
           state: 'connected',
           address: `127.0.0.1:${port}`
         })
+        // The flight is still tracked on the host (the replay has not ended it), so the page leaves it because of the cancel and nothing else.
+        expect(
+          await host.window.evaluate(async () => (await window.winglog.trackingGetActive()) !== null)
+        ).toBe(true)
+        await host.window.evaluate(() => window.winglog.trackingStop())
+        await expect(client.window.getByRole('button', { name: 'Finish & save' })).toHaveCount(0, {
+          timeout: 20_000
+        })
+        // A cancelled flight is dropped from the list; either way it did not complete by itself.
+        const cancelled = await host.window.evaluate(
+          async () => (await window.winglog.flightList()).find((f) => f.flightNumber === 'TST1')?.status
+        )
+        expect(['abandoned', undefined]).toContain(cancelled)
         // The host's replayed sim reaches the client's own hub, and so its screens: the client has no sim of its own.
         await expect
           .poll(
