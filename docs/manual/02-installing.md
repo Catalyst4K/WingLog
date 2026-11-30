@@ -21,7 +21,7 @@ switch this off in **Settings → About**). When there is one, a banner appears 
 - **Download and install** downloads the new version in the background, with its progress shown on
   the button. When it's ready the button becomes **Restart to update**: WingLog closes, installs the
   update quietly into the same folder, and starts again.
-- **Restart to update** won't run while a flight is being tracked. Finish the flight first.
+- **Restart to update** won't run while a flight is in progress (loaded with Fly, or being tracked). Finish or cancel the flight first.
 - On a copy of WingLog that can't install itself, **Download** opens the release page instead.
 - **Skip this version** hides the banner until a newer version comes out.
 - The **×** hides it until you next start WingLog.
