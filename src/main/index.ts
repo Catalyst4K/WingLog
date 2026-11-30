@@ -45,7 +45,7 @@ import { reconcileCounterMark } from './sync/counter-mark'
 import { backfillOperatorIcao } from './db/operator-icao-backfill'
 import { findAirlineForOperator } from './airlines/airline-search'
 import { migrateLegacyUserData } from './db/legacy-userdata'
-import { getInProgressFlight } from './db/flight-repo'
+import { isFlightInProgress } from './db/flight-repo'
 import {
   getAppLanguage,
   getTheme,
@@ -238,7 +238,7 @@ function registerAppAreas(deps: {
   // The window's edge takes the page's ground colour instead of the system accent (window-edge.ts).
   const refreshWindowEdges = keepWindowEdgesInStep(() => getTheme(db))
   refreshWindowEdges()
-  const updateService = startUpdates(db, window, () => getInProgressFlight(db) !== undefined)
+  const updateService = startUpdates(db, window, () => isFlightInProgress(db))
   onQuit(app, 'update service stop', () => updateService.stop())
   const offer = backgroundOfferFor(capabilities)
   const trayController = startWindowBehaviour(db, window, trackingController, offer)
@@ -258,7 +258,7 @@ function registerAppAreas(deps: {
     db,
     capabilities,
     flightActive: () => trackingController.getActive() !== undefined,
-    // A normal quit, so every before-quit step runs, then the new run starts.
+    // A normal quit, so every quit step runs, then the new run starts.
     relaunch: () => {
       if (shouldRelaunch(app.isPackaged, process.env[E2E_NO_RELAUNCH_ENV])) app.relaunch()
       app.quit()
@@ -541,8 +541,7 @@ function startWindowBehaviour(
   new CloseGuard({
     window,
     // A flight loaded with Fly counts before the sim connects and tracking starts. An e2e run closes the app mid-flight, with no one to answer.
-    isFlightInProgress: () =>
-      !process.env['WINGLOG_E2E_NO_CLOSE_PROMPT'] && getInProgressFlight(db) !== undefined,
+    isFlightInProgress: () => !process.env['WINGLOG_E2E_NO_CLOSE_PROMPT'] && isFlightInProgress(db),
     confirmClose: () => closeQuestion.ask(),
     onError: (error) => logger.warn('close confirmation failed:', error)
   }).start()

@@ -24,6 +24,7 @@ import {
   getLiveFlight,
   getLiveFlightIdByUuid,
   getInProgressFlight,
+  isFlightInProgress,
   getLogbookStats,
   linkAircraftToFlight,
   listCompletedFlights,
@@ -390,6 +391,16 @@ describe('flight repo', () => {
 
       completeFlight(db, created.id, 4000)
       expect(getInProgressFlight(db)).toBeUndefined()
+    })
+
+    it('isFlightInProgress is true for a planned or active flight and false once it is completed', () => {
+      expect(isFlightInProgress(db)).toBe(false)
+      const created = createFlight(db, { aircraftId, depIcao: 'EGLL', arrIcao: 'VHHH' })
+      expect(isFlightInProgress(db)).toBe(true)
+      startFlight(db, created.id, 10000)
+      expect(isFlightInProgress(db)).toBe(true)
+      completeFlight(db, created.id, 4000)
+      expect(isFlightInProgress(db)).toBe(false)
     })
 
     it('getInProgressFlight ignores a soft-deleted flight even if its status is still planned/active', () => {
