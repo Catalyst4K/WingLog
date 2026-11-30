@@ -53,6 +53,27 @@ describe('WindowKeeper', () => {
     expect(window.close().prevented).toBe(false)
   })
 
+  it('hides again after a cancelled quit (cancelQuitting), and lets a later quit close it', () => {
+    const window = fakeWindow()
+    const keeper = new WindowKeeper(window)
+    keeper.start()
+    keeper.markQuitting()
+    keeper.cancelQuitting()
+    expect(window.close().prevented).toBe(true)
+    expect(window.hide).toHaveBeenCalledTimes(1)
+    keeper.markQuitting()
+    expect(window.close().prevented).toBe(false)
+  })
+
+  it('says a close only hides the window until a quit is asked for, and again once it is cancelled', () => {
+    const keeper = new WindowKeeper(fakeWindow())
+    expect(keeper.hidesOnClose()).toBe(true)
+    keeper.markQuitting()
+    expect(keeper.hidesOnClose()).toBe(false)
+    keeper.cancelQuitting()
+    expect(keeper.hidesOnClose()).toBe(true)
+  })
+
   it('shows and focuses the same window again for the Dock icon, restoring it first when minimised', () => {
     const window = fakeWindow(true)
     new WindowKeeper(window).reopen()
@@ -88,6 +109,11 @@ describe('keepWindowWhenClosed', () => {
     expect(window.show).toHaveBeenCalledTimes(1)
     app.emit('before-quit')
     expect(window.close().prevented).toBe(false)
+  })
+
+  it('hands back its keeper on macOS, and none where windows are not kept', () => {
+    expect(keepWindowWhenClosed(fakeApp(), fakeWindow(), 'darwin')).toBeInstanceOf(WindowKeeper)
+    expect(keepWindowWhenClosed(fakeApp(), fakeWindow(), 'win32')).toBeUndefined()
   })
 
   it('does nothing on Windows or Linux, where closing the window quits', () => {

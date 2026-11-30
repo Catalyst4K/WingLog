@@ -5,7 +5,7 @@
  * modules and the services, not here.
  */
 import { runLogged } from './logging/run-logged'
-import { onQuit } from './logging/on-quit'
+import { onQuit, onQuitRequested } from './logging/on-quit'
 import { backfillAircraftPhotos } from './aircraft-lookup/photo-backfill'
 import { planespottersUserAgent } from './aircraft-lookup/planespotters-client'
 import { join } from 'node:path'
@@ -45,7 +45,7 @@ import { reconcileCounterMark } from './sync/counter-mark'
 import { backfillOperatorIcao } from './db/operator-icao-backfill'
 import { findAirlineForOperator } from './airlines/airline-search'
 import { migrateLegacyUserData } from './db/legacy-userdata'
-import { getInProgressFlight } from './db/flight-repo'
+import { isFlightInProgress } from './db/flight-repo'
 import {
   getAppLanguage,
   getTheme,
@@ -165,7 +165,8 @@ function startDiskSpaceWarning(liveHub: LiveHub, trackingController: TrackingCon
  *
  * @param db The database, for the settings and the skipped version.
  * @param window The window its status goes to.
- * @param isFlightActive Whether a flight is being tracked: an update never installs then.
+ * @param isFlightActive Whether a flight is in progress (loaded with Fly or tracked: the CloseGuard test): an update never installs then.
+ *   The installer starts before the quit, so a cancelled close question could not undo it.
  * @returns The started service.
  */
 function startUpdates(db: WingLogDb, window: BrowserWindow, isFlightActive: () => boolean): UpdateService {
@@ -237,7 +238,7 @@ function registerAppAreas(deps: {
   // The window's edge takes the page's ground colour instead of the system accent (window-edge.ts).
   const refreshWindowEdges = keepWindowEdgesInStep(() => getTheme(db))
   refreshWindowEdges()
-  const updateService = startUpdates(db, window, () => trackingController.getActive() !== undefined)
+  const updateService = startUpdates(db, window, () => isFlightInProgress(db))
   onQuit(app, 'update service stop', () => updateService.stop())
   const offer = backgroundOfferFor(capabilities)
   const trayController = startWindowBehaviour(db, window, trackingController, offer)
@@ -257,7 +258,7 @@ function registerAppAreas(deps: {
     db,
     capabilities,
     flightActive: () => trackingController.getActive() !== undefined,
-    // A normal quit, so every before-quit step runs, then the new run starts.
+    // A normal quit, so every quit step runs, then the new run starts.
     relaunch: () => {
       if (shouldRelaunch(app.isPackaged, process.env[E2E_NO_RELAUNCH_ENV])) app.relaunch()
       app.quit()
@@ -486,9 +487,6 @@ function startApp(cloudSession: StoredSession | null): void {
 
   // Last, so every channel a started service registered is left alone.
   if (isClient) registerInertHandlers(ipcMain, handledChannels)
-
-  // macOS: the Dock icon shows the window again, and closing hides it, so the services keep sending to the window on screen.
-  keepWindowWhenClosed(app, window)
 }
 
 /**
@@ -537,14 +535,19 @@ function startWindowBehaviour(
     showWindow: () => controller.showWindow()
   })
   registerWindowHandlers(ipcMain, { closeQuestion })
-  new CloseGuard({
+  const closeGuard = new CloseGuard({
     window,
     // A flight loaded with Fly counts before the sim connects and tracking starts. An e2e run closes the app mid-flight, with no one to answer.
-    isFlightInProgress: () =>
-      !process.env['WINGLOG_E2E_NO_CLOSE_PROMPT'] && getInProgressFlight(db) !== undefined,
+    isFlightInProgress: () => !process.env['WINGLOG_E2E_NO_CLOSE_PROMPT'] && isFlightInProgress(db),
     confirmClose: () => closeQuestion.ask(),
-    onError: (error) => logger.warn('close confirmation failed:', error)
+    onError: (error) => logger.warn('close confirmation failed:', error),
+    quit: () => app.quit(),
+    closeOnlyHides: () => keeper?.hidesOnClose() ?? false,
+    onQuitCancelled: () => keeper?.cancelQuitting()
   }).start()
+  onQuitRequested(app, 'close guard notes the quit', () => closeGuard.noteQuitRequested())
+  // macOS: closing hides the window and the Dock shows it again. After the guard, so a close the guard holds is not hidden first.
+  const keeper = keepWindowWhenClosed(app, window)
   return controller
 }
 

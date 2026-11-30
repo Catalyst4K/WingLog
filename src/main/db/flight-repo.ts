@@ -219,6 +219,16 @@ export function getInProgressFlight(db: WingLogDb): Flight | undefined {
   return row ? toFlight(row) : undefined
 }
 
+/**
+ * Whether a flight is in progress: planned (loaded with Fly) or active. The one test behind both the close question (CloseGuard) and the
+ * refusal of an update install, which must agree: the installer starts before the quit, so a Keep open could not undo it
+ * (winglog-backend's docs/plans/cancelled-quit.md).
+ *
+ * @param db The database.
+ * @returns True when a planned or active flight exists.
+ */
+export const isFlightInProgress = (db: WingLogDb): boolean => getInProgressFlight(db) !== undefined
+
 // uuid/updatedAt (winglog-backend/docs/plans/cloud-sync.md) are set explicitly on every
 // write path here rather than left to a DB default — see schema.ts's aircraft.uuid
 // comment for why. An update that forgets to bump updatedAt would silently never sync.
