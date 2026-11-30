@@ -2,9 +2,165 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { freePort } from './lan-device'
+import { freePort, switchPhonesOn } from './lan-device'
 import { FakeGsxRemoteServer, VHHH_BOOT_SNAPSHOT } from './gsx-remote-server'
 import { launchApp } from './launch-app'
+import { skipWithoutMultiDevice } from './multi-device-build'
+
+// A client checks the sim PC's certificate (winglog-backend's docs/plans/security-audit-v2.md, step 22, and docs/plans/devices-page.md): a pairing
+// by address and code takes the certificate the sim PC shows and pins it, so a different sim PC on the same address later ends in
+// "certificate changed" and is never sent the token.
+test('a client pins the sim PC’s certificate when it pairs by address and code, and refuses another one afterwards', async () => {
+  test.setTimeout(120_000)
+  const clientDir = mkdtempSync(join(tmpdir(), 'winglog-e2e-client-'))
+  const port = await freePort()
+  /** Switches the twins' side on at a host, on the test's port, and opens a pairing code. */
+  const openTwinPairing = (page: Awaited<ReturnType<typeof launchApp>>['window']) =>
+    page.evaluate(async (lanPort) => {
+      const api = window.winglog
+      await api.lanSetSettings({ twinEnabled: true, port: lanPort })
+      const status = await api.lanStartPairing('twin')
+      return { pin: status.twinCertificate ?? '', code: status.twinPairing?.code ?? '' }
+    }, port)
+  try {
+    const setup = await launchApp({ userDataDir: clientDir })
+    try {
+      const capabilities = await setup.window.evaluate(() => window.winglog.appGetCapabilities())
+      skipWithoutMultiDevice(capabilities.multiDevice)
+      await setup.window.evaluate(() => window.winglog.settingsSetRunMode('client'))
+    } finally {
+      await setup.cleanup()
+    }
+
+    const address = `127.0.0.1:${port}`
+    // The client closes before the sim PC each time: a sim PC closed while a twin is still connected leaves its data folder locked.
+    /** The pin of the certificate the client paired with. */
+    let pinned = ''
+    const host = await launchApp({ env: { WINGLOG_E2E_LAN_ADDRESS: '127.0.0.1' } })
+    try {
+      const { pin, code } = await openTwinPairing(host.window)
+      pinned = pin
+      expect(pin).toMatch(/^[A-Za-z0-9_-]{43}$/)
+      expect(code).toMatch(/^\d{6}$/)
+      const client = await launchApp({ userDataDir: clientDir })
+      try {
+        await expect(client.window.getByText('No sim PC paired')).toBeAttached()
+        await client.window.evaluate(([a, c]) => window.winglog.hostLinkPair(a, c), [address, code] as const)
+        await expect(client.window.getByText(/^Connected to the sim PC/)).toBeAttached({ timeout: 15_000 })
+        const paired = await host.window.evaluate(() => window.winglog.lanGetStatus())
+        expect(paired.devices).toHaveLength(1)
+        expect(paired.devices[0]).toMatchObject({ kind: 'twin', connected: true })
+      } finally {
+        await client.cleanup()
+      }
+    } finally {
+      await host.cleanup()
+    }
+
+    // Another WingLog (its own data folder, so its own certificate) on the same address: the client, started again with the pin it stored,
+    // refuses it before sending its token.
+    const impostor = await launchApp({ env: { WINGLOG_E2E_LAN_ADDRESS: '127.0.0.1' } })
+    try {
+      // A different certificate: the pin the client keeps does not match it.
+      const { pin: impostorPin } = await openTwinPairing(impostor.window)
+      expect(impostorPin).toMatch(/^[A-Za-z0-9_-]{43}$/)
+      expect(impostorPin).not.toBe(pinned)
+      const client = await launchApp({ userDataDir: clientDir })
+      try {
+        await expect
+          .poll(() => client.window.evaluate(async () => (await window.winglog.hostLinkGetStatus()).state), {
+            timeout: 30_000
+          })
+          .toBe('certificate-changed')
+        // The header says it in words too (what a screen reader reads), not a raw key.
+        await expect(client.window.getByText('Sim PC: certificate changed')).toBeAttached()
+      } finally {
+        await client.cleanup()
+      }
+    } finally {
+      await impostor.cleanup()
+    }
+  } finally {
+    rmSync(clientDir, { recursive: true, force: true })
+  }
+})
+
+// Settings → Devices on both computers (winglog-backend's docs/plans/devices-page.md): a Windows PC that is a sim PC chooses Add a device →
+// Use another PC's sim → Restart now (in a test it only quits, WINGLOG_E2E_NO_RELAUNCH), and its next start opens Connect to a sim PC; it
+// types the address and code the real sim PC's Add a device → Another computer with WingLog shows, and both say it paired.
+test('a computer pairs with the sim PC through Add a device on both sides, after Use another PC’s sim', async () => {
+  test.setTimeout(120_000)
+  const clientDir = mkdtempSync(join(tmpdir(), 'winglog-e2e-client-'))
+  const port = await freePort()
+  try {
+    const first = await launchApp({ userDataDir: clientDir })
+    try {
+      const capabilities = await first.window.evaluate(() => window.winglog.appGetCapabilities())
+      skipWithoutMultiDevice(capabilities.multiDevice)
+      await first.window.getByRole('tab', { name: 'Settings' }).click()
+      await first.window.getByRole('tab', { name: /^Devices/ }).click()
+      await first.window.getByRole('button', { name: 'Add a device' }).click()
+      const dialog = first.window.getByRole('dialog')
+      await dialog.getByRole('button', { name: /Use another PC’s sim/ }).click()
+      // Nothing changes until Restart now.
+      expect(await first.window.evaluate(() => window.winglog.settingsGetRunMode())).not.toBe('client')
+      const quit = first.app.waitForEvent('close')
+      await dialog.getByRole('button', { name: 'Restart now' }).click()
+      await quit
+    } finally {
+      await first.cleanup()
+    }
+
+    const host = await launchApp({ env: { WINGLOG_E2E_LAN_ADDRESS: '127.0.0.1' } })
+    try {
+      await switchPhonesOn(host.window, port)
+      await host.window.getByRole('button', { name: 'Add a device' }).click()
+      const offer = host.window.getByRole('dialog')
+      await offer.getByRole('button', { name: /Another computer with WingLog/ }).click()
+      await expect(offer.getByText('Computers are now on.')).toBeVisible()
+      const address = `127.0.0.1:${port}`
+      await expect(offer.getByText(address, { exact: true })).toBeVisible()
+      const code =
+        (await offer
+          .locator('[aria-label]')
+          .filter({ hasText: /^\d{6}$/ })
+          .textContent()) ?? ''
+      expect(code).toMatch(/^\d{6}$/)
+
+      const client = await launchApp({ userDataDir: clientDir })
+      try {
+        // The start after the switch opens Settings → Devices on Connect to a sim PC by itself.
+        const connect = client.window.getByRole('dialog')
+        await expect(connect.getByRole('heading', { name: 'Connect to a sim PC' })).toBeVisible({
+          timeout: 15_000
+        })
+        await connect.getByRole('textbox', { name: 'Address' }).fill(address)
+        await connect.getByRole('textbox', { name: 'Pairing code' }).fill(code)
+        await connect.getByRole('button', { name: 'Connect' }).click()
+        await expect(connect.getByText('Connected to the sim PC')).toBeVisible({ timeout: 15_000 })
+        await connect.getByRole('button', { name: 'Done' }).click()
+        await expect(connect).toHaveCount(0)
+
+        // The sim PC's dialog says which computer paired, and its list shows it connected.
+        await expect(offer.getByText(/ is paired$/)).toBeVisible({ timeout: 15_000 })
+        await offer.getByRole('button', { name: 'Done' }).click()
+        const list = host.window.locator('section', {
+          has: host.window.getByRole('heading', { name: 'Paired with this PC' })
+        })
+        await expect(list.getByText('Computer', { exact: true })).toBeVisible()
+        await expect(list.getByText('Connected', { exact: true })).toBeVisible()
+        // The request was used once: asked again, this run says no.
+        expect(await client.window.evaluate(() => window.winglog.appTakeOpenConnectOnStart())).toBe(false)
+      } finally {
+        await client.cleanup()
+      }
+    } finally {
+      await host.cleanup()
+    }
+  } finally {
+    rmSync(clientDir, { recursive: true, force: true })
+  }
+})
 
 // Part 2 of winglog-backend's docs/plans/multi-device.md, through two real launched apps on loopback: a host replaying a recorded flight and
 // serving its second screen, and a client that pairs with it and follows its live data. Needs a build with the multi-device flag
@@ -19,7 +175,7 @@ test('a client pairs with the host by address and code, follows its sim and keep
     const setup = await launchApp({ userDataDir: clientDir })
     try {
       const capabilities = await setup.window.evaluate(() => window.winglog.appGetCapabilities())
-      test.skip(!capabilities.multiDevice, 'needs a build with WINGLOG_MULTI_DEVICE=1')
+      skipWithoutMultiDevice(capabilities.multiDevice)
       await setup.window.evaluate(() => window.winglog.settingsSetRunMode('client'))
     } finally {
       await setup.cleanup()
@@ -62,7 +218,7 @@ test('a client pairs with the host by address and code, follows its sim and keep
 
       const client = await launchApp({ userDataDir: clientDir })
       try {
-        await expect(client.window.getByText('Sim PC: not paired')).toBeAttached()
+        await expect(client.window.getByText('No sim PC paired')).toBeAttached()
         // An address that is not on the home network is refused, and nothing is opened.
         await expect(
           client.window.evaluate(() => window.winglog.hostLinkPair('example.com:5051', '123456'))
@@ -72,7 +228,7 @@ test('a client pairs with the host by address and code, follows its sim and keep
           `127.0.0.1:${port}`,
           code
         ] as const)
-        await expect(client.window.getByText('Sim PC: connected')).toBeAttached({ timeout: 15_000 })
+        await expect(client.window.getByText(/^Connected to the sim PC/)).toBeAttached({ timeout: 15_000 })
         await expect(client.window.getByRole('tab', { name: 'BeyondATC' })).toBeVisible({ timeout: 15_000 })
         // The add-on pages open on the client (one that gets nothing for a lookup used to fall over), with the routine editor: routines are rows that sync.
         await client.window.getByRole('tab', { name: 'Ground services' }).click()
@@ -244,6 +400,10 @@ test('a client pairs with the host by address and code, follows its sim and keep
         expect(devices).toHaveLength(1)
         expect(devices[0]?.name).toContain('WingLog on')
         expect(devices[0]?.kind).toBe('twin')
+        // The link is encrypted, and the host shows the pin of its certificate (never anything else of it).
+        const lan = await host.window.evaluate(() => window.winglog.lanGetStatus())
+        expect(lan.twinCertificate).toMatch(/^[A-Za-z0-9_-]{43}$/)
+        expect(JSON.stringify(lan)).not.toMatch(/PRIVATE KEY/)
         expect((await host.window.evaluate(() => window.winglog.lanGetStatus())).settings.enabled).toBe(false)
       } finally {
         await client.cleanup()
@@ -252,9 +412,9 @@ test('a client pairs with the host by address and code, follows its sim and keep
       // A restart: the token and address are remembered, so it reconnects without a code.
       const again = await launchApp({ userDataDir: clientDir })
       try {
-        await expect(again.window.getByText('Sim PC: connected')).toBeAttached({ timeout: 20_000 })
+        await expect(again.window.getByText(/^Connected to the sim PC/)).toBeAttached({ timeout: 20_000 })
         await again.window.evaluate(() => window.winglog.hostLinkForget())
-        await expect(again.window.getByText('Sim PC: not paired')).toBeAttached()
+        await expect(again.window.getByText('No sim PC paired')).toBeAttached()
       } finally {
         await again.cleanup()
       }

@@ -35,8 +35,9 @@ import { OnlineAtcSection } from '@/online/OnlineAtc'
 import { OnlineBadge } from '@/online/OnlineBadge'
 import type { ProcedureAirports } from '@shared/procedure-selection'
 import { parseTransitionAltitudes } from '@shared/route'
-import type { LanConnection } from '@shared/lan-connection'
-import { useTopic } from './use-link'
+import type { LanConnection, LanLinkState } from '@shared/lan-connection'
+import { SIM_REACH_TEXT, simReach, simReachLight } from '@/components/sim-reach'
+import { useLinkState, useTopic } from './use-link'
 import { usePlannedWaypoints } from './use-planned-route'
 import { useProcedureChoice } from './use-procedure-choice'
 import { useReportTaxiRoute } from './use-reports'
@@ -66,51 +67,88 @@ function useCollapsedAttribution(): void {
 }
 
 /**
- * The flight at a glance along the top: the airline's logo and the flight number in Golos, the route, the phase as dots and its name, and the
- * online badge while the pilot is online. The aircraft's type is left to the PC (the route needs the room).
+ * The flight's route as the header writes it.
  *
- * @param props The flight being tracked.
+ * @param flight The flight being tracked.
+ * @returns "EGLL → VHHH", with a dash for an end that is not a real airport.
+ */
+function routeText(flight: LanFlight): string {
+  return `${realIcao(flight.depIcao) ?? '—'} → ${realIcao(flight.arrIcao) ?? '—'}`
+}
+
+/**
+ * The route in the header's mono face, never cut short.
+ *
+ * @param props The route.
+ * @returns The element.
+ */
+function RouteText({ route }: { route: string }): React.JSX.Element {
+  return <span className="font-mono text-[13px] font-medium whitespace-nowrap text-foreground">{route}</span>
+}
+
+/**
+ * The flight at a glance along the top: the airline's logo and the flight number in Golos (or, for a flight with no number, the route),
+ * then the phase as dots and its name, and the online badge while the pilot is online. A flight number puts the route on the line below
+ * (`FlightHeader`), so a long number or the online badge never cuts it short; the aircraft's type is left to the PC. When the two groups
+ * don't fit side by side, the second wraps whole.
+ *
+ * @param props The flight being tracked, its phase, whether it is past its landing (the second taxi light), and its number (null when it
+ * has none, and then the route leads).
  * @returns The element.
  */
 function FlightBanner({
   flight,
-  phase
+  phase,
+  pastLanding,
+  flightNumber
 }: {
   flight: LanFlight
   phase: FlightPhase | undefined
+  pastLanding: boolean
+  flightNumber: string | null
 }): React.JSX.Element {
-  const route = `${realIcao(flight.depIcao) ?? '—'} → ${realIcao(flight.arrIcao) ?? '—'}`
   return (
-    <div className="flex items-center justify-between gap-3">
-      <span className="flex min-w-0 items-center gap-2.5">
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+      <span className="flex items-center gap-2.5">
         <AirlineLogo iata={flight.operatorIata} size={22} />
-        {flight.flightNumber && (
-          <span className="font-display text-[22px] leading-none font-bold tracking-[-0.02em]">
-            {flight.flightNumber}
+        {flightNumber !== null ? (
+          <span className="font-display text-[22px] leading-none font-bold tracking-[-0.02em] whitespace-nowrap">
+            {flightNumber}
           </span>
+        ) : (
+          <RouteText route={routeText(flight)} />
         )}
-        <span className="truncate font-mono text-[13px] font-medium">{route}</span>
       </span>
       <span className="flex shrink-0 items-center gap-2">
         <OnlineBadge />
-        {phase && <PhaseLights phase={phase} compact />}
+        {phase && <PhaseLights phase={phase} pastLanding={pastLanding} compact />}
       </span>
     </div>
   )
 }
 
 /**
- * Whether the sim is connected to WingLog on the PC, as three dots and the word.
+ * How far the sim can be reached from the phone, as three dots and the word: red when the phone is not connected to the PC, amber when
+ * it is but the PC has no sim connected, green when both are. The same lights as the twin's header.
  *
- * @param props Whether the sim is connected.
+ * @param props The state of the phone's link to the PC, and the state of the PC's sim connection (undefined until the PC has said).
  * @returns The element.
  */
-function SimLink({ connected }: { connected: boolean }): React.JSX.Element {
+function SimLink({
+  linkState,
+  simState
+}: {
+  linkState: LanLinkState
+  simState: string | undefined
+}): React.JSX.Element {
   const { t } = useTranslation()
+  const reach = simReach(linkState, simState)
+  const sentence = t(SIM_REACH_TEXT[reach])
   return (
-    <span className="inline-flex shrink-0 items-center gap-1.5" data-state={connected ? 'connected' : 'gone'}>
-      <StatusLight state={connected ? 'green' : 'off'} count={3} />
+    <span className="inline-flex shrink-0 items-center gap-1.5" data-state={reach} title={sentence}>
+      <StatusLight state={simReachLight(linkState, simState)} count={3} />
       {t('lanPage.sim')}
+      <span className="sr-only">{sentence}</span>
     </span>
   )
 }
@@ -250,13 +288,18 @@ function ProceduresBar(props: {
  * connects later: while the sim is not connected there are no readings to show.
  *
  * @param link The link to the PC.
- * @returns The readings (undefined while there are none to show), and whether the sim is not connected.
+ * @returns The readings (undefined while there are none to show), whether the sim is not connected, and the sim's state (undefined until
+ *   the PC has said).
  */
-function useLiveTelemetry(link: LanConnection): { telemetry: SimTelemetry | undefined; simGone: boolean } {
+function useLiveTelemetry(link: LanConnection): {
+  telemetry: SimTelemetry | undefined
+  simGone: boolean
+  simState: string | undefined
+} {
   const status = useTopic(link, 'simConnectionStatus')
   const latest = useTopic(link, 'simTelemetry') as SimTelemetry | undefined
   const simGone = status !== undefined && status.state !== 'connected'
-  return { telemetry: simGone ? undefined : latest, simGone }
+  return { telemetry: simGone ? undefined : latest, simGone, simState: status?.state }
 }
 
 /**
@@ -276,7 +319,8 @@ function FlightView(props: {
     (notify) => link.onTrack(notify),
     () => link.track
   )
-  const { telemetry, simGone } = useLiveTelemetry(link)
+  const { telemetry, simGone, simState } = useLiveTelemetry(link)
+  const linkState = useLinkState(link)
   const ofpJson = snapshot?.flight.ofpJson ?? null
   const depIcao = snapshot?.flight.depIcao
   const arrIcao = snapshot?.flight.arrIcao
@@ -325,7 +369,8 @@ function FlightView(props: {
         snapshot={snapshot}
         times={times}
         phase={phase}
-        simConnected={!simGone}
+        linkState={linkState}
+        simState={simState}
         unconfirmed={unconfirmed}
       />
       <div className="relative min-h-0 flex-1">
@@ -361,11 +406,14 @@ function FlightHeader(props: {
   snapshot: LanFlightSnapshot | null
   times: TrackTimes
   phase: FlightPhase | undefined
-  simConnected: boolean
+  linkState: LanLinkState
+  simState: string | undefined
   unconfirmed: boolean
 }): React.JSX.Element {
   const { snapshot, times } = props
   const { t } = useTranslation()
+  // A flight number leads the header and sends the route to the line below; with none, the route leads.
+  const flightNumber = snapshot?.flight.flightNumber || null
   return (
     <>
       {!snapshot && (
@@ -375,11 +423,27 @@ function FlightHeader(props: {
       )}
       {snapshot && (
         <div className="flex flex-col gap-1.5 border-b-[3px] border-foreground bg-card px-3.5 pt-3 pb-2">
-          <FlightBanner flight={snapshot.flight} phase={props.phase} />
-          <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
-            <TimesBanner times={times} />
-            <SimLink connected={props.simConnected} />
-          </div>
+          <FlightBanner
+            flight={snapshot.flight}
+            phase={props.phase}
+            // The PC's stored touchdown time (`actualOnUtc`, written at every touchdown), not worked out from the track.
+            pastLanding={snapshot.flight.actualOnUtc != null}
+            flightNumber={flightNumber}
+          />
+          {flightNumber !== null ? (
+            <>
+              <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+                <RouteText route={routeText(snapshot.flight)} />
+                <SimLink linkState={props.linkState} simState={props.simState} />
+              </div>
+              <TimesBanner times={times} />
+            </>
+          ) : (
+            <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+              <TimesBanner times={times} />
+              <SimLink linkState={props.linkState} simState={props.simState} />
+            </div>
+          )}
         </div>
       )}
       <AutoTuneOnlineWarning />

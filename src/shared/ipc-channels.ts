@@ -46,6 +46,8 @@ export const IpcChannels = {
   settingsSetTheme: 'settings:set-theme',
   settingsGetRunMode: 'settings:get-run-mode',
   settingsSetRunMode: 'settings:set-run-mode',
+  appUseAnotherPcSimAndRestart: 'app:use-another-pc-sim-and-restart',
+  appTakeOpenConnectOnStart: 'app:take-open-connect-on-start',
   trackingStart: 'tracking:start',
   trackingStartFree: 'tracking:start-free-flight',
   trackingGetFreeFlightPrefill: 'tracking:get-free-flight-prefill',
@@ -65,6 +67,7 @@ export const IpcChannels = {
   plannedRouteGet: 'planned-route:get',
   networkTraffic: 'online:traffic',
   networkTrafficGet: 'online:traffic-get',
+  networkTrafficWholeGet: 'online:traffic-whole-get',
   simTraffic: 'online:sim-traffic',
   simTrafficGet: 'online:sim-traffic-get',
   trafficLayers: 'online:traffic-layers',
@@ -145,6 +148,7 @@ export const IpcChannels = {
   appOpenGithub: 'app:open-github',
   appOpenManual: 'app:open-manual',
   appLogRendererError: 'app:log-renderer-error',
+  appLogRendererInfo: 'app:log-renderer-info',
   navdataRefreshAirport: 'navdata:refresh-airport',
   navdataGetStatus: 'navdata:get-status',
   navdataHasAirport: 'navdata:has-airport',
@@ -237,5 +241,6 @@ export const IpcChannels = {
   lanSetSettings: 'lan:set-settings',
   lanStartPairing: 'lan:start-pairing',
   lanStopPairing: 'lan:stop-pairing',
-  lanRevokeDevice: 'lan:revoke-device'
+  lanRevokeDevice: 'lan:revoke-device',
+  lanRenameDevice: 'lan:rename-device'
 } as const

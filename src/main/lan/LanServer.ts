@@ -1,54 +1,34 @@
 /**
  * The second-screen server (winglog-backend's docs/plans/lan-web-viewer.md, decisions.md 2026-10-02): one HTTP page and one WebSocket on a
- * single private-network address. The page carries no data; the socket carries live state only to a device that has paired, and takes
+ * single private-network address. A phone connects in the clear (a browser would warn on a self-signed certificate); a twin, another
+ * WingLog, only over TLS with the sim PC's own certificate (winglog-backend's docs/plans/security-audit-v2.md, step 22). Both arrive on
+ * the one port, and `lan-listener.ts` tells them apart. The page carries no data; the socket carries live state only to a device that has paired, and takes
  * commands only through the remote-safe command tables. Nothing here reads the database or the filesystem itself: the live hub, the
  * commands, the device store and the static files all arrive as dependencies.
  */
 
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { Duplex } from 'node:stream'
 import { WebSocketServer, type WebSocket } from 'ws'
 import { laneOf, type LanQueryLane } from '@shared/lan-queries'
 import { parseReport, parseReportDetail } from '@shared/lan-report'
-import type { LiveCommand, LiveSnapshot, LiveTopic } from '@shared/live'
+import type { LiveCommand, LiveTopic } from '@shared/live'
 import type { LanDeviceKind } from '@shared/ipc'
 import { describeError } from '../logging/describe-error'
 import { findQuery } from './find-query'
 import { logger } from '../logging/logger'
 import type { LiveHub } from '../live/LiveHub'
-import { dispatchCommand } from '../live/commands'
+import { commandsFor, dispatchCommand } from '../live/commands'
+import type { HostIdentity } from './host-identity-store'
+import { logName, parseIncoming, type Incoming } from './lan-incoming'
 import { originMatches, pageSecurityPolicy } from './lan-http'
+import { createTlsServer, LanListener, loadHostIdentity } from './lan-listener'
+import { dueForLog } from './lan-log'
+import { LAN_TOPICS, lanTopicsOf } from './lan-topics'
 import { cleanDeviceName, hashToken, newDeviceToken, PAIRING_WINDOW_MS, PairingWindow } from './pairing'
+import { PhaseWatch } from './phase-watch'
 
-/** The topics a paired device is sent. A topic added to `LiveTopics` is not sent until it is added here on purpose. */
-export const LAN_TOPICS: readonly LiveTopic[] = [
-  'simTelemetry',
-  'simConnectionStatus',
-  'trackingPoint',
-  'trackingPointsUpdated',
-  'procedureSelection',
-  'plannedRoute',
-  'taxiRoute',
-  'networkTraffic',
-  'simTraffic',
-  'trafficLayers',
-  'onlineStatus',
-  'networkControllers',
-  'networkAtc',
-  'storageStatus',
-  'gsxRemoteStatus',
-  'gsxRemoteServices',
-  'gsxRemoteGate',
-  'gsxRemoteMenu',
-  'gsxRemotePrompt',
-  'gsxRemoteCommandBar',
-  'gsxRoutine',
-  'beyondAtcStatus',
-  'beyondAtcState',
-  'beyondAtcTranscript',
-  'beyondAtcStepClimb',
-  'beyondAtcArrival'
-]
+export { LAN_TOPICS } from './lan-topics'
 
 /** How often a silent socket is pinged; one that has not answered by the next round is dropped. */
 export const HEARTBEAT_MS = 10_000
@@ -96,10 +76,15 @@ export interface LanServerDeps {
   hub: Pick<LiveHub, 'subscribe' | 'snapshot'>
   /** The commands a device may send (BeyondATC and GSX only). */
   commands: Partial<Record<LiveCommand, (...args: unknown[]) => void>>
+  /** A twin's own versions of commands (same names and checks, its own source in the log). */ twinCommands?: LanServerDeps['commands']
   devices: {
     add(name: string, tokenHash: string, kind: LanDeviceKind): number
     find(tokenHash: string): { id: number; kind: LanDeviceKind } | null
     touch(id: number): void
+    /** Revokes a device (the same as the Settings button does), so its token stops working. @returns True when it was revoked now. */
+    revoke(id: number): boolean
+    /** Forgets what was kept for a device that was revoked. Called after its sockets are dropped, so a failure here cannot leave one open. */
+    forget(id: number): void
   }
   /** Which kinds of device may pair and connect now (each has its own switch); both when left out (tests). */
   enabledKinds?(): Record<LanDeviceKind, boolean>
@@ -123,21 +108,20 @@ export interface LanServerDeps {
   authTimeoutMs?: number
   /** How often sockets are pinged; `HEARTBEAT_MS` when left out (tests shorten it). */
   heartbeatMs?: number
+  /**
+   * The sim PC's TLS identity, read (or made) each time the server starts. Twins connect only over TLS with it; with none (it is left out, or
+   * returns null because this computer cannot keep a key safely) only phones can connect. A failure to load it counts as none.
+   */
+  identity?(): Promise<HostIdentity | null>
 }
-
-/** What a device may send. Anything else is dropped. */
-type Incoming =
-  | { t: 'pair'; code: unknown; name?: unknown; kind?: unknown }
-  | { t: 'hello'; token: unknown }
-  | { t: 'cmd'; name: unknown; args: unknown }
-  | { t: 'query'; id: unknown; name: unknown; args: unknown }
-  | { t: 'report'; code: unknown; detail?: unknown }
 
 /** A connected socket and what is known of it. */
 interface Client {
   socket: WebSocket
   /** The network address it connected from. */
   address: string | undefined
+  /** Whether it connected over TLS: only a twin may, and a twin may only. */
+  secure: boolean
   deviceId: number | null
   /** What the device is, once it is let in. */
   kind: LanDeviceKind | null
@@ -162,8 +146,13 @@ export { pageSecurityPolicy }
 
 /** The second-screen HTTP and WebSocket server. */
 export class LanServer {
-  private server: Server | null = null
-  private wss: WebSocketServer | null = null
+  private listener: LanListener | null = null
+  /** One WebSocket server per side: the plain side carries phones only, so its frames are capped small; twins use the TLS side. */
+  private wss: { plain: WebSocketServer; secure: WebSocketServer } | null = null
+  /** The pin of the certificate twins are shown, while running with an identity. */
+  private pin: string | null = null
+  /** When each kind of line was last written for the log, so a device or a scan cannot fill it. */
+  private readonly loggedAt = new Map<string, number>()
   private unsubscribe: (() => void) | null = null
   private heartbeat: NodeJS.Timeout | null = null
   private hostHeader = ''
@@ -175,17 +164,28 @@ export class LanServer {
   /** The flight the connected devices were last told about. */
   private sentFlightId: number | null = null
   private lastFlightKey: string | null = null
+  private readonly phases = new PhaseWatch()
 
   constructor(private readonly deps: LanServerDeps) {}
 
   /** @returns True while the server is listening. */
   get listening(): boolean {
-    return this.server !== null
+    return this.listener !== null
+  }
+
+  /** @returns The pin of the sim PC's certificate while the server runs with one, otherwise null (twins cannot connect). */
+  get certificatePin(): string | null {
+    return this.pin
   }
 
   /** @returns How many sockets are open. */
   get connectionCount(): number {
     return this.clients.size
+  }
+
+  /** @returns The ids of the paired devices with an open, authenticated connection right now. */
+  get connectedDeviceIds(): Set<number> {
+    return new Set([...this.clients].flatMap((client) => (client.deviceId === null ? [] : [client.deviceId])))
   }
 
   /**
@@ -195,28 +195,51 @@ export class LanServer {
    * @param port The port.
    * @returns Resolves once listening; rejects with the listen error (such as the port being in use).
    */
-  start(address: string, port: number): Promise<void> {
-    if (this.server) return Promise.reject(new Error('Already listening'))
-    const server = createServer((req, res) => this.handleHttp(req, res))
-    const wss = new WebSocketServer({ noServer: true, maxPayload: TWIN_MAX_MESSAGE_BYTES })
-    server.on('upgrade', (req, socket, head) => this.handleUpgrade(wss, req, socket, head))
+  async start(address: string, port: number): Promise<void> {
+    if (this.listener) throw new Error('Already listening')
+    const identity = await loadHostIdentity(this.deps.identity)
+    const wss = {
+      plain: new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES }),
+      secure: new WebSocketServer({ noServer: true, maxPayload: TWIN_MAX_MESSAGE_BYTES })
+    }
+    const plain = createServer((req, res) => this.handleHttp(req, res))
+    plain.on('upgrade', (req, socket, head) => this.handleUpgrade(wss.plain, req, socket, head, false))
+    const secure = createTlsServer(
+      identity,
+      this.deps.authTimeoutMs ?? AUTH_TIMEOUT_MS,
+      (req, socket, head) => this.handleUpgrade(wss.secure, req, socket, head, true),
+      (error) =>
+        this.logAtMostOncePerMinute(
+          'tls-client-error',
+          `[lan] a connection failed its TLS handshake (${(error as NodeJS.ErrnoException).code ?? 'no code'})`
+        )
+    )
+    const listener = new LanListener({ plain, secure }, this.deps.authTimeoutMs ?? AUTH_TIMEOUT_MS)
     this.hostHeader = `${address}:${port}`
-    return new Promise((resolve, reject) => {
-      server.once('error', reject)
-      server.listen(port, address, () => {
-        server.off('error', reject)
-        server.on('error', (error) => logger.warn('[lan] server error:', error))
-        this.server = server
-        this.wss = wss
-        this.unsubscribe = this.deps.hub.subscribe((topic, payload) => this.broadcast(topic, payload))
-        this.heartbeat = setInterval(() => this.pingClients(), this.deps.heartbeatMs ?? HEARTBEAT_MS)
-        this.heartbeat.unref()
-        resolve()
-      })
-    })
+    await listener.listen(address, port)
+    this.listener = listener
+    this.wss = wss
+    this.pin = secure ? (identity?.pin ?? null) : null
+    this.unsubscribe = this.deps.hub.subscribe((topic, payload) => this.broadcast(topic, payload))
+    this.heartbeat = setInterval(() => this.pingClients(), this.deps.heartbeatMs ?? HEARTBEAT_MS)
+    this.heartbeat.unref()
   }
 
-  /** Stops listening and closes every socket. */
+  /**
+   * Writes a line to the log unless that kind of line was written in the last minute, for things any device on the network can cause.
+   *
+   * @param key What the line is about.
+   * @param line The line.
+   */
+  private logAtMostOncePerMinute(key: string, line: string): void {
+    if (dueForLog(this.loggedAt, key, this.deps.now(), REPORT_LOG_INTERVAL_MS)) logger.warn(line)
+  }
+
+  /**
+   * Stops listening and closes every socket.
+   *
+   * @returns Resolves when nothing is open.
+   */
   stop(): Promise<void> {
     this.unsubscribe?.()
     this.unsubscribe = null
@@ -224,15 +247,13 @@ export class LanServer {
     this.heartbeat = null
     this.pairings.clear()
     for (const client of [...this.clients]) client.socket.terminate()
-    const server = this.server
-    this.server = null
-    this.wss?.close()
+    const listener = this.listener
+    this.listener = null
+    this.pin = null
+    this.wss?.plain.close()
+    this.wss?.secure.close()
     this.wss = null
-    return new Promise((resolve) => {
-      if (!server) return resolve()
-      server.close(() => resolve())
-      server.closeAllConnections()
-    })
+    return listener ? listener.close() : Promise.resolve()
   }
 
   /**
@@ -284,16 +305,13 @@ export class LanServer {
   }
 
   /**
-   * Drops every open socket of a kind of device, after its switch is turned off.
+   * Drops every open socket of a kind of device, after its switch is turned off. It closes without a message: to the device a
+   * closed link is "can't reach the PC", so it keeps its token and tries again, while `denied` would tell it the token is revoked.
    *
    * @param kind The kind.
    */
   disconnectKind(kind: LanDeviceKind): void {
-    for (const client of this.clients) {
-      if (client.kind !== kind) continue
-      this.send(client, { t: 'denied' })
-      client.socket.close()
-    }
+    for (const client of this.clients) if (client.kind === kind) client.socket.close()
   }
 
   /**
@@ -302,11 +320,9 @@ export class LanServer {
    * @param deviceId The device.
    */
   disconnectDevice(deviceId: number): void {
-    for (const client of this.clients) {
-      if (client.deviceId === deviceId) {
-        this.send(client, { t: 'denied' })
-        client.socket.close()
-      }
+    for (const client of [...this.clients].filter((open) => open.deviceId === deviceId)) {
+      this.send(client, { t: 'denied' })
+      client.socket.close()
     }
   }
 
@@ -360,7 +376,13 @@ export class LanServer {
     res.end(req.method === 'HEAD' ? undefined : file.body)
   }
 
-  private handleUpgrade(wss: WebSocketServer, req: IncomingMessage, socket: Duplex, head: Buffer): void {
+  private handleUpgrade(
+    wss: WebSocketServer,
+    req: IncomingMessage,
+    socket: Duplex,
+    head: Buffer,
+    secure: boolean
+  ): void {
     const refuse = (status: string): void => {
       socket.write(`HTTP/1.1 ${status}\r\nConnection: close\r\n\r\n`)
       socket.destroy()
@@ -376,13 +398,14 @@ export class LanServer {
     for (const client of this.clients)
       if (client.deviceId === null && client.address === address) waiting += 1
     if (waiting >= MAX_UNAUTHENTICATED_PER_ADDRESS) return refuse('429 Too Many Requests')
-    wss.handleUpgrade(req, socket, head, (ws) => this.accept(ws, address))
+    wss.handleUpgrade(req, socket, head, (ws) => this.accept(ws, address, secure))
   }
 
-  private accept(socket: WebSocket, address: string | undefined): void {
+  private accept(socket: WebSocket, address: string | undefined, secure: boolean): void {
     const client: Client = {
       socket,
       address,
+      secure,
       deviceId: null,
       kind: null,
       tokens: RATE_BURST,
@@ -398,7 +421,8 @@ export class LanServer {
     this.clients.add(client)
     socket.on('message', (data, isBinary) => {
       if (isBinary) return
-      // Only a paired twin may send more than a phone does; anyone else over the small limit is cut off, as the socket's own limit once did.
+      // Only a paired twin may send more than a phone does. The plain side's own socket limit already stops a frame over the small limit
+      // before it is buffered; this check is for the TLS side, whose limit is the twin's, and a phone or an unpaired socket over it.
       if (client.kind !== 'twin' && (data as Buffer).length > MAX_MESSAGE_BYTES) {
         socket.close()
         return
@@ -424,7 +448,7 @@ export class LanServer {
     if (message.t === 'query') return this.handleQuery(client, message)
     if (message.t === 'report') return this.handleReport(client, message.code, message.detail, now)
     try {
-      dispatchCommand(this.deps.commands, message.name, message.args)
+      dispatchCommand(commandsFor(this.deps, client.kind), message.name, message.args)
     } catch (error) {
       // Answered the same whatever went wrong, so a device learns nothing from it; but the PC's log says which command failed and why, or a
       // real bug in a command would leave no trace at all.
@@ -566,10 +590,7 @@ export class LanServer {
    * @param line The line.
    */
   private logOncePerMinute(client: Client, key: string, now: number, line: string): void {
-    const last = client.reportedAt.get(key)
-    if (last !== undefined && now - last < REPORT_LOG_INTERVAL_MS) return
-    client.reportedAt.set(key, now)
-    logger.warn(line)
+    if (dueForLog(client.reportedAt, key, now, REPORT_LOG_INTERVAL_MS)) logger.warn(line)
   }
 
   private handlePair(
@@ -580,6 +601,8 @@ export class LanServer {
     if (client.deviceId !== null) return
     // A device says which kind it is; only that kind's window can take its code, so a phone's guesses never spend a twin's.
     const kind: LanDeviceKind = message.kind === 'twin' ? 'twin' : 'screen'
+    // Twins only over TLS and phones only in the clear: the code is not tried, so it is neither spent nor guessed at on the wrong side.
+    if (this.deniedOnWrongSide(client, kind)) return
     const result = this.kindEnabled(kind)
       ? (this.pairings.get(kind)?.attempt(message.code, now) ?? 'closed')
       : 'closed'
@@ -598,9 +621,16 @@ export class LanServer {
 
   private handleHello(client: Client, token: unknown): void {
     const device = typeof token === 'string' ? this.deps.devices.find(hashToken(token)) : null
-    // A token of a kind whose switch is off is refused like an unknown one.
-    if (device === null || !this.kindEnabled(device.kind)) {
+    if (device === null) {
       this.send(client, { t: 'denied' })
+      client.socket.close()
+      return
+    }
+    if (device.kind === 'twin' && !client.secure) return this.revokeTwinSeenInTheClear(client, device.id)
+    if (this.deniedOnWrongSide(client, device.kind)) return
+    // A known token whose kind is switched off: close without `denied`, so the device keeps the token and tries again when the
+    // switch is back on. Only a holder of a valid token sees this, and it already knows the token is valid.
+    if (!this.kindEnabled(device.kind)) {
       client.socket.close()
       return
     }
@@ -608,18 +638,53 @@ export class LanServer {
     this.authenticate(client, device.id, device.kind)
   }
 
+  /**
+   * A twin's token that arrived without TLS has crossed the network in the clear, so anyone on it may have read it: the device is revoked
+   * (the pilot pairs it again), its other sockets are dropped, and it is answered `denied`. Only a holder of the token can cause this.
+   *
+   * @param client The socket it came on.
+   * @param deviceId The twin the token belongs to.
+   */
+  private revokeTwinSeenInTheClear(client: Client, deviceId: number): void {
+    this.deps.devices.revoke(deviceId)
+    logger.warn(
+      `[lan] twin device ${deviceId} sent its token without encryption, so it was unpaired: it has to pair again, after WingLog is updated on it`
+    )
+    this.disconnectDevice(deviceId)
+    this.send(client, { t: 'denied' })
+    client.socket.close()
+    this.deps.devices.forget(deviceId)
+  }
+
+  /**
+   * Answers a device that came by the wrong side with `denied`, and closes it: a twin is let in only over TLS and a phone only in the
+   * clear. A twin without TLS is a WingLog from before the link was encrypted, so the log says so.
+   *
+   * @param client The socket.
+   * @param kind The kind of device it says it is, or its token belongs to.
+   * @returns True when it was sent away.
+   */
+  private deniedOnWrongSide(client: Client, kind: LanDeviceKind): boolean {
+    if ((kind === 'twin') === client.secure) return false
+    if (kind === 'twin') {
+      this.logAtMostOncePerMinute(
+        'twin-without-tls',
+        '[lan] a WingLog tried to connect as a twin without encryption: update it'
+      )
+    }
+    this.send(client, { t: 'denied' })
+    client.socket.close()
+    return true
+  }
+
   private authenticate(client: Client, deviceId: number, kind: LanDeviceKind): void {
     clearTimeout(client.authTimer)
     client.deviceId = deviceId
     client.kind = kind
-    const topics: LiveSnapshot = {}
-    const snapshot = this.deps.hub.snapshot()
+    const topics = lanTopicsOf(this.deps.hub.snapshot())
     const flight = this.deps.flight() as { flight?: { flightId?: number } } | null
     this.sentFlightId = flight?.flight?.flightId ?? null
     this.lastFlightKey = this.deps.flightKey?.() ?? null
-    for (const topic of LAN_TOPICS) {
-      if (topic in snapshot) (topics as Record<string, unknown>)[topic] = snapshot[topic]
-    }
     this.send(client, { t: 'snapshot', topics, flight })
   }
 
@@ -639,9 +704,12 @@ export class LanServer {
     this.deps.onFlightChanged?.()
     const flight = this.deps.flight() as { flight?: { flightId?: number } } | null
     this.sentFlightId = flight?.flight?.flightId ?? null
-    for (const client of this.clients) {
+    this.sendFlight(flight)
+  }
+
+  private sendFlight(flight: unknown): void {
+    for (const client of this.clients)
       if (client.deviceId !== null) this.send(client, { t: 'flight', flight })
-    }
   }
 
   /**
@@ -652,13 +720,12 @@ export class LanServer {
    */
   private announceFlightChange(topic: LiveTopic, payload: unknown): void {
     if (topic !== 'trackingPoint' || typeof payload !== 'object' || payload === null) return
-    const flightId = (payload as { flightId?: unknown }).flightId
+    const { flightId, phase } = payload as { flightId?: unknown; phase?: unknown }
+    // A touchdown's row is written before its 'landing' point, so a new phase is when the flight is checked: no waiting for the heartbeat.
+    if (this.phases.changed(phase)) this.syncFlight()
     if (typeof flightId !== 'number' || flightId === this.sentFlightId) return
     this.sentFlightId = flightId
-    const flight = this.deps.flight()
-    for (const client of this.clients) {
-      if (client.deviceId !== null) this.send(client, { t: 'flight', flight })
-    }
+    this.sendFlight(this.deps.flight())
   }
 
   private send(client: Client, message: unknown): void {
@@ -670,33 +737,4 @@ export class LanServer {
     }
     socket.send(JSON.stringify(message))
   }
-}
-
-/**
- * @param name A lookup's name as a device sent it.
- * @returns A short, safe version of it for the log: a device is not trusted to write what it likes there.
- */
-function logName(name: unknown): string {
-  return typeof name === 'string' ? `"${name.slice(0, 40).replace(/[^\w.:-]/g, '?')}"` : '(not a name)'
-}
-
-/**
- * @param text A message as a device sent it.
- * @returns The message when it is one of the three kinds a device may send, otherwise null. Never throws.
- */
-function parseIncoming(text: string): Incoming | null {
-  let value: unknown
-  try {
-    value = JSON.parse(text)
-  } catch {
-    return null
-  }
-  if (typeof value !== 'object' || value === null) return null
-  const record = value as Record<string, unknown>
-  if (record.t === 'pair') return { t: 'pair', code: record.code, name: record.name, kind: record.kind }
-  if (record.t === 'hello') return { t: 'hello', token: record.token }
-  if (record.t === 'cmd') return { t: 'cmd', name: record.name, args: record.args }
-  if (record.t === 'query') return { t: 'query', id: record.id, name: record.name, args: record.args }
-  if (record.t === 'report') return { t: 'report', code: record.code, detail: record.detail }
-  return null
 }

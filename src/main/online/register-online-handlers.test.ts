@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { IpcChannels } from '@shared/ipc'
 import type { BeyondAtcAtisList, NetworkTraffic, SimTelemetry } from '@shared/ipc'
@@ -27,12 +27,16 @@ const busy = readFileSync(join(__dirname, '__fixtures__', 'vatsim-busy.json'), '
 describe('online network handlers', () => {
   let db: WingLogDb
   let liveHub: LiveHub
-  let sim: EventEmitter & { getLastTelemetry: () => SimTelemetry | undefined }
+  let sim: EventEmitter & {
+    getLastTelemetry: () => SimTelemetry | undefined
+    getStatus: () => { state: string }
+  }
   let tracking: EventEmitter & { getActive: () => { flightId: number } | undefined }
   let fetchMock: ReturnType<typeof vi.fn>
   let stop: (() => void) | undefined
 
   let beyondAtcAtis: BeyondAtcAtisList
+  let onWrite: Mock<() => void>
 
   function register(ipc = fakeIpc(), options: { isDevBuild?: boolean } = {}) {
     const registered = registerOnlineHandlers(ipc.ipcMain, {
@@ -44,6 +48,7 @@ describe('online network handlers', () => {
       isDevBuild: options.isDevBuild ?? false,
       atcAreas: bundledAtcAreas,
       beyondAtcAtis: () => Promise.resolve(beyondAtcAtis),
+      onWrite,
       urls: { ...REAL_FEED_URLS, vatsimStatus: null, vatsimData: 'http://feed.test/vatsim' }
     })
     stop = registered.stop
@@ -52,11 +57,13 @@ describe('online network handlers', () => {
 
   beforeEach(() => {
     beyondAtcAtis = { state: 'off', airports: [] }
+    onWrite = vi.fn()
     db = createDb(':memory:').db
     migrate(db, { migrationsFolder: 'drizzle' })
     liveHub = new LiveHub()
     sim = Object.assign(new EventEmitter(), {
-      getLastTelemetry: () => ({ latitude: 51.4706, longitude: -0.4619 }) as SimTelemetry
+      getLastTelemetry: () => ({ latitude: 51.4706, longitude: -0.4619 }) as SimTelemetry,
+      getStatus: () => ({ state: 'connected' })
     })
     tracking = Object.assign(new EventEmitter(), { getActive: () => undefined })
     fetchMock = vi.fn(() => Promise.resolve(new Response(busy, { status: 200 })))
@@ -300,6 +307,8 @@ describe('online network handlers', () => {
       )
       tracking.emit('completed', flightId)
       expect(getFlight(db, flightId)).toMatchObject({ onlineNetwork: 'vatsim', onlineCallsign: callsign })
+      // The flight's row changed after the tracking's own writes, so a twin and the cloud are told.
+      expect(onWrite).toHaveBeenCalledTimes(1)
     })
 
     it('is not recorded for a flight flown offline, or seen online only on the ground', async () => {
@@ -311,6 +320,38 @@ describe('online network handlers', () => {
       )
       tracking.emit('completed', flightId)
       expect(getFlight(db, flightId)).toMatchObject({ onlineNetwork: null, onlineCallsign: null })
+      expect(onWrite).not.toHaveBeenCalled()
+    })
+
+    it('is not recorded from the last tick the sim kept after it disconnected', async () => {
+      sim.getLastTelemetry = () =>
+        ({ latitude: 51.4706, longitude: -0.4619, onGround: false }) as SimTelemetry
+      sim.getStatus = () => ({ state: 'disconnected' })
+      const { flightId } = trackPlannedPilot()
+      const { invoke } = register()
+      await vi.waitFor(() =>
+        expect((invoke(IpcChannels.onlineStatusGet) as { state: string }).state).toBe('online')
+      )
+      sim.emit('telemetry', {})
+      tracking.emit('completed', flightId)
+      expect(getFlight(db, flightId)).toMatchObject({ onlineNetwork: null, onlineCallsign: null })
+    })
+
+    it('is not recorded from the old flight’s tick between a reconnect and the first new one, but is from that tick on', async () => {
+      sim.getLastTelemetry = () =>
+        ({ latitude: 51.4706, longitude: -0.4619, onGround: false }) as SimTelemetry
+      const { flightId, callsign } = trackPlannedPilot()
+      const { invoke } = register()
+      sim.emit('status', { state: 'disconnected' })
+      sim.emit('status', { state: 'connected' })
+      await vi.waitFor(() =>
+        expect((invoke(IpcChannels.onlineStatusGet) as { state: string }).state).toBe('online')
+      )
+      tracking.emit('completed', flightId)
+      expect(getFlight(db, flightId)).toMatchObject({ onlineNetwork: null, onlineCallsign: null })
+      sim.emit('telemetry', {})
+      tracking.emit('completed', flightId)
+      expect(getFlight(db, flightId)).toMatchObject({ onlineNetwork: 'vatsim', onlineCallsign: callsign })
     })
 
     it('forgets what was seen when the flight is dropped or a new one starts', async () => {

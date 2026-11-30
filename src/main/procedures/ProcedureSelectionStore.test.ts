@@ -5,7 +5,7 @@ import { emptyProcedureSelection } from '@shared/procedure-selection'
 import { VECTORS_TRANSITION } from '@shared/route'
 import { createAircraft } from '../db/aircraft-repo'
 import { createDb, type WingLogDb } from '../db/client'
-import { createFlight, getFlight, getLiveFlight, setSelectedProcedures } from '../db/flight-repo'
+import { createFlight, getFlight, getLiveFlight, setArrIcao, setSelectedProcedures } from '../db/flight-repo'
 import { logger } from '../logging/logger'
 import { ProcedureSelectionStore } from './ProcedureSelectionStore'
 
@@ -124,6 +124,29 @@ describe('ProcedureSelectionStore: which flight it holds', () => {
     state.shownId = flight().id
     store.refresh()
     store.refresh()
+    store.refresh()
+    expect(announced).toHaveLength(1)
+  })
+
+  it("takes up a choice written on the flight's row by another WingLog (a twin's sync), and announces it", () => {
+    // The row changes, not the flight shown: the store's own copy must follow it, or the box and the route keep the old choice.
+    const { db, state, store, announced, flight } = setup()
+    const f = flight()
+    setSelectedProcedures(db, f.id, chosen({ starIdent: 'BETY3A', approachIdent: 'ILS 07C' }))
+    state.shownId = f.id
+    store.refresh()
+    announced.length = 0
+
+    setSelectedProcedures(
+      db,
+      f.id,
+      chosen({ starIdent: 'BETY3A', approachIdent: 'ILS 07L', approachTransition: 'LIMES' })
+    )
+    store.refresh()
+
+    expect(store.current()).toMatchObject({ approachIdent: 'ILS 07L', approachTransition: 'LIMES' })
+    expect(announced).toEqual([store.current()])
+    // Nothing more to announce while the row and the copy agree.
     store.refresh()
     expect(announced).toHaveLength(1)
   })
@@ -317,6 +340,46 @@ describe('ProcedureSelectionStore: the suggested approach', () => {
     expect(store.current()?.approachIdent).toBeNull()
   })
 
+  it("keeps an approach set to None on the row by another WingLog (a twin's sync) cleared, and does not suggest one again", () => {
+    // Taking a choice up from the row follows the same rule as a screen's: an approach going to None is the pilot clearing it, so the
+    // suggestion does not pick one again.
+    const { db, state, store, flight } = setup()
+    state.approaches.ZJSY = ZJSY
+    const f = flight()
+    state.shownId = f.id
+    store.refresh()
+    expect(store.current()?.approachIdent).toBeTruthy()
+
+    setSelectedProcedures(
+      db,
+      f.id,
+      chosen({ ...store.current(), approachIdent: null, approachTransition: null })
+    )
+    store.refresh()
+
+    expect(store.current()?.approachIdent).toBeNull()
+    expect(getLiveFlight(db, f.id)?.selectedApproachIdent).toBeNull()
+    state.refreshed.forEach((listener) => listener('ZJSY'))
+    expect(store.current()?.approachIdent).toBeNull()
+  })
+
+  it('announces nothing on a refresh after it saved a choice from a screen or a suggestion: the row it wrote is its own', () => {
+    // The row the store wrote is its own: a later refresh finds nothing new on it.
+    const { state, store, announced, flight } = setup()
+    state.approaches.ZJSY = ZJSY
+    state.shownId = flight().id
+    store.refresh()
+    expect(store.current()?.approachIdent).toBeTruthy()
+    announced.length = 0
+    store.refresh()
+    expect(announced).toEqual([])
+
+    store.set(chosen({ ...store.current(), sidIdent: 'NEWSID' }), 'window')
+    announced.length = 0
+    store.refresh()
+    expect(announced).toEqual([])
+  })
+
   it("treats a switch to the alternate as a new airport, not a cleared approach, and suggests the alternate's", () => {
     const { state, store, flight } = setup()
     state.approaches.ZJSY = ZJSY
@@ -329,6 +392,160 @@ describe('ProcedureSelectionStore: the suggested approach', () => {
       'phone'
     )
     expect(store.current()).toMatchObject({ arrivalIcao: 'ZGSZ', approachIdent: 'ILS 33' })
+  })
+
+  it('treats a row that changes the arrival airport and clears the approach in one sync as a new airport, not a cleared approach', () => {
+    // Two writes made on the other computer before a sync arrive as one row.
+    const { db, state, store, flight } = setup()
+    state.approaches.ZJSY = ZJSY
+    state.approaches.ZGSZ = [proc('ILS 33')]
+    const f = flight()
+    state.shownId = f.id
+    store.refresh()
+    expect(store.current()?.approachIdent).toBe('ILS X 08')
+
+    setArrIcao(db, f.id, 'ZGSZ')
+    setSelectedProcedures(
+      db,
+      f.id,
+      chosen({ ...store.current(), approachIdent: null, approachTransition: null })
+    )
+    store.refresh()
+
+    expect(store.current()?.approachIdent).toBe('ILS 33')
+  })
+
+  it('suggests for the new arrival airport when a sync changes the airport and leaves the choice as it was', () => {
+    const { db, state, store, flight } = setup()
+    const f = flight()
+    state.shownId = f.id
+    store.refresh()
+    expect(store.current()?.approachIdent).toBeNull()
+
+    state.approaches.ZGSZ = [proc('ILS 33')]
+    setArrIcao(db, f.id, 'ZGSZ')
+    store.refresh()
+
+    expect(store.current()?.approachIdent).toBe('ILS 33')
+  })
+
+  describe('when the arrival airport changes under the same choice', () => {
+    // A free flight's destination set on the sim PC or on the Mac: the row carries the same choice and another airport.
+    it('clears the STAR and the approach of the old airport and suggests an approach for the new one', () => {
+      const { db, state, store, announced, flight } = setup()
+      state.approaches.ZJSY = ZJSY
+      state.approaches.ZGSZ = [proc('ILS 33')]
+      const f = flight()
+      state.shownId = f.id
+      store.refresh()
+      store.set(chosen({ ...store.current(), starIdent: 'UPRS2C', starTransition: 'ELNEX' }), 'window')
+      expect(store.current()).toMatchObject({ starIdent: 'UPRS2C', approachIdent: 'ILS X 08' })
+      announced.length = 0
+
+      setArrIcao(db, f.id, 'ZGSZ')
+      store.refresh()
+
+      expect(store.current()).toMatchObject({
+        starIdent: null,
+        starTransition: null,
+        approachIdent: 'ILS 33',
+        approachTransition: null
+      })
+      expect(getFlight(db, f.id)).toMatchObject({ selectedStarIdent: null, selectedApproachIdent: 'ILS 33' })
+      expect(announced.at(-1)).toMatchObject({ starIdent: null, approachIdent: 'ILS 33' })
+    })
+
+    it('does so for a STAR and an approach the pilot chose, even one the new airport also has', () => {
+      const { db, state, store, flight } = setup()
+      state.approaches.ZJSY = ZJSY
+      state.approaches.ZGSZ = [proc('ILS Z 08'), proc('ILS 33')]
+      const f = flight()
+      state.shownId = f.id
+      store.refresh()
+      store.set(
+        chosen({
+          ...store.current(),
+          starIdent: 'UPRS2C',
+          approachIdent: 'ILS Z 08',
+          approachTransition: 'SY498'
+        }),
+        'window'
+      )
+
+      setArrIcao(db, f.id, 'ZGSZ')
+      store.refresh()
+
+      // Cleared, then an approach suggested for the new airport (which may name the same approach): the old transition does not survive.
+      expect(store.current()).toMatchObject({ starIdent: null, approachTransition: null })
+      expect(store.current()?.approachIdent).not.toBeNull()
+    })
+
+    it('does so after a restart too, when the store never suggested anything itself', () => {
+      const { db, state, makeStore, flight } = setup()
+      state.approaches.ZJSY = ZJSY
+      state.approaches.ZGSZ = [proc('ILS 33')]
+      const f = flight()
+      state.shownId = f.id
+      setSelectedProcedures(db, f.id, chosen({ starIdent: 'UPRS2C', approachIdent: 'ILS Z 08' }))
+      const restarted = makeStore()
+      restarted.refresh()
+      expect(restarted.current()).toMatchObject({ starIdent: 'UPRS2C', approachIdent: 'ILS Z 08' })
+
+      setArrIcao(db, f.id, 'ZGSZ')
+      restarted.refresh()
+
+      expect(restarted.current()).toMatchObject({ starIdent: null, approachIdent: 'ILS 33' })
+    })
+
+    it('keeps a choice that arrives in the same sync as the new airport, which is the pilot’s choice for that airport', () => {
+      const { db, state, store, flight } = setup()
+      state.approaches.ZJSY = ZJSY
+      const f = flight()
+      state.shownId = f.id
+      store.refresh()
+      // Another computer set the star and the airport in one write.
+      setArrIcao(db, f.id, 'ZGSZ')
+      setSelectedProcedures(db, f.id, chosen({ ...store.current(), starIdent: 'NEWSTAR' }))
+      store.refresh()
+      // The row's own choice is the pilot's for the new airport as it came: this rule is for an airport changing under the same choice.
+      expect(store.current()?.starIdent).toBe('NEWSTAR')
+    })
+
+    it('leaves the choice and suggests nothing when there was nothing to clear and the new airport has no approaches yet, then suggests when they come', () => {
+      const { db, state, store, announced, flight } = setup()
+      const f = flight()
+      state.shownId = f.id
+      store.refresh()
+      announced.length = 0
+      setArrIcao(db, f.id, 'ZGSZ')
+      store.refresh()
+      expect(store.current()?.approachIdent).toBeNull()
+      expect(announced).toHaveLength(0)
+
+      state.approaches.ZGSZ = [proc('ILS 33')]
+      for (const listener of state.refreshed) listener('ZGSZ')
+      expect(store.current()?.approachIdent).toBe('ILS 33')
+    })
+
+    it('does not count the clearing as the pilot’s None: the new airport gets a suggestion, and an airport the pilot did set to None stays without one', () => {
+      const { db, state, store, flight } = setup()
+      state.approaches.ZJSY = ZJSY
+      state.approaches.ZGSZ = [proc('ILS 33')]
+      const f = flight()
+      state.shownId = f.id
+      store.refresh()
+      store.set(chosen({ ...store.current(), approachIdent: null, approachTransition: null }), 'window')
+      expect(store.current()?.approachIdent).toBeNull()
+
+      // To ZGSZ: a suggestion, since the pilot's None was for ZJSY.
+      setArrIcao(db, f.id, 'ZGSZ')
+      store.refresh()
+      expect(store.current()?.approachIdent).toBe('ILS 33')
+      // Back to ZJSY: the held approach (ZGSZ's) is cleared with the old airport, and ZJSY is not suggested for, as the pilot cleared it there.
+      setArrIcao(db, f.id, 'ZJSY')
+      store.refresh()
+      expect(store.current()?.approachIdent).toBeNull()
+    })
   })
 
   it('leaves an approach alone that is already chosen, and a flight with no arrival airport', () => {

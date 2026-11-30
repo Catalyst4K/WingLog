@@ -82,6 +82,24 @@ export function listLanDevices(db: WingLogDb): LanDeviceSummary[] {
 }
 
 /**
+ * Renames a paired device (Settings → Devices). The name is checked by the caller.
+ *
+ * @param db The database.
+ * @param id The device.
+ * @param name Its new name.
+ * @returns True when a paired (not revoked) device was renamed.
+ */
+export function renameLanDevice(db: WingLogDb, id: number, name: string): boolean {
+  return (
+    db
+      .update(lanDevice)
+      .set({ name })
+      .where(and(eq(lanDevice.id, id), isNull(lanDevice.revokedAt)))
+      .run().changes > 0
+  )
+}
+
+/**
  * Revokes a device: its token stops working at once. The row is kept.
  *
  * @param db The database.
@@ -97,4 +115,20 @@ export function revokeLanDevice(db: WingLogDb, id: number, now: string): boolean
       .where(and(eq(lanDevice.id, id), isNull(lanDevice.revokedAt)))
       .run().changes > 0
   )
+}
+
+/**
+ * Revokes every paired device of one kind at once: their tokens stop working. Rows already revoked are left as they were.
+ *
+ * @param db The database.
+ * @param kind The kind of device.
+ * @param now The time, ISO text.
+ * @returns How many devices were revoked.
+ */
+export function revokeLanDevicesOfKind(db: WingLogDb, kind: LanDeviceKind, now: string): number {
+  return db
+    .update(lanDevice)
+    .set({ revokedAt: now })
+    .where(and(eq(lanDevice.kind, kind), isNull(lanDevice.revokedAt)))
+    .run().changes
 }

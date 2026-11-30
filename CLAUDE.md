@@ -58,6 +58,8 @@ It currently holds:
   `winglog-backend`'s `docs/taxi-and-second-screen-how-it-works.md` in the same branch (2026-10-23).
 - the model usage rules: which model and effort each kind of work runs on, the review by `winglog-reviewer` before a branch
   merges into `develop`, and the agents and hooks that go with them (2026-11-10).
+- check the time: run `date` before saying when something happened or whether a limit has reset; don't carry on from the last
+  time seen in the conversation (2026-11-22).
 
 The plan-doc workflow, branching model and two-machine sync moved there 2026-09-13
 (`docs/decisions.md` has why). In the other direction, that file treats this file's code
@@ -102,6 +104,8 @@ docs/           User-facing content only, or empty — see the note at the top o
 - SimVar names, units, and per-aircraft-type overrides live only in
   `src/main/sim/simvars.ts`. Don't scatter SimVar strings through the codebase.
 - Every schema change is a Drizzle migration, generated via `npm run db:generate`.
+  While v2 is unreleased, a migration on the 1.7.x line (`fixes`/`develop`) is hand-dated and redone v2-safe when merged into
+  v2: `winglog-backend`'s `CLAUDE.md`, branching section (2026-11-22), binding here.
   Never hand-edit `winglog.db` or a migration file after it's been applied. **Any migration
   that recreates a table** (SQLite can't `ALTER COLUMN` — loosening a `NOT NULL`, changing
   a type, etc. all go through drizzle-kit's `CREATE __new_x` / copy / `DROP TABLE x` /
@@ -296,7 +300,8 @@ often the *whole* suite gets *re-run*: during day-to-day iteration on a change, 
 test file(s) actually relevant to what changed, not a full `npm test` / `npm run
 test:coverage` across all 80+ files each time. Run the complete battery —
 `typecheck` + `lint` + `test` + `test:coverage` + `build`, plus `test:e2e` before merging
-into `develop` (CI runs only on release PRs) — at a real checkpoint instead:
+into `develop` (CI runs only on release PRs), plus `test:e2e:multi` on `plan/v2-design` and before any dev installer (plain
+`test:e2e` skips every Mac-twin spec; `winglog-backend`'s `CLAUDE.md`, 2026-11-22, binding here) — at a real checkpoint instead:
 opening or updating a PR, merging a branch, running `npm run package:win`, or cutting a
 release. If genuinely unsure whether a change is small enough to skip the full battery,
 run it rather than guess wrong on something that gates a release.

@@ -6,6 +6,7 @@ import { freePort } from './lan-device'
 import { FakeGsxRemoteServer } from './gsx-remote-server'
 import { ScriptedGsx } from './gsx-routine-session'
 import { launchApp } from './launch-app'
+import { skipWithoutMultiDevice } from './multi-device-build'
 
 // Findings F2, F5 and F6 of winglog-backend's docs/plans/multi-device.md: a page that is open on the client must follow the host's live data
 // without the pilot leaving the page and coming back. Two real apps on loopback, as in multi-device-link.spec.ts (needs the multi-device
@@ -20,7 +21,7 @@ test('a GSX routine started on the client shows as running on the client page wi
     const setup = await launchApp({ userDataDir: clientDir })
     try {
       const capabilities = await setup.window.evaluate(() => window.winglog.appGetCapabilities())
-      test.skip(!capabilities.multiDevice, 'needs a build with WINGLOG_MULTI_DEVICE=1')
+      skipWithoutMultiDevice(capabilities.multiDevice)
       await setup.window.evaluate(() => window.winglog.settingsSetRunMode('client'))
     } finally {
       await setup.cleanup()
@@ -53,7 +54,7 @@ test('a GSX routine started on the client shows as running on the client page wi
           `127.0.0.1:${port}`,
           code
         ] as const)
-        await expect(client.window.getByText('Sim PC: connected')).toBeAttached({ timeout: 15_000 })
+        await expect(client.window.getByText(/^Connected to the sim PC/)).toBeAttached({ timeout: 15_000 })
         await client.window.getByRole('tab', { name: 'Ground services' }).click()
         await expect(client.window.getByRole('button', { name: 'Departure', exact: true })).toBeEnabled({
           timeout: 15_000

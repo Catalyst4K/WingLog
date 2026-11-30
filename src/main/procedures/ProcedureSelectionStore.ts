@@ -4,8 +4,9 @@
  * only while Track was on screen, was written to the flight only when it ended, and was never cleared between flights; a phone saw whatever
  * the window last pushed.
  *
- * Now there is one copy here: loaded from the flight's saved choice whenever the flight shown changes, replaced by whatever the PC window or
- * a phone sets (last one received wins), saved on the flight at every change (so a restart keeps it), and announced to every screen. The
+ * Now there is one copy here: loaded from the flight's saved choice whenever the flight shown changes, and again whenever another WingLog
+ * writes a different one on the flight's row (on the sim PC a twin's push, on a client a sync from the sim PC); replaced by whatever the PC window or a phone sets (last one
+ * received wins), saved on the flight at every change (so a restart keeps it), and announced to every screen. The
  * suggested approach is decided here too, from the cached navdata, so it appears whichever screen is open and as soon as the airport's data
  * arrives, not when somebody opens a dialog.
  *
@@ -31,11 +32,13 @@ export interface ProcedureSelectionStoreDeps {
 }
 
 /** Where a change came from, for the log. */
-export type SelectionSource = 'window' | 'phone'
+export type SelectionSource = 'window' | 'phone' | 'twin' | 'sync'
 
 interface Shown {
   flight: Flight
   selection: ProcedureSelection
+  /** The choice the flight's row held when this store last loaded or saved it, so a different one found there later was written by someone else. */
+  saved: ProcedureSelection
   /** The approach this store suggested, which a later look at the STAR may swap; one the pilot chose is never touched. */
   suggested: string | null
   /** The arrival airports whose approach the pilot cleared ("None"), so it isn't suggested again for them. */
@@ -64,7 +67,8 @@ export class ProcedureSelectionStore extends EventEmitter<{ changed: [ProcedureS
 
   /**
    * Looks at which flight is shown. Call it whenever that may have changed: a flight planned, cancelled or deleted, tracking started,
-   * stopped or finished, and at start-up. A different flight is loaded with its own saved choice; then the suggestion runs.
+   * stopped or finished, a twin's push was applied on the sim PC, a sync landed on a client, and at start-up. A different flight is loaded with its own saved
+   * choice; the same flight takes up a choice another WingLog wrote on its row; then the suggestion runs.
    */
   refresh(): void {
     this.guarded('refresh', () => {
@@ -77,11 +81,50 @@ export class ProcedureSelectionStore extends EventEmitter<{ changed: [ProcedureS
         return
       }
       if (this.shown?.flight.id !== flight.id) {
-        this.shown = { flight, selection: selectionFromFlight(flight), suggested: null, cleared: new Set() }
-        this.emit('changed', this.shown.selection)
+        const selection = selectionFromFlight(flight)
+        this.shown = { flight, selection, saved: selection, suggested: null, cleared: new Set() }
+        this.emit('changed', selection)
+      } else if (!same(selectionFromFlight(flight), this.shown.saved)) {
+        // The row was written by another WingLog (a twin's push or a sync from the sim PC), not by this store: take its choice up.
+        this.adopt(selectionFromFlight(flight), 'sync', flight)
+      } else {
+        // The same choice, but the row may carry other airports now (a changed arrival): the suggestion below must look at those.
+        const arrivalChanged =
+          arrivalAirport(this.shown.flight, this.shown.selection) !==
+          arrivalAirport(flight, this.shown.selection)
+        this.shown.flight = flight
+        if (arrivalChanged) this.clearProceduresOfOldAirport()
       }
       this.suggest()
     })
+  }
+
+  /**
+   * A new arrival airport on the same flight (a free flight's destination changed): the STAR, the approach and their transitions belonged to
+   * the airport being left, so they clear, whether the pilot chose them or this store suggested them, and a restart or a sync changes
+   * nothing about that. The clearing is saved and announced, and the suggestion that follows picks an approach for the new airport. It is
+   * the same as the Procedures dialog's switch to the alternate. The clearing is not the pilot's "None": it does not add the old airport to
+   * `cleared`, so the new airport still gets a suggestion, while an airport the pilot did set to "None" earlier stays without one when the
+   * flight comes back to it.
+   */
+  private clearProceduresOfOldAirport(): void {
+    const shown = this.shown
+    if (!shown) return
+    shown.suggested = null
+    const held = shown.selection
+    if (!held.starIdent && !held.starTransition && !held.approachIdent && !held.approachTransition) return
+    const selection = {
+      ...held,
+      starIdent: null,
+      starTransition: null,
+      approachIdent: null,
+      approachTransition: null
+    }
+    shown.selection = selection
+    this.deps.save(shown.flight.id, selection)
+    shown.saved = selection
+    logger.info(`[selection] flight ${shown.flight.id}: ${describe(selection)} (new arrival airport)`)
+    this.emit('changed', selection)
   }
 
   /**
@@ -96,17 +139,32 @@ export class ProcedureSelectionStore extends EventEmitter<{ changed: [ProcedureS
     this.guarded('set', () => {
       const shown = this.shown
       if (!shown || same(shown.selection, selection)) return
-      const before = arrivalAirport(shown.flight, shown.selection)
-      const after = arrivalAirport(shown.flight, selection)
-      // An approach that goes to "None" for the same airport was cleared by the pilot, so it isn't suggested again.
-      if (shown.selection.approachIdent && !selection.approachIdent && before === after)
-        shown.cleared.add(after)
-      shown.selection = selection
-      this.deps.save(shown.flight.id, selection)
-      logger.info(`[selection] flight ${shown.flight.id}: ${describe(selection)} (from the ${source})`)
-      this.emit('changed', selection)
+      this.adopt(selection, source)
       this.suggest()
     })
+  }
+
+  /**
+   * Makes a choice the one held, from a screen or from the flight's row, and announces it.
+   *
+   * @param selection The new choice.
+   * @param source Where it came from; one from the flight's row ('sync') is already saved.
+   * @param flight The flight as it is now, when its row was read again: its airports may have changed with the choice.
+   */
+  private adopt(selection: ProcedureSelection, source: SelectionSource, flight?: Flight): void {
+    const shown = this.shown
+    if (!shown) return
+    const before = arrivalAirport(shown.flight, shown.selection)
+    const after = arrivalAirport(flight ?? shown.flight, selection)
+    if (flight) shown.flight = flight
+    // An approach that goes to "None" for the same airport was cleared by the pilot, so it isn't suggested again.
+    if (shown.selection.approachIdent && !selection.approachIdent && before === after)
+      shown.cleared.add(after)
+    shown.selection = selection
+    if (source !== 'sync') this.deps.save(shown.flight.id, selection)
+    shown.saved = selection
+    logger.info(`[selection] flight ${shown.flight.id}: ${describe(selection)} (from the ${source})`)
+    this.emit('changed', selection)
   }
 
   /** @param icao An airport whose navdata has just been refreshed. */
@@ -143,6 +201,7 @@ export class ProcedureSelectionStore extends EventEmitter<{ changed: [ProcedureS
     shown.selection = selection
     shown.suggested = suggested
     this.deps.save(flight.id, selection)
+    shown.saved = selection
     logger.info(`[selection] flight ${flight.id}: ${describe(selection)} (suggested)`)
     this.emit('changed', selection)
   }

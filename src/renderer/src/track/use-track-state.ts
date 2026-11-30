@@ -6,7 +6,14 @@
 import { winglogApi } from '../data/winglog-api'
 import { useDataChanged } from '../app/use-data-changed'
 import { useEffect, useRef, useState } from 'react'
-import type { ActiveTracking, Aircraft, LogbookFlight, SimTelemetry, TrackPoint } from '@shared/ipc'
+import type {
+  ActiveTracking,
+  Aircraft,
+  FlightPhase,
+  LogbookFlight,
+  SimTelemetry,
+  TrackPoint
+} from '@shared/ipc'
 import { flightLabel } from '../flight-label'
 import { runAsync } from '../report-error'
 import { computeTrackTimes, type TrackTimes } from '../track-times'
@@ -77,6 +84,20 @@ export interface TrackedFlights {
 }
 
 /**
+ * Remembers the phase of the newest point. A new phase can follow a change to the flight's row (a touchdown writes its on time), so the
+ * flight is read again for each.
+ *
+ * @param last Where the last phase is kept.
+ * @param phase The phase of the point that has just arrived.
+ * @returns True when it differs from the one before.
+ */
+function notePhase(last: { current: FlightPhase | null }, phase: FlightPhase): boolean {
+  const changed = last.current !== phase
+  last.current = phase
+  return changed
+}
+
+/**
  * Loads the fleet, the flights and the active flight's track, then follows tracking live.
  *
  * @param onFlightEnded Called when a flight completes on its own.
@@ -93,6 +114,7 @@ export function useTrackedFlights(onFlightEnded: (() => void) | undefined): Trac
   // whatever `flights`/`onFlightEnded` were at that time — refs kept in step with the real
   // values let it use both without going stale.
   const flightsRef = useRef<LogbookFlight[]>([])
+  const lastPhaseRef = useRef<FlightPhase | null>(null)
   const onFlightEndedRef = useRef(onFlightEnded)
 
   function reload(): Promise<void> {
@@ -107,12 +129,36 @@ export function useTrackedFlights(onFlightEnded: (() => void) | undefined): Trac
   useEffect(() => {
     flightsRef.current = flights
   }, [flights])
+  // The flight shown as tracked, held at once (not only after a render) so a track read for one flight can tell the flight has since ended.
+  const activeIdRef = useRef<number | null>(null)
+  useEffect(() => {
+    activeIdRef.current = active?.flightId ?? null
+  }, [active])
+  function showActive(next: ActiveTracking | null): void {
+    activeIdRef.current = next?.flightId ?? null
+    setActive(next)
+  }
 
   useEffect(() => {
     onFlightEndedRef.current = onFlightEnded
   }, [onFlightEnded])
 
-  useDataChanged(() => runAsync('TrackView reload', reload()))
+  // The flight tracked can end behind this window's back too: another WingLog stopped or finished it (a Mac's Cancel or Finish, on the sim
+  // PC), or a sync brought one in. The window is told its data changed, so it asks again; the track is read only when the flight is another.
+  useDataChanged(() => {
+    runAsync('TrackView reload', reload())
+    runAsync(
+      'TrackView trackingGetActive',
+      winglogApi()
+        .trackingGetActive()
+        .then(async (a) => {
+          if ((a?.flightId ?? null) === activeIdRef.current) return
+          showActive(a)
+          const points = a ? await winglogApi().trackPointList(a.flightId) : []
+          if (activeIdRef.current === (a?.flightId ?? null)) setTrackPoints(points)
+        })
+    )
+  })
 
   useEffect(() => {
     runAsync('TrackView reload', reload())
@@ -121,8 +167,9 @@ export function useTrackedFlights(onFlightEnded: (() => void) | undefined): Trac
       winglogApi()
         .trackingGetActive()
         .then(async (a) => {
-          setActive(a)
-          if (a) setTrackPoints(await winglogApi().trackPointList(a.flightId))
+          showActive(a)
+          const points = a ? await winglogApi().trackPointList(a.flightId) : []
+          if (a && activeIdRef.current === a.flightId) setTrackPoints(points)
         })
         .finally(() => setTrackLoading(false))
     )
@@ -134,7 +181,7 @@ export function useTrackedFlights(onFlightEnded: (() => void) | undefined): Trac
         // between legs means there's no page remount to accidentally paper over it.
         const completed = flightsRef.current.find((f) => f.id === point.flightId)
         setCompletedLabel(flightLabel(completed))
-        setActive(null)
+        showActive(null)
         setTrackPoints([])
         runAsync('TrackView reload', reload())
         onFlightEndedRef.current?.()
@@ -143,7 +190,8 @@ export function useTrackedFlights(onFlightEnded: (() => void) | undefined): Trac
       setTrackPoints((current) =>
         current.length && current[0].flightId !== point.flightId ? [point] : [...current, point]
       )
-      setActive({ flightId: point.flightId, phase: point.phase })
+      if (notePhase(lastPhaseRef, point.phase)) runAsync('TrackView reload', reload())
+      showActive({ flightId: point.flightId, phase: point.phase })
     })
     // A resume-cleanup pass (winglog-backend's docs/plans/done/resume-track-cleanup.md) can
     // flag a point as junk or retag its resumeSegment after it's already been pushed above

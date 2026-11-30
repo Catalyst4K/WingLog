@@ -4,21 +4,26 @@
  * this computer's fleet and logbook in step with the sim PC's.
  */
 import { hostname } from 'node:os'
-import { app, ipcMain, type BrowserWindow } from 'electron'
+import { app, ipcMain, shell, type BrowserWindow } from 'electron'
 import { IpcChannels } from '@shared/ipc'
 import type { WingLogDb } from './db/client'
+import { ownEpoch } from './db/sync-change-repo'
 import { runLogged } from './logging/run-logged'
+import { onQuit } from './logging/on-quit'
 import type { LiveHub } from './live/LiveHub'
 import { HostLink } from './host-link/HostLink'
+import { followHostFlight, onSyncLanded, showHeldRoute } from './host-link/client-follow'
 import { mapFlightTopic, type FlightMirror } from './host-link/flight-mirror'
 import type { FlightRelay } from './host-link/flight-relay'
+import type { HandledChannels } from './client-mode'
 import { registerHostLinkHandlers } from './host-link/client-ipc'
-import { registerRoutineQueries } from './ipc/gsx-remote-handlers'
+import { registerClientLocalHandlers } from './host-link/client-local-handlers'
 import { fileHostLinkStore } from './host-link/host-link-store'
 import { LanSyncClient } from './host-link/lan-sync-client'
 import { SYNC_AFTER_WRITE_MS, TwinSync } from './host-link/TwinSync'
 import { syncTrackPoints } from './host-link/track-point-sync'
 import { openHostSocket } from './host-link/ws-socket'
+import type { ProcedureSelectionStore } from './procedures/ProcedureSelectionStore'
 import { onLocalWrite } from './sync/local-write-hints'
 
 /**
@@ -32,24 +37,33 @@ import { onLocalWrite } from './sync/local-write-hints'
  * @param deps.dbPath The database file's path, where conflicts are logged next to it.
  * @param deps.mirror The flight the sim PC is tracking, as this computer's own screens read it.
  * @param deps.relay Where Fly, Start, Finish and Cancel go: to the sim PC.
+ * @param deps.selection This computer's procedure store: it holds a choice only for a flight the sim PC is not flying.
  */
 export function startClientServices(deps: {
   liveHub: LiveHub
   window: BrowserWindow
-  handled: ReadonlySet<string>
+  handled: HandledChannels
   db: WingLogDb
   dbPath: string
   mirror: FlightMirror
   relay: FlightRelay
+  selection: ProcedureSelectionStore
 }): void {
-  const { liveHub, window, handled, db, dbPath, mirror, relay } = deps
+  const { liveHub, window, handled, db, dbPath, mirror, relay, selection } = deps
   const sync = new TwinSync({
     db,
     dbPath,
-    client: new LanSyncClient((name, ...args) => link.query(name, ...args)),
+    client: new LanSyncClient(
+      (name, ...args) => link.query(name, ...args),
+      () => ownEpoch(db)
+    ),
     canSync: () => link.getStatus().state === 'connected',
     // The tracks of completed flights follow the flights, a page at a time, once.
-    afterSync: () => syncTrackPoints(db, (name, ...args) => link.query(name, ...args))
+    afterSync: (guard) =>
+      syncTrackPoints(
+        db,
+        guard((name, ...args) => link.query(name, ...args))
+      )
   })
   const link: HostLink = new HostLink({
     hub: liveHub,
@@ -62,25 +76,33 @@ export function startClientServices(deps: {
     sync,
     // The sim PC's flight ids mean nothing here: its points are re-labelled with this computer's id for the same flight (by uuid).
     mapTopic: (topic, payload) => mapFlightTopic(mirror, topic, payload),
-    onFlight: (flight, track) => (flight ? mirror.setFlight(flight, track) : mirror.clear())
+    onFlight: followHostFlight(mirror, selection)
   })
-  registerHostLinkHandlers(ipcMain, { link, hub: liveHub, handled })
-  // The GSX routines are rows in this computer's own database, synced with the sim PC's: listed, saved and deleted here.
-  registerRoutineQueries(ipcMain, db)
-  relay.bind(sync, (name, ...args) => link.query(name, ...args))
-  // Each time a sync ends well the lists on screen can be read again: rows may have come in.
-  let lastSeen: string | null = null
-  sync.onChange(() => {
-    const { state, lastSyncedAt } = sync.status()
-    if (state !== 'idle' || lastSyncedAt === lastSeen) return
-    lastSeen = lastSyncedAt
+  registerHostLinkHandlers(ipcMain, {
+    link,
+    hub: liveHub,
+    handled,
+    ownSelection: { store: selection, hostFlying: () => mirror.hostTracking() }
+  })
+  // Answered from this computer: the GSX routines (its own rows, synced) and filing on VATSIM or IVAO (its own browser).
+  registerClientLocalHandlers(ipcMain, { db, openExternal: (url) => shell.openExternal(url) })
+  relay.bind(
+    {
+      run: () => sync.run(),
+      connected: () => link.getStatus().state === 'connected',
+      refusal: () => link.refusalText()
+    },
+    (name, ...args) => link.query(name, ...args)
+  )
+  // Each time a sync ends well the lists on screen can be read again, and the procedure store looks at its flight's row: rows may have come in.
+  onSyncLanded(sync, () => {
+    showHeldRoute(mirror, liveHub)
+    selection.refresh()
     if (!window.isDestroyed()) window.webContents.send(IpcChannels.dataChanged)
   })
   // A change made here reaches the sim PC soon after.
   onLocalWrite(() => sync.syncSoon(SYNC_AFTER_WRITE_MS))
   runLogged('host link at launch', link.start())
-  app.on('before-quit', () => {
-    sync.stop()
-    link.stop()
-  })
+  onQuit(app, 'cloud sync stop', () => sync.stop())
+  onQuit(app, 'host link stop', () => link.stop())
 }

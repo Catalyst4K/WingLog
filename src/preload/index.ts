@@ -134,6 +134,8 @@ const api: WingLogApi = {
   settingsSetTheme: (theme: Theme) => ipcRenderer.invoke(IpcChannels.settingsSetTheme, theme),
   settingsGetRunMode: () => ipcRenderer.invoke(IpcChannels.settingsGetRunMode),
   settingsSetRunMode: (mode: RunMode) => ipcRenderer.invoke(IpcChannels.settingsSetRunMode, mode),
+  appUseAnotherPcSimAndRestart: () => ipcRenderer.invoke(IpcChannels.appUseAnotherPcSimAndRestart),
+  appTakeOpenConnectOnStart: () => ipcRenderer.invoke(IpcChannels.appTakeOpenConnectOnStart),
   trackingStart: (flightId: number) => ipcRenderer.invoke(IpcChannels.trackingStart, flightId),
   trackingStartFree: (input: StartFreeFlightInput) =>
     ipcRenderer.invoke(IpcChannels.trackingStartFree, input),
@@ -176,6 +178,7 @@ const api: WingLogApi = {
     return () => ipcRenderer.removeListener(IpcChannels.plannedRoute, handler)
   },
   getNetworkTraffic: () => ipcRenderer.invoke(IpcChannels.networkTrafficGet),
+  getNetworkTrafficWhole: () => ipcRenderer.invoke(IpcChannels.networkTrafficWholeGet),
   onNetworkTraffic: (listener: (traffic: NetworkTraffic) => void) => {
     const handler = (_event: Electron.IpcRendererEvent, traffic: NetworkTraffic): void => listener(traffic)
     ipcRenderer.on(IpcChannels.networkTraffic, handler)
@@ -278,6 +281,7 @@ const api: WingLogApi = {
   diagLog: (category, message) => ipcRenderer.invoke(IpcChannels.diagLog, category, message),
   appLogRendererError: (context, message) =>
     ipcRenderer.invoke(IpcChannels.appLogRendererError, context, message),
+  appLogRendererInfo: (tag, message) => ipcRenderer.invoke(IpcChannels.appLogRendererInfo, tag, message),
   captureKeepState: (flightId) => ipcRenderer.invoke(IpcChannels.captureKeepState, flightId),
   captureKeep: (flightId) => ipcRenderer.invoke(IpcChannels.captureKeep, flightId),
   appOpenGithub: () => ipcRenderer.invoke(IpcChannels.appOpenGithub),
@@ -484,7 +488,8 @@ const api: WingLogApi = {
     ipcRenderer.invoke(IpcChannels.lanSetSettings, settings),
   lanStartPairing: (kind?: LanDeviceKind) => ipcRenderer.invoke(IpcChannels.lanStartPairing, kind),
   lanStopPairing: (kind?: LanDeviceKind) => ipcRenderer.invoke(IpcChannels.lanStopPairing, kind),
-  lanRevokeDevice: (id: number) => ipcRenderer.invoke(IpcChannels.lanRevokeDevice, id)
+  lanRevokeDevice: (id: number) => ipcRenderer.invoke(IpcChannels.lanRevokeDevice, id),
+  lanRenameDevice: (id: number, name: string) => ipcRenderer.invoke(IpcChannels.lanRenameDevice, id, name)
 }
 
 contextBridge.exposeInMainWorld('winglog', api)

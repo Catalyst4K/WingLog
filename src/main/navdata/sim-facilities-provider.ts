@@ -18,6 +18,7 @@ import {
   listCachedStands,
   listCachedTaxiSegments,
   navdataFetchTimes,
+  fdLegsLackNavaid,
   runwaysLackDisplacedThresholds,
   replaceAirportNavdata,
   replaceAirportStands,
@@ -101,12 +102,14 @@ export class SimFacilitiesProvider implements NavdataProvider {
    * @param now The clock; injected so tests can step across an AIRAC cycle change.
    * @param signature What the sim's navigation data is. The default says nothing is known (the calendar alone), so a test never reads
    *   the machine's own Community folder; the app passes the real reader.
+   * @param onWrite Called after a flight's landings are corrected here, so a twin and the cloud hear of it (`scheduleBackgroundSync`).
    */
   constructor(
     private readonly db: WingLogDb,
     private readonly openSimConnect: OpenSimConnect = defaultOpen,
     private readonly now: () => Date = () => new Date(),
-    private readonly signature: () => NavdataSignature = () => ({ source: 'default' })
+    private readonly signature: () => NavdataSignature = () => ({ source: 'default' }),
+    private readonly onWrite: () => void = () => undefined
   ) {}
 
   /**
@@ -128,10 +131,13 @@ export class SimFacilitiesProvider implements NavdataProvider {
     if (seen && seen.cutoffMs === cutoffMs && nowMs < seen.retryAtMs) return
     const times = navdataFetchTimes(this.db, icao)
     const stale = {
-      // Runways cached before the sim's displaced thresholds were read are fetched again whatever the cycle.
+      // Runways cached before the sim's displaced thresholds were read, and FD legs cached before their navaid was, are fetched
+      // again whatever the cycle.
       airport:
         times.airport !== null &&
-        (fetchedBefore(times.airport, cutoffMs) || runwaysLackDisplacedThresholds(this.db, icao)),
+        (fetchedBefore(times.airport, cutoffMs) ||
+          runwaysLackDisplacedThresholds(this.db, icao) ||
+          fdLegsLackNavaid(this.db, icao)),
       taxi: times.taxi !== null && fetchedBefore(times.taxi, cutoffMs),
       stands: times.stands !== null && fetchedBefore(times.stands, cutoffMs)
     }
@@ -186,8 +192,10 @@ export class SimFacilitiesProvider implements NavdataProvider {
       replaceAirportNavdata(this.db, icao, fetched, this.now().toISOString())
       if (firstWithThresholds) {
         const corrected = correctLandingsForDisplacedThresholds(this.db, icao)
-        if (corrected > 0)
+        if (corrected > 0) {
           logger.info(`[navdata] ${icao}: ${corrected} landing(s) corrected for displaced thresholds`)
+          this.onWrite()
+        }
       }
       for (const listener of this.refreshedListeners) listener(icao)
     } finally {

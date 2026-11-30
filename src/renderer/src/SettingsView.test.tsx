@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import type {
@@ -189,6 +189,8 @@ function renderSettings(
         onGsxRemoteEnabledChange={props.onGsxRemoteEnabledChange ?? vi.fn()}
         onBeyondAtcEnabledChange={props.onBeyondAtcEnabledChange ?? vi.fn()}
         resetSignal={props.resetSignal}
+        openConnect={props.openConnect}
+        onOpenConnectConsumed={props.onOpenConnectConsumed}
       />
     </CapabilitiesProvider>
   )
@@ -267,7 +269,7 @@ describe('SettingsView', () => {
       expect(screen.queryByText('Credentials')).not.toBeInTheDocument()
       expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
         'General',
-        'Second screen',
+        'Devices',
         'SimBrief and Navigraph',
         'GSX',
         'ATC',
@@ -284,15 +286,14 @@ describe('SettingsView', () => {
       const HOST = { runMode: 'host', canHostSim: true, multiDevice: true }
       const CLIENT = { runMode: 'client', canHostSim: false, multiDevice: true }
 
-      it('adds a Sim PC page after General on a host, where the run mode is chosen', async () => {
+      it('has one Devices page after General on a host, where the run mode is chosen', async () => {
         setWinglog({ appGetCapabilities: vi.fn().mockResolvedValue(HOST) })
         const user = userEvent.setup()
         renderSettings()
-        const tab = await screen.findByRole('tab', { name: 'Sim PC' })
+        const tab = await screen.findByRole('tab', { name: 'Devices' })
         expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
           'General',
-          'Sim PC',
-          'Second screen',
+          'Devices',
           'SimBrief and Navigraph',
           'GSX',
           'ATC',
@@ -302,53 +303,171 @@ describe('SettingsView', () => {
           'About and updates'
         ])
         await user.click(tab)
-        expect(await screen.findByRole('heading', { name: 'Sim PC' })).toBeInTheDocument()
-        expect(screen.getByText('Which computer runs the sim, and pairing with it.')).toBeInTheDocument()
-        expect(screen.getByText('Where the sim runs')).toBeInTheDocument()
-        expect(screen.queryByText('Pairing code')).not.toBeInTheDocument()
+        expect(await screen.findByRole('heading', { name: 'Devices' })).toBeInTheDocument()
+        expect(
+          screen.getByText('Other computers and phones that use this PC’s sim. Each one is paired once.')
+        ).toBeInTheDocument()
+        expect(await screen.findByRole('heading', { name: 'This computer' })).toBeInTheDocument()
       })
 
-      it('leaves out the pages of what only the sim PC runs on a client, and pairs on the Sim PC page', async () => {
+      it('leaves out the pages of what only the sim PC runs on a client, and shows its sim PC on the Devices page', async () => {
         setWinglog({ appGetCapabilities: vi.fn().mockResolvedValue(CLIENT) })
         const user = userEvent.setup()
         renderSettings()
-        await screen.findByRole('tab', { name: /Sim PC/ })
+        await screen.findByRole('tab', { name: /Devices/ })
         await waitFor(() =>
           expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
             'General',
-            'Sim PC',
+            'Devices',
             'SimBrief and Navigraph',
             'Import and export',
             'About and updates'
           ])
         )
-        await user.click(screen.getByRole('tab', { name: /Sim PC/ }))
-        expect(await screen.findByRole('textbox', { name: 'Pairing code' })).toBeInTheDocument()
-        expect(screen.getByRole('textbox', { name: 'Address' })).toBeInTheDocument()
+        await user.click(screen.getByRole('tab', { name: /Devices/ }))
+        expect(await screen.findByRole('heading', { name: 'Sim PC' })).toBeInTheDocument()
+        expect(screen.getByText(/^Phones and tablets pair with the sim PC/)).toBeInTheDocument()
       })
 
-      it('lights the Sim PC page by the link: green connected, off when nothing is paired', async () => {
+      it('shows the sim PC’s automatic start and finish read only on a client, with nothing to press', async () => {
+        const winglog = setWinglog({
+          appGetCapabilities: vi.fn().mockResolvedValue(CLIENT),
+          settingsGetTracking: vi.fn().mockResolvedValue({ autoStart: true, autoFinish: false })
+        })
+        renderSettings()
+        // A setting's row is its label's grandparent's parent: label, the line holding it, the column, the row.
+        const rowOf = (label: HTMLElement): HTMLElement => label.parentElement!.parentElement!.parentElement!
+        // The rows are the sim PC's once the run mode has arrived: the labels found before it are replaced.
+        await waitFor(() => expect(screen.getAllByText('Set on the sim PC')).toHaveLength(2))
+        const startRow = rowOf(screen.getByText('Start tracking automatically'))
+        const finishRow = rowOf(screen.getByText('Finish flights automatically'))
+        await waitFor(() => expect(within(startRow).getByText('On')).toBeInTheDocument())
+        expect(within(finishRow).getByText('Off')).toBeInTheDocument()
+        expect(screen.getAllByText('Set on the sim PC')).toHaveLength(2)
+        expect(
+          screen.getByText(
+            'These are the sim PC’s settings, shown here read only. Change them in WingLog on the sim PC.'
+          )
+        ).toBeInTheDocument()
+        // No switch to press and no "what off means" note: the Mac cannot change either.
+        expect(screen.queryByRole('group', { name: 'Start tracking automatically' })).not.toBeInTheDocument()
+        expect(screen.queryByText(/press Start tracking on Track yourself/)).not.toBeInTheDocument()
+        expect(winglog.settingsSetTracking).not.toHaveBeenCalled()
+      })
+
+      it('asks again for the sim PC’s automatic start and finish when the link comes up, having asked while it was down', async () => {
+        // Every screen that reads the link subscribes on its own.
+        const listeners: ((status: unknown) => void)[] = []
+        const linkChanged = (status: unknown): void => listeners.forEach((listener) => listener(status))
+        // Down until the link says "connected": every ask before it (the mount, the link's first status) is answered null.
+        let up = false
+        const settingsGetTracking = vi.fn(() =>
+          Promise.resolve(up ? { autoStart: false, autoFinish: true } : null)
+        )
+        setWinglog({
+          appGetCapabilities: vi.fn().mockResolvedValue(CLIENT),
+          hostLinkGetStatus: vi.fn().mockResolvedValue({ state: 'offline', address: null }),
+          onHostLinkStatus: vi.fn((listener: (status: unknown) => void) => {
+            listeners.push(listener)
+            return () => undefined
+          }),
+          settingsGetTracking
+        })
+        renderSettings()
+        expect(await screen.findAllByText('Not available right now')).toHaveLength(2)
+        const askedBefore = settingsGetTracking.mock.calls.length
+        up = true
+        act(() => linkChanged({ state: 'connected', address: '192.168.1.20:5051', hostSim: 'connected' }))
+        await waitFor(() => expect(screen.queryAllByText('Not available right now')).toHaveLength(0))
+        expect(settingsGetTracking.mock.calls.length).toBeGreaterThan(askedBefore)
+        expect(screen.getAllByText('On')).not.toHaveLength(0)
+      })
+
+      it('says the sim PC’s automatic start and finish are not available while it cannot be asked', async () => {
+        setWinglog({
+          appGetCapabilities: vi.fn().mockResolvedValue(CLIENT),
+          settingsGetTracking: vi.fn().mockResolvedValue(null)
+        })
+        renderSettings()
+        expect(await screen.findAllByText('Not available right now')).toHaveLength(2)
+      })
+
+      it.each([
+        ['connected', 'green'],
+        ['connecting', 'amber'],
+        ['disconnected', 'amber'],
+        [null, 'amber']
+      ])(
+        'lights the Devices page on a client by how far the sim is reached: connected to the sim PC with its sim %s is %s',
+        async (hostSim, light) => {
+          setWinglog({
+            appGetCapabilities: vi.fn().mockResolvedValue(CLIENT),
+            hostLinkGetStatus: vi.fn().mockResolvedValue({
+              state: 'connected',
+              address: '192.168.1.20:5051',
+              hostSim,
+              sync: { state: 'idle', lastSyncedAt: null }
+            })
+          })
+          renderSettings()
+          const tab = await screen.findByRole('tab', { name: /Devices/ })
+          await waitFor(() =>
+            expect(tab.querySelector('[data-slot="status-light"]')).toHaveAttribute('data-state', light)
+          )
+        }
+      )
+
+      it('opens Devices with Connect to a sim PC when asked at start, and says the request was used', async () => {
+        setWinglog({ appGetCapabilities: vi.fn().mockResolvedValue(CLIENT) })
+        const consumed = vi.fn()
+        renderSettings({ openConnect: true, onOpenConnectConsumed: consumed })
+        expect(await screen.findByRole('heading', { name: 'Devices' })).toBeInTheDocument()
+        const dialog = await screen.findByRole('dialog')
+        expect(
+          await within(dialog).findByRole('heading', { name: 'Connect to a sim PC' })
+        ).toBeInTheDocument()
+        expect(consumed).toHaveBeenCalledTimes(1)
+      })
+
+      it('does not open Connect to a sim PC again when the pilot comes back to Devices', async () => {
+        const user = userEvent.setup()
+        setWinglog({ appGetCapabilities: vi.fn().mockResolvedValue(CLIENT) })
+        renderSettings({ openConnect: true, onOpenConnectConsumed: vi.fn() })
+        const dialog = await screen.findByRole('dialog')
+        await within(dialog).findByRole('heading', { name: 'Connect to a sim PC' })
+        await user.keyboard('{Escape}')
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+        await user.click(screen.getByRole('tab', { name: /General/ }))
+        await user.click(screen.getByRole('tab', { name: /Devices/ }))
+        expect(await screen.findByRole('heading', { name: 'Devices' })).toBeInTheDocument()
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      })
+
+      it('lights the Devices page red on a client when the link is not connected, whatever the sim last said', async () => {
         setWinglog({
           appGetCapabilities: vi.fn().mockResolvedValue(CLIENT),
           hostLinkGetStatus: vi.fn().mockResolvedValue({
-            state: 'connected',
+            state: 'offline',
             address: '192.168.1.20:5051',
             hostSim: 'connected',
             sync: { state: 'idle', lastSyncedAt: null }
           })
         })
         renderSettings()
-        const tab = await screen.findByRole('tab', { name: /Sim PC/ })
+        const tab = await screen.findByRole('tab', { name: /Devices/ })
         await waitFor(() =>
-          expect(tab.querySelector('[data-slot="status-light"]')).toHaveAttribute('data-state', 'green')
+          expect(tab.querySelector('[data-slot="status-light"]')).toHaveAttribute('data-state', 'red')
         )
       })
     })
 
-    it('shows no Sim PC page in a release build', async () => {
+    it('has the Devices page in a release build too, with phones and tablets only', async () => {
+      const user = userEvent.setup()
       renderSettings()
-      await screen.findByText('Units')
-      expect(screen.queryByRole('tab', { name: 'Sim PC' })).not.toBeInTheDocument()
+      await user.click(await screen.findByRole('tab', { name: 'Devices' }))
+      expect(
+        await screen.findByText('Phones and tablets that show this PC’s flight. Each one is paired once.')
+      ).toBeInTheDocument()
     })
 
     it('lights GSX and ATC by their connection: green connected, amber turned on but not connected, off when turned off', async () => {
@@ -392,11 +511,11 @@ describe('SettingsView', () => {
       expect(await screen.findByText('BeyondATC')).toBeInTheDocument()
     })
 
-    it('puts the second screen, the online network and navdata on their own pages', async () => {
+    it('puts the devices, the online network and navdata on their own pages', async () => {
       const user = userEvent.setup()
       renderSettings()
       for (const [name, title] of [
-        ['Second screen', 'Second screen'],
+        ['Devices', 'Devices'],
         ['Online network', 'Online network'],
         ['Navdata', 'Navigation data']
       ]) {
@@ -472,25 +591,55 @@ describe('SettingsView', () => {
   })
 
   describe('the list of pages', () => {
-    it('says how many phones are paired beside Second screen, with a light while one is connected', async () => {
+    it('says how many paired devices, computers and phones, are connected beside Devices, with a green light', async () => {
+      const device = (id: number, kind: string, connected: boolean) => ({
+        id,
+        kind,
+        name: 'Device ' + id,
+        createdAt: '2026-11-06T10:00:00Z',
+        lastSeenAt: null,
+        connected
+      })
       setWinglog({
         lanGetStatus: vi.fn().mockResolvedValue({
-          settings: { enabled: true, port: 8765 },
-          addresses: [],
+          settings: { enabled: true, port: 8765, twinEnabled: true },
           listening: true,
           url: 'http://192.168.1.2:8765/',
           problem: null,
-          connections: 1,
+          connections: 2,
           pairing: null,
+          twinPairing: null,
+          twinCertificate: null,
+          devices: [device(1, 'screen', true), device(2, 'twin', true), device(3, 'screen', false)]
+        })
+      })
+      renderSettings()
+      const tab = screen.getByRole('tab', { name: /Devices/ })
+      expect(await within(tab).findByText('2 connected')).toBeInTheDocument()
+      expect(tab.querySelector('[data-state="green"]')).not.toBeNull()
+    })
+
+    it('shows no light and no words beside Devices while paired devices are not connected', async () => {
+      setWinglog({
+        lanGetStatus: vi.fn().mockResolvedValue({
+          settings: { enabled: true, port: 8765, twinEnabled: false },
+          listening: true,
+          url: 'http://192.168.1.2:8765/',
+          problem: null,
+          connections: 0,
+          pairing: null,
+          twinPairing: null,
+          twinCertificate: null,
           devices: [
-            { id: 1, kind: 'screen', name: 'Phone', pairedAt: '2026-11-06T10:00:00Z', lastSeenAt: null }
+            { id: 1, kind: 'screen', name: 'Phone', createdAt: 'x', lastSeenAt: null, connected: false }
           ]
         })
       })
       renderSettings()
-      const tab = screen.getByRole('tab', { name: /Second screen/ })
-      expect(await within(tab).findByText('1 phone')).toBeInTheDocument()
-      expect(tab.querySelector('[data-state="green"]')).not.toBeNull()
+      await waitFor(() => expect(window.winglog.lanGetStatus).toHaveBeenCalled())
+      const tab = screen.getByRole('tab', { name: /Devices/ })
+      expect(tab.querySelector('[data-slot="status-light"]')).toBeNull()
+      expect(tab).toHaveTextContent(/^Devices$/)
     })
 
     it('says an update is ready beside About, with an amber light', async () => {

@@ -5,6 +5,7 @@
  * modules and the services, not here.
  */
 import { runLogged } from './logging/run-logged'
+import { onQuit } from './logging/on-quit'
 import { backfillAircraftPhotos } from './aircraft-lookup/photo-backfill'
 import { planespottersUserAgent } from './aircraft-lookup/planespotters-client'
 import { join } from 'node:path'
@@ -12,12 +13,12 @@ import { canHostSim, canShowTray, currentPlatform, quitsWhenAllWindowsClose } fr
 import { appCapabilities, type AppCapabilities } from '@shared/run-mode'
 import { registerInertHandlers, trackHandledChannels } from './client-mode'
 import { registerRunModeHandlers } from './ipc/run-mode-handlers'
+import { E2E_NO_RELAUNCH_ENV, shouldRelaunch } from './e2e-relaunch'
 import { startHostServices } from './host-services'
 import { startClientServices } from './client-services'
-import { FlightMirror } from './host-link/flight-mirror'
+import { flightMirrorFor } from './host-link/flight-mirror'
 import { FlightRelay } from './host-link/flight-relay'
 import { flightControl as makeFlightControl, type FlightControl } from './lan/twin-flight'
-import { getFlightIdByUuid } from './db/flight-repo'
 import { CloseGuard } from './window/CloseGuard'
 import { dataChangedNotifier } from './window/data-changed'
 import { keepWindowWhenClosed } from './window/WindowKeeper'
@@ -25,9 +26,10 @@ import { CloseQuestion } from './window/CloseQuestion'
 import { registerWindowHandlers } from './ipc/window-handlers'
 import { TrayController } from './window/TrayController'
 import { createElectronTray } from './window/electron-tray'
-import { trayIconPath } from './window/tray-icon-path'
+import { appIconPath } from './window/app-icon-path'
+import { AppIconSwitcher } from './window/AppIconSwitcher'
 import { E2E_DISPLAY_ENV, E2E_WINDOW_ENV, chooseDisplay, windowShow } from './e2e-window'
-import { app, BrowserWindow, dialog, ipcMain, Menu, screen, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, screen, shell } from 'electron'
 import { IpcChannels } from '@shared/ipc'
 import { initLogger, logger } from './logging/logger'
 import { installProcessGuards } from './logging/process-guards'
@@ -39,10 +41,11 @@ import { createDb, type WingLogDb } from './db/client'
 import { startStorageMaintenance } from './db/storage-maintenance'
 import type { Database as SqliteDatabase } from 'better-sqlite3'
 import { migrateDb } from './db/migrate'
+import { reconcileCounterMark } from './sync/counter-mark'
 import { backfillOperatorIcao } from './db/operator-icao-backfill'
 import { findAirlineForOperator } from './airlines/airline-search'
 import { migrateLegacyUserData } from './db/legacy-userdata'
-import { getFlight, getInProgressFlight, setParkedStand } from './db/flight-repo'
+import { getInProgressFlight } from './db/flight-repo'
 import {
   getAppLanguage,
   getTheme,
@@ -54,10 +57,8 @@ import {
   getUpdateSettings,
   setSkippedUpdateVersion
 } from './db/settings-repo'
-import { dbFlightStore } from './db/flight-store'
 import { SimConnectService } from './sim/SimConnectService'
-import { ReplaySimConnectService, parseReplayGap, type ReplayMode } from './sim/ReplaySimConnectService'
-import { replayCapture, type ReplayedCapture } from './sim/replay-capture'
+import { ReplaySimConnectService } from './sim/ReplaySimConnectService'
 import { registerFleetHandlers } from './ipc/fleet-handlers'
 import { registerLogbookHandlers } from './ipc/logbook-handlers'
 import { registerLookupHandlers } from './ipc/lookup-handlers'
@@ -70,23 +71,18 @@ import { registerNavdataHandlers } from './ipc/navdata-handlers'
 import { createNavdataSignatureReader, signatureFilesFor } from './navdata/sim-navdata-signature'
 import { registerFlightHandlers, registerTrackingHandlers } from './ipc/tracking-handlers'
 import { registerGsxHandlers } from './ipc/gsx-handlers'
-import { registerDiagnosticsHandlers, registerSimHandlers } from './ipc/sim-handlers'
+import { registerSimHandlers } from './ipc/sim-handlers'
 import { createBackgroundSync, registerSyncHandlers, startPeriodicSync } from './ipc/sync-handlers'
 import { UpdateService } from './updates/update-check'
 import { canInstallInApp, UpdateInstaller } from './updates/update-install'
 import { createUpdaterEngine } from './updates/updater-engine'
 import { LiveHub } from './live/LiveHub'
+import { connectSim, recordParkedStandOnCompletion, startTracking } from './sim-and-tracking'
 import { SimFacilitiesProvider } from './navdata/sim-facilities-provider'
 import { seedE2eTaxiNetwork } from './e2e-taxi-network'
 import { startFlightServices } from './flight-services'
 import { createTraceWorkerRunner } from './taxi/create-trace-worker'
-import { SimAirfieldResolver } from './airports/sim-airfield'
 import { TrackingController } from './tracking/TrackingController'
-import { AutoStartDetector } from './tracking/AutoStartDetector'
-import { recordParkedStand } from './tracking/parked-stand'
-import { createDiag, openDiagLog } from './diagnostics/diag'
-import { DevDiagnostics } from './diagnostics/dev-diagnostics'
-import { FlightCapture } from './diagnostics/flight-capture'
 import { loadSession, type StoredSession } from './backend/session-store'
 import { CloudSyncController } from './sync/cloud-sync-controller'
 
@@ -133,6 +129,8 @@ function openDatabase(userDataPath: string): {
   // isn't reliable once the app is launched from a shortcut rather than a terminal.
   migrateDb(dbPath, join(app.getAppPath(), 'drizzle'))
   const handle = createDb(dbPath)
+  // A database put back from a backup has a counter below the mark kept beside it: it gets a new epoch, so the devices it syncs with start again.
+  reconcileCounterMark(handle.db, dbPath)
   seedE2eTaxiNetwork(handle.db, app.isPackaged)
   // Aircraft saved before the operator ICAO column existed have a name and an IATA code but no ICAO, which leaves Dispatch's Airline ICAO empty.
   try {
@@ -142,98 +140,6 @@ function openDatabase(userDataPath: string): {
     logger.error('Airline ICAO backfill failed:', error)
   }
   return { db: handle.db, sqlite: handle.sqlite, dbPath, backedUp }
-}
-
-/**
- * The sim connection: live, or a captured flight replayed for e2e.
- *
- * Phase 3's injection seam (winglog-backend's docs/plans/flight-replay-harness.md, closing
- * test-coverage.md Phase 4's open question): WINGLOG_E2E_FIXTURE, when set, swaps in a
- * ReplaySimConnectService driven by a captured NDJSON fixture instead of a live sim connection
- * — for an e2e/Playwright context that wants Track to actually receive telemetry without a
- * running MSFS. Unset (every normal launch) behaves exactly as before. Both classes satisfy
- * SimConnectSource, the interface TrackingController actually depends on, so no cast is needed
- * either way.
- *
- * @returns The connection (not started), and the replayed capture's BeyondATC and GSX streams
- *   when WINGLOG_E2E_REPLAY_STREAMS=1 asks for them (scenario-testing.md Part 1). `beyondatc` replays only BeyondATC's, leaving GSX to a
- *   real socket (a test's fake GSX server, whose service list the capture lacks).
- */
-function connectSim(): { sim: SimConnectService | ReplaySimConnectService; replayStreams?: ReplayedCapture } {
-  const replayFixture = process.env.WINGLOG_E2E_FIXTURE
-  const replay = replayFixture
-    ? replayCapture(replayFixture, {
-        mode: (process.env.WINGLOG_E2E_REPLAY_MODE as ReplayMode | undefined) ?? 'paced',
-        speedMultiplier: process.env.WINGLOG_E2E_REPLAY_SPEED
-          ? Number(process.env.WINGLOG_E2E_REPLAY_SPEED)
-          : undefined,
-        holdUntilReleased: process.env.WINGLOG_E2E_REPLAY_HOLD === '1',
-        gap: parseReplayGap(process.env.WINGLOG_E2E_REPLAY_GAP_S)
-      })
-    : undefined
-  return {
-    sim: replay?.sim ?? new SimConnectService(),
-    replayStreams:
-      replay && ['1', 'beyondatc'].includes(process.env.WINGLOG_E2E_REPLAY_STREAMS ?? '') ? replay : undefined
-  }
-}
-
-/**
- * The tracking controller, recording through the database.
- *
- * @param db The database.
- * @param sim The sim connection.
- * @returns The controller, before anything listens to it.
- */
-function createTracking(db: WingLogDb, sim: SimConnectService | ReplaySimConnectService): TrackingController {
-  // Replay mode has no live sim to ask for a touchdown's airfield.
-  const simAirfieldResolver = sim instanceof ReplaySimConnectService ? undefined : new SimAirfieldResolver()
-  return new TrackingController(
-    dbFlightStore(db),
-    sim,
-    simAirfieldResolver && ((lat, lon, heading) => simAirfieldResolver.resolve(lat, lon, heading))
-  )
-}
-
-/**
- * Tracking's live output and background sync, and auto-start.
- *
- * @param db The database.
- * @param sim The sim connection.
- * @param trackingController The tracking controller.
- * @param liveHub Where points go live.
- * @param scheduleBackgroundSync Run when a flight completes.
- * @returns The auto-start detector.
- */
-function wireTracking(
-  db: WingLogDb,
-  sim: SimConnectService | ReplaySimConnectService,
-  trackingController: TrackingController,
-  liveHub: LiveHub,
-  scheduleBackgroundSync: () => void
-): AutoStartDetector {
-  trackingController.on('point', (point) => liveHub.publish('trackingPoint', point))
-  trackingController.on('pointsUpdated', (points) => liveHub.publish('trackingPointsUpdated', points))
-  // Push-on-mutation's real-time case: a flight reaching 'completed' (auto shutdown
-  // detection or a manual finish()) is the highest-value moment to sync promptly, whether
-  // or not the user touches any other IPC channel afterward.
-  trackingController.on('completed', () => scheduleBackgroundSync())
-
-  // Auto-starts tracking once the sim has genuinely settled into a freshly-planned flight
-  // (docs/decisions.md, scripts/spike-flight-reload.ts) — "Start tracking" stays as the
-  // manual fallback for whenever this doesn't fire (e.g. the pilot doesn't reload MSFS).
-  const autoStartDetector = new AutoStartDetector(sim)
-  autoStartDetector.on('ready', (flightId) => {
-    // Settings → Tracking → "Start tracking automatically" off: the pilot starts it.
-    if (!getTrackingSettings(db).autoStart) return
-    try {
-      trackingController.start(flightId)
-    } catch {
-      // The flight may have been cancelled, or already started via the manual button,
-      // between arming and this firing — safe to ignore either way.
-    }
-  })
-  return autoStartDetector
 }
 
 /**
@@ -248,7 +154,7 @@ function startDiskSpaceWarning(liveHub: LiveHub, trackingController: TrackingCon
   registerStorageHandlers(ipcMain, { monitor: diskSpace, liveHub })
   trackingController.on('storageProblem', (failing) => diskSpace.setSaveFailing(failing))
   diskSpace.start()
-  app.on('before-quit', () => diskSpace.stop())
+  onQuit(app, 'disk space stop', () => diskSpace.stop())
 }
 
 /**
@@ -285,34 +191,6 @@ function startUpdates(db: WingLogDb, window: BrowserWindow, isFlightActive: () =
   })
   updateService.start()
   return updateService
-}
-
-/**
- * Records where each flight finished (stand-positions.md), after it completes, best effort.
- *
- * @param db The database.
- * @param sim The sim connection, for where the aircraft is.
- * @param trackingController Tracking, which says when a flight completes.
- * @param navdataProvider The stands of the airport.
- */
-function recordParkedStandOnCompletion(
-  db: WingLogDb,
-  sim: SimConnectService | ReplaySimConnectService,
-  trackingController: TrackingController,
-  navdataProvider: SimFacilitiesProvider
-): void {
-  trackingController.on('completed', (flightId: number) => {
-    const telemetry = sim.getLastTelemetry()
-    void recordParkedStand(
-      {
-        getArrivalIcao: (id) => getFlight(db, id)?.arrIcao ?? null,
-        getStands: (icao) => navdataProvider.getStands(icao),
-        setParkedStand: (id, icao, stand) => setParkedStand(db, id, icao, stand)
-      },
-      flightId,
-      telemetry ? { lat: telemetry.latitude, lon: telemetry.longitude } : null
-    ).catch((err: unknown) => logger.warn('parked stand not recorded:', err))
-  })
 }
 
 /**
@@ -360,7 +238,7 @@ function registerAppAreas(deps: {
   const refreshWindowEdges = keepWindowEdgesInStep(() => getTheme(db))
   refreshWindowEdges()
   const updateService = startUpdates(db, window, () => trackingController.getActive() !== undefined)
-  app.on('before-quit', () => updateService.stop())
+  onQuit(app, 'update service stop', () => updateService.stop())
   const offer = backgroundOfferFor(capabilities)
   const trayController = startWindowBehaviour(db, window, trackingController, offer)
   registerSettingsHandlers(ipcMain, {
@@ -375,7 +253,16 @@ function registerAppAreas(deps: {
     }
   })
   registerAppHandlers(ipcMain, { updateService })
-  registerRunModeHandlers(ipcMain, { db, capabilities })
+  registerRunModeHandlers(ipcMain, {
+    db,
+    capabilities,
+    flightActive: () => trackingController.getActive() !== undefined,
+    // A normal quit, so every before-quit step runs, then the new run starts.
+    relaunch: () => {
+      if (shouldRelaunch(app.isPackaged, process.env[E2E_NO_RELAUNCH_ENV])) app.relaunch()
+      app.quit()
+    }
+  })
 }
 
 /**
@@ -430,6 +317,38 @@ function registerTrackingAreas(
 }
 
 /**
+ * @param db The database.
+ * @param scheduleBackgroundSync Tells a twin and the cloud that a row was written here (landings corrected for displaced thresholds).
+ * @returns The navdata cache that fetches from the sim, and the reader of what the sim's navigation data is.
+ */
+function createNavdata(
+  db: WingLogDb,
+  scheduleBackgroundSync: () => void
+): {
+  navdataProvider: SimFacilitiesProvider
+  readNavdataSignature: ReturnType<typeof createNavdataSignatureReader>
+} {
+  const readNavdataSignature = createNavdataSignatureReader(signatureFilesFor(app.isPackaged, process.env))
+  const navdataProvider = new SimFacilitiesProvider(
+    db,
+    undefined,
+    undefined,
+    readNavdataSignature,
+    scheduleBackgroundSync
+  )
+  return { navdataProvider, readNavdataSignature }
+}
+
+/**
+ * @param window The main window.
+ * @param channel The channel to send on.
+ * @param payload What to send.
+ */
+function sendToWindow(window: BrowserWindow, channel: string, payload: unknown): void {
+  if (!window.isDestroyed()) window.webContents.send(channel, payload)
+}
+
+/**
  * Opens the database and the window, starts the services, and registers every IPC area.
  *
  * @param cloudSession The saved cloud-sync session, read before startup; null when signed out.
@@ -457,13 +376,11 @@ function startApp(cloudSession: StoredSession | null): void {
   // Live state (sim, tracking, GSX Remote, BeyondATC) goes through one hub, and the window
   // is its first subscriber (winglog-backend's docs/plans/live-data-seam.md, part A).
   const liveHub = new LiveHub()
-  liveHub.subscribe((topic, payload) => {
-    if (!window.isDestroyed()) window.webContents.send(IpcChannels[topic], payload)
-  })
+  liveHub.subscribe((topic, payload) => sendToWindow(window, IpcChannels[topic], payload))
 
   const { cloudSync, scheduleBackgroundSync } = startCloudSync(db, dbPath, cloudSession)
   // The flight the sim PC is tracking, as a client sees it (idle on a host).
-  const flightMirror = new FlightMirror((uuid) => getFlightIdByUuid(db, uuid))
+  const flightMirror = flightMirrorFor(db)
   const flightRelay = new FlightRelay(db)
 
   registerLogbookHandlers(ipcMain, {
@@ -484,32 +401,29 @@ function startApp(cloudSession: StoredSession | null): void {
       : undefined
   })
   if (!isClient) sim.start()
-  app.on('before-quit', () => sim.stop())
+  onQuit(app, 'sim stop', () => sim.stop())
 
-  const trackingController = createTracking(db, sim)
   // Dev build only: diag.log and the full flight capture (src/main/diagnostics/).
-  const diag = createDiag(__WINGLOG_DEV_BUILD__ ? openDiagLog() : null)
-  const flightCapture = __WINGLOG_DEV_BUILD__
-    ? new FlightCapture(join(app.getPath('userData'), 'captures'))
-    : undefined
-  const devDiagnostics = flightCapture ? new DevDiagnostics(diag, flightCapture) : undefined
-  devDiagnostics?.attachTracking(trackingController, sim)
-  registerDiagnosticsHandlers(ipcMain, { diag, flightCapture })
-  const autoStartDetector = wireTracking(db, sim, trackingController, liveHub, scheduleBackgroundSync)
+  const { trackingController, devDiagnostics, autoStartDetector } = startTracking(
+    db,
+    sim,
+    liveHub,
+    scheduleBackgroundSync
+  )
 
-  // Navdata: its own short-lived SimConnect connection per refresh, separate from the live one (docs/navdata-notes.md). The services that
-  // follow the flight shown (its navdata, taxi line and procedure choice) run here, whichever screen is open.
-  const readNavdataSignature = createNavdataSignatureReader(signatureFilesFor(app.isPackaged, process.env))
-  const navdataProvider = new SimFacilitiesProvider(db, undefined, undefined, readNavdataSignature)
+  // Navdata (its own short-lived SimConnect connection per refresh) and the services that follow the flight shown, whichever screen is open.
+  const { navdataProvider, readNavdataSignature } = createNavdata(db, scheduleBackgroundSync)
   const flightServices = startFlightServices(ipcMain, {
     db,
     sim,
     liveHub,
     trackingController,
     navdata: navdataProvider,
-    traceWorker: createTraceWorkerRunner()
+    onWrite: scheduleBackgroundSync,
+    client: isClient ? { hostFlying: () => flightMirror.hostTracking() } : undefined,
+    traceWorker: isClient ? undefined : createTraceWorkerRunner()
   })
-  app.on('before-quit', flightServices.stop)
+  onQuit(app, 'flight services stop', flightServices.stop)
 
   const flightControl = registerTrackingAreas({
     db,
@@ -533,20 +447,27 @@ function startApp(cloudSession: StoredSession | null): void {
       db,
       dbPath,
       mirror: flightMirror,
-      relay: flightRelay
+      relay: flightRelay,
+      selection: flightServices.selection
     })
   else {
+    const tellWindow = dataChangedNotifier(window)
     startHostServices({
       db,
       dbPath,
       flightControl,
-      onTwinChange: dataChangedNotifier(window),
+      onTwinChange: () => {
+        tellWindow()
+        // A twin's push may have changed the shown flight's procedure choice on its row (a Mac accepting a BeyondATC runway change).
+        flightServices.selection.refresh()
+      },
       liveHub,
       devDiagnostics,
       sim,
       replayStreams,
       trackingController,
       navdataProvider,
+      scheduleBackgroundSync,
       selection: flightServices.selection
     })
   }
@@ -556,7 +477,7 @@ function startApp(cloudSession: StoredSession | null): void {
   startDiskSpaceWarning(liveHub, trackingController)
   registerAppAreas({ db, window, trackingController, capabilities })
 
-  recordParkedStandOnCompletion(db, sim, trackingController, navdataProvider)
+  recordParkedStandOnCompletion(db, sim, trackingController, navdataProvider, scheduleBackgroundSync)
 
   // CI packaging check (see .github/workflows/package.yml): proves the built
   // binary launches, migrates the DB and renders a first frame, then exits
@@ -586,22 +507,30 @@ function startWindowBehaviour(
   trackingController: TrackingController,
   offer: BackgroundOffer
 ): TrayController {
-  const iconPath = trayIconPath(app.isPackaged, process.resourcesPath, app.getAppPath())
+  const currentIconPath = (): string =>
+    appIconPath(
+      app.isPackaged,
+      process.resourcesPath,
+      app.getAppPath(),
+      nativeTheme.shouldUseDarkColors,
+      currentPlatform()
+    )
   const controller = new TrayController({
     window,
     isTrayAvailable: canShowTray(),
     // Running in the background keeps the tray icon up, so the window can always be got back.
     isMinimizeToTray: () => getMinimizeToTray(db) || startsHidden(offer, getHostOnly(db)),
     isFlightActive: () => trackingController.getActive() !== undefined,
-    createTray: (actions) => createElectronTray(iconPath, actions),
+    createTray: (actions) => createElectronTray(currentIconPath(), actions),
     quit: () => app.quit(),
     translate: t
   })
   controller.start()
+  keepAppIconsInStep(window, controller, currentIconPath)
   for (const event of ['started', 'stopped', 'completed'] as const) {
     trackingController.on(event, () => controller.updateToolTip())
   }
-  app.on('before-quit', () => controller.dispose())
+  onQuit(app, 'window keeper dispose', () => controller.dispose())
   const closeQuestion = new CloseQuestion({
     send: () => window.webContents.send(IpcChannels.closeConfirmRequested),
     isRendererReady: () => !window.isDestroyed() && !window.webContents.isLoading(),
@@ -617,6 +546,32 @@ function startWindowBehaviour(
     onError: (error) => logger.warn('close confirmation failed:', error)
   }).start()
   return controller
+}
+
+/**
+ * Keeps the tray icon, the window's taskbar icon and the Dock icon on the mark that suits the system's light or dark setting,
+ * now and whenever it changes (winglog-backend's docs/plans/logo-v2.md). The icon the system draws before WingLog runs stays the light mark.
+ *
+ * @param window The main window.
+ * @param trayController Owns the tray icon.
+ * @param currentIconPath The picture for the system's setting right now.
+ */
+function keepAppIconsInStep(
+  window: BrowserWindow,
+  trayController: TrayController,
+  currentIconPath: () => string
+): void {
+  const switcher = new AppIconSwitcher({
+    platform: currentPlatform(),
+    currentIconPath,
+    setTrayIcon: (path) => trayController.setIcon(path),
+    setWindowIcon: (path) => {
+      if (!window.isDestroyed()) window.setIcon(nativeImage.createFromPath(path))
+    },
+    setDockIcon: (path) => app.dock?.setIcon(nativeImage.createFromPath(path))
+  })
+  switcher.apply()
+  nativeTheme.on('updated', () => switcher.apply())
 }
 
 /**

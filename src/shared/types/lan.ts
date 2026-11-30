@@ -1,13 +1,13 @@
-/** The second-screen server (winglog-backend's docs/plans/lan-web-viewer.md): its settings, status and paired devices. */
+/** The device server (winglog-backend's docs/plans/lan-web-viewer.md and devices-page.md): its settings, status and paired devices. */
 
 import type { LiveSnapshot, LiveTopic } from '../live'
 import type { ProcedureSelection, TrackPoint } from './flight'
 
-/** What the pilot sets in Settings → Second screen. */
+/** What the pilot sets in Settings → Devices. */
 export interface LanSettings {
   enabled: boolean
   port: number
-  /** Whether another WingLog (a twin) may pair and connect; its own switch, on the Sim PC page. The server runs while either is on. */
+  /** Whether another WingLog (a twin) may pair and connect: the Computers switch on the Devices page. The server runs while either is on. */
   twinEnabled: boolean
 }
 
@@ -21,6 +21,8 @@ export interface LanDevice {
   name: string
   createdAt: string
   lastSeenAt: string | null
+  /** Whether the device has an open connection to this PC right now. */
+  connected: boolean
 }
 
 /** An open pairing window: the code to type on the device. */
@@ -46,6 +48,11 @@ export interface LanStatus {
   pairing: LanPairing | null
   /** The twin's open pairing window, if any. */
   twinPairing: LanPairing | null
+  /**
+   * The pin of the certificate this PC shows other WingLogs (SHA-256 of it, base64url): public, and what a twin pins. Null while the server is
+   * not running, or when this computer cannot keep the certificate's key safe, so no other WingLog can connect.
+   */
+  twinCertificate: string | null
   devices: LanDevice[]
 }
 
@@ -62,6 +69,8 @@ export interface LanFlight {
   flightNumber: string | null
   /** The scheduled arrival, UTC ISO text, for the ETA when there is no live estimate. */
   schedInUtc: string | null
+  /** When the flight last touched down, UTC ISO text (the flight's `actualOnUtc`); null before any landing. Tells the phase strip "Taxi in" from "Taxi out". */
+  actualOnUtc: string | null
   /** The aircraft's registration and ICAO type, when it is a fleet aircraft. */
   registration: string | null
   icaoType: string | null
@@ -108,6 +117,12 @@ export type HostLinkState =
   | 'offline'
   /** The code was wrong, or the host's pairing window had closed. */
   | 'wrong-code'
+  /** Paired before the link was encrypted: pair again, so this computer learns which certificate is the sim PC's. */
+  | 'pair-again'
+  /** The sim PC showed another certificate than the one this computer paired with: it was reinstalled or reset, or something is pretending to be it. The token is kept and never sent. */
+  | 'certificate-changed'
+  /** The sim PC did not answer with an encrypted connection (an older WingLog there). The token is kept and never sent. */
+  | 'not-secure'
 
 /** What Settings and the header show of a client's link. */
 export interface HostLinkStatus {

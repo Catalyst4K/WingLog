@@ -502,6 +502,65 @@ describe('LanApp', () => {
     expect(mapProps.current?.trackPoints.map((p) => p.id)).toEqual([1, 2, 3])
   })
 
+  it('names the phone’s phase strip light "Taxi out" before takeoff and "Taxi in" after a landing', () => {
+    const { link, sockets } = setup('tok')
+    render(<LanApp link={link} />)
+    const point = (id: number, phase: string) => ({
+      id,
+      flightId: 7,
+      latitude: 10 + id,
+      longitude: 20,
+      phase
+    })
+    act(() => {
+      sockets[0].onopen?.()
+      sockets[0].say({
+        t: 'snapshot',
+        topics: {},
+        flight: {
+          flight: {
+            flightId: 7,
+            depIcao: 'WSSS',
+            arrIcao: 'EGLL',
+            flightNumber: 'SIA321',
+            schedInUtc: null,
+            actualOnUtc: null,
+            registration: '9V-SKA',
+            icaoType: 'A388',
+            ofpJson: OFP
+          },
+          trackPoints: [point(1, 'taxi')]
+        }
+      })
+    })
+    expect(screen.getByText('Taxi out')).not.toHaveClass('sr-only')
+    expect(screen.getByText('Taxi in')).toHaveClass('sr-only')
+
+    // After the landing the PC sends the flight again with its stored touchdown time.
+    act(() => {
+      sockets[0].say({ t: 'topic', name: 'trackingPoint', payload: point(2, 'taxi') })
+      sockets[0].say({
+        t: 'flight',
+        flight: {
+          flight: {
+            flightId: 7,
+            depIcao: 'WSSS',
+            arrIcao: 'EGLL',
+            flightNumber: 'SIA321',
+            schedInUtc: null,
+            actualOnUtc: '2026-01-01T01:00:00.000Z',
+            registration: '9V-SKA',
+            icaoType: 'A388',
+            ofpJson: OFP
+          },
+          trackPoints: [point(1, 'taxi'), point(2, 'taxi')]
+        }
+      })
+    })
+    expect(screen.getByText('Taxi in')).not.toHaveClass('sr-only')
+    expect(screen.getByText('Taxi out')).toHaveClass('sr-only')
+  })
+
   it('says the sim is not connected, and gives the map no readings, while the PC has no sim: a phone that joins late is sent the last reading of one that has gone', () => {
     const { link, sockets } = setup('tok')
     render(<LanApp link={link} />)
@@ -530,7 +589,11 @@ describe('LanApp', () => {
       })
     })
     expect(screen.getByText("The sim isn't connected to WingLog on the PC.")).toBeInTheDocument()
-    expect(screen.getByText('Sim').closest('[data-state]')).toHaveAttribute('data-state', 'gone')
+    // Amber: connected to the PC, but the PC has no sim.
+    const simLight = (): HTMLElement => screen.getByText('Sim').closest('[data-state]') as HTMLElement
+    expect(simLight()).toHaveAttribute('data-state', 'no-sim')
+    expect(simLight().querySelector('[data-slot="status-light"]')).toHaveAttribute('data-state', 'amber')
+    expect(simLight()).toHaveAttribute('title', "Connected to the sim PC; its sim isn't running")
     expect(mapProps.current?.telemetry).toBeNull()
 
     // It comes back: the banner goes and the readings return.
@@ -542,13 +605,22 @@ describe('LanApp', () => {
       })
     )
     expect(screen.queryByText("The sim isn't connected to WingLog on the PC.")).not.toBeInTheDocument()
-    expect(screen.getByText('Sim').closest('[data-state]')).toHaveAttribute('data-state', 'connected')
+    expect(simLight()).toHaveAttribute('data-state', 'ready')
+    expect(simLight().querySelector('[data-slot="status-light"]')).toHaveAttribute('data-state', 'green')
+    expect(simLight()).toHaveAttribute('title', 'Connected to the sim PC and its sim')
     expect(mapProps.current?.telemetry).toMatchObject({ latitude: 11 })
 
     // And it goes again.
     act(() => sockets[0].say({ t: 'topic', name: 'simConnectionStatus', payload: { state: 'connecting' } }))
     expect(screen.getByText("The sim isn't connected to WingLog on the PC.")).toBeInTheDocument()
     expect(mapProps.current?.telemetry).toBeNull()
+    expect(simLight()).toHaveAttribute('data-state', 'no-sim')
+
+    // The phone loses the PC (its WingLog is closed): red, whatever the sim last said.
+    act(() => sockets[0].onclose?.())
+    expect(simLight()).toHaveAttribute('data-state', 'no-pc')
+    expect(simLight().querySelector('[data-slot="status-light"]')).toHaveAttribute('data-state', 'red')
+    expect(simLight()).toHaveAttribute('title', 'Not connected to the sim PC')
   })
 
   it('draws the route the PC builds and pushes, follows each new one, and ignores one for another flight', () => {

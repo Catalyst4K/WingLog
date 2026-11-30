@@ -275,6 +275,46 @@ describe('CloudSyncController', () => {
     await first
   })
 
+  it('runs one more sync straight after the running one when a sync was asked for meanwhile, since a change may have come after its push read what to send', async () => {
+    loaded = SESSION
+    const results: ((result: SyncResult) => void)[] = []
+    runCursorSync.mockImplementation(
+      () =>
+        new Promise<SyncResult>((resolve) => {
+          results.push(resolve)
+        })
+    )
+    const done: SyncResult = { syncedAt: '2026-09-11T12:00:00.000Z', tables: {} as SyncResult['tables'] }
+    const controller = new CloudSyncController(db, '/fake/db/path', '/fake/userdata', loaded)
+
+    const first = controller.syncNow()
+    await controller.syncNow() // the background sync's timer, firing while the first is still running
+    await controller.syncNow() // and again: still one more sync, not two
+    results[0](done)
+    await vi.waitFor(() => expect(runCursorSync).toHaveBeenCalledTimes(2))
+    results[1](done)
+    const status = await first
+
+    expect(runCursorSync).toHaveBeenCalledTimes(2)
+    expect(status.syncing).toBe(false)
+  })
+
+  it('does not repeat a sync that failed', async () => {
+    loaded = SESSION
+    const failing = vi.fn(async () => {
+      throw new Error('server unreachable')
+    })
+    runCursorSync.mockImplementation(failing)
+    const controller = new CloudSyncController(db, '/fake/db/path', '/fake/userdata', loaded)
+
+    const first = controller.syncNow()
+    await controller.syncNow()
+    const status = await first
+
+    expect(failing).toHaveBeenCalledTimes(1)
+    expect(status.lastError).toBe('server unreachable')
+  })
+
   it('records a sync failure and surfaces it in status without clearing the session', async () => {
     loaded = SESSION
     runCursorSync.mockRejectedValue(new Error('server unreachable'))
@@ -375,6 +415,30 @@ describe('CloudSyncController', () => {
       expect(backupBeforeFirstSync).toHaveBeenCalledTimes(2)
       expect(resetPeer).toHaveBeenCalledTimes(2)
       expect(getSetting(db, `firstSyncBackup:${SESSION.email}`)).toBeDefined()
+    })
+
+    it.each([
+      ['signing out', (c: CloudSyncController) => c.logout()],
+      ['deleting the account', (c: CloudSyncController) => c.deleteAccount('the password')],
+      [
+        'a new password',
+        (c: CloudSyncController) => c.resetPassword(SESSION.email, 'ABCD2345', 'a new password')
+      ]
+    ])('treats the next sign-in as a first sync again after %s (review of L11)', async (_name, signOut) => {
+      loaded = SESSION
+      runCursorSync.mockResolvedValue(okResult)
+      const controller = new CloudSyncController(db, '/fake/db/path', '/fake/userdata', loaded)
+      await controller.syncNow()
+      expect(getSetting(db, `firstSyncBackup:${SESSION.email}`)).toBeDefined()
+
+      expect((await signOut(controller)).loggedIn).toBe(false)
+      expect(getSetting(db, `firstSyncBackup:${SESSION.email}`)).toBeUndefined()
+
+      login.mockResolvedValue({ token: 'new-token', expiresAt: '2099-01-01T00:00:00.000Z' })
+      await controller.login(SESSION.email, 'password')
+      backupBeforeFirstSync.mockClear()
+      await controller.syncNow()
+      expect(backupBeforeFirstSync).toHaveBeenCalledTimes(1)
     })
 
     it('keeps the marker when the failure is not a 401, so an offline computer does not start over', async () => {

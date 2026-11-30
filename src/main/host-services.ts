@@ -3,6 +3,7 @@
  * (winglog-backend's docs/plans/multi-device.md, Part 1). A client starts none of them, so startApp calls this only on a host.
  */
 import { runLogged } from './logging/run-logged'
+import { onQuit } from './logging/on-quit'
 import { join } from 'node:path'
 import { app, ipcMain, shell } from 'electron'
 import type { FlightControl } from './lan/twin-flight'
@@ -15,6 +16,7 @@ import { registerGsxRemoteHandlers } from './ipc/gsx-remote-handlers'
 import { registerBeyondAtcHandlers } from './ipc/beyondatc-handlers'
 import { registerLanHandlers } from './ipc/lan-handlers'
 import { createLan } from './lan/create-lan'
+import { fileHostIdentityStore } from './lan/host-identity-store'
 import { shownFlightId } from './lan/lan-flight'
 import { resolveFeedUrls } from './online/feed-urls'
 import { registerAtcAreas } from './online/atc-areas-handlers'
@@ -56,7 +58,7 @@ function startGsxRemote(deps: {
       return (id === undefined ? undefined : getLiveFlight(db, id))?.zfwKg ?? null
     }
   })
-  app.on('before-quit', () => gsxRemote.stop())
+  onQuit(app, 'GSX remote stop', () => gsxRemote.stop())
   return gsxRemote
 }
 
@@ -69,11 +71,11 @@ function startGsxRemote(deps: {
 function startOnlineNetwork(
   deps: Pick<
     Parameters<typeof registerOnlineHandlers>[1],
-    'db' | 'liveHub' | 'sim' | 'trackingController'
+    'db' | 'liveHub' | 'sim' | 'trackingController' | 'onWrite'
   > & {
     beyondAtc: Pick<ReturnType<typeof registerBeyondAtcHandlers>, 'readAtis'>
   }
-): Pick<ReturnType<typeof registerOnlineHandlers>, 'commands' | 'atisAt'> {
+): Pick<ReturnType<typeof registerOnlineHandlers>, 'commands' | 'atisAt' | 'trafficWhole'> {
   const areas = registerAtcAreas(ipcMain, {
     db: deps.db,
     userDataDir: app.getPath('userData'),
@@ -88,12 +90,10 @@ function startOnlineNetwork(
     urls: resolveFeedUrls(app.isPackaged, process.env),
     atcAreas: areas.current
   })
-  app.on('before-quit', () => {
-    online.stop()
-    areas.stop()
-  })
+  onQuit(app, 'online stop', () => online.stop())
+  onQuit(app, 'ATC areas stop', () => areas.stop())
   registerPrefileHandlers(ipcMain, { db: deps.db, openExternal: (url) => shell.openExternal(url) })
-  return { commands: online.commands, atisAt: online.atisAt }
+  return { commands: online.commands, atisAt: online.atisAt, trafficWhole: online.trafficWhole }
 }
 
 /**
@@ -114,6 +114,8 @@ function startSecondScreen(
     | 'navdata'
     | 'addOnCommands'
     | 'atis'
+    | 'beyondAtcAtis'
+    | 'trafficWhole'
   >
 ): void {
   const lan = createLan({
@@ -122,11 +124,12 @@ function startSecondScreen(
     metarUrl: resolveMetarUrl(app.isPackaged, process.env),
     systemLocale: () => app.getLocale(),
     pageFolder: join(__dirname, '../lan'),
+    identityStore: fileHostIdentityStore(app.getPath('userData')),
     testAddress: app.isPackaged ? undefined : process.env.WINGLOG_E2E_LAN_ADDRESS
   })
   registerLanHandlers(ipcMain, { lan })
   runLogged('second screen at launch', lan.init())
-  app.on('before-quit', () => runLogged('second screen stop', lan.stop()))
+  onQuit(app, 'second screen stop', () => lan.stop())
 }
 
 /**
@@ -147,6 +150,8 @@ export function startHostServices(deps: {
   replayStreams: ReplayedCapture | undefined
   trackingController: TrackingController
   navdataProvider: SimFacilitiesProvider
+  /** Tells a twin and the cloud that a row was written here. */
+  scheduleBackgroundSync: () => void
   selection: Parameters<typeof startSecondScreen>[0]['selection']
 }): void {
   const { db, dbPath, liveHub, devDiagnostics, sim, replayStreams, trackingController, navdataProvider } =
@@ -162,8 +167,15 @@ export function startHostServices(deps: {
     socketCtor: replayStreams?.beyondAtc.socketCtor,
     port: e2eBeyondAtcPort(process.env.WINGLOG_E2E_BEYONDATC_PORT)
   })
-  app.on('before-quit', () => beyondAtc.stop())
-  const onlineNetwork = startOnlineNetwork({ db, liveHub, sim, trackingController, beyondAtc })
+  onQuit(app, 'BeyondATC stop', () => beyondAtc.stop())
+  const onlineNetwork = startOnlineNetwork({
+    db,
+    liveHub,
+    sim,
+    trackingController,
+    beyondAtc,
+    onWrite: deps.scheduleBackgroundSync
+  })
   startSecondScreen({
     db,
     dbPath,
@@ -174,6 +186,8 @@ export function startHostServices(deps: {
     selection: deps.selection,
     navdata: navdataProvider,
     addOnCommands: { ...beyondAtc.commands, ...gsxRemote.commands, ...onlineNetwork.commands },
-    atis: onlineNetwork.atisAt
+    atis: onlineNetwork.atisAt,
+    beyondAtcAtis: beyondAtc.readAtisNow,
+    trafficWhole: onlineNetwork.trafficWhole
   })
 }

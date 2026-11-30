@@ -4,8 +4,11 @@ import type { HostLinkStatus } from '@shared/ipc'
 import { logger } from '../logging/logger'
 import { LiveHub } from '../live/LiveHub'
 import { HostLink, HOST_LINK_TOPICS } from './HostLink'
+import { HELD_BACK } from './flight-mirror'
+import { FlightRelay } from './flight-relay'
 import type { TwinSyncStatus } from './TwinSync'
 import type { HostLinkStore, StoredHostLink } from './host-link-store'
+import type { SocketPin } from './ws-socket'
 
 vi.mock('../logging/logger', () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }))
 
@@ -55,14 +58,30 @@ function memoryStore(
 
 const IDLE = { state: 'idle', lastSyncedAt: null, problem: null } as const
 
+/** The pin of the sim PC's certificate in these tests. */
+const PIN = 'p'.repeat(43)
+
+/** The refusal's English wording when there is no sim PC to reach: pair this computer with one. */
+const NOT_PAIRED = "This computer isn't paired with a sim PC. Pair it in Settings → Devices."
+
+/** The refusal's English wording when the sim PC's connection was refused (its certificate changed, or it is not secure). */
+const REFUSED = "This computer refused the sim PC's connection. See Settings → Devices."
+
+/** The refusal's English wording when the link is down or reconnecting: try again. */
+const NOT_CONNECTED =
+  "The sim PC isn't connected right now (the link may be reconnecting). Try again in a moment."
+
 describe('HostLink', () => {
   let hub: LiveHub
   let sockets: FakeSocket[]
+  /** What each socket was given to check the certificate against, in the order they were opened. */
+  let pins: SocketPin[]
   let statuses: HostLinkStatus[]
 
   beforeEach(() => {
     hub = new LiveHub()
     sockets = []
+    pins = []
     statuses = []
   })
 
@@ -72,9 +91,10 @@ describe('HostLink', () => {
     return new HostLink({
       hub,
       store,
-      createSocket: (url) => {
+      createSocket: (url, pin) => {
         const socket = new FakeSocket(url)
         sockets.push(socket)
+        pins.push(pin)
         return socket
       },
       deviceName: 'WingLog on MAC',
@@ -99,16 +119,28 @@ describe('HostLink', () => {
     expect(sockets).toHaveLength(0)
   })
 
+  it('does not connect to a stored address outside the home network, such as one edited by hand (review of L8)', async () => {
+    for (const address of ['8.8.8.8:5051', 'example.com:5051', 'not an address']) {
+      const link = make(memoryStore({ address, token: 'tok', pin: PIN }))
+      await link.start()
+      expect(link.getStatus().state, address).toBe('unpaired')
+    }
+    expect(sockets).toHaveLength(0)
+  })
+
   it('pairs with the code, keeps the token it is given and follows the host topics into the hub', () => {
     const store = memoryStore()
     const link = make(store)
     link.pair('http://192.168.1.20:5051/', '123456')
-    expect(sockets[0]?.url).toBe('ws://192.168.1.20:5051/live')
+    expect(sockets[0]?.url).toBe('wss://192.168.1.20:5051/live')
     sockets[0]?.open()
     expect(sockets[0]?.sent[0]).toEqual({ t: 'pair', code: '123456', name: 'WingLog on MAC', kind: 'twin' })
+    // A typed pairing takes the certificate the sim PC shows on this connection.
+    expect(pins[0]?.expected).toBeNull()
+    pins[0]?.onCertificate(PIN)
     sockets[0]?.hear({ t: 'paired', token: 'tok-1' })
     sockets[0]?.hear(SNAPSHOT)
-    expect(store.saved).toEqual([{ address: '192.168.1.20:5051', token: 'tok-1' }])
+    expect(store.saved).toEqual([{ address: '192.168.1.20:5051', token: 'tok-1', pin: PIN }])
     expect(link.getStatus()).toEqual({
       state: 'connected',
       address: '192.168.1.20:5051',
@@ -136,10 +168,40 @@ describe('HostLink', () => {
     expect(HOST_LINK_TOPICS).toContain('beyondAtcTranscript')
   })
 
-  it('reconnects with the stored token at start', async () => {
-    const link = make(memoryStore({ address: '10.0.0.7:49321', token: 'saved-token' }))
+  it('follows a topic the host clears to null, not only the values it sets: the finished GSX routine is gone from the twin too (flight 436)', () => {
+    const link = make(memoryStore())
+    link.pair('192.168.1.20:5051', '123456')
+    sockets[0]?.open()
+    sockets[0]?.hear({ t: 'paired', token: 't' })
+    sockets[0]?.hear({ t: 'snapshot', topics: {}, flight: null })
+    const stopped = { routineId: 'r', routineName: '777 Departure', state: 'stopped' }
+    sockets[0]?.hear({ t: 'topic', name: 'gsxRoutine', payload: stopped })
+    expect(hub.snapshot().gsxRoutine).toEqual(stopped)
+    // The host's driver publishes null two minutes after a routine ends.
+    sockets[0]?.hear({ t: 'topic', name: 'gsxRoutine', payload: null })
+    expect(hub.snapshot().gsxRoutine).toBeNull()
+  })
+
+  it('takes a null from the host in its snapshot after a reconnect, replacing the value held from before the link dropped', () => {
+    const link = make(memoryStore())
+    link.pair('192.168.1.20:5051', '123456')
+    sockets[0]?.open()
+    sockets[0]?.hear({ t: 'paired', token: 't' })
+    sockets[0]?.hear({ t: 'snapshot', topics: {}, flight: null })
+    sockets[0]?.hear({ t: 'topic', name: 'taxiRoute', payload: { points: [] } })
+    sockets[0]?.hear({ t: 'topic', name: 'gsxRemotePrompt', payload: { title: 'x' } })
+    sockets[0]?.drop()
+    // While it was down the host cleared both.
+    sockets[0]?.hear({ t: 'snapshot', topics: { taxiRoute: null, gsxRemotePrompt: null }, flight: null })
+    expect(hub.snapshot().taxiRoute).toBeNull()
+    expect(hub.snapshot().gsxRemotePrompt).toBeNull()
+  })
+
+  it('reconnects with the stored token at start, checking the stored pin', async () => {
+    const link = make(memoryStore({ address: '10.0.0.7:49321', token: 'saved-token', pin: PIN }))
     await link.start()
-    expect(sockets[0]?.url).toBe('ws://10.0.0.7:49321/live')
+    expect(sockets[0]?.url).toBe('wss://10.0.0.7:49321/live')
+    expect(pins[0]?.expected).toBe(PIN)
     sockets[0]?.open()
     expect(sockets[0]?.sent[0]).toEqual({ t: 'hello', token: 'saved-token' })
     expect(link.getStatus().state).toBe('connecting')
@@ -165,14 +227,138 @@ describe('HostLink', () => {
 
   it('sends the host a command once connected, and refuses before', async () => {
     const link = make(memoryStore())
-    expect(() => link.command('atc.setAction', ['Request Taxi'])).toThrow('Not connected')
-    await expect(link.query('stands', 'EGLL')).rejects.toThrow('Not connected')
+    expect(() => link.command('atc.setAction', ['Request Taxi'])).toThrow(NOT_PAIRED)
+    await expect(link.query('stands', 'EGLL')).rejects.toThrow(NOT_PAIRED)
     link.pair('192.168.1.20:5051', '123456')
     sockets[0]?.open()
     sockets[0]?.hear({ t: 'paired', token: 't' })
     sockets[0]?.hear({ t: 'snapshot', topics: {}, flight: null })
     link.command('atc.setAction', ['Request Taxi'])
     expect(sockets[0]?.sent.at(-1)).toEqual({ t: 'cmd', name: 'atc.setAction', args: ['Request Taxi'] })
+  })
+
+  it('says the link may be reconnecting for a paired link that is down, for a command, a command after a sync and a lookup, and for Finish and Stop', async () => {
+    const link = make(memoryStore())
+    link.pair('192.168.1.20:5051', '123456')
+    sockets[0]?.open()
+    sockets[0]?.hear({ t: 'paired', token: 't' })
+    sockets[0]?.hear({ t: 'snapshot', topics: {}, flight: null })
+    sockets[0]?.drop()
+    expect(link.getStatus().state).toBe('offline')
+    expect(() => link.command('atc.setAction', ['Request Taxi'])).toThrow(NOT_CONNECTED)
+    await expect(link.commandAfterSync('gsx.startRoutine', ['r'])).rejects.toThrow(NOT_CONNECTED)
+    await expect(link.query('stands', 'EGLL')).rejects.toThrow(NOT_CONNECTED)
+    const relay = new FlightRelay(null as never)
+    relay.bind(
+      { run: () => Promise.resolve(false), connected: () => false, refusal: () => link.refusalText() },
+      (name, ...args) => link.query(name, ...args)
+    )
+    await expect(relay.finish()).rejects.toThrow(NOT_CONNECTED)
+    await expect(relay.stop()).rejects.toThrow(NOT_CONNECTED)
+  })
+
+  /** A link that is up with the sim PC's answer to one lookup kept, then dropped. */
+  function pairedAndUp(): HostLink {
+    const link = make(memoryStore())
+    link.pair('192.168.1.20:5051', '123456')
+    sockets[0]?.open()
+    sockets[0]?.hear({ t: 'paired', token: 't' })
+    sockets[0]?.hear({ t: 'snapshot', topics: {}, flight: null })
+    return link
+  }
+
+  it('still answers a lookup it kept while the link is down, as the procedure picker and the taxi chart need', async () => {
+    const link = pairedAndUp()
+    const asked = link.query('navdata.listSids', 'ZUCK', '03L')
+    sockets[0]?.hear({ t: 'result', id: 1, data: [{ identifier: 'VILU1Z' }] })
+    await asked
+    sockets[0]?.drop()
+    expect(link.getStatus().state).toBe('offline')
+    await expect(link.query('navdata.listSids', 'ZUCK', '03L')).resolves.toEqual([{ identifier: 'VILU1Z' }])
+    // A lookup it did not keep is refused, in the pilot's language.
+    await expect(link.query('stands', 'EGLL')).rejects.toThrow(NOT_CONNECTED)
+  })
+
+  it('gives a lookup that was waiting when the link dropped, and is given up on, the translated text', async () => {
+    vi.useFakeTimers()
+    try {
+      // Started from the stored pairing, as the app does: the connection's heartbeat is what gives up on a lookup.
+      const link = make(memoryStore({ address: '192.168.1.20:5051', token: 't', pin: PIN }))
+      await link.start()
+      sockets[0]?.open()
+      sockets[0]?.hear({ t: 'snapshot', topics: {}, flight: null })
+      const failure = expect(link.query('stands', 'EGLL')).rejects.toThrow(NOT_CONNECTED)
+      sockets[0]?.drop()
+      vi.advanceTimersByTime(60_000)
+      await failure
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('says to pair when the sim PC no longer knows this computer or the code was wrong, and that the connection was refused when its certificate changed or it is not secure', async () => {
+    const denied = pairedAndUp()
+    sockets[0]?.hear({ t: 'denied' })
+    sockets[0]?.drop()
+    expect(denied.getStatus().state).toBe('unpaired')
+    expect(() => denied.command('atc.setAction', ['x'])).toThrow(NOT_PAIRED)
+    await expect(denied.query('stands', 'EGLL')).rejects.toThrow(NOT_PAIRED)
+
+    const wrong = make(memoryStore())
+    wrong.pair('192.168.1.20:5051', '000000')
+    sockets.at(-1)?.open()
+    sockets.at(-1)?.hear({ t: 'denied' })
+    expect(wrong.getStatus().state).toBe('wrong-code')
+    expect(() => wrong.command('atc.setAction', ['x'])).toThrow(NOT_PAIRED)
+
+    const changed = make(memoryStore())
+    changed.pair('192.168.1.20:5051', '123456')
+    pins.at(-1)?.onRefused?.('certificate-changed')
+    expect(changed.getStatus().state).toBe('certificate-changed')
+    expect(() => changed.command('atc.setAction', ['x'])).toThrow(REFUSED)
+    await expect(changed.commandAfterSync('gsx.startRoutine', ['r'])).rejects.toThrow(REFUSED)
+
+    const insecure = make(memoryStore())
+    insecure.pair('192.168.1.20:5051', '123456')
+    pins.at(-1)?.onRefused?.('not-secure')
+    expect(insecure.getStatus().state).toBe('not-secure')
+    expect(() => insecure.command('atc.setAction', ['x'])).toThrow(REFUSED)
+    await expect(insecure.query('stands', 'EGLL')).rejects.toThrow(REFUSED)
+  })
+
+  it('says to pair after Forget, from the same text the relay uses', async () => {
+    const link = pairedAndUp()
+    link.forget()
+    expect(link.refusalText()).toBe(NOT_PAIRED)
+    expect(() => link.command('atc.setAction', ['x'])).toThrow(NOT_PAIRED)
+  })
+
+  it('says to pair, not to wait, for a link from before encryption that must be paired again', async () => {
+    const link = make(memoryStore({ address: '192.168.1.20:5051', token: 't', pin: null }))
+    await link.start()
+    expect(link.getStatus().state).toBe('pair-again')
+    expect(() => link.command('atc.setAction', ['Request Taxi'])).toThrow(NOT_PAIRED)
+  })
+
+  it('writes one main.log line for each change of the link state, including connecting again after a drop', () => {
+    vi.mocked(logger.info).mockClear()
+    const link = make(memoryStore())
+    link.pair('192.168.1.20:5051', '123456')
+    sockets[0]?.open()
+    sockets[0]?.hear({ t: 'paired', token: 't' })
+    sockets[0]?.hear({ t: 'snapshot', topics: {}, flight: null })
+    sockets[0]?.drop()
+    link.pair('192.168.1.20:5051', '123456')
+    const lines = vi
+      .mocked(logger.info)
+      .mock.calls.map((call) => String(call[0]))
+      .filter((line) => line.startsWith('[host-link] link'))
+    expect(lines).toEqual([
+      '[host-link] link to the sim PC: connecting',
+      '[host-link] link to the sim PC: connected',
+      '[host-link] link to the sim PC: offline',
+      '[host-link] link to the sim PC: connecting'
+    ])
   })
 
   it('sends a command after the two databases are level, so what was just made here is on the host first', async () => {
@@ -204,7 +390,7 @@ describe('HostLink', () => {
         onChange: () => undefined
       }
     })
-    await expect(link.commandAfterSync('gsx.startRoutine', ['my-routine'])).rejects.toThrow('Not connected')
+    await expect(link.commandAfterSync('gsx.startRoutine', ['my-routine'])).rejects.toThrow(NOT_PAIRED)
     link.pair('192.168.1.20:5051', '123456')
     sockets[0]?.open()
     sockets[0]?.hear({ t: 'paired', token: 't' })
@@ -218,6 +404,19 @@ describe('HostLink', () => {
     await sending
     expect(order).toEqual(['sync started', 'sync ended'])
     expect(sockets[0]?.sent.at(-1)).toEqual({ t: 'cmd', name: 'gsx.startRoutine', args: ['my-routine'] })
+  })
+
+  it('can be stopped twice, while connected (a cancelled quit fires before-quit again)', () => {
+    vi.useFakeTimers()
+    const link = make(memoryStore())
+    link.pair('192.168.1.20:5051', '123456')
+    sockets[0]?.open()
+    sockets[0]?.hear({ t: 'paired', token: 't' })
+    sockets[0]?.hear(SNAPSHOT)
+    link.stop()
+    expect(() => link.stop()).not.toThrow()
+    vi.advanceTimersByTime(60_000)
+    expect(sockets).toHaveLength(1)
   })
 
   it('marks the host sim disconnected when the link drops, so stale telemetry is not shown as live', () => {
@@ -329,7 +528,7 @@ describe('HostLink', () => {
         topic === 'trackingPoint'
           ? (payload as { flightId: number }).flightId === 7
             ? { flightId: 3 }
-            : null
+            : HELD_BACK
           : payload
     })
     link.pair('192.168.1.20:5051', '123456')
@@ -376,6 +575,7 @@ describe('HostLink', () => {
     const link = make(store)
     link.pair('192.168.1.20:5051', '123456')
     sockets[0]?.open()
+    pins[0]?.onCertificate(PIN)
     sockets[0]?.hear({ t: 'paired', token: 't' })
     sockets[0]?.hear(SNAPSHOT)
     await vi.waitFor(() =>
@@ -384,8 +584,126 @@ describe('HostLink', () => {
     expect(link.getStatus().state).toBe('connected')
   })
 
+  describe('the pinned certificate (security audit M4)', () => {
+    /** A link with a pin stored, started, whose first socket is open. */
+    async function stored(store = memoryStore({ address: '192.168.1.20:5051', token: 'saved', pin: PIN })) {
+      const link = make(store)
+      await link.start()
+      return { link, store }
+    }
+
+    it('takes the certificate the sim PC shows on a pairing by address and code, and stores its pin with the token', () => {
+      const store = memoryStore()
+      const link = make(store)
+      link.pair('192.168.1.20:5051', '123456')
+      expect(pins[0]?.expected).toBeNull()
+      sockets[0]?.open()
+      pins[0]?.onCertificate(PIN)
+      sockets[0]?.hear({ t: 'paired', token: 'tok-1' })
+      sockets[0]?.hear(SNAPSHOT)
+      expect(store.saved).toEqual([{ address: '192.168.1.20:5051', token: 'tok-1', pin: PIN }])
+    })
+
+    it('keeps the stored pin when the host sends a paired message on a link that was not pairing', async () => {
+      const { store } = await stored()
+      sockets[0]?.open()
+      sockets[0]?.hear({ t: 'paired', token: 'unasked' })
+      expect(store.saved).toEqual([{ address: '192.168.1.20:5051', token: 'unasked', pin: PIN }])
+      expect(logger.warn).not.toHaveBeenCalledWith(expect.stringContaining('without a certificate pin'))
+    })
+
+    it('checks the stored pin, never a certificate it has not been told, on every later connection', async () => {
+      vi.useFakeTimers()
+      const link = make(memoryStore())
+      link.pair('192.168.1.20:5051', '123456')
+      sockets[0]?.open()
+      pins[0]?.onCertificate(PIN)
+      sockets[0]?.hear({ t: 'paired', token: 't' })
+      sockets[0]?.hear(SNAPSHOT)
+      sockets[0]?.drop()
+      await vi.advanceTimersByTimeAsync(1100)
+      // The reconnection is not a pairing: it expects the pin the pairing took, not "whatever is shown".
+      expect(pins).toHaveLength(2)
+      expect(pins[1]?.expected).toBe(PIN)
+      link.stop()
+    })
+
+    it('stops, and opens nothing more, when the host revokes the token: the pin goes with it', async () => {
+      const { link } = await stored()
+      sockets[0]?.open()
+      sockets[0]?.hear({ t: 'denied' })
+      expect(link.getStatus().state).toBe('unpaired')
+      expect(sockets).toHaveLength(1)
+    })
+
+    it('asks to pair again, and opens nothing, for a pairing stored before the link was encrypted', async () => {
+      const store = memoryStore({ address: '192.168.1.20:5051', token: 'saved', pin: null })
+      const link = make(store)
+      await link.start()
+      expect(sockets).toHaveLength(0)
+      expect(link.getStatus()).toEqual({
+        state: 'pair-again',
+        address: '192.168.1.20:5051',
+        hostSim: null,
+        sync: IDLE
+      })
+      expect(statuses.at(-1)?.state).toBe('pair-again')
+      expect(store.cleared).toBe(0)
+      // Pairing again clears it, and forgetting does too.
+      link.pair('192.168.1.20:5051', '123456')
+      expect(link.getStatus().state).toBe('connecting')
+      const other = make(store)
+      await other.start()
+      other.forget()
+      expect(other.getStatus().state).toBe('unpaired')
+    })
+
+    for (const reason of ['certificate-changed', 'not-secure'] as const) {
+      it(`says ${reason} when the connection is refused, keeps the token, and never sends it`, async () => {
+        vi.useFakeTimers()
+        const store = memoryStore({ address: '192.168.1.20:5051', token: 'saved', pin: PIN })
+        const link = make(store)
+        await link.start()
+        // The socket is refused at the handshake, so it never opens: nothing is sent, and it closes.
+        pins[0]?.onRefused(reason)
+        sockets[0]?.drop()
+        expect(link.getStatus().state).toBe(reason)
+        expect(statuses.at(-1)?.state).toBe(reason)
+        expect(sockets[0]?.sent).toEqual([])
+        expect(store.cleared).toBe(0)
+        // It keeps trying, and the state holds while each try is refused.
+        await vi.advanceTimersByTimeAsync(1100)
+        expect(sockets).toHaveLength(2)
+        pins[1]?.onRefused(reason)
+        sockets[1]?.drop()
+        expect(link.getStatus().state).toBe(reason)
+        expect(sockets[1]?.sent).toEqual([])
+        // A connection that succeeds clears it.
+        await vi.advanceTimersByTimeAsync(2100)
+        expect(sockets).toHaveLength(3)
+        sockets[2]?.open()
+        sockets[2]?.hear({ t: 'snapshot', topics: {}, flight: null })
+        expect(link.getStatus().state).toBe('connected')
+        expect(sockets[2]?.sent[0]).toEqual({ t: 'hello', token: 'saved' })
+        link.stop()
+      })
+
+      it(`pairing again or forgetting clears ${reason}`, async () => {
+        const { link } = await stored()
+        pins[0]?.onRefused(reason)
+        expect(link.getStatus().state).toBe(reason)
+        link.pair('192.168.1.20:5051', '123456')
+        expect(link.getStatus().state).toBe('connecting')
+        pins[1]?.onRefused(reason)
+        expect(link.getStatus().state).toBe(reason)
+        link.forget()
+        expect(link.getStatus().state).toBe('unpaired')
+      })
+    }
+  })
+
   it('forgets a token the host no longer accepts', async () => {
-    const store = memoryStore({ address: '192.168.1.20:5051', token: 'revoked' })
+    const store = memoryStore({ address: '192.168.1.20:5051', token: 'revoked', pin: PIN })
     const link = make(store)
     await link.start()
     sockets[0]?.open()

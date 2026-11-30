@@ -22,7 +22,8 @@ import {
   seedProcedureSelectionFromOfp,
   selectionFromFlight
 } from '@shared/procedure-selection'
-import { runAsync } from '../report-error'
+import { reportError, runAsync } from '../report-error'
+import { useDataChanged } from './use-data-changed'
 import { ATC_CLEARANCE_POPUP_MS, useAtcClearancePrompt, useImportantGsxMenu } from './use-prompts'
 
 /** The dispatched OFP and procedure selection Dispatch and Track share, and their handlers. */
@@ -73,15 +74,27 @@ export function useFlightPlan(): FlightPlan {
   // changed by it.
   const unsaved = dispatchOfp !== null && dispatchedOfpId !== dispatchOfp.ofpId
   const unsavedRef = useRef(unsaved)
+  const shownOfpIdRef = useRef(dispatchOfp?.ofpId ?? null)
+  // The flight this window already knows was dispatched, shown or not: Discard plan clears the plan shown but not this.
+  const dispatchedOfpIdRef = useRef(dispatchedOfpId)
   useEffect(() => {
     unsavedRef.current = unsaved
+    shownOfpIdRef.current = dispatchOfp?.ofpId ?? null
+    dispatchedOfpIdRef.current = dispatchedOfpId
   })
   function setProcedureSelection(action: React.SetStateAction<ProcedureSelection>): void {
     const next = typeof action === 'function' ? action(selectionRef.current) : action
     if (JSON.stringify(next) === JSON.stringify(selectionRef.current)) return
+    const previous = selectionRef.current
     applySelection(next)
-    if (!unsaved)
-      runAsync('App trackingSetProcedureSelection', winglogApi().trackingSetProcedureSelection(next))
+    if (unsaved) return
+    winglogApi()
+      .trackingSetProcedureSelection(next)
+      .catch((error: unknown) => {
+        reportError('App trackingSetProcedureSelection', error)
+        // Nobody heard it (a client whose link to the sim PC is down): show the choice that is really held, unless a newer one was made since.
+        if (JSON.stringify(selectionRef.current) === JSON.stringify(next)) applySelection(previous)
+      })
   }
 
   // Wraps setDispatchOfp so a *new* OFP (a different ofpId, including "cleared to null")
@@ -136,19 +149,30 @@ export function useFlightPlan(): FlightPlan {
   // SimBrief's own choice — selectionFromFlight below already restores whatever was last
   // actually chosen (SimBrief's plan if nothing was ever touched, a live edit otherwise —
   // see handleSaveFlight, which persists props.selection at the moment Fly is pressed).
-  useEffect(() => {
+  // Read again each time another WingLog changes the data behind this window: a sync on a client (a flight dispatched on the sim PC reaches
+  // a twin after its window opened) or a twin's command on the sim PC (a Mac cancelling the flight). A plan being drafted here is left alone,
+  // and so is the flight this window already dispatched (even if its plan was discarded from view); a flight shown that is no longer in progress is cleared, as this window's own Cancel would.
+  const restoreInProgress = (): void => {
     runAsync(
       'App dispatchGetInProgressFlight',
       winglogApi()
         .dispatchGetInProgressFlight()
         .then((result) => {
-          if (!result) return
+          if (unsavedRef.current) return
+          if (!result) {
+            if (shownOfpIdRef.current !== null) onFlightEndedRef.current()
+            return
+          }
+          if (result.ofp.ofpId === dispatchedOfpIdRef.current) return
+          dispatchedOfpIdRef.current = result.ofp.ofpId
           setDispatchOfp(result.ofp)
           setDispatchedOfpId(result.ofp.ofpId)
           applySelection(selectionFromFlight(result.flight))
         })
     )
-  }, [])
+  }
+  useEffect(restoreInProgress, [])
+  useDataChanged(restoreInProgress)
 
   // The procedures can also be chosen on a second screen (a phone on the home network), and the suggested approach is chosen in the main
   // process: it announces each change, so Dispatch and Track here follow it, whichever page is open. An announcement equal to what is
@@ -248,6 +272,9 @@ export interface Navigation {
   fleetResetSignal: number
   logbookResetSignal: number
   settingsResetSignal: number
+  /** Set once at start when this PC chose "Use another PC's sim" before restarting: Settings opens Devices on Connect to a sim PC. */
+  openConnectOnStart: boolean
+  clearOpenConnectOnStart: () => void
   goToTab: (page: AppPage) => void
   openFlightInLogbook: (flightId: number, fromAircraftId: number) => void
   openFleetAircraft: (aircraftId: number) => void
@@ -283,6 +310,19 @@ export function useNavigation(gsxRemoteEnabled: boolean, beyondAtcEnabled: boole
   const [fleetResetSignal, setFleetResetSignal] = useState(0)
   const [logbookResetSignal, setLogbookResetSignal] = useState(0)
   const [settingsResetSignal, setSettingsResetSignal] = useState(0)
+  const [openConnectOnStart, setOpenConnectOnStart] = useState(false)
+  useEffect(() => {
+    runAsync(
+      'useNavigation appTakeOpenConnectOnStart',
+      winglogApi()
+        .appTakeOpenConnectOnStart()
+        .then((open) => {
+          if (!open) return
+          setOpenConnectOnStart(true)
+          setPage('settings')
+        })
+    )
+  }, [])
 
   // Disabling the tab you're currently viewing (from Settings, in the same window) shouldn't
   // strand you on a now-hidden page — derived during render rather than an effect calling
@@ -322,6 +362,8 @@ export function useNavigation(gsxRemoteEnabled: boolean, beyondAtcEnabled: boole
     fleetResetSignal,
     logbookResetSignal,
     settingsResetSignal,
+    openConnectOnStart,
+    clearOpenConnectOnStart: () => setOpenConnectOnStart(false),
     goToTab,
     openFlightInLogbook: (flightId, fromAircraftId) => {
       setPendingLogbookFlight({ flightId, fromAircraftId })

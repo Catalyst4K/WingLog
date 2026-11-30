@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { LanFlightSnapshot, TrackPoint } from '@shared/ipc'
-import { FlightMirror, mapFlightTopic } from './flight-mirror'
+import type { PlannedRoute } from '@shared/live'
+import { emptyProcedureSelection } from '@shared/procedure-selection'
+import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
+import { createAircraft } from '../db/aircraft-repo'
+import { createDb } from '../db/client'
+import { createFlight, deleteFlight, getFlightUuidById } from '../db/flight-repo'
+import { FlightMirror, HELD_BACK, flightMirrorFor, mapFlightTopic } from './flight-mirror'
 
 const HOST_ID = 7
 const UUID = 'flight-uuid-1'
@@ -37,6 +43,17 @@ describe('FlightMirror', () => {
     expect(mirror.livePoints(3)).toBeNull()
   })
 
+  it('says the sim PC is tracking a flight whether or not that flight has synced here yet', () => {
+    const mirror = make(false)
+    expect(mirror.hostTracking()).toBe(false)
+    mirror.setFlight(snapshot({ tracking: false }), () => [])
+    expect(mirror.hostTracking()).toBe(false)
+    mirror.setFlight(snapshot(), () => [])
+    expect(mirror.hostTracking()).toBe(true)
+    mirror.clear()
+    expect(mirror.hostTracking()).toBe(false)
+  })
+
   it('re-labels the sim PC’s points with this computer’s id for the same flight, found by uuid', () => {
     const mirror = make()
     mirror.setFlight(snapshot(), () => [])
@@ -51,6 +68,20 @@ describe('FlightMirror', () => {
     mirror.setFlight(snapshot(), () => [])
     expect(mirror.mapPoint(point(1, HOST_ID))).toBeNull()
     expect(mirror.active()).toBeNull()
+  })
+
+  it('looks the flight up once for a whole track, not once per point (a 3,000-point track froze the app on every Track visit)', () => {
+    // The lookup by uuid scans the flight table (no index on flight.uuid): 29 ms on the sim PC's real database, which holds 16 MB of OFPs.
+    let lookups = 0
+    const mirror = new FlightMirror((uuid) => {
+      lookups++
+      return uuid === UUID ? 3 : undefined
+    })
+    const recorded = Array.from({ length: 3000 }, (_, i) => point(i + 1, HOST_ID))
+    mirror.setFlight(snapshot(), () => recorded)
+    lookups = 0
+    expect(mirror.livePoints(3)).toHaveLength(3000)
+    expect(lookups).toBe(1)
   })
 
   it('says a flight is being tracked only when the sim PC is tracking it, with the latest phase', () => {
@@ -96,7 +127,7 @@ describe('mapFlightTopic', () => {
 
   it('maps a point, and drops one whose flight is not known here', () => {
     expect(mapFlightTopic(mirror, 'trackingPoint', point(1, HOST_ID))).toMatchObject({ flightId: 3 })
-    expect(mapFlightTopic(mirror, 'trackingPoint', point(1, 99))).toBeNull()
+    expect(mapFlightTopic(mirror, 'trackingPoint', point(1, 99))).toBe(HELD_BACK)
   })
 
   it('maps the points of a cleanup, keeping only the ones it can, and drops it when none', () => {
@@ -105,11 +136,153 @@ describe('mapFlightTopic', () => {
       point(2, 99)
     ]) as TrackPoint[]
     expect(mapped.map((p) => p.id)).toEqual([1])
-    expect(mapFlightTopic(mirror, 'trackingPointsUpdated', [point(2, 99)])).toBeNull()
+    expect(mapFlightTopic(mirror, 'trackingPointsUpdated', [point(2, 99)])).toBe(HELD_BACK)
   })
 
   it('passes every other topic on as it came', () => {
     const payload = { state: 'connected' }
     expect(mapFlightTopic(mirror, 'gsxRemoteStatus', payload)).toBe(payload)
+  })
+
+  it('passes a null on as a null: the host clearing a topic is not a value held back', () => {
+    for (const topic of [
+      'gsxRoutine',
+      'taxiRoute',
+      'plannedRoute',
+      'gsxRemotePrompt',
+      'gsxRemoteGate',
+      'beyondAtcArrival'
+    ]) {
+      expect(mapFlightTopic(mirror, topic, null), topic).toBeNull()
+    }
+  })
+})
+
+describe('the planned route re-labelled for this computer', () => {
+  function route(overrides: Partial<PlannedRoute> = {}): PlannedRoute {
+    return {
+      flightId: 445,
+      flightUuid: UUID,
+      revision: 2,
+      selection: emptyProcedureSelection(),
+      waypoints: [],
+      ...overrides
+    }
+  }
+
+  it('gives the route this computer’s id for its flight, found by uuid and not by the sim PC’s id', () => {
+    // The sim PC's id for the flight (445) and this computer's (3) differ; 3 here is also not the tracked flight's snapshot.
+    const mirror = new FlightMirror((uuid) => (uuid === UUID ? 3 : undefined))
+    expect(mapFlightTopic(mirror, 'plannedRoute', route())).toMatchObject({
+      flightId: 3,
+      flightUuid: UUID,
+      revision: 2
+    })
+  })
+
+  it('maps the route of a planned flight that is not being tracked, since it needs no snapshot', () => {
+    const mirror = new FlightMirror((uuid) => (uuid === UUID ? 3 : undefined))
+    mirror.setFlight(snapshot({ tracking: false }), () => [])
+    expect(mapFlightTopic(mirror, 'plannedRoute', route())).toMatchObject({ flightId: 3 })
+  })
+
+  it('shows no route (null, not the one before) until its flight has synced, then releases it once, re-labelled', () => {
+    let synced = false
+    const mirror = new FlightMirror((uuid) => (synced && uuid === UUID ? 3 : undefined))
+    expect(mapFlightTopic(mirror, 'plannedRoute', route())).toBeNull()
+    expect(mirror.releaseHeldRoute()).toBeNull()
+    synced = true
+    expect(mirror.releaseHeldRoute()).toMatchObject({ flightId: 3, revision: 2 })
+    expect(mirror.releaseHeldRoute()).toBeNull()
+  })
+
+  it('shows no route for one that says no uuid, or a uuid that is not a text, rather than against whatever flight has its id', () => {
+    const lookups: unknown[] = []
+    const mirror = new FlightMirror((uuid) => {
+      lookups.push(uuid)
+      return 3
+    })
+    expect(mapFlightTopic(mirror, 'plannedRoute', route({ flightUuid: undefined }))).toBeNull()
+    for (const odd of [7, {}, ['u'], true, null]) {
+      expect(
+        mapFlightTopic(mirror, 'plannedRoute', route({ flightUuid: odd as never })),
+        String(odd)
+      ).toBeNull()
+    }
+    // Nothing but a text ever reaches the database lookup.
+    expect(lookups).toEqual([])
+  })
+
+  it('keeps only the newest route held, and drops it when the sim PC clears its route or the link closes', () => {
+    let synced = false
+    const mirror = new FlightMirror((uuid) => (synced && uuid === UUID ? 3 : undefined))
+    mapFlightTopic(mirror, 'plannedRoute', route({ revision: 1 }))
+    mapFlightTopic(mirror, 'plannedRoute', route({ revision: 2 }))
+    synced = true
+    expect(mirror.releaseHeldRoute()).toMatchObject({ revision: 2 })
+    synced = false
+    mapFlightTopic(mirror, 'plannedRoute', route())
+    expect(mapFlightTopic(mirror, 'plannedRoute', null)).toBeNull()
+    synced = true
+    expect(mirror.releaseHeldRoute()).toBeNull()
+    synced = false
+    mapFlightTopic(mirror, 'plannedRoute', route())
+    mirror.clear()
+    synced = true
+    expect(mirror.releaseHeldRoute()).toBeNull()
+  })
+})
+
+describe('a snapshot whose uuid is not a text', () => {
+  it('names no flight, and is never looked up, rather than throwing inside the link', () => {
+    const lookups: unknown[] = []
+    const mirror = new FlightMirror((uuid) => {
+      lookups.push(uuid)
+      return 3
+    })
+    for (const odd of [7, {}, ['u'], true]) {
+      mirror.setFlight(snapshot({ uuid: odd as never }), () => [])
+      expect(mirror.localIdOf(HOST_ID), String(odd)).toBeNull()
+      expect(mirror.mapPoint(point(1, HOST_ID))).toBeNull()
+      expect(mirror.active()).toBeNull()
+      expect(mirror.livePoints(3)).toBeNull()
+    }
+    expect(lookups).toEqual([])
+  })
+})
+
+describe('flightMirrorFor', () => {
+  it('finds a live flight of this computer by uuid and not a deleted one, for points, the tracked flight and a route alike', () => {
+    const { db } = createDb(':memory:')
+    migrate(db, { migrationsFolder: 'drizzle' })
+    const aircraftId = createAircraft(db, { registration: 'G-MIRR', icaoType: 'A320' }).id
+    const flight = createFlight(db, { aircraftId, depIcao: 'EGLL', arrIcao: 'EGCC' })
+    const uuid = getFlightUuidById(db, flight.id) as string
+    const mirror = flightMirrorFor(db)
+    mirror.setFlight(snapshot({ uuid }), () => [])
+    expect(mirror.active()).toMatchObject({ flightId: flight.id })
+    expect(mirror.mapPoint(point(1, HOST_ID))).toMatchObject({ flightId: flight.id })
+    expect(
+      mirror.mapRoute({
+        flightId: 9,
+        flightUuid: uuid,
+        revision: 1,
+        selection: emptyProcedureSelection(),
+        waypoints: []
+      })
+    ).toMatchObject({ flightId: flight.id })
+
+    deleteFlight(db, flight.id)
+    expect(mirror.active()).toBeNull()
+    expect(mirror.mapPoint(point(2, HOST_ID))).toBeNull()
+    expect(
+      mirror.mapRoute({
+        flightId: 9,
+        flightUuid: uuid,
+        revision: 2,
+        selection: emptyProcedureSelection(),
+        waypoints: []
+      })
+    ).toBeNull()
   })
 })

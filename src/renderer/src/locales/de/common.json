@@ -34,15 +34,14 @@
     "title": "Einstellungen",
     "categories": {
       "general": "Allgemein",
-      "secondScreen": "Zweiter Bildschirm",
+      "devices": "Geräte",
       "accounts": "SimBrief und Navigraph",
       "gsx": "GSX",
       "beyondAtc": "ATC",
       "online": "Online-Netzwerk",
       "navdata": "Navdaten",
       "data": "Import und Export",
-      "about": "Info und Updates",
-      "simPc": "Sim-PC"
+      "about": "Info und Updates"
     },
     "units": {
       "cardTitle": "Einheiten",
@@ -71,7 +70,10 @@
       "autoFinish": "Flüge automatisch beenden",
       "autoFinishOff": "Aus: Der Flug bleibt nach dem Parken und Abschalten offen, bis du {{finishAndSave}} drückst.",
       "on": "An",
-      "off": "Aus"
+      "off": "Aus",
+      "setOnSimPc": "Auf dem Sim-PC eingestellt",
+      "simPcUnavailable": "Gerade nicht verfügbar",
+      "clientDescription": "Das sind die Einstellungen des Sim-PCs, hier nur zur Ansicht. Ändere sie in WingLog auf dem Sim-PC."
     },
     "theme": {
       "cardTitle": "Design",
@@ -259,67 +261,124 @@
     },
     "pageLede": {
       "general": "Einheiten, Sprache, Aussehen von WingLog und Aufzeichnung.",
-      "secondScreen": "Karte und Flug auf einem Handy oder Tablet im Netzwerk anzeigen.",
       "accounts": "Der SimBrief-Name und Navigraph für Verfahren.",
       "gsx": "Bodendienste aus WingLog und GSX-Belege zu den Flügen.",
       "beyondAtc": "Die Anweisungen von BeyondATC in WingLog.",
       "online": "Auf VATSIM oder IVAO fliegen: wer in der Nähe online ist, und den Flugplan aufgeben.",
       "navdata": "Die Navigationsdaten des Simulators, die WingLog für Verfahren liest.",
       "data": "Flotte und Logbuch sichern, verschieben oder löschen.",
-      "about": "Version, Handbuch und Updates.",
-      "simPc": "Welcher Computer den Simulator betreibt, und die Kopplung mit ihm."
+      "about": "Version, Handbuch und Updates."
     },
     "status": {
-      "devices_one": "{{count}} Handy",
-      "devices_other": "{{count}} Handys",
-      "updateReady": "Update bereit"
+      "updateReady": "Update bereit",
+      "connected_one": "{{count}} verbunden",
+      "connected_other": "{{count}} verbunden"
     },
     "pagePicker": "Einstellungsseite",
     "runMode": {
-      "cardTitle": "Wo der Simulator läuft",
       "label": "Der Simulator läuft auf",
       "host": "Diesem PC",
       "client": "Einem anderen PC",
-      "description": "Auf einem Computer, der sich mit WingLog auf dem Sim-PC verbindet, „Einem anderen PC“ wählen.",
       "restart": "Gilt ab dem nächsten Start von WingLog."
     },
     "hostLink": {
-      "cardTitle": "Sim-PC",
-      "description": "Verbinde diesen Computer mit WingLog auf dem PC, auf dem der Simulator läuft. Dort Zweiten Bildschirm einschalten (Einstellungen → Daten) und die angezeigte Adresse samt Kopplungscode eingeben.",
       "states": {
         "connected": "Verbunden",
         "connecting": "Verbinde …",
         "offline": "Nicht erreichbar, neuer Versuch",
         "wrong-code": "Falscher Code",
+        "pair-again": "Erneut koppeln",
+        "certificate-changed": "Zertifikat geändert",
+        "not-secure": "Nicht verschlüsselt",
         "unpaired": "Nicht gekoppelt"
       },
-      "pairedWith": "Gekoppelt mit {{address}}",
-      "forget": "Diesen Sim-PC vergessen",
-      "addressLabel": "Adresse",
-      "codeLabel": "Kopplungscode",
-      "connect": "Verbinden",
+      "refused": {
+        "pair-again": "Die Verbindung zum Sim-PC ist jetzt verschlüsselt. Kopple diesen Computer erneut.",
+        "certificate-changed": "Das Sicherheitszertifikat des Sim-PCs hat sich geändert, seit dieser Computer gekoppelt wurde. Wurde WingLog auf dem Sim-PC neu installiert oder wurden seine Daten zurückgesetzt, kopple erneut. Andernfalls gibt sich womöglich etwas in deinem Netzwerk als Sim-PC aus.",
+        "not-secure": "Der Sim-PC hat nicht mit einer verschlüsselten Verbindung geantwortet. Aktualisiere WingLog auf dem Sim-PC."
+      },
       "badAddress": "Gib die Adresse des Sim-PCs mit Port ein, eine Adresse in deinem Heimnetz, etwa 192.168.1.20:5051.",
       "versionProblem": {
-        "update-this-computer": "WingLog auf diesem Computer ist älter als das auf dem Sim-PC, deshalb werden Logbuch und Flotte nicht abgeglichen. Aktualisieren Sie WingLog auf diesem Computer.",
-        "update-sim-pc": "WingLog auf dem Sim-PC ist älter als das auf diesem Computer, deshalb werden Logbuch und Flotte nicht abgeglichen. Aktualisieren Sie WingLog auf dem Sim-PC."
+        "update-this-computer": "WingLog auf diesem Computer ist älter als das auf dem Sim-PC, deshalb werden Logbuch und Flotte nicht abgeglichen. Aktualisiere WingLog auf diesem Computer.",
+        "update-sim-pc": "WingLog auf dem Sim-PC ist älter als das auf diesem Computer, deshalb werden Logbuch und Flotte nicht abgeglichen. Aktualisiere WingLog auf dem Sim-PC."
       }
     },
     "twin": {
-      "cardTitle": "Weitere WingLogs",
-      "description": "Lass WingLog auf einem anderen Computer in deinem Heimnetz als Zwilling dieses WingLogs arbeiten: Logbuch und Flotte werden mit diesem PC abgeglichen, und es zeigt den Simulator dieses PCs live.",
-      "enable": "Weitere WingLogs zulassen",
-      "paired_one": "{{count}} gekoppelt",
-      "paired_other": "{{count}} gekoppelt",
       "notReachable": "In deinem Heimnetz nicht erreichbar.",
+      "noCertificate": "Andere Computer können sich nicht verbinden, weil dieser PC sein Sicherheitszertifikat nicht sicher speichern kann."
+    },
+    "devices": {
+      "ledeHost": "Andere Computer und Handys, die den Simulator dieses PCs nutzen. Jedes Gerät wird einmal gekoppelt.",
+      "ledePhones": "Handys und Tablets, die den Flug dieses PCs zeigen. Jedes Gerät wird einmal gekoppelt.",
+      "ledeClient": "Dieser Computer nutzt den Simulator auf einem anderen PC. Logbuch und Flotte werden mit dem Sim-PC abgeglichen.",
+      "add": "Gerät hinzufügen",
+      "pairedTitle": "Mit diesem PC gekoppelt",
+      "nothingPaired": "Noch nichts gekoppelt.",
+      "kind": {
+        "twin": "Computer",
+        "screen": "Handy oder Tablet"
+      },
+      "connected": "Verbunden",
+      "remove": "Entfernen",
+      "removeNamed": "{{name}} entfernen",
+      "removeTitle": "{{name}} entfernen?",
+      "removeBody": "Das Gerät muss danach neu gekoppelt werden.",
+      "cancel": "Abbrechen",
+      "rename": "Umbenennen",
+      "renameNamed": "{{name}} umbenennen",
+      "nameLabel": "Name",
+      "save": "Speichern",
+      "renameFailed": "Der Name konnte nicht gespeichert werden.",
+      "networkTitle": "In deinem Heimnetz",
+      "computers": "Computer",
+      "computersHint": "Andere WingLogs gleichen Logbuch und Flotte mit diesem PC ab und zeigen seinen Simulator live.",
+      "phones": "Handys und Tablets",
+      "phonesHint": "Die Live-Karte im Browser. Jedes Gerät wird mit einem Code gekoppelt.",
+      "portHint": "Nur ändern, wenn eine andere App ihn nutzt.",
       "address": "Adresse",
-      "pairButton": "Weiteres WingLog koppeln",
+      "addressHint": "Unter dieser Adresse erreichen Geräte in deinem Heimnetz diesen PC.",
+      "thisComputer": "Dieser Computer",
+      "simPcTitle": "Sim-PC",
+      "simPcName": "Sim-PC",
+      "forget": "Vergessen",
+      "forgetTitle": "Sim-PC vergessen?",
+      "forgetBody": "Dieser Computer muss danach neu gekoppelt werden.",
+      "phonesPairWithSimPc": "Handys und Tablets werden mit dem Sim-PC gekoppelt, nicht mit diesem Computer: Öffne am Sim-PC Einstellungen → Geräte → Gerät hinzufügen."
+    },
+    "addDevice": {
+      "title": "Gerät hinzufügen",
+      "question": "Was möchtest du hinzufügen?",
+      "phone": "Ein Handy oder Tablet",
+      "phoneHint": "Zeigt die Live-Karte im Browser. Nichts zu installieren.",
+      "computer": "Einen anderen Computer mit WingLog",
+      "computerHint": "Logbuch und Flotte werden mit diesem PC abgeglichen, und er zeigt den Simulator dieses PCs live.",
+      "useAnother": "Den Simulator eines anderen PCs nutzen",
+      "useAnotherHint": "Dieser PC betreibt den Simulator nicht mehr und arbeitet mit dem Simulator eines anderen PCs.",
+      "restartNeeded": "WingLog muss neu starten, um den Simulator eines anderen PCs zu nutzen. Gib nach dem Neustart Adresse und Code des anderen PCs ein.",
+      "restartNow": "Jetzt neu starten",
+      "homeOnly": "Nur in deinem Heimnetz.",
+      "phonesOn": "Handys und Tablets sind jetzt zugelassen.",
+      "computersOn": "Computer sind jetzt zugelassen.",
+      "phoneTitle": "Handy oder Tablet koppeln",
+      "scanOrOpen": "Scanne ihn oder öffne diese Adresse auf dem Gerät:",
+      "typeCode": "Gib dann dort diesen Code ein:",
+      "once": "Er gilt nur einmal und läuft nach 5 Minuten ab.",
+      "codeClosed": "Dieser Code gilt nicht mehr.",
+      "newCode": "Neuer Code",
+      "waitingDevice": "Warte auf das Gerät",
+      "computerTitle": "Anderen Computer koppeln",
+      "computerStep1": "Öffne auf dem anderen Computer WingLog, dann Einstellungen → Geräte, und wähle „Gerät hinzufügen“. Auf einem Windows-PC wähle zuerst „Den Simulator eines anderen PCs nutzen“: WingLog startet dort neu und fragt nach Adresse und Code.",
+      "computerStep2": "Gib dann ein:",
       "pairingCode": "Kopplungscode",
-      "pairingNote": "Öffne im anderen WingLog Einstellungen → Sim-PC und füge den Kopplungstext ein, oder gib die Adresse und diesen Code ein.",
-      "copy": "Kopplungstext kopieren",
-      "copied": "Kopiert",
+      "waitingComputer": "Warte auf den Computer",
+      "connectTitle": "Mit einem Sim-PC verbinden",
+      "connectHint": "Wähle am Sim-PC „Gerät hinzufügen“, dann „Einen anderen Computer mit WingLog“.",
+      "connect": "Verbinden",
+      "paired": "{{name}} ist gekoppelt",
+      "connectedToSimPc": "Mit dem Sim-PC verbunden",
+      "done": "Fertig",
       "close": "Schließen",
-      "devices": "Gekoppelte WingLogs",
-      "noDevices": "Kein weiteres WingLog gekoppelt."
+      "flightActive": "Beende oder stoppe zuerst den Flug: Ein Neustart würde ihn jetzt beenden."
     }
   },
   "app": {
@@ -351,9 +410,14 @@
         "connecting": "verbindet",
         "offline": "nicht erreichbar",
         "unpaired": "nicht gekoppelt",
-        "wrong-code": "nicht gekoppelt"
+        "wrong-code": "nicht gekoppelt",
+        "pair-again": "erneut koppeln",
+        "certificate-changed": "Zertifikat geändert",
+        "not-secure": "nicht verschlüsselt"
       },
-      "simPcConnected": "Mit dem Sim-PC verbunden",
+      "simPcUnpaired": "Kein Sim-PC gekoppelt",
+      "simPcNoSim": "Mit dem Sim-PC verbunden; sein Simulator läuft nicht",
+      "simPcReady": "Mit dem Sim-PC und seinem Simulator verbunden",
       "simPcLabel": "Sim-PC"
     },
     "orphanedFlight": {
@@ -377,10 +441,10 @@
       "update": "Aktualisieren",
       "dismiss": "Verwerfen"
     },
-    "whatsNew": "Neu in WingLog 1.5: ein zweiter Bildschirm für Handy oder Tablet, Updates mit einem Klick, eine Warnung bei wenig Speicherplatz und eine genauere Rollroute. Den zweiten Bildschirm aktivierst du unter Einstellungen → Zweiter Bildschirm."
+    "whatsNew": "Neu in WingLog 1.5: ein zweiter Bildschirm für Handy oder Tablet, Updates mit einem Klick, eine Warnung bei wenig Speicherplatz und eine genauere Rollroute. Den zweiten Bildschirm aktivierst du unter Einstellungen → Geräte."
   },
   "fleetView": {
-    "atStand": "Position {{stand}}",
+    "atStand": "Position {{stand}}",
     "title": "Flotte",
     "newAircraft": "Neues Flugzeug",
     "editAircraft": "{{registration}} bearbeiten",
@@ -468,7 +532,12 @@
       "unretired": "{{registration}} ist wieder aktiv.",
       "replaced": "{{registration}} ausgemustert, ersetzt durch {{replacement}}."
     },
-    "standNote": "Stand ist, wo das Flugzeug an diesem Flughafen zuletzt geparkt hat, aus dem Sim; leer, wenn es nicht erfasst wurde oder das Flugzeug seitdem weitergeflogen ist."
+    "standNote": "Stand ist, wo das Flugzeug an diesem Flughafen zuletzt geparkt hat, aus dem Sim; leer, wenn es nicht erfasst wurde oder das Flugzeug seitdem weitergeflogen ist.",
+    "listRow": {
+      "hours": "{{hours}} Std.",
+      "flights_one": "{{figure}} Flug",
+      "flights_other": "{{figure}} Flüge"
+    }
   },
   "aircraftForm": {
     "registration": "Kennzeichen",
@@ -732,6 +801,17 @@
   },
   "trackView": {
     "title": "Flugverfolgung",
+    "phases": {
+      "pushback": "Pushback",
+      "taxiOut": "Rollen zum Start",
+      "takeoff": "Start",
+      "climb": "Steigflug",
+      "cruise": "Reiseflug",
+      "descent": "Sinkflug",
+      "landing": "Landung",
+      "taxiIn": "Rollen zur Position",
+      "shutdown": "Abstellen"
+    },
     "times": {
       "et": "ET",
       "remaining": "Verbleibend",
@@ -776,8 +856,7 @@
       "stepClimb": "Stufensteigflug auf {{altitude}}"
     },
     "flightInProgress": "Laufender Flug",
-    "change": "Ändern",
-    "notConnectedSimPc": "Nicht mit dem Sim-PC verbunden."
+    "change": "Ändern"
   },
   "flightMap": {
     "stopCentering": "Zentrierung auf Flugzeug stoppen",
@@ -809,6 +888,8 @@
     "simTrafficUnavailable": "Sim-Verkehr nicht verfügbar",
     "showAtc": "{{network}}-ATC anzeigen",
     "hideAtc": "{{network}}-ATC ausblenden",
+    "showWholeNetwork": "Verkehr im ganzen Netzwerk anzeigen",
+    "showNearbyTraffic": "Nur Verkehr in der Nähe des Flugzeugs anzeigen",
     "atcNeedsVid": "Trage in den Einstellungen deine IVAO-VID ein, um IVAO-ATC zu sehen",
     "atcUnavailable": "{{network}}-ATC nicht verfügbar",
     "key": {
@@ -919,7 +1000,10 @@
     "flown": "Geflogen",
     "airportsTo": "{{dep}} nach {{arr}}",
     "speedMode": "Geschwindigkeit als",
-    "fuelPercentOfPlan": "{{pct}} % vom Plan"
+    "fuelPercentOfPlan": "{{pct}} % vom Plan",
+    "listRow": {
+      "block": "{{time}} Block"
+    }
   },
   "gsxRemoteView": {
     "title": "Bodendienste"
@@ -1276,7 +1360,7 @@
   "lanPage": {
     "connecting": "Verbindung zu WingLog wird hergestellt…",
     "pairTitle": "Mit WingLog koppeln",
-    "pairHelp": "Öffne am PC Einstellungen, dann Zweiter Bildschirm, dann Gerät koppeln. Gib den angezeigten 6-stelligen Code ein.",
+    "pairHelp": "Öffne am PC Einstellungen → Geräte, wähle „Gerät hinzufügen“, dann „Ein Handy oder Tablet“. Gib den angezeigten 6-stelligen Code ein.",
     "codeLabel": "Kopplungscode",
     "pair": "Koppeln",
     "wrongCode": "Dieser Code hat nicht funktioniert. Prüfe, ob der PC einen Code anzeigt, und versuche es erneut.",
@@ -1288,32 +1372,18 @@
   },
   "lan": {
     "settings": {
-      "title": "Zweiter Bildschirm",
-      "description": "Zeigt die Live-Karte auf Handy oder Tablet in deinem Heimnetz. Aus, bis du es einschaltest; jedes Gerät wird mit einem Code gekoppelt.",
-      "enable": "Zweiter Bildschirm",
       "on": "An",
       "off": "Aus",
       "port": "Port",
-      "open": "Öffne diese Adresse auf dem Smartphone oder Tablet:",
-      "connected_one": "{{count}} Gerät derzeit verbunden",
-      "connected_other": "{{count}} Geräte derzeit verbunden",
-      "pairButton": "Gerät koppeln",
-      "pairingCode": "Gib auf dem Gerät diesen Code ein:",
-      "pairingNote": "Der Code gilt nur einmal und läuft nach 5 Minuten ab.",
-      "pairingClose": "Schließen",
-      "devices": "Gekoppelte Geräte",
-      "noDevices": "Noch kein Gerät gekoppelt.",
       "lastSeen": "Zuletzt gesehen {{when}}",
       "neverSeen": "Noch nie verbunden",
-      "revoke": "Entfernen",
-      "help": "Keine Verbindung? Handy und PC müssen im selben WLAN sein (nicht im Gastnetz), das Netzwerk des PCs auf Privat stehen und WingLog durch die Firewall erlaubt sein.",
+      "help": "Keine Verbindung? Gerät und PC müssen im selben WLAN sein (nicht im Gastnetz), das Netzwerk des PCs auf Privat stehen und WingLog durch die Firewall erlaubt sein.",
       "problem": {
         "noAdapter": "Dieser PC hat keine Heimnetzwerk-Verbindung, auf der gelauscht werden kann.",
         "portInUse": "Dieser Port wird bereits verwendet. Wähle einen anderen.",
-        "failed": "Der zweite Bildschirm konnte nicht gestartet werden."
+        "failed": "Geräte können sich gerade nicht verbinden. Starte WingLog neu oder wähle einen anderen Port."
       },
-      "qrLabel": "QR-Code für die Adresse des zweiten Bildschirms",
-      "qrHintPairing": "Mit dem Smartphone scannen, um die Seite zu öffnen und zu koppeln. Der Code ändert sich alle 5 Minuten."
+      "qrLabel": "QR-Code für die Adresse des zweiten Bildschirms"
     }
   },
   "online": {
