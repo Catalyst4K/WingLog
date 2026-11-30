@@ -5,7 +5,7 @@ import { sql } from 'drizzle-orm'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { createDb } from '../db/client'
 import { createAircraft } from '../db/aircraft-repo'
-import { createFlight, getInProgressFlight } from '../db/flight-repo'
+import { createFlight, isFlightInProgress } from '../db/flight-repo'
 import { canInstallInApp, UpdateInstaller, type UpdaterEngine } from './update-install'
 
 const RELEASE = {
@@ -120,7 +120,7 @@ describe('UpdateInstaller', () => {
   })
 
   // The installer starts before the quit, so a Keep open at the close question could not undo it: the install is refused whenever
-  // the close question would be asked, with CloseGuard's own test (index.ts passes getInProgressFlight), not only while tracking.
+  // the close question would be asked, with CloseGuard's own test (index.ts passes isFlightInProgress), not only while tracking.
   it('refuses a flight loaded with Fly but not tracked, and installs once none is in progress', async () => {
     const created = createDb(':memory:')
     migrate(created.db, { migrationsFolder: 'drizzle' })
@@ -129,7 +129,7 @@ describe('UpdateInstaller', () => {
     const engine = fakeEngine()
     const installer = new UpdateInstaller({
       engine,
-      isFlightActive: () => getInProgressFlight(db) !== undefined
+      isFlightActive: () => isFlightInProgress(db)
     })
     await installer.download('1.5.0')
 

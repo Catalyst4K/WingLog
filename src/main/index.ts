@@ -32,7 +32,7 @@ import { migrateDb } from './db/migrate'
 import { backfillOperatorIcao } from './db/operator-icao-backfill'
 import { findAirlineForOperator } from './airlines/airline-search'
 import { migrateLegacyUserData } from './db/legacy-userdata'
-import { getFlight, getInProgressFlight, getLiveFlight, setParkedStand } from './db/flight-repo'
+import { getFlight, getLiveFlight, isFlightInProgress, setParkedStand } from './db/flight-repo'
 import {
   getAppLanguage,
   getMinimizeToTray,
@@ -551,7 +551,7 @@ function startApp(cloudSession: StoredSession | null): void {
 
   startDiskSpaceWarning(liveHub, trackingController)
 
-  const updateService = startUpdates(db, window, () => getInProgressFlight(db) !== undefined)
+  const updateService = startUpdates(db, window, () => isFlightInProgress(db))
   onQuit(app, 'update service stop', () => updateService.stop())
   const trayController = startWindowBehaviour(db, window, trackingController)
   registerSettingsHandlers(ipcMain, { db, trackingController, trayController })
@@ -608,8 +608,7 @@ function startWindowBehaviour(
   new CloseGuard({
     window,
     // A flight loaded with Fly counts before the sim connects and tracking starts. An e2e run closes the app mid-flight, with no one to answer.
-    isFlightInProgress: () =>
-      !process.env['WINGLOG_E2E_NO_CLOSE_PROMPT'] && getInProgressFlight(db) !== undefined,
+    isFlightInProgress: () => !process.env['WINGLOG_E2E_NO_CLOSE_PROMPT'] && isFlightInProgress(db),
     confirmClose: () => closeQuestion.ask(),
     onError: (error) => logger.warn('close confirmation failed:', error)
   }).start()
