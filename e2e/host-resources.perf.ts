@@ -1,6 +1,6 @@
 /**
  * `npm run perf:host`: what the sim PC's WingLog costs while it tracks a replayed flight, with its window shown, hidden in the tray, hidden with
- * another WingLog connected, and with no window at all (winglog-backend's docs/plans/multi-device.md, R1 step 1). It reads Electron's own
+ * another WingLog connected, hidden with another WingLog and a phone connected, and with no window at all (winglog-backend's docs/plans/multi-device.md, R1 step 1). It reads Electron's own
  * per-process figures (`app.getAppMetrics()`): CPU as a percentage of one core, memory as working set; and Windows' GPU counters for the app's
  * processes: graphics-card engine use and video memory. `npm run perf:host -- growth` instead replays the flight fast and reads memory every
  * 10 s, shown against hidden, to see what grows over a long flight. Needs a multi-device build
@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { ElectronApplication } from '@playwright/test'
 import { launchApp } from './launch-app'
-import { freePort } from './lan-device'
+import { freePort, openPhone } from './lan-device'
 
 const SETTLE_MS = 8_000
 const SAMPLE_SECONDS = 30
@@ -310,6 +310,21 @@ async function states(): Promise<string> {
         await client.window.getByRole('tab', { name: 'Track' }).click()
         results.push(await measure(host.app, '3. Window hidden, another WingLog connected and following'))
 
+        // A phone as well: its page is a real window loaded from the host's address (it pairs itself from the code in the address), with the
+        // phone's live view open. It is closed again before state 5, so that state stays comparable with the one measured before.
+        const phoneCode = await host.window.evaluate(async (lanPort) => {
+          await window.winglog.lanSetSettings({ enabled: true, twinEnabled: true, port: lanPort })
+          return (await window.winglog.lanStartPairing()).pairing?.code ?? ''
+        }, port)
+        const phone = await openPhone(host.app, `http://127.0.0.1:${port}/#code=${phoneCode}`)
+        await phone.getByRole('navigation').waitFor({ timeout: 20_000 })
+        results.push(await measure(host.app, '4. Window hidden, a WingLog and a phone connected and following'))
+        await host.app.evaluate(({ BrowserWindow }, origin) => {
+          BrowserWindow.getAllWindows()
+            .filter((w) => w.webContents.getURL().startsWith(origin))
+            .forEach((w) => w.destroy())
+        }, `http://127.0.0.1:${port}`)
+
         await host.app.evaluate(({ BrowserWindow }) => {
           // A blank window first, so closing the main one does not quit the app.
           const keep = new BrowserWindow({ show: false })
@@ -318,7 +333,7 @@ async function states(): Promise<string> {
             .filter((w) => w !== keep)
             .forEach((w) => w.destroy())
         })
-        results.push(await measure(host.app, '4. No window, another WingLog connected and following'))
+        results.push(await measure(host.app, '5. No window, another WingLog connected and following'))
       } finally {
         await client.cleanup()
       }

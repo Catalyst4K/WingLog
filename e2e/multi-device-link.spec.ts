@@ -331,12 +331,16 @@ test('a client pairs with the host by address and code, follows its sim and keep
             }
           )
           .toBeGreaterThan(0)
+        // The host's Track page is open and shows no flight; it is not left or reopened while the client starts one (F13).
+        await host.window.getByRole('tab', { name: 'Track' }).click()
+        await expect(host.window.getByRole('button', { name: 'Finish & save' })).toHaveCount(0)
         await client.window.evaluate((id) => window.winglog.trackingStart(id), planned.id)
         await expect
           .poll(() => host.window.evaluate(async () => (await window.winglog.trackingGetActive()) !== null), {
             timeout: 30_000
           })
           .toBe(true)
+        await expect(host.window.getByRole('button', { name: 'Finish & save' })).toBeVisible({ timeout: 15_000 })
         await client.window.evaluate(() => window.winglog.trackingFinish())
         await expect
           .poll(() => host.window.evaluate(async () => (await window.winglog.trackingGetActive()) === null), {
@@ -358,6 +362,9 @@ test('a client pairs with the host by address and code, follows its sim and keep
           })
         })
         expect(hostFlight).toBeTruthy()
+        // The client's Track page, left open, shows the flight with no tab change; then the host cancels it and the page leaves it (F9).
+        await client.window.getByRole('tab', { name: 'Track' }).click()
+        await expect(client.window.getByRole('button', { name: 'Finish & save' })).toBeVisible({ timeout: 30_000 })
         await expect
           .poll(
             () =>
@@ -383,6 +390,10 @@ test('a client pairs with the host by address and code, follows its sim and keep
         expect(await client.window.evaluate(() => window.winglog.hostLinkGetStatus())).toMatchObject({
           state: 'connected',
           address: `127.0.0.1:${port}`
+        })
+        await host.window.evaluate(() => window.winglog.trackingStop())
+        await expect(client.window.getByRole('button', { name: 'Finish & save' })).toHaveCount(0, {
+          timeout: 20_000
         })
         // The host's replayed sim reaches the client's own hub, and so its screens: the client has no sim of its own.
         await expect
