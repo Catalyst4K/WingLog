@@ -44,6 +44,11 @@ export class WindowKeeper {
     this.isQuitting = true
   }
 
+  /** @returns Whether closing the window now only hides it (no quit has been asked for). */
+  hidesOnClose(): boolean {
+    return !this.isQuitting
+  }
+
   /** The quit was cancelled at the close question: from now on closing hides the window again. */
   cancelQuitting(): void {
     this.isQuitting = false

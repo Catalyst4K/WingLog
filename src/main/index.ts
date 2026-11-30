@@ -542,6 +542,7 @@ function startWindowBehaviour(
     confirmClose: () => closeQuestion.ask(),
     onError: (error) => logger.warn('close confirmation failed:', error),
     quit: () => app.quit(),
+    closeOnlyHides: () => keeper?.hidesOnClose() ?? false,
     onQuitCancelled: () => keeper?.cancelQuitting()
   }).start()
   onQuitRequested(app, 'close guard notes the quit', () => closeGuard.noteQuitRequested())

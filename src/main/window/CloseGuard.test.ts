@@ -30,6 +30,7 @@ describe('CloseGuard', () => {
   const onError = vi.fn()
   const quit = vi.fn()
   const onQuitCancelled = vi.fn()
+  let closeOnlyHides: boolean
 
   function build(answer: () => Promise<boolean>) {
     const win = fakeWindow()
@@ -40,6 +41,7 @@ describe('CloseGuard', () => {
       confirmClose,
       onError,
       quit,
+      closeOnlyHides: () => closeOnlyHides,
       onQuitCancelled
     }).start()
     return { ...win, confirmClose, guard }
@@ -47,6 +49,7 @@ describe('CloseGuard', () => {
 
   beforeEach(() => {
     flightActive = false
+    closeOnlyHides = false
     vi.clearAllMocks()
   })
 
@@ -141,6 +144,19 @@ describe('CloseGuard', () => {
     guard.tryClose()
     await vi.waitFor(() => expect(onQuitCancelled).toHaveBeenCalledTimes(1))
     expect(quit).not.toHaveBeenCalled()
+  })
+
+  it('does not hold or ask about a close that only hides the window (macOS red button), flight or not', () => {
+    flightActive = true
+    closeOnlyHides = true
+    const guard = build(() => Promise.resolve(true))
+    expect(guard.tryClose()).toBe(false)
+    expect(guard.confirmClose).not.toHaveBeenCalled()
+
+    // Once a quit is asked for the close is real again, and is asked about.
+    closeOnlyHides = false
+    expect(guard.tryClose()).toBe(true)
+    expect(guard.confirmClose).toHaveBeenCalledTimes(1)
   })
 
   it('a plain close that is confirmed still only closes the window', async () => {

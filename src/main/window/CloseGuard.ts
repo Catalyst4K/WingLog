@@ -24,6 +24,8 @@ export interface CloseGuardDeps {
   confirmClose: () => Promise<boolean>
   /** Where a failure to ask is logged. */
   onError: (error: unknown) => void
+  /** Whether this close only hides the window (macOS, no quit asked for): nothing ends, so there is nothing to ask. */
+  closeOnlyHides?: () => boolean
   /** Quits the app (`app.quit()`): how a confirmed close ends when the pilot asked to quit, not just to close the window. */
   quit: () => void
   /** Called when the pilot answers No to a quit that was asked for (Cmd+Q, an update, tray Quit): undo what the quit request set up. */
@@ -61,7 +63,7 @@ export class CloseGuard {
   }
 
   private handleClose(event: CloseEventLike): void {
-    if (this.isConfirmed || !this.deps.isFlightInProgress()) return
+    if (this.isConfirmed || this.deps.closeOnlyHides?.() || !this.deps.isFlightInProgress()) return
     event.preventDefault()
     if (this.isAsking) return
     this.isAsking = true

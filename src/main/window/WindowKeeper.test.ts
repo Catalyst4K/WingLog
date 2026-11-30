@@ -65,6 +65,15 @@ describe('WindowKeeper', () => {
     expect(window.close().prevented).toBe(false)
   })
 
+  it('says a close only hides the window until a quit is asked for, and again once it is cancelled', () => {
+    const keeper = new WindowKeeper(fakeWindow())
+    expect(keeper.hidesOnClose()).toBe(true)
+    keeper.markQuitting()
+    expect(keeper.hidesOnClose()).toBe(false)
+    keeper.cancelQuitting()
+    expect(keeper.hidesOnClose()).toBe(true)
+  })
+
   it('shows and focuses the same window again for the Dock icon, restoring it first when minimised', () => {
     const window = fakeWindow(true)
     new WindowKeeper(window).reopen()
