@@ -142,13 +142,13 @@ describe('in-app install', () => {
     expect(api.updatesInstall).toHaveBeenCalledWith()
   })
 
-  it('says why nothing restarted while a flight is being tracked', async () => {
+  it('says why nothing restarted while a flight is in progress', async () => {
     withWinglog(installing('ready', 100), { updatesInstall: vi.fn().mockResolvedValue('flightActive') })
     const user = userEvent.setup()
     render(<UpdateBanner airborne={false} />)
     await user.click(await screen.findByRole('button', { name: 'Restart to update' }))
     expect(await screen.findByRole('status')).toHaveTextContent(
-      'A flight is being tracked. Finish it first, then restart to update.'
+      'A flight is in progress. Finish or cancel it first, then restart to update.'
     )
   })
 
