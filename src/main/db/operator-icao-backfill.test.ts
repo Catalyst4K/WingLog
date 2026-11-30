@@ -8,7 +8,7 @@ import {
   fillMissingOperatorIcao,
   getAircraftByRegistration
 } from './aircraft-repo'
-import { latestChangeSeq } from './sync-change-repo'
+import { highestChangeSeq } from './sync-change-repo'
 import { aircraft } from './schema'
 import { eq } from 'drizzle-orm'
 import { backfillOperatorIcao } from './operator-icao-backfill'
@@ -112,14 +112,14 @@ describe('backfillOperatorIcao', () => {
     })
     const lastSynced = '2020-01-01T00:00:00.000Z'
     db.update(aircraft).set({ updatedAt: lastSynced }).run()
-    const seq = latestChangeSeq(db, 'aircraft')
+    const seq = highestChangeSeq(db)
 
     expect(backfillOperatorIcao(db, findAirlineForOperator)).toEqual(['G-SYNC'])
 
     expect(icaoOf('G-SYNC')).toBe('KAL')
     expect(updatedAtOf('G-SYNC')).toBe(lastSynced)
     expect(getAircraftByRegistration(db, 'G-SYNC')?.simbriefAirframeId).toBe('123_KEPT')
-    expect(latestChangeSeq(db, 'aircraft')).toBe(seq)
+    expect(highestChangeSeq(db)).toBe(seq)
   })
 })
 
