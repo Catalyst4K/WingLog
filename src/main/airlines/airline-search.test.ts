@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
-  findAirlineByIata,
   findAirlineByIcao,
+  findAirlineForOperator,
   loadAirlines,
+  matchOperatorAirline,
   searchAirlineList,
   searchAirlines
 } from './airline-search'
@@ -92,20 +93,89 @@ describe('findAirlineByIcao (real vendored data)', () => {
   })
 })
 
-describe('findAirlineByIata (real vendored data)', () => {
-  it('finds an airline by its exact IATA code', () => {
-    expect(findAirlineByIata('SQ')?.name).toBe('Singapore Airlines')
+describe('matchOperatorAirline: the ICAO of an aircraft saved without one', () => {
+  const airlines = loadAirlines(`name,icao,iata
+British Airways,BAW,BA
+British Airways,XMS,
+Singapore Airlines,SIA,SQ
+Singapore Airlines Cargo,SQC,SQ
+Cathay Dragon,HDA,KA
+Dragonair,HDA,KA
+Korean Air,KAL,KE
+Alitalia,AZA,AZ
+Flitestar,===,GM`)
+
+  it('takes the airline whose name and IATA code both agree, whatever the case', () => {
+    expect(matchOperatorAirline(airlines, 'Singapore Airlines', 'SQ')?.icao).toBe('SIA')
+    expect(matchOperatorAirline(airlines, ' british AIRWAYS ', 'ba')?.icao).toBe('BAW')
   })
 
-  it('is case-insensitive', () => {
-    expect(findAirlineByIata('sq')?.name).toBe('Singapore Airlines')
+  it('never turns a code alone into an ICAO, even one only a single airline has', () => {
+    expect(matchOperatorAirline(airlines, null, 'KE')).toBeUndefined()
+    expect(matchOperatorAirline(airlines, '  ', 'KE')).toBeUndefined()
+    expect(matchOperatorAirline(airlines, null, 'AZ')).toBeUndefined()
+    expect(matchOperatorAirline(airlines, null, 'KA')).toBeUndefined()
   })
 
-  it('returns undefined for an unknown code', () => {
-    expect(findAirlineByIata('ZZ9')).toBeUndefined()
+  it('finds nothing when the saved name disagrees with the only airline that has the code', () => {
+    expect(matchOperatorAirline(airlines, 'ITA Airways', 'AZ')).toBeUndefined()
+    expect(matchOperatorAirline(airlines, 'Korean Air Lines', 'KE')).toBeUndefined()
   })
 
-  it('returns undefined for an empty string', () => {
-    expect(findAirlineByIata('')).toBeUndefined()
+  it('takes two list entries for the same airline (a rebrand under one ICAO) as one answer', () => {
+    expect(matchOperatorAirline(airlines, 'Cathay Dragon', 'KA')?.icao).toBe('HDA')
+    expect(matchOperatorAirline(airlines, 'Dragonair', 'KA')?.icao).toBe('HDA')
+  })
+
+  it('does not guess between airlines that share an IATA code when the name does not settle it', () => {
+    expect(matchOperatorAirline(airlines, 'Singapore', 'SQ')).toBeUndefined()
+  })
+
+  it('never turns a name alone into a code, even one only a single airline has', () => {
+    expect(matchOperatorAirline(airlines, 'Korean Air', null)).toBeUndefined()
+    expect(matchOperatorAirline(airlines, 'Korean Air', '')).toBeUndefined()
+    expect(matchOperatorAirline(airlines, 'Alitalia', ' ')).toBeUndefined()
+  })
+
+  it('does not take a placeholder ICAO from the list', () => {
+    expect(matchOperatorAirline(airlines, 'Flitestar', 'GM')).toBeUndefined()
+  })
+
+  it('finds nothing when it has neither a name nor a code', () => {
+    expect(matchOperatorAirline(airlines, null, null)).toBeUndefined()
+    expect(matchOperatorAirline(airlines, '', '  ')).toBeUndefined()
+  })
+
+  it('finds nothing in the vendored list for a name that disagrees with its code', () => {
+    const disagreeing: [string, string][] = [
+      ['ITA Airways', 'AZ'],
+      ['Breeze Airways', 'MX'],
+      ['Discover Airlines', '4Y'],
+      ['Lufthansa City Airlines', 'VL'],
+      ['Lufthansa CityLine', 'VL']
+    ]
+    for (const [name, iata] of disagreeing) {
+      expect(findAirlineForOperator(name, iata), name).toBeUndefined()
+    }
+  })
+
+  it('finds nothing in the vendored list for a typed name with no code', () => {
+    for (const name of ['Global Airways', 'Jet Airways', 'Court Line', 'Samurai Airlines', 'Korean Air']) {
+      expect(findAirlineForOperator(name, null), name).toBeUndefined()
+    }
+  })
+
+  it('gives the right ICAO for the airlines this fleet actually flies, from the vendored list', () => {
+    const real: [string, string, string][] = [
+      ['British Airways', 'BA', 'BAW'],
+      ['Korean Air', 'KE', 'KAL'],
+      ['Cathay Pacific', 'CX', 'CPA'],
+      ['Cathay Dragon', 'KA', 'HDA'],
+      ['Hong Kong Express Airways', 'UO', 'HKE'],
+      ['Singapore Airlines', 'SQ', 'SIA']
+    ]
+    for (const [name, iata, icao] of real) {
+      expect(findAirlineForOperator(name, iata)?.icao, name).toBe(icao)
+    }
   })
 })
