@@ -1291,7 +1291,7 @@
       "restart": "Redémarrer pour mettre à jour",
       "retry": "Réessayer",
       "failed": "Le téléchargement n'a pas abouti. Réessayez, ou téléchargez-la depuis la page de la version.",
-      "flightActive": "Un vol est en cours d'enregistrement. Terminez-le d'abord, puis redémarrez pour mettre à jour.",
+      "flightActive": "Un vol est en cours. Terminez-le ou abandonnez-le d'abord, puis redémarrez pour mettre à jour.",
       "releasePage": "Page de la version"
     },
     "settings": {

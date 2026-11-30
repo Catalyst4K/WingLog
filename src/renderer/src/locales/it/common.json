@@ -1291,7 +1291,7 @@
       "restart": "Riavvia per aggiornare",
       "retry": "Riprova",
       "failed": "Il download non è stato completato. Riprova oppure scaricalo dalla pagina della versione.",
-      "flightActive": "Un volo è in registrazione. Terminalo prima, poi riavvia per aggiornare.",
+      "flightActive": "Un volo è in corso. Terminalo o scartalo prima, poi riavvia per aggiornare.",
       "releasePage": "Pagina della versione"
     },
     "settings": {
