@@ -70,6 +70,28 @@ export class FlightMirror {
   }
 
   /**
+   * Re-labels a batch of points the sim PC sent (a cleanup retagging hundreds at once), finding this computer's id for each flight once.
+   *
+   * @param points Points as the sim PC sent them.
+   * @returns The ones whose flight is known here, in order, each with this computer's flight id; the phase of the last is remembered.
+   */
+  mapPoints(points: TrackPoint[]): TrackPoint[] {
+    const known = new Map<number, number | null>()
+    const mapped: TrackPoint[] = []
+    for (const point of points) {
+      let flightId = known.get(point.flightId)
+      if (flightId === undefined) {
+        flightId = this.localIdOf(point.flightId)
+        known.set(point.flightId, flightId)
+      }
+      if (flightId === null) continue
+      this.phase = point.phase
+      mapped.push({ ...point, flightId })
+    }
+    return mapped
+  }
+
+  /**
    * Re-labels the planned route the sim PC sent with this computer's id for its flight, found by the uuid the route carries (the flight
    * it shows may be one that is planned and not tracked, so the tracked flight's snapshot is no help). A route that cannot be placed yet
    * is remembered, so `releaseHeldRoute` can place it once the flight's row has synced.
@@ -143,7 +165,7 @@ export function flightMirrorFor(db: WingLogDb): FlightMirror {
 export function mapFlightTopic(mirror: FlightMirror, topic: string, payload: unknown): unknown {
   if (topic === 'trackingPoint') return mirror.mapPoint(payload as TrackPoint) ?? HELD_BACK
   if (topic === 'trackingPointsUpdated') {
-    const points = (payload as TrackPoint[]).flatMap((point) => mirror.mapPoint(point) ?? [])
+    const points = mirror.mapPoints(payload as TrackPoint[])
     return points.length > 0 ? points : HELD_BACK
   }
   // A null is the sim PC clearing the route: it is a value, and drops any route held back.

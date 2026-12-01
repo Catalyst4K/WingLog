@@ -3,6 +3,8 @@ import type { LanFlightSnapshot, TrackPoint } from '@shared/ipc'
 import type { PlannedRoute } from '@shared/live'
 import { emptyProcedureSelection } from '@shared/procedure-selection'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
+import { and, eq, isNull } from 'drizzle-orm'
+import { flight } from '../db/schema'
 import { createAircraft } from '../db/aircraft-repo'
 import { createDb } from '../db/client'
 import { createFlight, deleteFlight, getFlightUuidById } from '../db/flight-repo'
@@ -71,7 +73,7 @@ describe('FlightMirror', () => {
   })
 
   it('looks the flight up once for a whole track, not once per point (a 3,000-point track froze the app on every Track visit)', () => {
-    // The lookup by uuid scans the flight table (no index on flight.uuid): 29 ms on the sim PC's real database, which holds 16 MB of OFPs.
+    // Before the uuid index the lookup scanned the flight table: 29 ms on the sim PC's real database, which holds 16 MB of OFPs. It is still one a track, not one a point.
     let lookups = 0
     const mirror = new FlightMirror((uuid) => {
       lookups++
@@ -137,6 +139,37 @@ describe('mapFlightTopic', () => {
     ]) as TrackPoint[]
     expect(mapped.map((p) => p.id)).toEqual([1])
     expect(mapFlightTopic(mirror, 'trackingPointsUpdated', [point(2, 99)])).toBe(HELD_BACK)
+  })
+
+  it('looks the flight up once for a whole cleanup batch, not once per point (R7), and once per point that arrives live', () => {
+    let lookups = 0
+    const counting = new FlightMirror((uuid) => {
+      lookups++
+      return uuid === UUID ? 3 : undefined
+    })
+    counting.setFlight(snapshot(), () => [])
+    lookups = 0
+    const batch = Array.from({ length: 500 }, (_, i) => point(i + 1, HOST_ID))
+    const mapped = mapFlightTopic(counting, 'trackingPointsUpdated', batch) as TrackPoint[]
+    expect(mapped).toHaveLength(500)
+    expect(mapped.every((p) => p.flightId === 3)).toBe(true)
+    expect(lookups).toBe(1)
+    // A point arriving live is one lookup; with the uuid index that lookup is a search, which flightMirrorFor's test below checks.
+    lookups = 0
+    mapFlightTopic(counting, 'trackingPoint', point(501, HOST_ID))
+    expect(lookups).toBe(1)
+  })
+
+  it('a batch of other flights’ points is dropped after one lookup for each flight, and the phase of the last kept point is remembered', () => {
+    const mixed = [
+      point(1, 99, 'cruise'),
+      point(2, HOST_ID, 'descent'),
+      point(3, 99, 'cruise'),
+      point(4, HOST_ID, 'approach')
+    ]
+    const mapped = mapFlightTopic(mirror, 'trackingPointsUpdated', mixed) as TrackPoint[]
+    expect(mapped.map((p) => p.id)).toEqual([2, 4])
+    expect(mirror.active()?.phase).toBe('approach')
   })
 
   it('passes every other topic on as it came', () => {
@@ -252,6 +285,22 @@ describe('a snapshot whose uuid is not a text', () => {
 })
 
 describe('flightMirrorFor', () => {
+  it('finds a flight by a search on the uuid index, not a scan of the flight table (each flight row holds its OFP)', () => {
+    const { db, sqlite } = createDb(':memory:')
+    migrate(db, { migrationsFolder: 'drizzle' })
+    const { sql } = db
+      .select({ id: flight.id })
+      .from(flight)
+      .where(and(eq(flight.uuid, 'x'), isNull(flight.deletedAt)))
+      .toSQL()
+    const plan = (sqlite.prepare(`EXPLAIN QUERY PLAN ${sql}`).all('x') as { detail: string }[])
+      .map((row) => row.detail)
+      .join(' | ')
+    expect(plan).toMatch(/SEARCH/)
+    expect(plan).toContain('flight_uuid_idx')
+    expect(plan).not.toMatch(/SCAN/)
+  })
+
   it('finds a live flight of this computer by uuid and not a deleted one, for points, the tracked flight and a route alike', () => {
     const { db } = createDb(':memory:')
     migrate(db, { migrationsFolder: 'drizzle' })

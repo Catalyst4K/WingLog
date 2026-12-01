@@ -98,8 +98,42 @@ describe('logbook IPC handlers', () => {
       scheduleBackgroundSync: sync,
       liveTrack: (id) => (id === 77 ? (live as never) : null)
     })
-    expect(ipc.invoke(IpcChannels.trackPointList, 77)).toBe(live)
+    expect(ipc.invoke(IpcChannels.trackPointList, 77)).toEqual(live)
     expect(ipc.invoke(IpcChannels.trackPointList, flightId)).toEqual([])
+  })
+
+  it('simplifies the sim PC’s live points for a client exactly as it does a flight’s own, and leaves out the excluded ones', () => {
+    const ipc = fakeIpc()
+    // 3,000 points on one straight, level leg at a steady speed, then a turn: the route, altitude and speed shapes need only a few.
+    const point = (i: number, over: object = {}) => ({
+      id: i,
+      flightId,
+      tsUtc: new Date(Date.UTC(2026, 10, 13, 11, 0, 0) + i * 5000).toISOString(),
+      latitude: i < 2900 ? 51 + i * 0.0001 : 51.29 + (i - 2900) * 0.0001,
+      longitude: i < 2900 ? -0.4 : -0.4 + (i - 2900) * 0.0003,
+      altitudeM: 10000,
+      indicatedAirspeedMs: 230,
+      groundSpeedMs: 230,
+      verticalSpeedMs: 0,
+      headingTrueDeg: 0,
+      excludedReason: null,
+      ...over
+    })
+    const live = Array.from({ length: 3000 }, (_, i) =>
+      point(i, i === 1500 ? { excludedReason: 'junk' } : {})
+    )
+    registerLogbookHandlers(ipc.ipcMain, {
+      db,
+      window,
+      scheduleBackgroundSync: sync,
+      liveTrack: (id) => (id === 77 ? (live as never) : null)
+    })
+    const sent = ipc.invoke(IpcChannels.trackPointList, 77) as { id: number }[]
+    expect(sent.length).toBeGreaterThan(2)
+    expect(sent.length).toBeLessThan(200)
+    expect(sent[0].id).toBe(0)
+    expect(sent.at(-1)?.id).toBe(2999)
+    expect(sent.some((p) => p.id === 1500)).toBe(false)
   })
 
   it('lists flights, a flight, and the statistics', () => {

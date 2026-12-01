@@ -141,9 +141,11 @@ export function registerLogbookHandlers(
   // shapes what crosses IPC and gets rendered. Live tracking's own point-by-point stream
   // (the 'point' event below) is completely separate and unaffected.
   ipcMain.handle(IpcChannels.trackPointList, (_event, flightId: number) => {
-    // A client has not recorded the flight the sim PC is tracking: what the sim PC has recorded so far stands in for it.
+    // A client has not recorded the flight the sim PC is tracking: what the sim PC has recorded so far stands in for it, simplified the same way
+    // (a flight of 3,000 points was sent whole to the Track screen on a twin, and drawn).
     const live = liveTrack?.(flightId)
-    return live ?? simplifyTrackPoints(listTrackPoints(db, flightId).filter((p) => p.excludedReason == null))
+    const points = live ?? listTrackPoints(db, flightId)
+    return simplifyTrackPoints(points.filter((p) => p.excludedReason == null))
   })
 
   // Logbook's manual "Clean up track" button (winglog-backend's docs/plans/done/
