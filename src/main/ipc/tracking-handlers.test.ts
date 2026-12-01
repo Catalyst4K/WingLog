@@ -10,6 +10,7 @@ import {
   getFlight,
   getInProgressFlight,
   getLiveFlight,
+  listFlightSummaries,
   startFlight
 } from '../db/flight-repo'
 import type { TrackingController } from '../tracking/TrackingController'
@@ -223,6 +224,56 @@ describe('tracking and flight IPC handlers', () => {
       expect(relay.fly).toHaveBeenCalledWith(flight.id)
       await invoke(IpcChannels.flightCancel, flight.id)
       expect(relay.cancel).toHaveBeenCalledWith(flight.id)
+    })
+
+    it('leaves this computer as it was when the sim PC refuses a Fly: the other planned flights stay planned, and the new row is deleted (pre-release clean-up, step 5)', async () => {
+      const invoke = registerWithRelay()
+      const aircraftId = createAircraft(db, { registration: 'G-MACF', icaoType: 'A320' }).id
+      const earlier = createFlight(db, { aircraftId, depIcao: 'EGLL', arrIcao: 'EGPH', status: 'planned' })
+      relay.fly.mockRejectedValueOnce(
+        new Error('That flight has already started, or was cancelled, on the sim PC.')
+      )
+      await expect(
+        invoke(IpcChannels.flightCreate, { aircraftId, depIcao: 'EGLL', arrIcao: 'EGCC' })
+      ).rejects.toThrow('already started')
+      // The flight that was planned before is still planned, and is not abandoned by a Fly that never took effect.
+      expect(getFlight(db, earlier.id)?.status).toBe('planned')
+      expect(getLiveFlight(db, earlier.id)).toBeDefined()
+      // The new row is gone (deleted, which syncs like any other change), and nothing is armed for it.
+      const planned = listFlightSummaries(db).filter((f) => f.status === 'planned')
+      expect(planned.map((f) => f.id)).toEqual([earlier.id])
+      expect(autoStartDetector.arm).not.toHaveBeenCalled()
+      expect(sync).toHaveBeenCalled()
+    })
+
+    it('does the same when the sim PC cannot be reached: nothing changes here but the new row, which is deleted', async () => {
+      const invoke = registerWithRelay()
+      const aircraftId = createAircraft(db, { registration: 'G-MACU', icaoType: 'A320' }).id
+      const earlier = createFlight(db, { aircraftId, depIcao: 'EGLL', arrIcao: 'EGPH', status: 'planned' })
+      relay.fly.mockRejectedValueOnce(new Error('Not connected to the sim PC'))
+      await expect(
+        invoke(IpcChannels.flightCreate, { aircraftId, depIcao: 'EGLL', arrIcao: 'EGCC' })
+      ).rejects.toThrow('Not connected')
+      expect(getFlight(db, earlier.id)?.status).toBe('planned')
+      expect(
+        listFlightSummaries(db)
+          .filter((f) => f.status === 'planned')
+          .map((f) => f.id)
+      ).toEqual([earlier.id])
+      expect(autoStartDetector.arm).not.toHaveBeenCalled()
+    })
+
+    it('does not abandon the other planned flights itself when the sim PC takes the Fly: the sim PC does, and syncs it back', async () => {
+      const invoke = registerWithRelay()
+      const aircraftId = createAircraft(db, { registration: 'G-MACV', icaoType: 'A320' }).id
+      const earlier = createFlight(db, { aircraftId, depIcao: 'EGLL', arrIcao: 'EGPH', status: 'planned' })
+      const flight = (await invoke(IpcChannels.flightCreate, {
+        aircraftId,
+        depIcao: 'EGLL',
+        arrIcao: 'EGCC'
+      })) as { id: number }
+      expect(getFlight(db, earlier.id)?.status).toBe('planned')
+      expect(autoStartDetector.arm).toHaveBeenCalledWith(flight.id, expect.anything(), 'EGLL')
     })
 
     it('deletes its own copy of a cancelled flight only once the sim PC has accepted, and keeps it when the sim PC refuses (audit M9)', async () => {

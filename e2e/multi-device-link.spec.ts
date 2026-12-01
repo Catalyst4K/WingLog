@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
@@ -167,6 +167,7 @@ test('a computer pairs with the sim PC through Add a device on both sides, after
 // (`npm run test:e2e:multi`); in a release-style build the run mode cannot be chosen and the test skips itself.
 test('a client pairs with the host by address and code, follows its sim and keeps the link across a restart', async () => {
   const clientDir = mkdtempSync(join(tmpdir(), 'winglog-e2e-client-'))
+  const hostDir = mkdtempSync(join(tmpdir(), 'winglog-e2e-host-'))
   const fixture = join(process.cwd(), 'src/main/tracking/__fixtures__/short-hop-egll-egcc.ndjson')
   const port = await freePort()
   const gsx = await FakeGsxRemoteServer.start()
@@ -182,6 +183,7 @@ test('a client pairs with the host by address and code, follows its sim and keep
     }
 
     const host = await launchApp({
+      userDataDir: hostDir,
       env: {
         WINGLOG_E2E_LAN_ADDRESS: '127.0.0.1',
         // BeyondATC is switched on at this host below: aim it at a port nothing listens on, never at a real BeyondATC that may be running.
@@ -375,6 +377,21 @@ test('a client pairs with the host by address and code, follows its sim and keep
         await expect(host.window.getByRole('button', { name: 'Finish & save' })).toBeVisible({
           timeout: 15_000
         })
+        // A Cancel on the client of a flight the sim PC has started is refused once and at once, with the reason (pre-release clean-up, step 3): not
+        // asked four times with waits of 1, 2 and 4 seconds, which showed the message 3.5 to 7 seconds late and wrote four lines in the sim PC's log.
+        const cancelStarted = Date.now()
+        const cancelResult = await client.window.evaluate(async (id) => {
+          try {
+            await window.winglog.flightCancel(id)
+            return 'cancelled'
+          } catch (error) {
+            return (error as Error).message
+          }
+        }, planned.id)
+        expect(cancelResult).toContain('That flight has already started, or was cancelled, on the sim PC.')
+        expect(Date.now() - cancelStarted).toBeLessThan(1500)
+        const hostLog = readFileSync(join(hostDir, 'logs', 'main.log'), 'utf8')
+        expect(hostLog.split('[lan] lookup "flight.cancel" failed').length - 1).toBe(1)
         // The choice made for the planned flight is still the one the sim PC holds now that it flies it (it reached the sim PC by the lookup and by
         // sync; that the pick is sent there and taken for a planned flight is proved in client-ipc.test.ts and create-lan.test.ts), and a choice
         // made on the client while the sim PC flies is named to that flight and taken (edge 1).
@@ -503,6 +520,41 @@ test('a client pairs with the host by address and code, follows its sim and keep
       const again = await launchApp({ userDataDir: clientDir })
       try {
         await expect(again.window.getByText(/^Connected to the sim PC/)).toBeAttached({ timeout: 20_000 })
+        // A Fly that cannot reach the sim PC leaves this computer as it was (pre-release clean-up, step 5): the sim PC is closed, the Fly is refused,
+        // and no planned flight is left behind here.
+        const plannedBefore = await again.window.evaluate(
+          async () => (await window.winglog.flightList()).filter((f) => f.status === 'planned').length
+        )
+        await host.app.close()
+        await expect
+          .poll(() => again.window.evaluate(async () => (await window.winglog.hostLinkGetStatus()).state), {
+            timeout: 30_000
+          })
+          .toBe('offline')
+        const flyResult = await again.window.evaluate(async () => {
+          const aircraft = (await window.winglog.aircraftList()).find((a) => a.registration === 'G-HOST')
+          try {
+            await window.winglog.flightCreate({
+              aircraftId: aircraft?.id ?? 0,
+              depIcao: 'EGLL',
+              arrIcao: 'EGCC',
+              flightNumber: 'MAC2'
+            })
+            return 'planned'
+          } catch (error) {
+            return (error as Error).message
+          }
+        })
+        expect(flyResult).not.toBe('planned')
+        expect(
+          await again.window.evaluate(async () => {
+            const flights = await window.winglog.flightList()
+            return {
+              planned: flights.filter((f) => f.status === 'planned').length,
+              left: flights.some((f) => f.flightNumber === 'MAC2')
+            }
+          })
+        ).toEqual({ planned: plannedBefore, left: false })
         await again.window.evaluate(() => window.winglog.hostLinkForget())
         await expect(again.window.getByText('No sim PC paired')).toBeAttached()
       } finally {
@@ -514,5 +566,6 @@ test('a client pairs with the host by address and code, follows its sim and keep
   } finally {
     await gsx.stop()
     rmSync(clientDir, { recursive: true, force: true })
+    rmSync(hostDir, { recursive: true, force: true })
   }
 })
