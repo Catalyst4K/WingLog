@@ -236,8 +236,8 @@ export class HostLink {
   /**
    * @param error What a connection threw or rejected with.
    * @returns The connection's own English in the pilot's language: "Not connected" (a command sent while it is down, a lookup it gave up
-   *   on after being down too long) as the refusal; a lookup the sim PC answered with an error every try, or never answered in time, as
-   *   its own text. Any other error as it came.
+   *   on after being down too long) as the refusal; a lookup given up on because the sim PC answered its last try with an error (most
+   *   often a refusal), or did not answer it in time, as its own text. Any other error as it came.
    */
   private translated(error: unknown): unknown {
     if (!(error instanceof Error)) return error

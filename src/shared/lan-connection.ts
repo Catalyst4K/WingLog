@@ -45,9 +45,9 @@ export interface LinkSocket {
 export const LINK_FAILURE = {
   /** The link is down (or was down too long for a lookup that was waiting). */
   notConnected: 'Not connected',
-  /** The PC answered every try with an error, or said it was busy each time. */
+  /** The last of the four tries was answered with an error (a refusal, a failure, or busy): the earlier ones may have timed out. */
   couldNotAnswer: 'The PC could not answer',
-  /** The PC never answered in time, every try. */
+  /** The last of the four tries had no answer in time: the earlier ones may have been answered with an error. */
   didNotAnswer: 'The PC did not answer'
 } as const
 

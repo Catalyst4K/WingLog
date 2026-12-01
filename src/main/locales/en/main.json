@@ -45,7 +45,7 @@
     "simPcNotPaired": "This computer isn't paired with a sim PC. Pair it in Settings → Devices.",
     "simPcRefused": "This computer refused the sim PC's connection. See Settings → Devices.",
     "simPcSyncFailed": "Couldn't bring this computer up to date with the sim PC. Try again, or check Settings → Devices.",
-    "simPcCouldNotAnswer": "The sim PC couldn't do that. Check the sim PC, then try again.",
+    "simPcCouldNotAnswer": "The sim PC turned that down. The flight may have changed there: look at WingLog on the sim PC.",
     "simPcDidNotAnswer": "The sim PC didn't answer in time. Try again in a moment.",
     "procedureChoiceOtherFlight": "The sim PC is showing a different flight now, so it didn't apply this choice. Check the flight and choose again.",
     "procedureChoiceNoFlight": "The sim PC has no flight to apply this choice to. Choose again once the sim PC shows a flight.",
