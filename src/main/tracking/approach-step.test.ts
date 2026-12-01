@@ -352,6 +352,55 @@ describe('Staying in Approach, touching down, going around', () => {
   })
 })
 
+describe('Starting in the air, bounces and loading positions', () => {
+  it('a flight begun in the air, low, within 15 nm and descending, starts in Approach (ten samples later, as for any flight picked up airborne)', () => {
+    const low = { altitudeM: 600, altitudeAglM: 590, verticalSpeedMs: -3 }
+    const r = run(INITIAL_PHASE_STATE, repeat(12, low), { nearestAirport: near(8) })
+    expect(r.phases.indexOf('approach')).toBe(9)
+    // Not within 15 nm, or too high, or not coming down: the ordinary seed.
+    expect(run(INITIAL_PHASE_STATE, repeat(12, low), { nearestAirport: near(20) }).phases.at(-1)).toBe(
+      'descent'
+    )
+    expect(
+      run(INITIAL_PHASE_STATE, repeat(12, { ...low, altitudeAglM: 2000 }), {
+        nearestAirport: near(8)
+      }).phases.at(-1)
+    ).toBe('descent')
+    expect(
+      run(INITIAL_PHASE_STATE, repeat(12, { ...low, verticalSpeedMs: 0 }), {
+        nearestAirport: near(8)
+      }).phases.at(-1)
+    ).toBe('cruise')
+  })
+
+  it('a one-second bounce after a touchdown does not start Approach', () => {
+    const ground = { onGround: true, altitudeAglM: 0, altitudeM: 10, verticalSpeedMs: 0, groundSpeedMs: 50 }
+    const r = run(
+      { ...INITIAL_PHASE_STATE, phase: 'landing', hasLanded: true },
+      [
+        ...repeat(3, ground),
+        sample({ ...ground, onGround: false, altitudeAglM: 2, verticalSpeedMs: 1.5 }),
+        ...repeat(3, ground)
+      ],
+      { nearestAirport: near(0.5), boxEpisodeAtMs: T0 }
+    )
+    expect(r.phases).not.toContain('approach')
+    expect(r.phases).not.toContain('climb')
+    expect(r.goArounds).toEqual([])
+  })
+
+  it('a loading position (no airport known) lets the gear count and not the airport rule, and nothing throws', () => {
+    // The sim reports (0, 90) for a few seconds around loading: no runway there, so the distance is unknown.
+    const loading = { latitude: 0, longitude: 90 }
+    const up = repeat(12, { ...HIGH, ...loading, gearHandlePosition: 0 })
+    const down = repeat(12, { ...HIGH, ...loading, gearHandlePosition: 1 })
+    expect(run(IN_CRUISE, [...up, ...down]).phases.at(-1)).toBe('approach')
+    expect(
+      run(IN_CRUISE, [...repeat(12, { ...HIGH, ...loading }), ...repeat(12, { ...LOW, ...loading })]).phases
+    ).not.toContain('approach')
+  })
+})
+
 describe('A go-around after a touchdown', () => {
   const LANDING: PhaseState = { ...INITIAL_PHASE_STATE, phase: 'landing', hasLanded: true }
   const rollout = (n: number): SimTelemetry[] =>

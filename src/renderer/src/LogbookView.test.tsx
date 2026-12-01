@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { formatMinutes } from './units'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import type {
@@ -1191,7 +1191,9 @@ describe('FlightDetail', () => {
     it('shows no cell, and does not fall over, for a malformed saved value', async () => {
       await openFlight('{broken')
       expect(screen.queryByText('Go-arounds')).not.toBeInTheDocument()
+      cleanup()
       await openFlight(JSON.stringify([{ atUtc: 'not a time', kind: 'approach', icao: null }]))
+      expect(screen.queryByText('Go-arounds')).not.toBeInTheDocument()
     })
   })
 

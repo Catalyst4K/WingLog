@@ -36,3 +36,14 @@ export function listGoArounds(db: WingLogDb, id: number): SavedGoAround[] {
   const row = db.select({ json: flight.goAroundsJson }).from(flight).where(eq(flight.id, id)).get()
   return parseGoArounds(row?.json)
 }
+
+/**
+ * @param db The database.
+ * @param uuid The flight's sync uuid.
+ * @returns The saved go-arounds column of the local row with that uuid, or null when there is none.
+ */
+export function localGoAroundsJson(db: WingLogDb, uuid: string): string | null {
+  return (
+    db.select({ json: flight.goAroundsJson }).from(flight).where(eq(flight.uuid, uuid)).get()?.json ?? null
+  )
+}

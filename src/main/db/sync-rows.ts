@@ -4,7 +4,7 @@
  * (aircraft, flight, landing, flight invoice) each call this.
  */
 
-import { mergeGoAroundsJson } from '@shared/go-arounds'
+import { hasLocalOnlyGoArounds, mergeGoAroundsJson } from '@shared/go-arounds'
 
 /** A row of a synced table: its sync identity, and when it last changed. */
 export interface SyncedRow {
@@ -90,7 +90,8 @@ export function isoSendTime(value: string): string {
 /**
  * The values to write when a pulled copy of a flight replaces the local row: the pulled row's, with the go-arounds of both kept. A go-around is
  * never taken away, so an older copy of the flight from another computer cannot wipe one the sim PC saved (Callum, 2026-11-30). When that kept a
- * go-around the pulled row lacked, the row's time moves on to now, so the other computer is sent it back.
+ * go-around the pulled row lacked, the row's time moves on past the pulled row's, so the other computer accepts it when it is sent back (the
+ * callers leave such a row unmarked as coming from that computer: sync-engine.ts's `keptLocal`).
  *
  * @param existing The local row.
  * @param incoming The pulled row's values.
@@ -101,6 +102,9 @@ export function keepGoArounds<T extends { goAroundsJson?: string | null; updated
   incoming: T
 ): T {
   const goAroundsJson = mergeGoAroundsJson(existing.goAroundsJson, incoming.goAroundsJson)
-  const keptLocal = goAroundsJson !== (incoming.goAroundsJson ?? null)
-  return { ...incoming, goAroundsJson, updatedAt: keptLocal ? new Date().toISOString() : incoming.updatedAt }
+  if (!hasLocalOnlyGoArounds(existing.goAroundsJson, incoming.goAroundsJson))
+    return { ...incoming, goAroundsJson }
+  // Later than the pulled row's time even when this computer's clock is behind it, or the other computer would refuse the row coming back.
+  const after = Math.max(Date.now(), Date.parse(incoming.updatedAt ?? '') + 1 || 0)
+  return { ...incoming, goAroundsJson, updatedAt: new Date(after).toISOString() }
 }

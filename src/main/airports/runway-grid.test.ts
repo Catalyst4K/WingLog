@@ -34,6 +34,20 @@ describe('nearestRunwayEnd', () => {
     expect(nearestRunwayEnd(GRID, 0, 90)).toBeNull()
   })
 
+  it('looks across the 180th meridian: an aircraft at 179.95 E finds a runway end at 179.95 W, 6 nm away', () => {
+    const grid = buildRunwayGrid([{ icao: 'NFFN', lat: -17.75, lon: -179.95 }])
+    const found = nearestRunwayEnd(grid, -17.75, 179.95)
+    expect(found?.icao).toBe('NFFN')
+    expect(found!.distanceM / METRES_PER_NM).toBeCloseTo(5.7, 0)
+    // And the other way round, and a runway end stored with a longitude past 180.
+    expect(
+      nearestRunwayEnd(buildRunwayGrid([{ icao: 'NFFN', lat: -17.75, lon: 179.95 }]), -17.75, -179.95)?.icao
+    ).toBe('NFFN')
+    expect(
+      nearestRunwayEnd(buildRunwayGrid([{ icao: 'NFFN', lat: -17.75, lon: 180.05 }]), -17.75, 179.95)?.icao
+    ).toBe('NFFN')
+  })
+
   it('looks across more cells at high latitude, where a degree of longitude is short', () => {
     const grid = buildRunwayGrid([{ icao: 'ENBR', lat: 78.2, lon: 15.5 }])
     // 40 nm east at 78.2 N is about 3.3 degrees of longitude.

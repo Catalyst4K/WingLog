@@ -8,6 +8,7 @@
 import type { SimTelemetry } from '@shared/ipc'
 import { METRES_PER_NM } from '@shared/geo'
 import { METRES_PER_FOOT } from '@shared/units'
+import { LEVEL_VS_MS } from './flight-phase-step'
 
 /** Within this distance of a runway end (and the box counts only within it too: Callum, 2026-11-22). */
 const NEAR_AIRPORT_M = 15 * METRES_PER_NM
@@ -17,8 +18,6 @@ const NEAR_LOW_AGL_M = 4000 * METRES_PER_FOOT
 const NOT_CLIMBING_VS_MS = 1
 /** ... for this many 1 Hz samples in a row. */
 const NOT_CLIMBING_SAMPLES = 10
-/** A flight picked up in the air counts as descending, for starting in Approach, below this vertical speed (m/s, about -100 fpm). */
-const SEED_DESCENT_VS_MS = 0.5
 /** Near-and-low counts only after the aircraft has come down this far in MSL altitude from its highest point since takeoff or the last go-around (metres). */
 const DESCENT_DROP_M = 150
 /** The gear lever must have been seen up this many airborne samples in a row before "down" counts (the Cessna's lever reads 0 while parked). */
@@ -147,7 +146,7 @@ export function seedsApproach(t: SimTelemetry, nearest: NearestAirport | null): 
     nearest !== null &&
     nearest.distanceM <= NEAR_AIRPORT_M &&
     t.altitudeAglM <= NEAR_LOW_AGL_M &&
-    t.verticalSpeedMs < -SEED_DESCENT_VS_MS
+    t.verticalSpeedMs < -LEVEL_VS_MS
   )
 }
 

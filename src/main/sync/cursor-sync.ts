@@ -174,7 +174,8 @@ function applyPageRow(
   } else if (outcome.applied) {
     result.pulled++
     // Marked on the uuid the row was written under: a flight or aircraft merged into one already here counts under the local uuid.
-    markOrigin(db, table, outcome.uuid, peer)
+    // Unless a go-around only this computer has was kept: that change goes back to the peer too (sync-engine.ts's ApplyResult.keptLocal).
+    if (!outcome.keptLocal) markOrigin(db, table, outcome.uuid, peer)
   } else if (!isSameTime(localUpdatedAt(db, table, outcome.uuid), row.updatedAt)) {
     result.rejected.push(row.uuid)
     logSyncEvent(dbPath, {

@@ -104,13 +104,26 @@ describe('a whole-row write of the flight from another computer', () => {
     expect(listGoArounds(db, getFlightId())).toEqual([A, B])
   })
 
-  it('marks the row changed when it kept a go-around the other computer lacked, so the other computer hears of it', () => {
+  it('moves the row on to a time later than the incoming one when it kept a go-around, even when this clock is behind theirs, so the other computer accepts it back', () => {
     const theirs = new Date(Date.now() + 60_000).toISOString()
     upsertFlightByUuid(db, incoming(theirs, null))
     const row = db.select().from(flight).where(eq(flight.uuid, uuid)).get()!
-    expect(Date.parse(row.updatedAt as string)).toBeLessThanOrEqual(Date.now() + 1000)
-    // The row took the incoming time at first; keeping the go-around moves it on to now, so it is pushed back.
-    expect(row.updatedAt).not.toBe(theirs)
+    expect(Date.parse(row.updatedAt as string)).toBe(Date.parse(theirs) + 1)
+  })
+
+  it('moves the row on to now when this clock is ahead of the incoming time', () => {
+    const theirs = new Date(Date.now() - 3_600_000).toISOString()
+    // The local row is older than theirs for it to apply: set it back first.
+    db.update(flight)
+      .set({ updatedAt: new Date(Date.now() - 7_200_000).toISOString() })
+      .where(eq(flight.uuid, uuid))
+      .run()
+    upsertFlightByUuid(db, incoming(theirs, null))
+    const stamped = Date.parse(
+      db.select().from(flight).where(eq(flight.uuid, uuid)).get()!.updatedAt as string
+    )
+    expect(stamped).toBeGreaterThan(Date.parse(theirs))
+    expect(stamped).toBeLessThanOrEqual(Date.now())
   })
 
   it('leaves the time alone when nothing was kept', () => {

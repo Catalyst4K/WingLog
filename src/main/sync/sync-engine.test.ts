@@ -9,6 +9,8 @@ import { createAircraft, deleteAircraft, listAircraft, replaceAircraft } from '.
 import { createDb, type WingLogDb } from '../db/client'
 import { addInvoicesForFlight, listInvoicesForFlight } from '../db/flight-invoice-repo'
 import { createFlight } from '../db/flight-repo'
+import { addGoAround } from '../db/flight-go-arounds-repo'
+import { parseGoArounds } from '@shared/go-arounds'
 import { createLanding, getLandingByFlight } from '../db/landing-repo'
 import { aircraft, flight, flightInvoice, landing } from '../db/schema'
 import type { SyncRow, SyncTable } from '../backend/sync-client'
@@ -103,6 +105,29 @@ describe('sync-engine', () => {
 
   afterEach(() => {
     rmSync(tempDir, { recursive: true, force: true })
+  })
+
+  it('hands a go-around only this computer has back to the peer that sent a newer copy of the flight without it', async () => {
+    const aircraftId = createAircraft(db, { registration: 'G-ABCD', icaoType: 'A320' }).id
+    const created = createFlight(db, { aircraftId, depIcao: 'VHHH', arrIcao: 'ZJSY' })
+    addGoAround(db, created.id, { atUtc: '2026-11-21T12:56:32.000Z', kind: 'approach', icao: 'ZJSY' })
+    await runSync(db, server, SESSION, dbPath)
+    const flightUuid = db.select().from(flight).where(eq(flight.id, created.id)).get()!.uuid as string
+    const held = (await server.held('flight')).find((r) => r.uuid === flightUuid)!
+    expect(JSON.parse(held.data).goAroundsJson).toContain('ZJSY')
+
+    // Another computer writes the flight again (a newer time) from a copy that never had the go-around.
+    const without = { ...JSON.parse(held.data), goAroundsJson: null, flightNumber: 'EDITED' }
+    server.seed('flight', { uuid: flightUuid, updatedAt: SOON, data: JSON.stringify(without) })
+    await runSync(db, server, SESSION, dbPath)
+
+    // This computer kept the go-around, took the other's edit, and sent the row back at a time the other will accept.
+    const row = db.select().from(flight).where(eq(flight.uuid, flightUuid)).get()!
+    expect(row.flightNumber).toBe('EDITED')
+    expect(parseGoArounds(row.goAroundsJson)).toHaveLength(1)
+    const back = (await server.held('flight')).find((r) => r.uuid === flightUuid)!
+    expect(Date.parse(back.updatedAt)).toBeGreaterThan(Date.parse(SOON))
+    expect(parseGoArounds(JSON.parse(back.data).goAroundsJson)).toHaveLength(1)
   })
 
   it('pushes a newly created local aircraft to the server', async () => {
