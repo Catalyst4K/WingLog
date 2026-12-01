@@ -800,6 +800,7 @@
       "climb": "爬升",
       "cruise": "巡航",
       "descent": "下降",
+      "approach": "进近",
       "landing": "着陆",
       "taxiIn": "滑入",
       "shutdown": "关车"
@@ -937,6 +938,9 @@
       "date": "日期",
       "blockTime": "轮挡时间",
       "airTime": "空中时间",
+      "goArounds": "复飞",
+      "goAroundApproach": "进近中复飞",
+      "goAroundAfterTouchdown": "接地后",
       "fuelBurn": "燃油消耗",
       "fuelPlanned": "计划燃油",
       "planned": "计划",

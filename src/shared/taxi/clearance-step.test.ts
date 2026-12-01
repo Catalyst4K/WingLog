@@ -44,7 +44,10 @@ describe('stepTaxiBoxes', () => {
 
 describe('isDeparted', () => {
   it('is true from the takeoff roll until descent ends, false on the ground and with no flight', () => {
-    expect(['takeoff', 'climb', 'cruise', 'descent'].every((p) => isDeparted(p as never))).toBe(true)
+    // Approach counts: a go-around (approach, then climb) must not read as "not departed" and clear a taxi clearance read during the approach.
+    expect(['takeoff', 'climb', 'cruise', 'descent', 'approach'].every((p) => isDeparted(p as never))).toBe(
+      true
+    )
     expect(['preflight', 'pushback', 'taxi', 'landing', 'shutdown'].some((p) => isDeparted(p as never))).toBe(
       false
     )

@@ -2,6 +2,7 @@
 
 import { useTranslation } from 'react-i18next'
 import type { Aircraft, Flight, WeightUnit } from '@shared/ipc'
+import { parseGoArounds } from '@shared/go-arounds'
 import { Badge } from '@/components/ui/badge'
 import { StatCell, StatStrip } from '@/components/StatStrip'
 import { AirlineLogo } from '../AirlineLogo'
@@ -37,6 +38,7 @@ export function FlightSummary(props: {
     .filter(Boolean)
     .join(' · ')
   const route = `${displayIcao(flight.depIcao)} → ${displayIcao(flight.arrIcao)}`
+  const goArounds = parseGoArounds(flight.goAroundsJson)
   return (
     <section className="flex flex-col gap-4">
       <div className="flex flex-wrap items-baseline gap-x-[18px] gap-y-1">
@@ -78,6 +80,35 @@ export function FlightSummary(props: {
             ? `${flight.onlineNetwork === 'ivao' ? 'IVAO' : 'VATSIM'} · ${flight.onlineCallsign ?? '—'}`
             : t('logbookView.fields.offline')}
         </StatCell>
+        {goArounds.length > 0 && (
+          <StatCell
+            label={t('logbookView.fields.goArounds')}
+            plan={
+              <ul className="m-0 list-none p-0">
+                {goArounds.map((goAround) => (
+                  <li key={`${goAround.atUtc}|${goAround.kind}`}>
+                    {[
+                      new Date(goAround.atUtc).toLocaleTimeString(undefined, {
+                        hour: '2-digit',
+                        minute: '2-digit'
+                      }),
+                      t(
+                        goAround.kind === 'approach'
+                          ? 'logbookView.fields.goAroundApproach'
+                          : 'logbookView.fields.goAroundAfterTouchdown'
+                      ),
+                      goAround.icao ? displayIcao(goAround.icao) : null
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </li>
+                ))}
+              </ul>
+            }
+          >
+            {goArounds.length}
+          </StatCell>
+        )}
       </StatStrip>
     </section>
   )
