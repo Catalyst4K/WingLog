@@ -808,6 +808,7 @@
       "climb": "Steigflug",
       "cruise": "Reiseflug",
       "descent": "Sinkflug",
+      "approach": "Anflug",
       "landing": "Landung",
       "taxiIn": "Rollen zur Position",
       "shutdown": "Abstellen"
@@ -946,6 +947,9 @@
       "date": "Datum",
       "blockTime": "Blockzeit",
       "airTime": "Flugzeit",
+      "goArounds": "Durchstarts",
+      "goAroundApproach": "Aus dem Anflug",
+      "goAroundAfterTouchdown": "Nach dem Aufsetzen",
       "fuelBurn": "Treibstoffverbrauch",
       "fuelPlanned": "Geplanter Treibstoff",
       "planned": "geplant",

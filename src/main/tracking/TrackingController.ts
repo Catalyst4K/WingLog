@@ -9,11 +9,13 @@ import { EventEmitter } from 'node:events'
 import type { ActiveTracking, FlightPhase, NewTrackPoint, SimTelemetry, TrackPoint } from '@shared/ipc'
 import { t } from '../i18n'
 import { nearestAirport } from '../airports/airport-search'
+import { nearestVendoredRunway } from '../airports/nearest-runway'
 import type { PausedInterval } from '@shared/ipc'
 import type { FlightStore } from './flight-store'
 import type { SimAirfieldMatch } from '../airports/sim-airfield'
 import type { SimConnectSource, TouchdownSeverity } from '../sim/SimConnectSource'
 import { FlightRecorder, MOVING_MS } from './FlightRecorder'
+import type { GoAround } from './approach-step'
 import { seedPhaseFromTelemetry } from './free-flight'
 import { landingRunwayResolver } from '../airports/landing-runway'
 import { buildLandingRecord } from './landing-capture'
@@ -286,6 +288,8 @@ export class TrackingController extends EventEmitter<TrackingControllerEvents> {
       this.detectTouchdown(telemetry, previousTelemetry)
     }
 
+    this.saveGoAround(this.recorder.getFlightId(), result.goAround)
+
     if (result.point) this.recordPoint(result.point)
 
     if (result.phase === 'shutdown') {
@@ -297,6 +301,25 @@ export class TrackingController extends EventEmitter<TrackingControllerEvents> {
       this.deriveFlownRoute(flightId)
       this.recorder = undefined
       this.emit('completed', flightId)
+    }
+  }
+
+  /**
+   * Saves a go-around the phase machine found on the flight. A failure is logged and goes no further: it must never stop the tracking.
+   *
+   * @param flightId The flight.
+   * @param goAround The go-around this tick found, if any.
+   */
+  private saveGoAround(flightId: number, goAround: GoAround | undefined): void {
+    if (!goAround) return
+    try {
+      this.store.addGoAround(flightId, {
+        atUtc: new Date(goAround.atMs).toISOString(),
+        kind: goAround.kind,
+        icao: goAround.icao
+      })
+    } catch (error) {
+      logger.error(`[tracking] could not save a go-around: ${String(error)}`)
     }
   }
 
@@ -458,12 +481,24 @@ export class TrackingController extends EventEmitter<TrackingControllerEvents> {
       : undefined
   }
 
+  /**
+   * BeyondATC's "Cleared Approach" box has appeared (a new episode: 90 s or more since it was last shown). Heard only by the flight being
+   * tracked, and only from now on: an episode from before tracking started is ignored, and the recorder starts with none. It is one of the
+   * approach phase's three signals (approach-step.ts).
+   *
+   * @param startedAtMs When the episode started, epoch ms.
+   */
+  setClearedApproachEpisode(startedAtMs: number): void {
+    this.recorder?.setClearedApproachEpisode(startedAtMs)
+  }
+
   /** The recorder's "on a runway?" check, from the departure airport's cached runways, read
-   *  when asked (the cache can fill after tracking starts). Null with nothing cached.
+   *  when asked (the cache can fill after tracking starts). Null with nothing cached. Also its nearest-airport lookup, for the approach phase.
    *
    * @param flightId The flight, for its departure airport.
    */
   private attachRunwayCheck(flightId: number): void {
+    this.recorder?.setNearestAirport(nearestVendoredRunway)
     this.recorder?.setRunwayCheck((lat, lon) => {
       const depIcao = this.store.getFlight(flightId)?.depIcao
       return depIcao ? isOnRunway(this.store.listRunways(depIcao), lat, lon) : null
@@ -573,7 +608,10 @@ export class TrackingController extends EventEmitter<TrackingControllerEvents> {
     // nothing to remember this title as next time.
     if (input.aircraftId != null) this.store.rememberAircraftForTitle(telemetry.title, input.aircraftId)
 
-    const seededPhase = seedPhaseFromTelemetry(telemetry)
+    const seededPhase = seedPhaseFromTelemetry(
+      telemetry,
+      nearestVendoredRunway(telemetry.latitude, telemetry.longitude)
+    )
     this.recorder = new FlightRecorder(flight.id, { phase: seededPhase, hasLanded: false, resumeSegment: 0 })
     this.attachRunwayCheck(flight.id)
     // A flight seeded straight into an airborne phase has already lifted off before

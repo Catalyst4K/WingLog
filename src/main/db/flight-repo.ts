@@ -22,7 +22,7 @@ import { aircraft, flight, flightInvoice, landing, trackPoint } from './schema'
 // Live in src/shared so the host-side tracking code can use them without importing the database.
 export type { NewFreeFlightInput, PausedInterval } from '@shared/ipc'
 import type { WingLogDb } from './client'
-import { shouldApplyPulledRow } from './sync-rows'
+import { keepGoArounds, shouldApplyPulledRow } from './sync-rows'
 
 /**
  * A database row as a Flight.
@@ -74,7 +74,8 @@ function toFlight(row: typeof flight.$inferSelect): Flight {
     selectedApproachTransition: row.selectedApproachTransition,
     selectedArrivalIcao: row.selectedArrivalIcao,
     onlineNetwork: row.onlineNetwork,
-    onlineCallsign: row.onlineCallsign
+    onlineCallsign: row.onlineCallsign,
+    goAroundsJson: row.goAroundsJson
   }
 }
 
@@ -821,7 +822,7 @@ export function upsertFlightByUuid(
 ): boolean {
   const existing = db.select().from(flight).where(eq(flight.uuid, input.uuid)).get()
   if (!shouldApplyPulledRow(existing, input.updatedAt)) return false
-  if (existing) db.update(flight).set(input).where(eq(flight.uuid, input.uuid)).run()
+  if (existing) db.update(flight).set(keepGoArounds(existing, input)).where(eq(flight.uuid, input.uuid)).run()
   else db.insert(flight).values(input).run()
   return true
 }

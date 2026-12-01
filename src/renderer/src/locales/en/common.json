@@ -808,6 +808,7 @@
       "climb": "Climb",
       "cruise": "Cruise",
       "descent": "Descent",
+      "approach": "Approach",
       "landing": "Landing",
       "taxiIn": "Taxi in",
       "shutdown": "Shutdown"
@@ -946,6 +947,9 @@
       "date": "Date",
       "blockTime": "Block time",
       "airTime": "Air time",
+      "goArounds": "Go-arounds",
+      "goAroundApproach": "From the approach",
+      "goAroundAfterTouchdown": "After touchdown",
       "fuelBurn": "Fuel burn",
       "fuelPlanned": "Fuel planned",
       "planned": "planned",

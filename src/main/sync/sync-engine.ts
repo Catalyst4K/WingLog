@@ -24,6 +24,8 @@ import { hasInvoiceUnderOtherUuid, upsertFlightInvoiceByUuid } from '../db/fligh
 import { getAircraftRegistrationByUuid, mergeEmptyAircraft } from '../db/aircraft-merge-repo'
 import { findLiveFlightByContent } from '../db/flight-match-repo'
 import { getFlightIdByUuid, getFlightUuidById, upsertFlightByUuid } from '../db/flight-repo'
+import { localGoAroundsJson } from '../db/flight-go-arounds-repo'
+import { hasLocalOnlyGoArounds } from '@shared/go-arounds'
 import { hasLandingUnderOtherUuid, upsertLandingByUuid } from '../db/landing-repo'
 import { markOrigin } from '../db/sync-change-repo'
 import { deferRow } from '../db/sync-deferred-repo'
@@ -122,7 +124,8 @@ function omit<T extends Record<string, unknown>>(obj: T, keys: string[]): Record
  *  was merged into a row this device already had, which is the row a sync mark has to go on. */
 /** How applying a row went. `isAheadOfClock` marks a row refused only because its time is more than a day ahead of this computer's clock. */
 export type ApplyResult =
-  { ok: true; applied: boolean; uuid: string } | { ok: false; error: string; isAheadOfClock?: boolean }
+  | { ok: true; applied: boolean; uuid: string; keptLocal?: boolean }
+  | { ok: false; error: string; isAheadOfClock?: boolean }
 
 // --- aircraft ---------------------------------------------------------------------------
 
@@ -324,6 +327,11 @@ function applyFlight(db: WingLogDb, row: SyncRow): ApplyResult {
     }
   }
   try {
+    // A go-around only this computer has is kept, and the row goes back to the sender as a new change: it must not be marked as the sender's.
+    const kept = hasLocalOnlyGoArounds(
+      localGoAroundsJson(db, uuid),
+      checked.fields.goAroundsJson as string | null
+    )
     const applied = upsertFlightByUuid(db, {
       ...checked.fields,
       ...ofp.fields,
@@ -331,7 +339,7 @@ function applyFlight(db: WingLogDb, row: SyncRow): ApplyResult {
       uuid,
       updatedAt: row.updatedAt
     } as Parameters<typeof upsertFlightByUuid>[1])
-    return { ok: true, applied, uuid }
+    return { ok: true, applied, uuid, keptLocal: applied && kept }
   } catch (err) {
     /* v8 ignore start -- unlike aircraft (unique registration) or landing/flightInvoice
      * (required fields the malformed-data check above doesn't cover), the flight table has
@@ -657,7 +665,7 @@ export async function applyPushedRows(
     if (outcome.ok && outcome.applied) {
       upserted.push(row.uuid)
       // Marked on the uuid the row was written under, so a row from this twin is not handed back to it, while one from another peer still goes on.
-      if (origin !== undefined) markOrigin(db, table, outcome.uuid, origin)
+      if (origin !== undefined && !outcome.keptLocal) markOrigin(db, table, outcome.uuid, origin)
       continue
     }
     rejected.push(row.uuid)

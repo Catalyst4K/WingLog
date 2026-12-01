@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { formatMinutes } from './units'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import type {
@@ -237,6 +237,7 @@ function makeFlight(overrides: Partial<Flight> = {}): Flight {
     selectedArrivalIcao: null,
     onlineNetwork: null,
     onlineCallsign: null,
+    goAroundsJson: null,
     ...overrides
   }
 }
@@ -1146,6 +1147,54 @@ describe('FlightDetail', () => {
     expect(screen.getByText(/G-ONE · A320/)).toBeInTheDocument()
     expect(screen.getByText('2h 0m')).toBeInTheDocument() // block minutes: 120
     expect(screen.getByText('1h 40m')).toBeInTheDocument() // air minutes: 100
+  })
+
+  describe('go-arounds (approach-phase.md, decision D1)', () => {
+    const FIRST = '2026-02-01T10:40:00.000Z'
+    const SECOND = '2026-02-01T11:05:00.000Z'
+    const clock = (iso: string): string =>
+      new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+
+    async function openFlight(goAroundsJson: string | null): Promise<void> {
+      setWinglog({
+        logbookListCompletedFlights: vi.fn().mockResolvedValue([makeFlight({ goAroundsJson })]),
+        aircraftList: vi.fn().mockResolvedValue([makeAircraft()])
+      })
+      const user = userEvent.setup()
+      render(<LogbookView weightUnit="kg" landingDistanceUnit="ft" />)
+      await user.click(await screen.findByText('TA100'))
+      await screen.findByRole('heading', { name: 'TA100' })
+    }
+
+    it('adds a Go-arounds cell to the summary strip with the count, and each one’s time, kind and airport under it', async () => {
+      await openFlight(
+        JSON.stringify([
+          { atUtc: SECOND, kind: 'afterTouchdown', icao: null },
+          { atUtc: FIRST, kind: 'approach', icao: 'EGCC' }
+        ])
+      )
+      const label = screen.getByText('Go-arounds')
+      const cell = label.closest('div') as HTMLElement
+      expect(within(cell).getByText('2')).toBeInTheDocument()
+      const items = within(cell).getAllByRole('listitem')
+      // Oldest first, however the column was written.
+      expect(items[0]).toHaveTextContent(`${clock(FIRST)} · From the approach · EGCC`)
+      expect(items[1]).toHaveTextContent(`${clock(SECOND)} · After touchdown`)
+      expect(items[1]).not.toHaveTextContent('EGCC')
+    })
+
+    it('shows no cell for a flight without go-arounds', async () => {
+      await openFlight(null)
+      expect(screen.queryByText('Go-arounds')).not.toBeInTheDocument()
+    })
+
+    it('shows no cell, and does not fall over, for a malformed saved value', async () => {
+      await openFlight('{broken')
+      expect(screen.queryByText('Go-arounds')).not.toBeInTheDocument()
+      cleanup()
+      await openFlight(JSON.stringify([{ atUtc: 'not a time', kind: 'approach', icao: null }]))
+      expect(screen.queryByText('Go-arounds')).not.toBeInTheDocument()
+    })
   })
 
   it('shows Unknown for a ZZZZ arrival and a Free flight badge on the detail header', async () => {

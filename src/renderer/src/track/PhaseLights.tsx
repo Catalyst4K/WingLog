@@ -23,6 +23,7 @@ const STRIP: StripLight[] = [
   { phase: 'climb', nameKey: 'climb' },
   { phase: 'cruise', nameKey: 'cruise' },
   { phase: 'descent', nameKey: 'descent' },
+  { phase: 'approach', nameKey: 'approach' },
   { phase: 'landing', nameKey: 'landing' },
   { phase: 'taxi', nameKey: 'taxiIn', pastLanding: true },
   { phase: 'shutdown', nameKey: 'shutdown' }

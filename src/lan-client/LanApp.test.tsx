@@ -502,6 +502,35 @@ describe('LanApp', () => {
     expect(mapProps.current?.trackPoints.map((p) => p.id)).toEqual([1, 2, 3])
   })
 
+  it('shows the phone’s phase strip in Approach, with its own light between Descent and Landing', () => {
+    const { link, sockets } = setup('tok')
+    render(<LanApp link={link} />)
+    act(() => {
+      sockets[0].onopen?.()
+      sockets[0].say({
+        t: 'snapshot',
+        topics: {},
+        flight: {
+          flight: {
+            flightId: 7,
+            depIcao: 'WSSS',
+            arrIcao: 'EGLL',
+            flightNumber: 'SIA321',
+            schedInUtc: null,
+            actualOnUtc: null,
+            registration: '9V-SKA',
+            icaoType: 'A388',
+            ofpJson: OFP
+          },
+          trackPoints: [{ id: 1, flightId: 7, latitude: 11, longitude: 20, phase: 'approach' }]
+        }
+      })
+    })
+    expect(screen.getByText('Approach')).not.toHaveClass('sr-only')
+    expect(screen.getByText('Descent')).toHaveClass('sr-only')
+    expect(screen.getByText('Landing')).toHaveClass('sr-only')
+  })
+
   it('names the phone’s phase strip light "Taxi out" before takeoff and "Taxi in" after a landing', () => {
     const { link, sockets } = setup('tok')
     render(<LanApp link={link} />)

@@ -36,7 +36,13 @@ function telemetry(overrides: Partial<SimTelemetry> = {}): SimTelemetry {
   } as SimTelemetry
 }
 
-const SETTINGS: PhaseSettings = { paused: false, autoShutdown: true, runwayCheck: () => null }
+const SETTINGS: PhaseSettings = {
+  paused: false,
+  autoShutdown: true,
+  runwayCheck: () => null,
+  nearestAirport: () => null,
+  boxEpisodeAtMs: null
+}
 const T0 = Date.UTC(2026, 9, 1, 12, 0, 0)
 
 /** Runs ticks one second apart, returning the state after each. */

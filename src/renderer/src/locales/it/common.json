@@ -810,6 +810,7 @@
       "climb": "Salita",
       "cruise": "Crociera",
       "descent": "Discesa",
+      "approach": "Avvicinamento",
       "landing": "Atterraggio",
       "taxiIn": "Rullaggio in arrivo",
       "shutdown": "Spegnimento"
@@ -948,6 +949,9 @@
       "date": "Data",
       "blockTime": "Tempo blocco",
       "airTime": "Tempo di volo",
+      "goArounds": "Riattaccate",
+      "goAroundApproach": "In avvicinamento",
+      "goAroundAfterTouchdown": "Dopo il contatto",
       "fuelBurn": "Carburante consumato",
       "fuelPlanned": "Carburante pianificato",
       "planned": "previsto",

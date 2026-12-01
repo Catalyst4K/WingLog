@@ -6,6 +6,7 @@ import type { FlightPhase, SimTelemetry } from '@shared/ipc'
 import { parseAircraftIdentity } from '../aircraft-lookup/aircraft-identity'
 import { nearestAirport } from '../airports/airport-search'
 import { LEVEL_VS_MS, MOVING_MS } from './FlightRecorder'
+import { seedsApproach, type NearestAirport } from './approach-step'
 
 /**
  * Seeds FlightRecorder's `resume` phase for a flight that starts being tracked mid-session
@@ -19,12 +20,18 @@ import { LEVEL_VS_MS, MOVING_MS } from './FlightRecorder'
  * one that reached the same state by flying through it.
  *
  * @param telemetry The sim's current state.
+ * @param nearest The nearest airport with a runway to the aircraft, or null when none is known.
  * @returns The phase to start the recorder in.
  */
-export function seedPhaseFromTelemetry(telemetry: SimTelemetry): FlightPhase {
+export function seedPhaseFromTelemetry(
+  telemetry: SimTelemetry,
+  nearest: NearestAirport | null = null
+): FlightPhase {
   if (telemetry.onGround) {
     return telemetry.groundSpeedMs > MOVING_MS ? 'taxi' : 'preflight'
   }
+  // Low, near an airport and coming down: already on the approach (the same test the machine uses for a flight resumed in the air).
+  if (seedsApproach(telemetry, nearest)) return 'approach'
   if (telemetry.verticalSpeedMs > LEVEL_VS_MS) return 'climb'
   if (telemetry.verticalSpeedMs < -LEVEL_VS_MS) return 'descent'
   return 'cruise'

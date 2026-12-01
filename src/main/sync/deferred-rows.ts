@@ -47,7 +47,7 @@ export function retryDeferredRows(db: WingLogDb, dbPath: string, peer: string, t
     tried.push({ row, applied: outcome.applied })
     if (outcome.applied) {
       applied++
-      markOrigin(db, table, outcome.uuid, peer)
+      if (!outcome.keptLocal) markOrigin(db, table, outcome.uuid, peer)
     }
   }
   if (table === 'aircraft' && tried.length > 0) linkPulledReplacements(db, tried)

@@ -835,6 +835,7 @@
       "climb": "Набор высоты",
       "cruise": "Крейсерский полёт",
       "descent": "Снижение",
+      "approach": "Заход на посадку",
       "landing": "Посадка",
       "taxiIn": "Руление на стоянку",
       "shutdown": "Выключение"
@@ -975,6 +976,9 @@
       "date": "Дата",
       "blockTime": "Блочное время",
       "airTime": "Полётное время",
+      "goArounds": "Уходы на второй круг",
+      "goAroundApproach": "На заходе",
+      "goAroundAfterTouchdown": "После касания",
       "fuelBurn": "Расход топлива",
       "fuelPlanned": "Плановое топливо",
       "planned": "по плану",

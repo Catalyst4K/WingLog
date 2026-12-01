@@ -8,6 +8,7 @@ import { scanGsxFolder } from '../gsx/scan'
 import { logger } from '../logging/logger'
 import type { WingLogDb } from './client'
 import { addInvoicesForFlight } from './flight-invoice-repo'
+import { addGoAround } from './flight-go-arounds-repo'
 import {
   abandonFlight,
   completeFlight,
@@ -59,6 +60,7 @@ export function dbFlightStore(db: WingLogDb, onWrite: () => void = () => {}): Fl
       written(() => void completeFlight(db, flightId, fuelInKg, pausedIntervals)),
     setArrIcao: (flightId, icao) => written(() => setArrIcao(db, flightId, icao)),
     setDepIcao: (flightId, icao) => written(() => setDepIcao(db, flightId, icao)),
+    addGoAround: (flightId, goAround) => written(() => addGoAround(db, flightId, goAround)),
     setFlownRoute: (flightId, json) => written(() => setFlownRoute(db, flightId, json)),
     addTrackPoint: (point) => createTrackPoint(db, point),
     listTrackPoints: (flightId) => listTrackPoints(db, flightId),
