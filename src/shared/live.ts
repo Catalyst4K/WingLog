@@ -168,7 +168,8 @@ export interface LiveCommands {
   'gsx.runCommand': [id: GsxRemoteCommandId]
   'gsx.startRoutine': [id: string]
   'gsx.cancelRoutine': [choice?: GsxRoutineCancelChoice]
-  'track.setProcedureSelection': [selection: ProcedureSelection]
+  /** The flight's uuid names the flight the choice is for; the sim PC leaves a choice for any other flight than the one it shows. */
+  'track.setProcedureSelection': [selection: ProcedureSelection, flightUuid?: string | null]
   'traffic.setNetworkOn': [on: boolean]
   'traffic.setSimOn': [on: boolean]
   'traffic.setAtcOn': [on: boolean]

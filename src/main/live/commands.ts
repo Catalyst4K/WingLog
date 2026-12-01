@@ -141,10 +141,17 @@ export function parseProcedureSelection(value: unknown): ProcedureSelection {
  * @returns The table.
  */
 export function trackCommands(selection: {
-  setProcedureSelection(selection: ProcedureSelection): void
+  setProcedureSelection(selection: ProcedureSelection, flightUuid?: string): void
 }): CommandTable<TrackCommand> {
   return {
-    'track.setProcedureSelection': (value) => selection.setProcedureSelection(parseProcedureSelection(value))
+    // The flight the device means, when it says: anything but a short text is read as not saying.
+    'track.setProcedureSelection': (value, flightUuid) =>
+      selection.setProcedureSelection(
+        parseProcedureSelection(value),
+        typeof flightUuid === 'string' && flightUuid.length > 0 && flightUuid.length <= 64
+          ? flightUuid
+          : undefined
+      )
   }
 }
 

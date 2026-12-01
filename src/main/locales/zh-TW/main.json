@@ -45,6 +45,8 @@
     "simPcNotPaired": "這台電腦尚未與模擬器電腦配對。請在「設定 → 裝置」中配對。",
     "simPcRefused": "與模擬器電腦的連線被拒絕。請查看「設定 → 裝置」。",
     "simPcSyncFailed": "無法將這台電腦與模擬器電腦同步。請重試，或查看「設定 → 裝置」。",
+    "procedureChoiceOtherFlight": "模擬器電腦現在顯示的是另一個航班，所以沒有採用這次選擇。請確認航班後重新選擇。",
+    "procedureChoiceNoFlight": "模擬器電腦沒有可套用此選擇的航班。待顯示航班後請重新選擇。",
     "freeFlightOnSimPc": "自由飛行需在模擬器電腦上開始。",
     "credentialEncryptionUnavailable": "此裝置上無法使用作業系統層級的憑證加密",
     "notLoggedIn": "尚未登入",

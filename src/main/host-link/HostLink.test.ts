@@ -590,14 +590,76 @@ describe('HostLink', () => {
     // The PC restarted: it sends the clearable topics it has not published as null.
     sockets[0]?.hear({
       t: 'snapshot',
-      topics: { gsxRoutine: null, taxiRoute: null, plannedRoute: null, procedureSelection: null },
+      topics: { gsxRoutine: null, taxiRoute: null, plannedRoute: null },
       flight: null
     })
     const held = hub.snapshot()
     expect(held.gsxRoutine).toBeNull()
     expect(held.taxiRoute).toBeNull()
     expect(held.plannedRoute).toBeNull()
-    expect(held.procedureSelection).toBeNull()
+  })
+
+  describe('the sim PC’s procedure choice is shown only while it flies a flight (flight-test-findings step 9, option 1)', () => {
+    const OLD = { sidIdent: 'OLD1A' }
+    const FLYING = { flight: { flightId: 7, uuid: 'u', tracking: true }, trackPoints: [] }
+
+    /** A link to a sim PC with the real mapper and a mirror that follows its flight. */
+    function followingLink(): void {
+      const mirror = new FlightMirror(() => 3)
+      const link = new HostLink({
+        hub,
+        store: memoryStore(),
+        createSocket: (url) => {
+          const socket = new FakeSocket(url)
+          sockets.push(socket)
+          return socket
+        },
+        deviceName: 'WingLog on MAC',
+        onStatus: () => {},
+        mapTopic: (topic, payload) => mapFlightTopic(mirror, topic, payload),
+        onFlight: (flight, track) => (flight ? mirror.setFlight(flight as never, track) : mirror.clear())
+      })
+      link.pair('192.168.1.20:5051', '123456')
+      sockets[0]?.open()
+      sockets[0]?.hear({ t: 'paired', token: 't' })
+    }
+
+    it('leaves it out while the sim PC flies nothing: this computer’s own store is the one writer', () => {
+      followingLink()
+      hub.publish('procedureSelection', { sidIdent: 'OWN1A' } as never)
+      sockets[0]?.hear({ t: 'snapshot', topics: { procedureSelection: OLD }, flight: null })
+      sockets[0]?.hear({ t: 'topic', name: 'procedureSelection', payload: OLD })
+      expect(hub.snapshot().procedureSelection).toEqual({ sidIdent: 'OWN1A' })
+    })
+
+    it('shows it while the sim PC flies, and when the flight message comes after the choice (the sim PC publishes it as tracking starts)', () => {
+      followingLink()
+      sockets[0]?.hear({ t: 'snapshot', topics: {}, flight: null })
+      sockets[0]?.hear({ t: 'topic', name: 'procedureSelection', payload: OLD })
+      expect(hub.snapshot().procedureSelection).toBeUndefined()
+      sockets[0]?.hear({ t: 'flight', flight: FLYING })
+      expect(hub.snapshot().procedureSelection).toEqual(OLD)
+      // And a change while it flies is shown at once.
+      sockets[0]?.hear({ t: 'topic', name: 'procedureSelection', payload: { sidIdent: 'NEW2B' } })
+      expect(hub.snapshot().procedureSelection).toEqual({ sidIdent: 'NEW2B' })
+    })
+
+    it('shows the choice of a flight already flying when the link comes up', () => {
+      followingLink()
+      sockets[0]?.hear({ t: 'snapshot', topics: { procedureSelection: OLD }, flight: FLYING })
+      expect(hub.snapshot().procedureSelection).toEqual(OLD)
+    })
+
+    it('a reconnect snapshot replaces what was held back, so a flight that starts later does not show a stale choice', () => {
+      followingLink()
+      sockets[0]?.hear({ t: 'snapshot', topics: {}, flight: null })
+      sockets[0]?.hear({ t: 'topic', name: 'procedureSelection', payload: OLD })
+      sockets[0]?.drop()
+      // The sim PC cleared its choice while the link was down: the snapshot says so explicitly.
+      sockets[0]?.hear({ t: 'snapshot', topics: { procedureSelection: null }, flight: null })
+      sockets[0]?.hear({ t: 'flight', flight: FLYING })
+      expect(hub.snapshot().procedureSelection).toBeNull()
+    })
   })
 
   it('tells who follows the flight when the host shows one, and when the link is closed', () => {

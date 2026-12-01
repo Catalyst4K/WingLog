@@ -18,14 +18,30 @@ const SNAPSHOT = { flight: { flightId: 7, uuid: 'u', tracking: true } } as unkno
 describe('followHostFlight', () => {
   it('keeps the mirror and has the procedure store look again, whether the sim PC shows a flight or none', () => {
     const mirror = new FlightMirror(() => 3)
-    const selection = { refresh: vi.fn() }
-    const follow = followHostFlight(mirror, selection)
+    const selection = { refresh: vi.fn(), current: vi.fn(() => undefined) }
+    const follow = followHostFlight(mirror, selection, { publish: vi.fn() })
     follow(SNAPSHOT, () => [])
     expect(mirror.hostTracking()).toBe(true)
     expect(selection.refresh).toHaveBeenCalledTimes(1)
     follow(null, () => [])
     expect(mirror.hostTracking()).toBe(false)
     expect(selection.refresh).toHaveBeenCalledTimes(2)
+  })
+
+  it('shows this computer’s own choice again when the sim PC stops flying, and leaves the box to the sim PC while it flies (step 9, option 1)', () => {
+    const mirror = new FlightMirror(() => 3)
+    const own = { ...emptyProcedureSelection(), sidIdent: 'OWN1A' }
+    const selection = { refresh: vi.fn(), current: vi.fn((): typeof own | undefined => own) }
+    const hub = { publish: vi.fn() }
+    const follow = followHostFlight(mirror, selection, hub)
+    follow(SNAPSHOT, () => [])
+    expect(hub.publish).not.toHaveBeenCalled()
+    follow(null, () => [])
+    expect(hub.publish).toHaveBeenCalledWith('procedureSelection', own)
+    // The store holds nothing (no flight shown): the box is told so.
+    selection.current.mockReturnValue(undefined)
+    follow(null, () => [])
+    expect(hub.publish).toHaveBeenLastCalledWith('procedureSelection', null)
   })
 
   it('hides the store while the sim PC flies and shows it again after', () => {
@@ -45,7 +61,7 @@ describe('followHostFlight', () => {
     })
     store.refresh()
     expect(store.current()).toMatchObject({ sidIdent: 'PECA1Y' })
-    const follow = followHostFlight(mirror, store)
+    const follow = followHostFlight(mirror, store, { publish: vi.fn() })
     follow(SNAPSHOT, () => [])
     expect(store.current()).toBeUndefined()
     follow(null, () => [])

@@ -45,6 +45,8 @@
     "simPcNotPaired": "Questo computer non è associato a un PC del simulatore. Associalo in Impostazioni → Dispositivi.",
     "simPcRefused": "La connessione al PC del simulatore è stata rifiutata. Vedi Impostazioni → Dispositivi.",
     "simPcSyncFailed": "Non è stato possibile sincronizzare questo computer con il PC del simulatore. Riprova, o vedi Impostazioni → Dispositivi.",
+    "procedureChoiceOtherFlight": "Il PC del simulatore ora mostra un altro volo, quindi non ha preso questa scelta. Controlla il volo e scegli di nuovo.",
+    "procedureChoiceNoFlight": "Il PC del simulatore non ha nessun volo per questa scelta. Scegli di nuovo quando viene mostrato un volo.",
     "freeFlightOnSimPc": "I voli liberi si avviano dal PC del simulatore.",
     "credentialEncryptionUnavailable": "La crittografia delle credenziali a livello di sistema operativo non è disponibile su questo computer",
     "notLoggedIn": "Non hai eseguito l'accesso",

@@ -45,6 +45,8 @@
     "simPcNotPaired": "这台电脑尚未与模拟器电脑配对。请在“设置 → 设备”中配对。",
     "simPcRefused": "与模拟器电脑的连接被拒绝。请查看“设置 → 设备”。",
     "simPcSyncFailed": "无法将这台电脑与模拟器电脑同步。请重试，或查看“设置 → 设备”。",
+    "procedureChoiceOtherFlight": "模拟器电脑现在显示的是另一个航班，所以没有采用这次选择。请确认航班后重新选择。",
+    "procedureChoiceNoFlight": "模拟器电脑没有可应用此选择的航班。待显示航班后请重新选择。",
     "freeFlightOnSimPc": "自由飞行需在模拟器电脑上开始。",
     "credentialEncryptionUnavailable": "此设备上无法使用操作系统级别的凭据加密",
     "notLoggedIn": "尚未登录",

@@ -42,6 +42,8 @@ import { clearDeferredRows } from '../db/sync-deferred-repo'
 import { getOnlineNetworkSettings } from '../online/online-settings'
 import { twinOrigin, twinSyncDeviceQueries, twinSyncQueries } from './twin-sync'
 import { twinFlightQueries, type FlightControl } from './twin-flight'
+import { twinProcedureQueries } from './twin-procedures'
+import { getFlightUuidById } from '../db/flight-repo'
 import { onLocalWrite } from '../sync/local-write-hints'
 import { lanFlightKey, lanFlightSnapshot } from './lan-flight'
 import { LanServer, type LanServerDeps, type StaticFile } from './LanServer'
@@ -62,7 +64,7 @@ export interface CreateLanDeps {
   liveHub: Pick<LiveHub, 'subscribe' | 'snapshot' | 'publish'>
   trackingController: Pick<TrackingController, 'getActive' | 'on'>
   /** The procedure choice for the flight shown: the one every screen follows. */
-  selection: Pick<ProcedureSelectionStore, 'current' | 'set' | 'on' | 'refresh'>
+  selection: Pick<ProcedureSelectionStore, 'current' | 'set' | 'on' | 'refresh' | 'shownFlightId'>
   /** The cached taxi charts, stands and procedures a device's map and Procedures dialog show. */
   navdata: Pick<
     SimFacilitiesProvider,
@@ -268,21 +270,86 @@ async function loadIdentityRevokingTwins(
  * @param route The planned route publisher.
  * @param selection The procedure choice.
  * @param source Which kind of device sent the choice, for the log.
+ * @param shownFlightUuid The uuid of the flight shown, or null: a choice that names another flight is left out.
  * @returns What a device's choice does.
  */
 export function chooseProcedures(
   route: Pick<PlannedRoutePublisher, 'publishedCount' | 'resend'>,
   selection: Pick<ProcedureSelectionStore, 'set'>,
-  source: 'phone' | 'twin'
-): { setProcedureSelection(chosen: ProcedureSelection): void } {
+  source: 'phone' | 'twin',
+  shownFlightUuid: () => string | null = () => null
+): { setProcedureSelection(chosen: ProcedureSelection, flightUuid?: string): void } {
   return {
-    setProcedureSelection: (chosen) => {
+    setProcedureSelection: (chosen, flightUuid) => {
+      // A device that says which flight its choice is for is heard only for the flight shown: it may be a moment behind. It is answered with
+      // the current route, as a choice the PC already had is, which is how it learns what the PC really holds.
+      if (flightUuid !== undefined && flightUuid !== shownFlightUuid()) {
+        logger.warn(
+          `[selection] a choice from a ${source} for another flight than the one shown was left out`
+        )
+        route.resend()
+        return
+      }
       const before = route.publishedCount
       selection.set(chosen, source)
       // A choice the PC already had changes nothing and so builds no new route: answer it with the current one, which is how the
       // device learns it was heard.
       if (route.publishedCount === before) route.resend()
     }
+  }
+}
+
+/**
+ * Builds the route again whenever what it is made from may have changed, and once now.
+ *
+ * @param route The planned route publisher.
+ * @param selection The procedure choice.
+ * @param trackingController Tracking.
+ * @param navdata The navdata cache.
+ */
+function followRoute(
+  route: Pick<PlannedRoutePublisher, 'refresh'>,
+  selection: Pick<ProcedureSelectionStore, 'on'>,
+  trackingController: Pick<TrackingController, 'on'>,
+  navdata: Pick<CreateLanDeps['navdata'], 'onAirportRefreshed'>
+): void {
+  selection.on('changed', () => route.refresh())
+  for (const event of ['started', 'stopped', 'completed'] as const)
+    trackingController.on(event, () => route.refresh())
+  navdata.onAirportRefreshed(() => route.refresh())
+  route.refresh()
+}
+
+/**
+ * What a phone's command and a twin's choice do, each named to the flight shown.
+ *
+ * @param db The database.
+ * @param route The planned route publisher.
+ * @param selection The procedure choice.
+ * @returns The two ways a choice is taken, and the twin's lookup for a choice named to a flight.
+ */
+function deviceChoices(
+  db: WingLogDb,
+  route: Pick<PlannedRoutePublisher, 'publishedCount' | 'resend'>,
+  selection: Pick<ProcedureSelectionStore, 'set' | 'shownFlightId'>
+): {
+  phone: ReturnType<typeof chooseProcedures>
+  twin: ReturnType<typeof chooseProcedures>
+  /** The twin-only lookup that takes a choice named to a flight. */
+  queries: ReturnType<typeof twinProcedureQueries>
+} {
+  const shownFlightUuid = (): string | null => {
+    const id = selection.shownFlightId()
+    return id === null ? null : (getFlightUuidById(db, id) ?? null)
+  }
+  const twin = chooseProcedures(route, selection, 'twin', shownFlightUuid)
+  return {
+    phone: chooseProcedures(route, selection, 'phone', shownFlightUuid),
+    twin,
+    queries: twinProcedureQueries({
+      shownFlightUuid,
+      choose: (chosen) => twin.setProcedureSelection(chosen)
+    })
   }
 }
 
@@ -340,22 +407,19 @@ export function createLan({
     activeFlightId: () => trackingController.getActive()?.flightId,
     chosenSelection: () => selection.current()
   })
-  selection.on('changed', () => route.refresh())
-  for (const event of ['started', 'stopped', 'completed'] as const)
-    trackingController.on(event, () => route.refresh())
-  navdata.onAirportRefreshed(() => route.refresh())
-  route.refresh()
+  followRoute(route, selection, trackingController, navdata)
   const twinChanged = afterTwinChange(onTwinChange, selection)
+  const choices = deviceChoices(db, route, selection)
   // The page is read from disk the first time a device asks for it, not at every launch.
   let files: ((path: string) => StaticFile | null) | undefined
   const server = new LanServer({
     hub: liveHub,
     commands: {
       ...addOnCommands,
-      ...trackCommands(chooseProcedures(route, selection, 'phone'))
+      ...trackCommands(choices.phone)
     },
     // The same command from a Mac or other twin: the same checks, logged as the twin's.
-    twinCommands: trackCommands(chooseProcedures(route, selection, 'twin')),
+    twinCommands: trackCommands(choices.twin),
     devices: serverDevices(db),
     // Each kind of device has its own switch; the server runs while either is on, and refuses a token of a kind that is off.
     enabledKinds: () => {
@@ -366,6 +430,7 @@ export function createLan({
     queries: {
       ...twinSyncQueries(db),
       ...twinFlightQueries(flightControl, twinChanged),
+      ...choices.queries,
       ...twinReadQueries({
         tracking: () => getTrackingSettings(db),
         onlineNetwork: () => getOnlineNetworkSettings(db).network,

@@ -184,6 +184,14 @@ describe('mapFlightTopic', () => {
     expect(mapFlightTopic(mirror, 'trackingPoint', 'x')).toBe(HELD_BACK)
   })
 
+  it('holds back the sim PC’s procedure choice unless it is flying a flight, then passes it on (step 9, option 1)', () => {
+    const idle = new FlightMirror(() => 3)
+    expect(mapFlightTopic(idle, 'procedureSelection', { sidIdent: 'X' })).toBe(HELD_BACK)
+    expect(mapFlightTopic(idle, 'procedureSelection', null)).toBe(HELD_BACK)
+    expect(mapFlightTopic(mirror, 'procedureSelection', { sidIdent: 'X' })).toEqual({ sidIdent: 'X' })
+    expect(mapFlightTopic(mirror, 'procedureSelection', null)).toBeNull()
+  })
+
   it('passes every other topic on as it came', () => {
     const payload = { state: 'connected' }
     expect(mapFlightTopic(mirror, 'gsxRemoteStatus', payload)).toBe(payload)

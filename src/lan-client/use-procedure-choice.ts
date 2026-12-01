@@ -46,15 +46,17 @@ export function useProcedureChoice(
     setState(next)
   }, [])
 
+  const flightUuid = snapshot?.flight.uuid ?? null
   const send = useCallback(
     (selection: ProcedureSelection) => {
       try {
-        link.command('track.setProcedureSelection', selection)
+        // Named to the flight the page shows, so the PC leaves it out when the flight has moved on.
+        link.command('track.setProcedureSelection', selection, flightUuid)
       } catch {
         // Offline: the choice stays pending, and goes again when the link is back (below).
       }
     },
-    [link]
+    [link, flightUuid]
   )
 
   // A route from the PC: a change made elsewhere, or the confirmation of ours.

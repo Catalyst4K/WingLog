@@ -64,7 +64,9 @@ export const LAN_QUERY_KINDS: Record<string, LanQueryKind> = {
   'flight.cancel': FAST,
   // The airports of the free flight being tracked: flight data, not settings, so a twin may set them.
   'flight.setDestination': FAST,
-  'flight.setDeparture': FAST
+  'flight.setDeparture': FAST,
+  // A twin's procedure choice, named to the flight it is for: the answer says whether the sim PC took it (twin-gaps step 8, edges 1 and 2).
+  'track.chooseProcedures': FAST
 }
 
 /** The lookups only a twin (another WingLog) may ask: a phone or tablet is refused them as if they did not exist. */
@@ -83,7 +85,8 @@ export const TWIN_ONLY_QUERIES: readonly string[] = [
   'flight.stop',
   'flight.cancel',
   'flight.setDestination',
-  'flight.setDeparture'
+  'flight.setDeparture',
+  'track.chooseProcedures'
 ]
 
 /**

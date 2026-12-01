@@ -48,7 +48,12 @@ describe('a client registers its handlers in any order', () => {
         hub: new LiveHub(),
         handled,
         // As startApp gives a client: its own procedure store, so the selection channels are answered too.
-        ownSelection: { store: { set: vi.fn(), current: vi.fn() }, hostFlying: () => false }
+        ownSelection: {
+          store: { set: vi.fn(), current: vi.fn() },
+          hostFlying: () => false,
+          hostFlightUuid: () => null,
+          shownFlightUuid: () => null
+        }
       })
     return { ipc, handled, settings, client }
   }

@@ -176,7 +176,18 @@ describe('trackCommands', () => {
     const controller = { setProcedureSelection: vi.fn() }
     const table = trackCommands(controller)
     dispatchCommand(table, 'track.setProcedureSelection', [SELECTION])
-    expect(controller.setProcedureSelection).toHaveBeenCalledWith(SELECTION)
+    expect(controller.setProcedureSelection).toHaveBeenCalledWith(SELECTION, undefined)
+  })
+
+  it('passes on the flight the choice is for, when the device names one as a short text, and reads anything else as none named', () => {
+    const controller = { setProcedureSelection: vi.fn() }
+    const table = trackCommands(controller)
+    dispatchCommand(table, 'track.setProcedureSelection', [SELECTION, 'flight-uuid'])
+    expect(controller.setProcedureSelection).toHaveBeenLastCalledWith(SELECTION, 'flight-uuid')
+    for (const odd of [null, 7, '', 'x'.repeat(65), {}]) {
+      dispatchCommand(table, 'track.setProcedureSelection', [SELECTION, odd])
+      expect(controller.setProcedureSelection).toHaveBeenLastCalledWith(SELECTION, undefined)
+    }
   })
 
   it('refuses a selection that is not valid, and does not reach the controller', () => {
