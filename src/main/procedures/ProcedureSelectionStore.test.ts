@@ -318,7 +318,7 @@ describe('ProcedureSelectionStore: chosen or suggested, through the store other 
     expect(store.approachChosen(f.id)).toBe(false)
   })
 
-  it('a known limit: showing another flight and coming back loads the saved row with no memory of the suggestion, so it counts as chosen', () => {
+  it('showing another flight and coming back keeps the suggestion: a saved approach equal to the default counts as suggested again', () => {
     const { state, store, flight } = setup()
     state.approaches.ZJSY = ZJSY
     const a = flight()
@@ -330,7 +330,59 @@ describe('ProcedureSelectionStore: chosen or suggested, through the store other 
     store.refresh()
     state.shownId = a.id
     store.refresh()
-    expect(store.approachChosen(a.id)).toBe(true)
+    expect(store.approachChosen(a.id)).toBe(false)
+  })
+
+  it('a flight Dispatch saved with the default approach (nothing says it was a suggestion) loads as suggested, also after a restart', () => {
+    const { db, state, makeStore, flight } = setup()
+    state.approaches.ZJSY = ZJSY
+    const f = flight()
+    setSelectedProcedures(db, f.id, chosen({ approachIdent: 'ILS X 08', approachTransition: null }))
+    state.shownId = f.id
+    const first = makeStore()
+    first.refresh()
+    expect(first.approachChosen(f.id)).toBe(false)
+    const restarted = makeStore()
+    restarted.refresh()
+    expect(restarted.approachChosen(f.id)).toBe(false)
+  })
+
+  it('a saved approach that is not the default, or whose transition is not, loads as chosen', () => {
+    const { db, state, makeStore, flight } = setup()
+    state.approaches.ZJSY = ZJSY
+    const f = flight()
+    setSelectedProcedures(db, f.id, chosen({ approachIdent: 'ILS Z 08', approachTransition: 'SY498' }))
+    state.shownId = f.id
+    const other = makeStore()
+    other.refresh()
+    expect(other.approachChosen(f.id)).toBe(true)
+    setSelectedProcedures(db, f.id, chosen({ approachIdent: 'ILS X 08', approachTransition: 'SY400' }))
+    const transition = makeStore()
+    transition.refresh()
+    expect(transition.approachChosen(f.id)).toBe(true)
+  })
+
+  it('with no navdata cached for the arrival at load, the saved approach counts as chosen', () => {
+    const { db, state, makeStore, flight } = setup()
+    const f = flight()
+    setSelectedProcedures(db, f.id, chosen({ approachIdent: 'ILS X 08', approachTransition: null }))
+    state.shownId = f.id
+    const store = makeStore()
+    store.refresh()
+    expect(store.approachChosen(f.id)).toBe(true)
+  })
+
+  it('choosing a transition for the suggested approach confirms it', () => {
+    const { state, store, flight } = setup()
+    state.approaches.ZJSY = ZJSY
+    const f = flight()
+    state.shownId = f.id
+    store.refresh()
+    expect(store.current()?.approachIdent).toBe('ILS X 08')
+    expect(store.approachChosen(f.id)).toBe(false)
+    store.set({ ...store.current()!, approachTransition: 'SY400' }, 'window')
+    expect(store.current()?.approachIdent).toBe('ILS X 08')
+    expect(store.approachChosen(f.id)).toBe(true)
   })
 })
 

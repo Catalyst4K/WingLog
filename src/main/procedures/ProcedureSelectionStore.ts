@@ -46,6 +46,8 @@ interface Shown {
   saved: ProcedureSelection
   /** The approach this store suggested, which a later look at the STAR may swap; one the pilot chose is never touched. */
   suggested: string | null
+  /** The transition the suggested approach was suggested with. Choosing another transition for it confirms it (D4). */
+  suggestedTransition: string | null
   /** The arrival airports whose approach the pilot cleared ("None"), so it isn't suggested again for them. */
   cleared: Set<string>
 }
@@ -91,7 +93,11 @@ export class ProcedureSelectionStore extends EventEmitter<{ changed: [ProcedureS
   approachChosen(flightId: number): boolean {
     const shown = this.shown
     if (!shown || shown.flight.id !== flightId) return true
-    return shown.suggested === null || shown.suggested !== shown.selection.approachIdent
+    return (
+      shown.suggested === null ||
+      shown.suggested !== shown.selection.approachIdent ||
+      shown.suggestedTransition !== shown.selection.approachTransition
+    )
   }
 
   /** @returns The id (on this computer) of the flight shown, or null when none is. */
@@ -116,7 +122,15 @@ export class ProcedureSelectionStore extends EventEmitter<{ changed: [ProcedureS
       }
       if (this.shown?.flight.id !== flight.id) {
         const selection = selectionFromFlight(flight)
-        this.shown = { flight, selection, saved: selection, suggested: null, cleared: new Set() }
+        const suggested = this.loadedSuggestion(flight, selection)
+        this.shown = {
+          flight,
+          selection,
+          saved: selection,
+          suggested: suggested?.ident ?? null,
+          suggestedTransition: suggested?.transition ?? null,
+          cleared: new Set()
+        }
         this.emit('changed', selection)
       } else if (!same(selectionFromFlight(flight), this.shown.saved)) {
         // The row was written by another WingLog (a twin's push or a sync from the sim PC), not by this store: take its choice up.
@@ -145,6 +159,7 @@ export class ProcedureSelectionStore extends EventEmitter<{ changed: [ProcedureS
     const shown = this.shown
     if (!shown) return
     shown.suggested = null
+    shown.suggestedTransition = null
     const held = shown.selection
     if (!held.starIdent && !held.starTransition && !held.approachIdent && !held.approachTransition) return
     const selection = {
@@ -196,7 +211,12 @@ export class ProcedureSelectionStore extends EventEmitter<{ changed: [ProcedureS
       shown.cleared.add(after)
     shown.selection = selection
     // A different approach than the one suggested was chosen by a person: it is theirs from now on, even if they later pick the suggested one.
-    if (selection.approachIdent !== shown.suggested) shown.suggested = null
+    // Choosing another transition for the suggested approach confirms it too.
+    if (
+      selection.approachIdent !== shown.suggested ||
+      selection.approachTransition !== shown.suggestedTransition
+    )
+      shown.suggested = null
     if (source !== 'sync') this.deps.save(shown.flight.id, selection)
     shown.saved = selection
     logger.info(`[selection] flight ${shown.flight.id}: ${describe(selection)} (from the ${source})`)
@@ -211,13 +231,23 @@ export class ProcedureSelectionStore extends EventEmitter<{ changed: [ProcedureS
       this.suggest()
   }
 
-  /** Applies the suggested approach's changes in turn, saving and announcing once if there were any. */
-  private suggest(): void {
-    const shown = this.shown
-    if (!shown) return
-    const { flight, cleared } = shown
-    let selection = shown.selection
-    let suggested = shown.suggested
+  /**
+   * The suggestion's changes applied in turn, nothing saved or announced.
+   *
+   * @param flight The flight, for its airports and plan.
+   * @param start The selection to start from.
+   * @param cleared The arrival airports whose approach the pilot cleared.
+   * @param suggestedNow The approach this store has suggested so far.
+   * @returns The selection after the changes (the same object when there were none) and the approach suggested after them.
+   */
+  private runSuggestion(
+    flight: Flight,
+    start: ProcedureSelection,
+    cleared: Set<string>,
+    suggestedNow: string | null
+  ): { selection: ProcedureSelection; suggested: string | null } {
+    let selection = start
+    let suggested = suggestedNow
     for (let step = 0; step < MAX_SUGGESTION_STEPS; step++) {
       const arrIcao = arrivalAirport(flight, selection)
       if (!arrIcao || arrIcao === 'ZZZZ') break
@@ -233,9 +263,42 @@ export class ProcedureSelectionStore extends EventEmitter<{ changed: [ProcedureS
       selection = { ...selection, ...change.patch }
       suggested = change.suggested
     }
+    return { selection, suggested }
+  }
+
+  /**
+   * A flight just loaded (a new flight, or the same one after a restart): its approach counts as suggested, not chosen, when it and its
+   * transition are what the suggestion picks from an empty approach (D4). Dispatch's own suggestion is saved on the flight by Fly with
+   * nothing to say it was one, so this is how it is told from a choice. A pilot's pick equal to the default counts as suggested too, which only
+   * lets the box count as well. With no navdata cached for the arrival nothing is suggested and the approach counts as chosen.
+   *
+   * @param flight The flight loaded.
+   * @param selection Its saved choice.
+   * @returns The approach and transition, or null when the choice is not the default.
+   */
+  private loadedSuggestion(
+    flight: Flight,
+    selection: ProcedureSelection
+  ): { ident: string; transition: string | null } | null {
+    if (!selection.approachIdent) return null
+    const empty = { ...selection, approachIdent: null, approachTransition: null }
+    const picked = this.runSuggestion(flight, empty, new Set(), null).selection
+    return picked.approachIdent === selection.approachIdent &&
+      picked.approachTransition === selection.approachTransition
+      ? { ident: selection.approachIdent, transition: selection.approachTransition }
+      : null
+  }
+
+  /** Applies the suggested approach's changes in turn, saving and announcing once if there were any. */
+  private suggest(): void {
+    const shown = this.shown
+    if (!shown) return
+    const { flight, cleared } = shown
+    const { selection, suggested } = this.runSuggestion(flight, shown.selection, cleared, shown.suggested)
     if (selection === shown.selection) return
     shown.selection = selection
     shown.suggested = suggested
+    shown.suggestedTransition = suggested === null ? null : selection.approachTransition
     this.deps.save(flight.id, selection)
     shown.saved = selection
     logger.info(`[selection] flight ${flight.id}: ${describe(selection)} (suggested)`)
