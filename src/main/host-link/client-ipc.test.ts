@@ -14,10 +14,19 @@ import {
   TOPIC_GETTERS
 } from './client-ipc'
 
-function setup(own?: { hostFlying: boolean }) {
+function setup(own?: {
+  hostFlying: boolean
+  hostUuid?: string | null
+  shownUuid?: string | null
+  state?: string
+}) {
   const hub = new LiveHub()
   const link = {
-    getStatus: vi.fn(() => ({ state: 'connected', address: '192.168.1.20:5051', hostSim: 'connected' })),
+    getStatus: vi.fn(() => ({
+      state: own?.state ?? 'connected',
+      address: '192.168.1.20:5051',
+      hostSim: 'connected'
+    })),
     pair: vi.fn(),
     forget: vi.fn(),
     command: vi.fn(),
@@ -29,7 +38,14 @@ function setup(own?: { hostFlying: boolean }) {
     link: link as unknown as HostLink,
     hub,
     handled: new HandledChannels(),
-    ...(own && { ownSelection: { store, hostFlying: () => own.hostFlying } })
+    ...(own && {
+      ownSelection: {
+        store,
+        hostFlying: () => own.hostFlying,
+        hostFlightUuid: () => own.hostUuid ?? null,
+        shownFlightUuid: () => own.shownUuid ?? null
+      }
+    })
   })
   return { hub, link, store, ...ipc }
 }
@@ -99,19 +115,112 @@ describe('a client IPC handlers', () => {
       arrivalIcao: null
     }
 
-    it('goes to the sim PC, as a phone sends it, while the sim PC is flying: this computer holds no copy of that flight to set', () => {
-      const { invoke, link, store } = setup({ hostFlying: true })
-      invoke(IpcChannels.trackingSetProcedureSelection, choice)
-      expect(link.command).toHaveBeenCalledWith('track.setProcedureSelection', [choice])
+    it('goes to the sim PC, named to the flight it flies, while the sim PC is flying: this computer holds no copy of that flight to set', async () => {
+      const { invoke, link, store } = setup({ hostFlying: true, hostUuid: 'host-flight' })
+      link.query.mockResolvedValue({ taken: true })
+      await invoke(IpcChannels.trackingSetProcedureSelection, choice)
+      expect(link.query).toHaveBeenCalledWith('track.chooseProcedures', choice, 'host-flight')
       expect(store.set).not.toHaveBeenCalled()
+      expect(link.command).not.toHaveBeenCalled()
     })
 
-    it("stays on this computer's own flight while the sim PC is not flying, and is checked first", () => {
+    it('says in the pilot’s language that the sim PC left a choice out because it now shows another flight (edge 1)', async () => {
+      const { invoke, link } = setup({ hostFlying: true, hostUuid: 'host-flight' })
+      link.query.mockResolvedValue({ taken: false, reason: 'other-flight' })
+      await expect(invoke(IpcChannels.trackingSetProcedureSelection, choice)).rejects.toThrow(
+        /different flight/
+      )
+      link.query.mockResolvedValue({ taken: false, reason: 'no-flight' })
+      await expect(invoke(IpcChannels.trackingSetProcedureSelection, choice)).rejects.toThrow(/no flight/)
+    })
+
+    it('says so when the sim PC flies a flight this computer does not know the uuid of yet, and asks nothing', async () => {
+      const { invoke, link } = setup({ hostFlying: true, hostUuid: null })
+      await expect(invoke(IpcChannels.trackingSetProcedureSelection, choice)).rejects.toThrow(/no flight/)
+      expect(link.query).not.toHaveBeenCalled()
+    })
+
+    it('says the link is not up in the pilot’s language when the sim PC cannot be asked while it flies', async () => {
+      const { invoke, link } = setup({ hostFlying: true, hostUuid: 'host-flight' })
+      link.query.mockRejectedValue(new Error('The sim PC isn’t connected right now'))
+      await expect(invoke(IpcChannels.trackingSetProcedureSelection, choice)).rejects.toThrow(
+        /isn’t connected/
+      )
+    })
+
+    it("stays on this computer's own flight while the sim PC is not flying, and is checked first", async () => {
       const { invoke, link, store } = setup({ hostFlying: false })
-      invoke(IpcChannels.trackingSetProcedureSelection, choice)
+      await invoke(IpcChannels.trackingSetProcedureSelection, choice)
       expect(store.set).toHaveBeenCalledWith(choice, 'window')
       expect(link.command).not.toHaveBeenCalled()
-      expect(() => invoke(IpcChannels.trackingSetProcedureSelection, { sidIdent: 7 })).toThrow()
+      expect(link.query).not.toHaveBeenCalled()
+      await expect(invoke(IpcChannels.trackingSetProcedureSelection, { sidIdent: 7 })).rejects.toThrow()
+    })
+
+    it('also tells the sim PC a planned flight’s choice, named to that flight, while the link is up (edge 2)', async () => {
+      const { invoke, link, store } = setup({ hostFlying: false, shownUuid: 'planned-flight' })
+      link.query.mockResolvedValue({ taken: true })
+      await invoke(IpcChannels.trackingSetProcedureSelection, choice)
+      expect(store.set).toHaveBeenCalledWith(choice, 'window')
+      // Sent in its turn, behind any pick still going, without the pilot waiting for it.
+      await vi.waitFor(() =>
+        expect(link.query).toHaveBeenCalledWith('track.chooseProcedures', choice, 'planned-flight')
+      )
+    })
+
+    it('sends two picks to the sim PC in the order made: the second waits until the first has been answered', async () => {
+      const { invoke, link } = setup({ hostFlying: true, hostUuid: 'host-flight' })
+      let answerFirst: (reply: unknown) => void = () => undefined
+      link.query
+        .mockImplementationOnce(() => new Promise((resolve) => (answerFirst = resolve)))
+        .mockResolvedValue({ taken: true })
+      const first = invoke(IpcChannels.trackingSetProcedureSelection, choice) as Promise<void>
+      const second = invoke(IpcChannels.trackingSetProcedureSelection, {
+        ...choice,
+        sidIdent: 'LATER1B'
+      }) as Promise<void>
+      await vi.waitFor(() => expect(link.query).toHaveBeenCalledTimes(1))
+      // Give the second every chance to overtake: it must still be waiting.
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      expect(link.query).toHaveBeenCalledTimes(1)
+      answerFirst({ taken: true })
+      await Promise.all([first, second])
+      expect(link.query).toHaveBeenCalledTimes(2)
+      expect(link.query.mock.calls[1]).toEqual([
+        'track.chooseProcedures',
+        expect.objectContaining({ sidIdent: 'LATER1B' }),
+        'host-flight'
+      ])
+    })
+
+    it('still sends the next pick when the one before it was refused', async () => {
+      const { invoke, link } = setup({ hostFlying: true, hostUuid: 'host-flight' })
+      link.query
+        .mockResolvedValueOnce({ taken: false, reason: 'other-flight' })
+        .mockResolvedValue({ taken: true })
+      await expect(invoke(IpcChannels.trackingSetProcedureSelection, choice)).rejects.toThrow()
+      await expect(invoke(IpcChannels.trackingSetProcedureSelection, choice)).resolves.toBeUndefined()
+      expect(link.query).toHaveBeenCalledTimes(2)
+    })
+
+    it('keeps the choice here, and says nothing to the pilot, when the sim PC refuses or cannot be asked about a planned flight', async () => {
+      const refused = setup({ hostFlying: false, shownUuid: 'planned-flight' })
+      refused.link.query.mockResolvedValue({ taken: false, reason: 'other-flight' })
+      await expect(refused.invoke(IpcChannels.trackingSetProcedureSelection, choice)).resolves.toBeUndefined()
+      expect(refused.store.set).toHaveBeenCalledTimes(1)
+      const down = setup({ hostFlying: false, shownUuid: 'planned-flight' })
+      down.link.query.mockRejectedValue(new Error('not connected'))
+      await expect(down.invoke(IpcChannels.trackingSetProcedureSelection, choice)).resolves.toBeUndefined()
+      expect(down.store.set).toHaveBeenCalledTimes(1)
+    })
+
+    it('does not ask the sim PC about a planned flight when the link is down or the flight has no uuid', async () => {
+      const offline = setup({ hostFlying: false, shownUuid: 'planned-flight', state: 'offline' })
+      await offline.invoke(IpcChannels.trackingSetProcedureSelection, choice)
+      expect(offline.link.query).not.toHaveBeenCalled()
+      const none = setup({ hostFlying: false, shownUuid: null })
+      await none.invoke(IpcChannels.trackingSetProcedureSelection, choice)
+      expect(none.link.query).not.toHaveBeenCalled()
     })
 
     it("is read from the sim PC's last word when this computer holds none of its own", () => {

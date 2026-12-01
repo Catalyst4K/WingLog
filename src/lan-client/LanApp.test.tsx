@@ -87,6 +87,7 @@ function stubNavdata(overrides: Record<string, unknown> = {}): void {
 const FLIGHT_WITH_SELECTION = {
   flight: {
     flightId: 7,
+    uuid: 'flight-7-uuid',
     depIcao: 'WSSS',
     arrIcao: 'EGLL',
     flightNumber: null,
@@ -194,7 +195,7 @@ describe('the Procedures button', () => {
     expect(sockets[0].sent.at(-1)).toEqual({
       t: 'cmd',
       name: 'track.setProcedureSelection',
-      args: [expect.objectContaining({ departureRunway: '02C' })]
+      args: [expect.objectContaining({ departureRunway: '02C' }), 'flight-7-uuid']
     })
   })
 
@@ -326,7 +327,7 @@ describe('pop-ups from the other apps (docs/plans/lan-popups.md)', () => {
     expect(sockets[0].sent.at(-1)).toEqual({
       t: 'cmd',
       name: 'track.setProcedureSelection',
-      args: [expect.objectContaining({ starIdent: 'LOGA2H', approachIdent: 'ILS 27L' })]
+      args: [expect.objectContaining({ starIdent: 'LOGA2H', approachIdent: 'ILS 27L' }), 'flight-7-uuid']
     })
     expect(screen.getByText('KAMI2A · LOGA2H · ILS 27L')).toBeInTheDocument()
   })

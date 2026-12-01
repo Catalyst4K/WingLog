@@ -92,6 +92,8 @@ export function useFlightPlan(): FlightPlan {
       .trackingSetProcedureSelection(next)
       .catch((error: unknown) => {
         reportError('App trackingSetProcedureSelection', error)
+        // Said to the pilot too: a client's choice the sim PC left out (it shows another flight now) arrives here in their language.
+        toast.error(error instanceof Error ? error.message : String(error))
         // Nobody heard it (a client whose link to the sim PC is down): show the choice that is really held, unless a newer one was made since.
         if (JSON.stringify(selectionRef.current) === JSON.stringify(next)) applySelection(previous)
       })

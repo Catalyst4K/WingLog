@@ -121,6 +121,12 @@ export class FlightMirror {
     this.heldRoute = null
   }
 
+  /** @returns The uuid of the flight the sim PC is tracking, or null when it tracks none. A choice for that flight is named to it by this. */
+  hostFlightUuid(): string | null {
+    const flight = this.snapshot?.flight
+    return flight?.tracking && typeof flight.uuid === 'string' && flight.uuid ? flight.uuid : null
+  }
+
   /** @returns True while the sim PC is tracking a flight, whether or not that flight has synced to this computer yet. */
   hostTracking(): boolean {
     return Boolean(this.snapshot?.flight.tracking)
@@ -167,6 +173,8 @@ export function flightMirrorFor(db: WingLogDb): FlightMirror {
  * @returns The value for this computer: a point or a planned route with this computer's flight id (while that flight has not synced here yet, a point is HELD_BACK and a route null). Other topics as they are, null included.
  */
 export function mapFlightTopic(mirror: FlightMirror, topic: string, payload: unknown): unknown {
+  // The sim PC's procedure choice is shown only while it flies a flight, which it owns the choice of; otherwise this computer's own store is the one writer.
+  if (topic === 'procedureSelection' && !mirror.hostTracking()) return HELD_BACK
   if (topic === 'trackingPoint') return mirror.mapPoint(payload as TrackPoint) ?? HELD_BACK
   if (topic === 'trackingPointsUpdated') {
     const points = mirror.mapPoints(payload as TrackPoint[])

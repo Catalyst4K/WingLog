@@ -20,7 +20,9 @@ import { LiveHub } from '../live/LiveHub'
 import type { LanController } from './LanController'
 import { LAN_QUERY_KINDS, TWIN_ONLY_QUERIES } from '@shared/lan-queries'
 import { twinOrigin, twinSyncDeviceQueries, twinSyncQueries } from './twin-sync'
+import { emptyProcedureSelection } from '@shared/procedure-selection'
 import { twinFlightQueries } from './twin-flight'
+import { twinProcedureQueries } from './twin-procedures'
 import { chooseProcedures, createLan, lanQueries, twinReadQueries } from './create-lan'
 import { findQuery } from './find-query'
 import { certificatePin, makeHostCertificate } from './host-certificate'
@@ -155,6 +157,7 @@ describe('lanQueries', () => {
         ...twinSyncQueries({} as never),
         ...twinSyncDeviceQueries({} as never, ''),
         ...twinFlightQueries(FLIGHT_CONTROL),
+        ...twinProcedureQueries({ shownFlightUuid: () => null, choose: () => undefined }),
         ...twinReadQueries(TWIN_READS)
       }).sort()
     ).toEqual([...TWIN_ONLY_QUERIES].sort())
@@ -504,6 +507,61 @@ describe('createLan', () => {
     ws.terminate()
   })
 
+  it("takes a twin's choice named to the flight shown, and leaves out one named to another flight, over the wire (twin-gaps step 8, edges 1 and 2)", async () => {
+    const { db, hub } = build()
+    const aircraftId = createAircraft(db, { registration: '9V-SKA', icaoType: 'A388' }).id
+    const planned = createFlight(db, { aircraftId, depIcao: 'EGLL', arrIcao: 'KJFK' })
+    const plannedUuid = db.select().from(flight).where(eq(flight.id, planned.id)).get()!.uuid as string
+    const selection = Object.assign(fakeSelection(), {
+      refresh: () => undefined,
+      shownFlightId: () => planned.id
+    })
+    await lan?.stop()
+    lan = createLan({
+      db,
+      dbPath: join(folders[0] as string, 'winglog.db'),
+      liveHub: hub,
+      trackingController: TRACKING,
+      selection: selection as never,
+      ...CREATE_DEPS,
+      pageFolder: folders[0],
+      testAddress: '127.0.0.1',
+      identityStore: storeWith(false)
+    })
+    const port = await freePort()
+    setLanSettings(db, { enabled: false, port, twinEnabled: true })
+    await lan.init()
+    const messages: Record<string, unknown>[] = []
+    const ws = new WebSocket(`wss://127.0.0.1:${port}/live`, { rejectUnauthorized: false })
+    ws.on('message', (data) => messages.push(JSON.parse(data.toString())))
+    ws.on('error', () => undefined)
+    await new Promise<void>((resolve) => ws.once('open', () => resolve()))
+    ws.send(
+      JSON.stringify({
+        t: 'pair',
+        code: lan.startPairing('twin').twinPairing!.code,
+        name: 'Mac',
+        kind: 'twin'
+      })
+    )
+    await expect.poll(() => messages.some((m) => m.t === 'snapshot')).toBe(true)
+    const choice = { ...emptyProcedureSelection(), sidIdent: 'BPK7F' }
+    const ask = async (id: number, flightUuid: string): Promise<unknown> => {
+      ws.send(JSON.stringify({ t: 'query', id, name: 'track.chooseProcedures', args: [choice, flightUuid] }))
+      await expect.poll(() => messages.some((m) => m.t === 'result' && m.id === id)).toBe(true)
+      return messages.find((m) => m.t === 'result' && m.id === id)?.data
+    }
+
+    // Named to a flight that is not the one shown (it finished a moment ago): left out, and the choice stays as it was.
+    expect(await ask(1, 'finished-flight')).toEqual({ taken: false, reason: 'other-flight' })
+    expect(selection.current()).toBeUndefined()
+    // Named to the flight shown, a planned one with nothing tracking: taken, announced and answered.
+    expect(await ask(2, plannedUuid)).toEqual({ taken: true })
+    expect(selection.current()).toMatchObject({ sidIdent: 'BPK7F' })
+    expect(hub.snapshot().plannedRoute?.selection.sidIdent).toBe('BPK7F')
+    ws.terminate()
+  })
+
   it('answers a choice from a device with the route built for it, even when the PC already had that choice', async () => {
     const { db, hub } = build()
     const selection = fakeSelection()
@@ -736,5 +794,24 @@ describe('chooseProcedures', () => {
     chooseProcedures(route, selection, 'phone').setProcedureSelection(chosen)
     expect(selection.set).toHaveBeenLastCalledWith(chosen, 'phone')
     expect(route.resend).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves out a choice that names another flight than the one shown, answering the device with the route, and takes one for the flight shown (edge 1)', () => {
+    const route = { publishedCount: 3, resend: vi.fn() }
+    const selection = { set: vi.fn() }
+    const chosen = { ...emptyProcedureSelection(), sidIdent: 'PECA3A' }
+    const phone = chooseProcedures(route, selection, 'phone', () => 'shown-flight')
+    phone.setProcedureSelection(chosen, 'finished-flight')
+    expect(selection.set).not.toHaveBeenCalled()
+    expect(route.resend).toHaveBeenCalledTimes(1)
+    // No flight shown at all: a choice that names one is left out too.
+    chooseProcedures(route, selection, 'phone', () => null).setProcedureSelection(chosen, 'finished-flight')
+    expect(selection.set).not.toHaveBeenCalled()
+    phone.setProcedureSelection(chosen, 'shown-flight')
+    expect(selection.set).toHaveBeenCalledWith(chosen, 'phone')
+    // A device that names no flight (an older page) is heard as before.
+    selection.set.mockClear()
+    phone.setProcedureSelection(chosen)
+    expect(selection.set).toHaveBeenCalledWith(chosen, 'phone')
   })
 })

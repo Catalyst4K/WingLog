@@ -2,7 +2,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import type { DispatchOfp, ProcedureSelection, WingLogApi } from '@shared/ipc'
 import { emptyProcedureSelection } from '@shared/procedure-selection'
+import { toast } from 'sonner'
 import { useFlightPlan } from './use-app-state'
+
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() } }))
 
 const CHOSEN: ProcedureSelection = {
   departureRunway: '27R',
@@ -155,6 +158,8 @@ describe('useFlightPlan: sending a change to the main process', () => {
     await act(async () => undefined)
     expect(result.current.procedureSelection).toEqual(before)
     expect(logged).toHaveBeenCalledWith('App trackingSetProcedureSelection', 'Not connected')
+    // And told to the pilot: the message is the one the main process wrote in their language.
+    expect(toast.error).toHaveBeenCalledWith('Not connected')
   })
 
   it('keeps a newer choice when an older one fails to send', async () => {

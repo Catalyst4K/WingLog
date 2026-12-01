@@ -65,6 +65,11 @@ export class ProcedureSelectionStore extends EventEmitter<{ changed: [ProcedureS
     return this.shown?.selection
   }
 
+  /** @returns The id (on this computer) of the flight shown, or null when none is. */
+  shownFlightId(): number | null {
+    return this.shown?.flight.id ?? null
+  }
+
   /**
    * Looks at which flight is shown. Call it whenever that may have changed: a flight planned, cancelled or deleted, tracking started,
    * stopped or finished, a twin's push was applied on the sim PC, a sync landed on a client, and at start-up. A different flight is loaded with its own saved

@@ -45,6 +45,8 @@
     "simPcNotPaired": "Este ordenador no está vinculado con ningún PC del simulador. Vincúlalo en Ajustes → Dispositivos.",
     "simPcRefused": "Se rechazó la conexión con el PC del simulador. Consulta Ajustes → Dispositivos.",
     "simPcSyncFailed": "No se pudo poner este ordenador al día con el PC del simulador. Inténtalo de nuevo o consulta Ajustes → Dispositivos.",
+    "procedureChoiceOtherFlight": "El PC del simulador muestra ahora otro vuelo, así que no ha aplicado esta elección. Comprueba el vuelo y vuelve a elegir.",
+    "procedureChoiceNoFlight": "El PC del simulador no tiene ningún vuelo al que aplicar esta elección. Vuelve a elegir cuando se muestre un vuelo.",
     "freeFlightOnSimPc": "Los vuelos libres se inician en el PC del simulador.",
     "credentialEncryptionUnavailable": "El cifrado de credenciales a nivel del sistema operativo no está disponible en este equipo",
     "notLoggedIn": "No has iniciado sesión",

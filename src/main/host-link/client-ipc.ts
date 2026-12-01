@@ -7,8 +7,15 @@ import type { IpcMain } from 'electron'
 import type { LiveCommand, LiveTopic } from '@shared/live'
 import { IpcChannels } from '@shared/ipc'
 import { EMPTY_BEYONDATC_STATE } from '@shared/beyondatc-state'
-import type { HostLinkStatus, OnlineNetwork, OnlineNetworkSettings, TrackingSettings } from '@shared/ipc'
+import type {
+  HostLinkStatus,
+  OnlineNetwork,
+  OnlineNetworkSettings,
+  ProcedureSelection,
+  TrackingSettings
+} from '@shared/ipc'
 import { logger } from '../logging/logger'
+import { t } from '../i18n'
 import type { HandledChannels } from '../client-mode'
 import { asOnlineNetwork } from '../online/prefile-url'
 import type { LiveHub } from '../live/LiveHub'
@@ -155,6 +162,95 @@ function shortText(value: unknown): string {
 }
 
 /**
+ * Sends the sim PC a procedure choice, named to the flight it is for.
+ *
+ * @param link The link.
+ * @param chosen The choice.
+ * @param flightUuid The flight it is for, or null when there is none to name.
+ * @param pilotChose Whether the pilot is waiting on this (the flight the sim PC flies): a refusal is then an error the screen shows.
+ * @throws When the sim PC refuses, in the pilot's language, or the link cannot ask.
+ */
+async function chooseOnSimPc(
+  link: Pick<HostLink, 'query'>,
+  chosen: ProcedureSelection,
+  flightUuid: string | null,
+  pilotChose: boolean
+): Promise<void> {
+  if (flightUuid === null) {
+    if (pilotChose) throw new Error(t('errors.procedureChoiceNoFlight'))
+    return
+  }
+  const reply = await link.query('track.chooseProcedures', chosen, flightUuid)
+  if (isRecord(reply) && reply.taken === true) return
+  const reason = isRecord(reply) ? reply.reason : undefined
+  throw new Error(
+    t(reason === 'other-flight' ? 'errors.procedureChoiceOtherFlight' : 'errors.procedureChoiceNoFlight')
+  )
+}
+
+/** What a client's procedure channels need of this computer's own store. */
+interface OwnSelection {
+  store: Pick<ProcedureSelectionStore, 'set' | 'current'>
+  hostFlying: () => boolean
+  /** The uuid of the flight the sim PC is tracking, or null. */
+  hostFlightUuid: () => string | null
+  /** The uuid of the flight this computer's own store shows, or null. */
+  shownFlightUuid: () => string | null
+}
+
+/**
+ * Answers the window's procedure choice and its read of it.
+ *
+ * @param answer Registers an answer for a channel.
+ * @param link The link to the sim PC.
+ * @param hub This computer's hub.
+ * @param ownSelection This computer's own store, and what it knows of the flights.
+ */
+function answerProcedureChoices(
+  answer: (channel: string, reply: (...args: unknown[]) => unknown) => void,
+  link: Pick<HostLink, 'query' | 'getStatus'>,
+  hub: LiveHub,
+  ownSelection: OwnSelection
+): void {
+  // One pick is sent to the sim PC after the one before it, so a lookup retried after "busy" cannot land after a newer pick.
+  let sending: Promise<unknown> = Promise.resolve()
+  const sendInOrder = (
+    chosen: ProcedureSelection,
+    flightUuid: string | null,
+    pilotChose: boolean
+  ): Promise<void> => {
+    const turn = sending
+      .catch(() => undefined)
+      .then(() => chooseOnSimPc(link, chosen, flightUuid, pilotChose))
+    sending = turn
+    return turn
+  }
+  // Not in FORWARDED_COMMANDS: a flight planned here and not yet flying keeps its choice on this computer's own row.
+  answer(IpcChannels.trackingSetProcedureSelection, async (selection) => {
+    const chosen = parseProcedureSelection(selection)
+    if (ownSelection.hostFlying()) {
+      // The sim PC owns the choice of the flight it flies. It is named to that flight, and the sim PC refuses it for any other (a flight that
+      // finished a moment ago), which the pilot is told in their language.
+      await sendInOrder(chosen, ownSelection.hostFlightUuid(), true)
+      return
+    }
+    ownSelection.store.set(chosen, 'window')
+    // A flight planned here keeps its choice on this computer's row, and the sim PC is told too while the link is up: its write of the flight's
+    // row when tracking starts cannot then undo it. Best effort: the choice is already kept here, and a refusal is only logged.
+    const uuid = ownSelection.shownFlightUuid()
+    if (uuid && link.getStatus().state === 'connected') {
+      sendInOrder(chosen, uuid, false).catch((error: unknown) =>
+        logger.info(`[selection] the sim PC was not told of this choice: ${String(error)}`)
+      )
+    }
+  })
+  answer(
+    IpcChannels.trackingGetProcedureSelection,
+    () => ownSelection.store.current() ?? hub.snapshot().procedureSelection ?? null
+  )
+}
+
+/**
  * Registers the channels a client answers itself.
  *
  * @param ipcMain Electron's IPC.
@@ -177,10 +273,7 @@ export function registerHostLinkHandlers(
     link: HostLink
     hub: LiveHub
     handled: HandledChannels
-    ownSelection?: {
-      store: Pick<ProcedureSelectionStore, 'set' | 'current'>
-      hostFlying: () => boolean
-    }
+    ownSelection?: OwnSelection
   }
 ): void {
   ipcMain.handle(IpcChannels.hostLinkGetStatus, (): HostLinkStatus => link.getStatus())
@@ -231,18 +324,7 @@ export function registerHostLinkHandlers(
   }
   // The routines are rows that sync, so a routine made or edited here a moment ago may not have reached the sim PC: start it after a sync.
   answer(IpcChannels.gsxRoutineStart, (...args) => link.commandAfterSync('gsx.startRoutine', args))
-  if (ownSelection) {
-    // Not in FORWARDED_COMMANDS: a flight planned here and not yet flying keeps its choice on this computer's own row.
-    answer(IpcChannels.trackingSetProcedureSelection, (selection) => {
-      const chosen = parseProcedureSelection(selection)
-      if (ownSelection.hostFlying()) link.command('track.setProcedureSelection', [chosen])
-      else ownSelection.store.set(chosen, 'window')
-    })
-    answer(
-      IpcChannels.trackingGetProcedureSelection,
-      () => ownSelection.store.current() ?? hub.snapshot().procedureSelection ?? null
-    )
-  }
+  if (ownSelection) answerProcedureChoices(answer, link, hub, ownSelection)
   for (const [topic, channel] of Object.entries(TOPIC_GETTERS)) {
     answer(channel, () => hub.snapshot()[topic as LiveTopic] ?? TOPIC_DEFAULTS[topic as LiveTopic])
   }

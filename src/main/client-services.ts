@@ -7,6 +7,7 @@ import { hostname } from 'node:os'
 import { app, ipcMain, shell, type BrowserWindow } from 'electron'
 import { IpcChannels } from '@shared/ipc'
 import type { WingLogDb } from './db/client'
+import { shownFlightUuid } from './procedures/shown-flight-uuid'
 import { ownEpoch } from './db/sync-change-repo'
 import { runLogged } from './logging/run-logged'
 import { onQuit } from './logging/on-quit'
@@ -76,13 +77,18 @@ export function startClientServices(deps: {
     sync,
     // The sim PC's flight ids mean nothing here: its points are re-labelled with this computer's id for the same flight (by uuid).
     mapTopic: (topic, payload) => mapFlightTopic(mirror, topic, payload),
-    onFlight: followHostFlight(mirror, selection)
+    onFlight: followHostFlight(mirror, selection, liveHub)
   })
   registerHostLinkHandlers(ipcMain, {
     link,
     hub: liveHub,
     handled,
-    ownSelection: { store: selection, hostFlying: () => mirror.hostTracking() }
+    ownSelection: {
+      store: selection,
+      hostFlying: () => mirror.hostTracking(),
+      hostFlightUuid: () => mirror.hostFlightUuid(),
+      shownFlightUuid: () => shownFlightUuid(db, selection)
+    }
   })
   // Answered from this computer: the GSX routines (its own rows, synced) and filing on VATSIM or IVAO (its own browser).
   registerClientLocalHandlers(ipcMain, { db, openExternal: (url) => shell.openExternal(url) })

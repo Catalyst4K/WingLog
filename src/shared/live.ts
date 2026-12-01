@@ -123,6 +123,9 @@ export interface LiveTopics {
 
 export type LiveTopic = keyof LiveTopics
 
+/** The longest flight uuid a device may name a choice to (a uuid is 36 characters). */
+export const MAX_FLIGHT_UUID_CHARS = 64
+
 /** The topics whose value type allows null: the host clears these (a finished routine, a cleared route), so null is a real value for them. */
 type ClearableTopic = { [T in LiveTopic]: null extends LiveTopics[T] ? T : never }[LiveTopic]
 
@@ -168,7 +171,8 @@ export interface LiveCommands {
   'gsx.runCommand': [id: GsxRemoteCommandId]
   'gsx.startRoutine': [id: string]
   'gsx.cancelRoutine': [choice?: GsxRoutineCancelChoice]
-  'track.setProcedureSelection': [selection: ProcedureSelection]
+  /** The flight's uuid names the flight the choice is for; the sim PC leaves a choice for any other flight than the one it shows. */
+  'track.setProcedureSelection': [selection: ProcedureSelection, flightUuid?: string | null]
   'traffic.setNetworkOn': [on: boolean]
   'traffic.setSimOn': [on: boolean]
   'traffic.setAtcOn': [on: boolean]
