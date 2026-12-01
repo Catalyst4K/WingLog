@@ -605,6 +605,57 @@ describe('LanConnection', () => {
       expect(sockets[0].closed).toBe(true)
     })
 
+    it('says why in its log: how long it heard nothing when it declared the link dead, and the close code when the socket closes', () => {
+      const lines: string[] = []
+      const sockets: FakeSocket[] = []
+      const link = new LanConnection(
+        'ws://pc/live',
+        { get: () => 'tok', set: () => undefined, clear: () => undefined },
+        () => {
+          const socket = new FakeSocket()
+          sockets.push(socket)
+          return socket
+        },
+        'Mac',
+        (line) => lines.push(line)
+      )
+      link.start()
+      sockets[0].open()
+      sockets[0].say({ t: 'snapshot', topics: {}, flight: null })
+      vi.advanceTimersByTime(40_000)
+      // The watchdog gave up on the first socket: heard nothing for about 35 s, then that socket was closed by the link itself.
+      expect(lines[0]).toMatch(/heard nothing from the sim PC for 3[5-9] s/)
+      // A drop the PC caused (it terminated the socket): its close code is in the log.
+      sockets[1].open()
+      sockets[1].say({ t: 'snapshot', topics: {}, flight: null })
+      ;(sockets[1] as unknown as { onclose: (event: { code: number }) => void }).onclose({ code: 1006 })
+      expect(lines.some((line) => line === 'socket closed (code 1006)')).toBe(true)
+    })
+
+    it('writes nothing for each failed attempt while the sim PC is off: a Mac left on would fill its log', () => {
+      const lines: string[] = []
+      const sockets: FakeSocket[] = []
+      const link = new LanConnection(
+        'ws://pc/live',
+        { get: () => 'tok', set: () => undefined, clear: () => undefined },
+        () => {
+          const socket = new FakeSocket()
+          sockets.push(socket)
+          return socket
+        },
+        'Mac',
+        (line) => lines.push(line)
+      )
+      link.start()
+      // The PC never answers: every attempt closes at once, and the link tries again, for an hour.
+      for (let i = 0; i < 360; i++) {
+        ;(sockets.at(-1) as unknown as { onclose: (event: { code: number }) => void }).onclose({ code: 1006 })
+        vi.advanceTimersByTime(10_000)
+      }
+      expect(sockets.length).toBeGreaterThan(300)
+      expect(lines).toEqual([])
+    })
+
     it('stops watching once stopped', () => {
       const { link, sockets } = setup('tok')
       link.start()

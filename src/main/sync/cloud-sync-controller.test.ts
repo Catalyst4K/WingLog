@@ -34,6 +34,7 @@ const {
   resetPeer: vi.fn()
 }))
 
+vi.mock('../logging/logger', () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }))
 vi.mock('../backend/session-store', () => ({ saveSession, clearSession }))
 vi.mock('../backend/sync-client', () => ({
   CLOUD_SYNC_TABLES: ['aircraft', 'flight', 'landing', 'flightInvoice', 'gsxRoutine'],
@@ -254,6 +255,40 @@ describe('CloudSyncController', () => {
     expect(status.lastSyncedAt).toBe('2026-09-11T12:00:00.000Z')
     expect(status.lastError).toBeNull()
     expect(getLastSyncCompletedAt(db)).toBe('2026-09-11T12:00:00.000Z')
+  })
+
+  it('tells what reads the rows (the procedure store) after each sync that ends well, and not after one that fails', async () => {
+    loaded = SESSION
+    runCursorSync.mockResolvedValueOnce({
+      syncedAt: '2026-09-11T12:00:00.000Z',
+      tables: {} as SyncResult['tables']
+    })
+    const controller = new CloudSyncController(db, '/fake/db/path', '/fake/userdata', loaded)
+    const landed = vi.fn()
+    controller.onLanded(landed)
+    await controller.syncNow()
+    expect(landed).toHaveBeenCalledTimes(1)
+    runCursorSync.mockRejectedValueOnce(new Error('offline'))
+    await controller.syncNow({ manual: true })
+    expect(landed).toHaveBeenCalledTimes(1)
+  })
+
+  it('a listener that throws does not turn a sync that worked into a failed one, nor stop the next listener', async () => {
+    loaded = SESSION
+    runCursorSync.mockResolvedValueOnce({
+      syncedAt: '2026-09-11T12:00:00.000Z',
+      tables: {} as SyncResult['tables']
+    })
+    const controller = new CloudSyncController(db, '/fake/db/path', '/fake/userdata', loaded)
+    const after = vi.fn()
+    controller.onLanded(() => {
+      throw new Error('boom')
+    })
+    controller.onLanded(after)
+    const status = await controller.syncNow()
+    expect(status.lastError).toBeNull()
+    expect(status.lastSyncedAt).toBe('2026-09-11T12:00:00.000Z')
+    expect(after).toHaveBeenCalledTimes(1)
   })
 
   describe('holding automatic syncs after the service asks to be left alone (audit A2)', () => {

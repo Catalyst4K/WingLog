@@ -9,6 +9,9 @@ import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { WebSocket } from 'ws'
 import { createDb } from '../db/client'
 import { createAircraft } from '../db/aircraft-repo'
+import { eq } from 'drizzle-orm'
+import { aircraft, flight } from '../db/schema'
+import { serializeChange } from '../sync/sync-engine'
 import { createFlight } from '../db/flight-repo'
 import { addLanDevice } from '../db/lan-device-repo'
 import { countDeferredRows, deferRow } from '../db/sync-deferred-repo'
@@ -419,6 +422,86 @@ describe('createLan', () => {
     tracking.emit('completed', 1)
     refreshed?.('EGLL')
     expect(sent).toHaveLength(2)
+  })
+
+  it("a twin's push of a flight row changes the procedure choice the PC shows and the route it publishes (flight 436: the Mac accepted ILS 07L, the PC kept 07C)", async () => {
+    const { db, hub } = build()
+    const aircraftId = createAircraft(db, { registration: '9V-SKA', icaoType: 'A388' }).id
+    const planned = createFlight(db, { aircraftId, depIcao: 'EGLL', arrIcao: 'KJFK' })
+    // A procedure store that reads the flight's row when asked, as the real one does: the choice on the row, announced when it changed.
+    const selection = Object.assign(fakeSelection(), {
+      refresh: () => {
+        const row = db.select().from(flight).where(eq(flight.id, planned.id)).get()
+        selection.set({
+          departureRunway: null,
+          sidIdent: row?.selectedSidIdent ?? null,
+          sidTransition: null,
+          starIdent: null,
+          starTransition: null,
+          approachIdent: null,
+          approachTransition: null,
+          arrivalIcao: null
+        })
+      }
+    })
+    await lan?.stop()
+    lan = createLan({
+      db,
+      dbPath: join(folders[0] as string, 'winglog.db'),
+      liveHub: hub,
+      trackingController: TRACKING,
+      selection: selection as never,
+      ...CREATE_DEPS,
+      pageFolder: folders[0],
+      testAddress: '127.0.0.1',
+      identityStore: storeWith(false)
+    })
+    const port = await freePort()
+    setLanSettings(db, { enabled: false, port, twinEnabled: true })
+    await lan.init()
+    const messages: Record<string, unknown>[] = []
+    const ws = new WebSocket(`wss://127.0.0.1:${port}/live`, { rejectUnauthorized: false })
+    ws.on('message', (data) => messages.push(JSON.parse(data.toString())))
+    ws.on('error', () => undefined)
+    await new Promise<void>((resolve) => ws.once('open', () => resolve()))
+    ws.send(
+      JSON.stringify({
+        t: 'pair',
+        code: lan.startPairing('twin').twinPairing!.code,
+        name: 'Mac',
+        kind: 'twin'
+      })
+    )
+    await expect.poll(() => messages.some((m) => m.t === 'snapshot')).toBe(true)
+    expect(hub.snapshot().plannedRoute?.selection.sidIdent).toBeNull()
+
+    // The Mac's copy of the same flight, with the choice the pilot accepted there.
+    const mac = createDb(':memory:').db
+    migrate(mac, { migrationsFolder: 'drizzle' })
+    const macAircraft = createAircraft(mac, { registration: '9V-SKA', icaoType: 'A388' })
+    const macFlight = createFlight(mac, { aircraftId: macAircraft.id, depIcao: 'EGLL', arrIcao: 'KJFK' })
+    mac.update(flight).set({ selectedSidIdent: 'BPK7F' }).where(eq(flight.id, macFlight.id)).run()
+    const macFlightUuid = mac.select().from(flight).where(eq(flight.id, macFlight.id)).get()!.uuid as string
+    const macAircraftUuid = mac.select().from(aircraft).where(eq(aircraft.id, macAircraft.id)).get()!
+      .uuid as string
+    const hostFlightUuid = db.select().from(flight).where(eq(flight.id, planned.id)).get()!.uuid as string
+    // It is the same flight: the Mac's row carries the host's uuid and a newer time.
+    const row = serializeChange(mac, 'flight', macFlightUuid)!
+    const data = { ...JSON.parse(row.data), aircraftUuid: db.select().from(aircraft).get()!.uuid }
+    const pushed = {
+      uuid: hostFlightUuid,
+      updatedAt: new Date(Date.now() + 60_000).toISOString(),
+      data: JSON.stringify(data)
+    }
+    expect(macAircraftUuid).toBeTruthy()
+    ws.send(JSON.stringify({ t: 'query', id: 1, name: 'sync.push', args: ['flight', [pushed], null] }))
+    await expect.poll(() => messages.some((m) => m.t === 'result' && m.id === 1)).toBe(true)
+
+    // The row took the choice, the store was asked to look again, and the route the PC publishes follows.
+    expect(db.select().from(flight).where(eq(flight.id, planned.id)).get()?.selectedSidIdent).toBe('BPK7F')
+    expect(selection.current()).toMatchObject({ sidIdent: 'BPK7F' })
+    expect(hub.snapshot().plannedRoute?.selection.sidIdent).toBe('BPK7F')
+    ws.terminate()
   })
 
   it('answers a choice from a device with the route built for it, even when the PC already had that choice', async () => {

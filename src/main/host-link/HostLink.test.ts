@@ -4,7 +4,7 @@ import type { HostLinkStatus } from '@shared/ipc'
 import { logger } from '../logging/logger'
 import { LiveHub } from '../live/LiveHub'
 import { HostLink, HOST_LINK_TOPICS } from './HostLink'
-import { HELD_BACK } from './flight-mirror'
+import { FlightMirror, HELD_BACK, mapFlightTopic } from './flight-mirror'
 import { FlightRelay } from './flight-relay'
 import type { TwinSyncStatus } from './TwinSync'
 import type { HostLinkStore, StoredHostLink } from './host-link-store'
@@ -541,6 +541,63 @@ describe('HostLink', () => {
     expect(hub.snapshot().trackingPoint).toEqual({ flightId: 3 })
     sockets[0]?.hear({ t: 'topic', name: 'gsxRemoteStatus', payload: { state: 'connected' } })
     expect(hub.snapshot().gsxRemoteStatus).toEqual({ state: 'connected' })
+  })
+
+  it('takes a null only for a topic that can be cleared: a null for the live telemetry or a transcript from a host on another version changes nothing', () => {
+    const link = make(memoryStore())
+    link.pair('192.168.1.20:5051', '123456')
+    sockets[0]?.open()
+    sockets[0]?.hear({ t: 'paired', token: 't' })
+    sockets[0]?.hear({ t: 'snapshot', topics: {}, flight: null })
+    sockets[0]?.hear({
+      t: 'topic',
+      name: 'beyondAtcTranscript',
+      payload: [{ speaker: 'atc', text: 'x', ts: 1 }]
+    })
+    sockets[0]?.hear({ t: 'topic', name: 'gsxRoutine', payload: { state: 'running' } })
+    sockets[0]?.hear({ t: 'topic', name: 'beyondAtcTranscript', payload: null })
+    sockets[0]?.hear({ t: 'topic', name: 'simTelemetry', payload: null })
+    sockets[0]?.hear({ t: 'topic', name: 'simConnectionStatus', payload: null })
+    sockets[0]?.hear({ t: 'topic', name: 'gsxRoutine', payload: null })
+    const held = hub.snapshot()
+    expect(held.beyondAtcTranscript).toEqual([{ speaker: 'atc', text: 'x', ts: 1 }])
+    expect(held).not.toHaveProperty('simTelemetry')
+    expect(held.gsxRoutine).toBeNull()
+  })
+
+  it('a null in a reconnect snapshot clears each clearable topic, and the real mapper lets it through (the sim PC restarted before it cleared them)', () => {
+    const link = new HostLink({
+      hub,
+      store: memoryStore(),
+      createSocket: (url) => {
+        const socket = new FakeSocket(url)
+        sockets.push(socket)
+        return socket
+      },
+      deviceName: 'WingLog on MAC',
+      onStatus: () => {},
+      mapTopic: (topic, payload) => mapFlightTopic(new FlightMirror(() => 3), topic, payload)
+    })
+    link.pair('192.168.1.20:5051', '123456')
+    sockets[0]?.open()
+    sockets[0]?.hear({ t: 'paired', token: 't' })
+    sockets[0]?.hear({
+      t: 'snapshot',
+      topics: { gsxRoutine: { state: 'stopped' }, taxiRoute: { kind: 'exact' } },
+      flight: null
+    })
+    sockets[0]?.drop()
+    // The PC restarted: it sends the clearable topics it has not published as null.
+    sockets[0]?.hear({
+      t: 'snapshot',
+      topics: { gsxRoutine: null, taxiRoute: null, plannedRoute: null, procedureSelection: null },
+      flight: null
+    })
+    const held = hub.snapshot()
+    expect(held.gsxRoutine).toBeNull()
+    expect(held.taxiRoute).toBeNull()
+    expect(held.plannedRoute).toBeNull()
+    expect(held.procedureSelection).toBeNull()
   })
 
   it('tells who follows the flight when the host shows one, and when the link is closed', () => {

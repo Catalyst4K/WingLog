@@ -23,7 +23,7 @@ import type { HostIdentity } from './host-identity-store'
 import { logName, parseIncoming, type Incoming } from './lan-incoming'
 import { originMatches, pageSecurityPolicy } from './lan-http'
 import { createTlsServer, LanListener, loadHostIdentity } from './lan-listener'
-import { dueForLog } from './lan-log'
+import { droppedForBacklog, dueForLog } from './lan-log'
 import { LAN_TOPICS, lanTopicsOf } from './lan-topics'
 import { cleanDeviceName, hashToken, newDeviceToken, PAIRING_WINDOW_MS, PairingWindow } from './pairing'
 import { PhaseWatch } from './phase-watch'
@@ -732,8 +732,9 @@ export class LanServer {
     const { socket } = client
     if (socket.readyState !== socket.OPEN) return
     if (socket.bufferedAmount > MAX_BUFFERED_BYTES) {
-      socket.terminate()
-      return
+      // Dropped, and said in the log: the device reconnects, and the log would otherwise show only that.
+      logger.warn(droppedForBacklog(client.deviceId, socket.bufferedAmount, MAX_BUFFERED_BYTES))
+      return socket.terminate()
     }
     socket.send(JSON.stringify(message))
   }

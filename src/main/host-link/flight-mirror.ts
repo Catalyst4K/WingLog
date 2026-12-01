@@ -63,10 +63,36 @@ export class FlightMirror {
    * @returns The point for this computer, or null when its flight is not known here yet.
    */
   mapPoint(point: TrackPoint): TrackPoint | null {
+    // The sim PC's word, not parsed: anything that is not a point is dropped rather than thrown on inside the link's message handler.
+    if (typeof point !== 'object' || point === null) return null
     const flightId = this.localIdOf(point.flightId)
     if (flightId === null) return null
     this.phase = point.phase
     return { ...point, flightId }
+  }
+
+  /**
+   * Re-labels a batch of points the sim PC sent (a cleanup retagging hundreds at once), finding this computer's id for each flight once.
+   *
+   * @param points Points as the sim PC sent them.
+   * @returns The ones whose flight is known here, in order, each with this computer's flight id; the phase of the last is remembered.
+   */
+  mapPoints(points: TrackPoint[]): TrackPoint[] {
+    if (!Array.isArray(points)) return []
+    const known = new Map<number, number | null>()
+    const mapped: TrackPoint[] = []
+    for (const point of points) {
+      if (typeof point !== 'object' || point === null) continue
+      let flightId = known.get(point.flightId)
+      if (flightId === undefined) {
+        flightId = this.localIdOf(point.flightId)
+        known.set(point.flightId, flightId)
+      }
+      if (flightId === null) continue
+      this.phase = point.phase
+      mapped.push({ ...point, flightId })
+    }
+    return mapped
   }
 
   /**
@@ -143,7 +169,7 @@ export function flightMirrorFor(db: WingLogDb): FlightMirror {
 export function mapFlightTopic(mirror: FlightMirror, topic: string, payload: unknown): unknown {
   if (topic === 'trackingPoint') return mirror.mapPoint(payload as TrackPoint) ?? HELD_BACK
   if (topic === 'trackingPointsUpdated') {
-    const points = (payload as TrackPoint[]).flatMap((point) => mirror.mapPoint(point) ?? [])
+    const points = mirror.mapPoints(payload as TrackPoint[])
     return points.length > 0 ? points : HELD_BACK
   }
   // A null is the sim PC clearing the route: it is a value, and drops any route held back.

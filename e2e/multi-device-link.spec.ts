@@ -331,6 +331,38 @@ test('a client pairs with the host by address and code, follows its sim and keep
             }
           )
           .toBeGreaterThan(0)
+        // A procedure chosen on the client for the planned flight reaches the host by sync, and the host's box and its planned route follow (F3, step 1a):
+        // the choice is on the flight's row, which the host's procedure store used to read only when the flight changed.
+        await client.window.evaluate(() =>
+          window.winglog.trackingSetProcedureSelection({
+            departureRunway: null,
+            sidIdent: 'BPK7F',
+            sidTransition: null,
+            starIdent: null,
+            starTransition: null,
+            approachIdent: null,
+            approachTransition: null,
+            arrivalIcao: null
+          })
+        )
+        await expect
+          .poll(
+            () =>
+              host.window.evaluate(
+                async () => (await window.winglog.trackingGetProcedureSelection())?.sidIdent ?? null
+              ),
+            { timeout: 30_000 }
+          )
+          .toBe('BPK7F')
+        await expect
+          .poll(
+            () =>
+              host.window.evaluate(
+                async () => (await window.winglog.getPlannedRoute())?.selection.sidIdent ?? null
+              ),
+            { timeout: 15_000 }
+          )
+          .toBe('BPK7F')
         // The host's Track page is open and shows no flight; it is not left or reopened while the client starts one (F13).
         await host.window.getByRole('tab', { name: 'Track' }).click()
         await expect(host.window.getByRole('button', { name: 'Finish & save' })).toHaveCount(0)

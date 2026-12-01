@@ -1,3 +1,4 @@
+import { CLEARABLE_TOPICS } from '@shared/live'
 import { createServer, request } from 'node:http'
 import { request as httpsRequest } from 'node:https'
 import { createConnection, type AddressInfo } from 'node:net'
@@ -19,6 +20,7 @@ import {
   RATE_BURST,
   RATE_PER_SECOND,
   MAX_SOCKETS,
+  MAX_BUFFERED_BYTES,
   MAX_MESSAGE_BYTES,
   TWIN_MAX_MESSAGE_BYTES,
   MAX_UNAUTHENTICATED_PER_ADDRESS,
@@ -538,8 +540,87 @@ describe('LanServer', () => {
       const again = await connect()
       again.send({ t: 'hello', token })
       const snapshot = await again.message('snapshot')
-      expect(Object.keys(snapshot.topics as object)).toEqual(['simTelemetry'])
+      const topics = snapshot.topics as Record<string, unknown>
+      // What was published, and an explicit null for each topic that can be cleared and has not been (so a reconnecting computer drops what it held).
+      expect(topics.simTelemetry).toEqual({ latitude: 1.37 })
+      expect(topics).not.toHaveProperty('somethingNew')
+      expect(
+        Object.keys(topics)
+          .filter((name) => name !== 'simTelemetry')
+          .sort()
+      ).toEqual([...CLEARABLE_TOPICS].sort())
+      expect(topics.gsxRoutine).toBeNull()
       expect(store.seen).toHaveLength(1)
+    })
+
+    describe('a device that cannot take what is sent (flight 436: "device 11 reports reconnected" with nothing in either log)', () => {
+      it(
+        'is dropped, with a line in the log saying how much was waiting, once more than ' +
+          MAX_BUFFERED_BYTES +
+          ' bytes wait to be sent',
+        async () => {
+          const { server, pair, hub } = await setup()
+          const { client } = await pair()
+          await client.message('snapshot')
+          vi.mocked(logger.warn).mockClear()
+          // The device's socket has taken none of what was sent: 3 MB waiting, as a slow Wi-Fi link holds a large flight snapshot.
+          const sockets = [...(server as unknown as { clients: Set<{ socket: object }> }).clients].map(
+            (c) => c.socket
+          )
+          for (const socket of sockets) Object.defineProperty(socket, 'bufferedAmount', { value: 3_000_000 })
+          hub.publish('simTelemetry', { latitude: 1 } as never)
+          await client.waitFor(() => client.closed)
+          const lines = vi.mocked(logger.warn).mock.calls.map((call) => String(call[0]))
+          expect(lines.some((line) => /\[lan\] device \d+ dropped: 3000000 bytes waiting/.test(line))).toBe(
+            true
+          )
+        }
+      )
+
+      it('is not dropped while it keeps up (under the limit), and the flight of flight 436 is bigger than the limit', async () => {
+        const { server, pair, hub } = await setup()
+        const { client } = await pair()
+        await client.message('snapshot')
+        const sockets = [...(server as unknown as { clients: Set<{ socket: object }> }).clients].map(
+          (c) => c.socket
+        )
+        for (const socket of sockets)
+          Object.defineProperty(socket, 'bufferedAmount', { value: MAX_BUFFERED_BYTES - 1 })
+        hub.publish('simTelemetry', { latitude: 2 } as never)
+        await client.waitFor(() => client.received.some((m) => m.t === 'topic'))
+        expect(client.closed).toBe(false)
+        // The snapshot of a flight is its whole track, sent to a device on every flight change and when it connects: 3,251 points of a
+        // real track point's shape come to more than the limit, so one such send fills it for as long as the link takes to drain it.
+        const point = {
+          id: 1,
+          flightId: 436,
+          tsUtc: '2026-11-13T11:28:35.123Z',
+          latitude: 22.30145678,
+          longitude: 113.91234567,
+          altitudeM: 11277.6,
+          pressureAltitudeM: 11277.6,
+          altitudeAglM: 11200.3,
+          indicatedAirspeedMs: 150.2,
+          machSpeed: 0.84,
+          groundSpeedMs: 230.5,
+          verticalSpeedMs: 0.1,
+          headingTrueDeg: 270.5,
+          pitchDeg: 2.1,
+          bankDeg: -0.3,
+          phase: 'cruise',
+          onGround: false,
+          fuelKg: 52000.5,
+          gForce: 1.0,
+          windSpeedMs: 20.1,
+          windDirectionDeg: 250,
+          resumeSegment: 0,
+          simRate: 1,
+          excludedReason: null
+        }
+        expect(JSON.stringify(Array.from({ length: 3251 }, () => point)).length).toBeGreaterThan(
+          MAX_BUFFERED_BYTES
+        )
+      })
     })
 
     it('is denied with an unknown token, a non-string token or none', async () => {
