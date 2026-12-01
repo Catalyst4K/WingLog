@@ -93,13 +93,24 @@ const SERVED_EPOCH_KEY = 'syncEpoch'
  * @param db The database.
  * @param seen The highest counter the asking peer has seen from this database.
  * @param peerEpoch The epoch the asking peer holds, or null for none.
+ * @param mayRotate False when this peer has already made the epoch change in this run: it is then given the present one whatever it says (a peer
+ *   that keeps saying it has seen past the counter would otherwise change the epoch on every pull, and every other peer would start again each time).
  * @returns The epoch to give the peer.
  */
-export function servedEpoch(db: WingLogDb, seen: number, peerEpoch: string | null): string {
+export function servedEpoch(db: WingLogDb, seen: number, peerEpoch: string | null, mayRotate = true): string {
   const stored = getSetting(db, SERVED_EPOCH_KEY)
-  const wentBack = seen > highestChangeSeq(db) && (peerEpoch === null || peerEpoch === stored)
-  if (stored !== undefined && !wentBack) return stored
+  if (stored !== undefined && !(mayRotate && epochWouldChange(db, seen, peerEpoch))) return stored
   return startNewEpoch(db)
+}
+
+/**
+ * @param db The database.
+ * @param seen The highest counter the asking peer has seen from this database.
+ * @param peerEpoch The epoch the asking peer holds, or null for none.
+ * @returns True when serving this peer would change the epoch: it has seen past the counter while holding the present epoch, or none.
+ */
+export function epochWouldChange(db: WingLogDb, seen: number, peerEpoch: string | null): boolean {
+  return seen > highestChangeSeq(db) && (peerEpoch === null || peerEpoch === getSetting(db, SERVED_EPOCH_KEY))
 }
 
 /**

@@ -10,7 +10,13 @@ import type { WingLogDb } from '../db/client'
 import { SYNC_TABLES, type SyncRow, type SyncTable } from '../backend/sync-client'
 import { getFlightIdByUuid } from '../db/flight-repo'
 import { getSetting, setSetting } from '../db/settings-repo'
-import { clearPeerOrigin, highestChangeSeq, listChangesAfter, servedEpoch } from '../db/sync-change-repo'
+import {
+  clearPeerOrigin,
+  epochWouldChange,
+  highestChangeSeq,
+  listChangesAfter,
+  servedEpoch
+} from '../db/sync-change-repo'
 import { countTrackPoints, listFlightUuidsWithTrack, listTrackPointRows } from '../db/track-point-repo'
 import { applyPushedRows, MAX_PUSH_ROWS, MAX_ROW_DATA_BYTES, serializeChange } from '../sync/sync-engine'
 import { localSyncVersion } from '../sync/sync-version'
@@ -160,6 +166,7 @@ function rowsArg(value: unknown): SyncRow[] {
  * @param deviceId The asking twin.
  * @param known What the twin knows of this database's counter: a number it has seen past the head here, while it holds this database's epoch,
  *   means the counter went back, and the epoch is changed so every twin finds out.
+ * @param mayRotateEpoch False when this twin has already changed the epoch in this run, so it cannot change it again.
  * @returns The page, the cursor to ask from next, whether there is more, this database's highest change number (`head`) and its epoch.
  */
 export function pullChanges(
@@ -167,10 +174,11 @@ export function pullChanges(
   table: SyncTable,
   cursor: number | null,
   deviceId: number,
-  known: Pick<KnownByTwin, 'seen' | 'epoch'> = { seen: null, epoch: null }
+  known: Pick<KnownByTwin, 'seen' | 'epoch'> = { seen: null, epoch: null },
+  mayRotateEpoch = true
 ): PullPage {
   const head = highestChangeSeq(db)
-  const epoch = servedEpoch(db, Math.max(cursor ?? 0, known.seen ?? 0), known.epoch)
+  const epoch = servedEpoch(db, Math.max(cursor ?? 0, known.seen ?? 0), known.epoch, mayRotateEpoch)
   const from = cursor ?? 0
   const found = listChangesAfter(db, table, from, PULL_PAGE_ROWS + 1)
   const looked = found.slice(0, PULL_PAGE_ROWS)
@@ -270,13 +278,25 @@ export function twinSyncDeviceQueries(
   dbPath: string,
   onApplied: () => void = () => {}
 ): Record<string, (deviceId: number, ...args: unknown[]) => unknown> {
+  /** The twins that have changed this database's epoch since the app started: each may do it once, however often it says it has seen past the counter. */
+  const rotatedBy = new Set<number>()
   return {
     'sync.pull': (deviceId, table, cursor, known) => {
       const checkedTable = tableArg(table)
       const checkedKnown = knownArg(known)
+      const checkedCursor = cursorArg(cursor)
       // Before the page is built, so the rows a restored twin lost are in it.
       noteTwinSelfEpoch(db, deviceId, checkedKnown.selfEpoch)
-      const page = pullChanges(db, checkedTable, cursorArg(cursor), deviceId, checkedKnown)
+      // A twin that says it has seen past this counter changes the epoch, and every other twin starts again: once per twin and run is enough for a
+      // restored database, and a twin that keeps saying it (a bug, or a lost cursor) must not keep every other twin starting again.
+      const rotates = epochWouldChange(
+        db,
+        Math.max(checkedCursor ?? 0, checkedKnown.seen ?? 0),
+        checkedKnown.epoch
+      )
+      const mayRotate = !rotates || !rotatedBy.has(deviceId)
+      if (rotates && mayRotate) rotatedBy.add(deviceId)
+      const page = pullChanges(db, checkedTable, checkedCursor, deviceId, checkedKnown, mayRotate)
       // The twin now knows this counter: a later restore of this database to before it must show (review of 2026-11-17).
       raiseCounterMark(db, dbPath)
       // A twin with nothing to push in a table still pulls it: at its last page, its rows kept for a time ahead of this computer's clock are tried too.

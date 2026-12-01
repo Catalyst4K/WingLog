@@ -468,6 +468,60 @@ describe('LanConnection', () => {
       })
     })
 
+    describe('when the link goes silent (pre-release clean-up, step 6)', () => {
+      /** The queries a socket was sent, with their ids. */
+      const queriesOn = (socket: { sent: unknown[] }) =>
+        socket.sent.filter((m) => (m as { t?: string }).t === 'query') as { id: number; name: string }[]
+
+      it('sends a sync step that was out when the link was taken as dead again on the new link, at once, without waiting out its own 3 minutes', async () => {
+        const { link, sockets } = liveLink()
+        const pulled = link.query('sync.pull', 'aircraft', null, { seen: null, epoch: null })
+        const outcome = pulled.then(
+          (data) => ({ data }),
+          (error: Error) => ({ error: error.message })
+        )
+        expect(queriesOn(sockets[0])).toHaveLength(1)
+        // Nothing is heard for 35 seconds: the watchdog takes the link as dead and opens it again.
+        vi.advanceTimersByTime(40_000)
+        expect(sockets).toHaveLength(2)
+        sockets[1].open()
+        sockets[1].say({ t: 'snapshot', topics: {}, flight: null })
+        // The step is asked again on the new link, which has not used up one of its four tries.
+        expect(queriesOn(sockets[1]).map((q) => q.name)).toEqual(['sync.pull'])
+        sockets[1].say({ t: 'result', id: queriesOn(sockets[1])[0].id, data: 'a page' })
+        await expect(outcome).resolves.toEqual({ data: 'a page' })
+      })
+
+      it('does not hold one of the two slow slots for the old link’s lookups: a second sync step goes out on the new link at once', async () => {
+        const { link, sockets } = liveLink()
+        link.query('sync.pull', 'aircraft', null, {}).catch(() => undefined)
+        link.query('sync.pull', 'flight', null, {}).catch(() => undefined)
+        const third = link.query('sync.push', 'aircraft', []).then(
+          (data) => ({ data }),
+          () => null
+        )
+        expect(queriesOn(sockets[0])).toHaveLength(2)
+        vi.advanceTimersByTime(40_000)
+        sockets[1].open()
+        sockets[1].say({ t: 'snapshot', topics: {}, flight: null })
+        expect(queriesOn(sockets[1]).map((q) => q.name)).toEqual(['sync.pull', 'sync.pull'])
+        sockets[1].say({ t: 'result', id: queriesOn(sockets[1])[0].id, data: 1 })
+        expect(queriesOn(sockets[1]).map((q) => q.name)).toEqual(['sync.pull', 'sync.pull', 'sync.push'])
+        sockets[1].say({ t: 'result', id: queriesOn(sockets[1])[2].id, data: 'x' })
+        await expect(third).resolves.toEqual({ data: 'x' })
+      })
+
+      it('treats a reconnect the page asks for (a phone coming back) the same way', async () => {
+        const { link, sockets } = liveLink()
+        link.query('sync.pull', 'aircraft', null, {}).catch(() => undefined)
+        link.resume()
+        expect(sockets).toHaveLength(2)
+        sockets[1].open()
+        sockets[1].say({ t: 'snapshot', topics: {}, flight: null })
+        expect(queriesOn(sockets[1]).map((q) => q.name)).toEqual(['sync.pull'])
+      })
+    })
+
     describe('when the link drops', () => {
       it('keeps the lookups, without using up a try, and sends them when the link is back', async () => {
         const { link, sockets } = liveLink()

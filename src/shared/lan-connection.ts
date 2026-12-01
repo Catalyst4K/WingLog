@@ -417,6 +417,10 @@ export class LanConnection {
     const old = this.socket
     this.socket = null
     old?.close()
+    // Its close then does nothing (it is no longer this.socket), so what was out on it is taken in hand here, as a clean close does: the lookups go
+    // back to waiting without using up a try, and are sent on the new link. Without this a lookup out at a silent drop (the link taken as dead after
+    // 35 s, or a phone coming back) waited out its own limit, 3 minutes for a sync step, holding one of the two slow slots the whole time.
+    if (old) this.holdLookups()
     const socket = this.createSocket(this.url)
     this.socket = socket
     socket.onopen = () => {

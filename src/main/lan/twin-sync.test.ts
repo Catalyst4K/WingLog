@@ -223,6 +223,52 @@ describe('a twin’s sync lookups on the host', () => {
     expect(pull('aircraft', null, OTHER_TWIN).epoch).toBe(fresh)
   })
 
+  describe('the epoch guard (pre-release clean-up, step 8)', () => {
+    it('lets a paired twin that keeps saying it has seen past the counter, with no epoch, change the epoch once, and not on every pull', () => {
+      const first = pull('aircraft').epoch
+      addAircraft('G-AAAA')
+      const head = pull('aircraft').head
+      const claim = { seen: head + 10, epoch: null }
+      const rotated = pull('aircraft', null, TWIN, claim).epoch
+      expect(rotated).not.toBe(first)
+      for (let i = 0; i < 3; i += 1) expect(pull('aircraft', null, TWIN, claim).epoch).toBe(rotated)
+      expect(pull('aircraft', head, TWIN, claim).epoch).toBe(rotated)
+    })
+
+    it('does not restart another twin’s sync with the second pull: its epoch stays the one it was given', () => {
+      pull('aircraft')
+      addAircraft('G-AAAA')
+      const head = pull('aircraft').head
+      const claim = { seen: head + 10, epoch: null }
+      const rotated = pull('aircraft', null, TWIN, claim).epoch
+      // The other twin takes the new epoch and syncs on it.
+      expect(pull('aircraft', null, OTHER_TWIN, { seen: head, epoch: rotated }).epoch).toBe(rotated)
+      // The first twin pulls again with the same claim: nothing changes, so the other twin finds the epoch it holds.
+      expect(pull('aircraft', null, TWIN, claim).epoch).toBe(rotated)
+      expect(pull('aircraft', null, OTHER_TWIN, { seen: head, epoch: rotated }).epoch).toBe(rotated)
+    })
+
+    it('gives each twin its own one change: a second twin that has also seen past the counter may change the epoch once', () => {
+      pull('aircraft')
+      addAircraft('G-AAAA')
+      const head = pull('aircraft').head
+      const afterFirst = pull('aircraft', null, TWIN, { seen: head + 10, epoch: null }).epoch
+      const afterSecond = pull('aircraft', null, OTHER_TWIN, { seen: head + 10, epoch: null }).epoch
+      expect(afterSecond).not.toBe(afterFirst)
+      expect(pull('aircraft', null, OTHER_TWIN, { seen: head + 10, epoch: null }).epoch).toBe(afterSecond)
+    })
+
+    it('still changes the epoch for a twin that holds the present one and has seen past the counter (a restored database), once', () => {
+      const epoch = pull('aircraft').epoch
+      addAircraft('G-AAAA')
+      const head = pull('aircraft').head
+      const fresh = pull('aircraft', null, TWIN, { seen: head + 10, epoch }).epoch
+      expect(fresh).not.toBe(epoch)
+      // The twin takes it up and then holds it: no more changes.
+      expect(pull('aircraft', null, TWIN, { seen: head, epoch: fresh }).epoch).toBe(fresh)
+    })
+  })
+
   it('notes the counter it has told a twin in the mark kept beside the database, after a pull and after a push (review of 2026-11-17, finding 2)', async () => {
     const dbPath = join(dir, 'winglog.db')
     expect(readCounterMark(dbPath)).toBeNull()
