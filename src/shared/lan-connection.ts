@@ -38,6 +38,19 @@ export interface LinkSocket {
   onclose: ((event: never) => void) | null
 }
 
+/**
+ * The English a command or lookup fails with. A twin's `HostLink` matches these to give the pilot the text in their language; the phone's
+ * page never shows them (it catches a failed lookup and says what it could not load in its own words).
+ */
+export const LINK_FAILURE = {
+  /** The link is down (or was down too long for a lookup that was waiting). */
+  notConnected: 'Not connected',
+  /** The last of the four tries was answered with an error (a refusal, a failure, or busy): the earlier ones may have timed out. */
+  couldNotAnswer: 'The PC could not answer',
+  /** The last of the four tries had no answer in time: the earlier ones may have been answered with an error. */
+  didNotAnswer: 'The PC did not answer'
+} as const
+
 /** Where the token is kept: the browser's local storage, or a stand-in in tests. */
 export interface TokenStore {
   get(): string | null
@@ -153,7 +166,7 @@ export class LanConnection {
    * @throws When the link is not up.
    */
   command(name: string, ...args: unknown[]): void {
-    if (!this.socket || this.current !== 'connected') throw new Error('Not connected')
+    if (!this.socket || this.current !== 'connected') throw new Error(LINK_FAILURE.notConnected)
     this.socket.send(JSON.stringify({ t: 'cmd', name, args }))
   }
 
@@ -170,7 +183,8 @@ export class LanConnection {
     const key = isKept(name) ? JSON.stringify([name, args]) : null
     const keptAnswer = key === null ? undefined : this.kept.get(key)
     if (keptAnswer) return Promise.resolve(keptAnswer.data)
-    if (!this.socket || this.current !== 'connected') return Promise.reject(new Error('Not connected'))
+    if (!this.socket || this.current !== 'connected')
+      return Promise.reject(new Error(LINK_FAILURE.notConnected))
     return new Promise((resolve, reject) => {
       const shared = key === null ? undefined : this.sharing.get(key)
       if (shared) {
@@ -212,7 +226,7 @@ export class LanConnection {
         const id = this.nextQueryId++
         next.id = id
         next.tries += 1
-        next.timer = setTimeout(() => this.failed(next, 'The PC did not answer'), QUERY_TIMEOUT_MS[lane])
+        next.timer = setTimeout(() => this.failed(next, LINK_FAILURE.didNotAnswer), QUERY_TIMEOUT_MS[lane])
         this.inFlight.set(id, next)
         socket.send(JSON.stringify({ t: 'query', id, name: next.name, args: next.args }))
       }
@@ -319,7 +333,7 @@ export class LanConnection {
     this.retry = null
     this.socket?.close()
     this.socket = null
-    this.failAllLookups(new Error('Not connected'))
+    this.failAllLookups(new Error(LINK_FAILURE.notConnected))
   }
 
   /**
@@ -480,7 +494,7 @@ export class LanConnection {
     const lookup = this.inFlight.get(message.id)
     if (!lookup) return
     if (message.error) {
-      this.failed(lookup, 'The PC could not answer', message.busy ? message.retryAfterMs : undefined)
+      this.failed(lookup, LINK_FAILURE.couldNotAnswer, message.busy ? message.retryAfterMs : undefined)
       return
     }
     this.letGo(lookup)
@@ -516,7 +530,7 @@ export class LanConnection {
   /** Fails the lookups still waiting once the link has been down for STALE_MS: the page would rather say so than wait. */
   private failStaleLookups(): void {
     if (this.downSince === null || Date.now() - this.downSince < STALE_MS) return
-    this.failAllLookups(new Error('Not connected'))
+    this.failAllLookups(new Error(LINK_FAILURE.notConnected))
   }
 
   /**

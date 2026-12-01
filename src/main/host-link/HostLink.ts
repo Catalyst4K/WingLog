@@ -7,7 +7,13 @@
  */
 
 import { CLEARABLE_TOPICS, type LiveTopic, type LiveTopics } from '@shared/live'
-import { LanConnection, type LanLinkState, type LinkSocket, type TokenStore } from '@shared/lan-connection'
+import {
+  LanConnection,
+  LINK_FAILURE,
+  type LanLinkState,
+  type LinkSocket,
+  type TokenStore
+} from '@shared/lan-connection'
 import { parseHostAddress } from '@shared/host-address'
 import type { HostLinkState, HostLinkStatus, LanFlightSnapshot, TrackPoint } from '@shared/ipc'
 import { t } from '../i18n'
@@ -229,11 +235,16 @@ export class HostLink {
 
   /**
    * @param error What a connection threw or rejected with.
-   * @returns The same error, or, for the connection's own English "Not connected" (a command sent while it is down, a lookup it gave up on
-   *   after being down too long), the refusal in the pilot's language.
+   * @returns The connection's own English in the pilot's language: "Not connected" (a command sent while it is down, a lookup it gave up
+   *   on after being down too long) as the refusal; a lookup given up on because the sim PC answered its last try with an error (most
+   *   often a refusal), or did not answer it in time, as its own text. Any other error as it came.
    */
   private translated(error: unknown): unknown {
-    return error instanceof Error && error.message === 'Not connected' ? new Error(this.refusalText()) : error
+    if (!(error instanceof Error)) return error
+    if (error.message === LINK_FAILURE.notConnected) return new Error(this.refusalText())
+    if (error.message === LINK_FAILURE.couldNotAnswer) return new Error(t('errors.simPcTurnedDown'))
+    if (error.message === LINK_FAILURE.didNotAnswer) return new Error(t('errors.simPcDidNotAnswer'))
+    return error
   }
 
   /** Closes the link for good (the app is quitting). */
