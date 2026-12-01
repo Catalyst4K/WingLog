@@ -592,6 +592,33 @@ describe("Approach starts on passing the selected approach's first fix (Callum, 
     expect(back.phases.indexOf('approach')).toBe(20)
   })
 
+  it('a fix passed above 8,000 ft AGL does not start it (a hold at the top of the stack), and the next fix passed below does (D3)', () => {
+    const high = { altitudeM: 3000, altitudeAglM: 2990, verticalSpeedMs: 0 } // 9,810 ft
+    const low = { altitudeM: 2100, altitudeAglM: 2090, verticalSpeedMs: 0 } // 6,860 ft
+    const r = run(
+      IN_CRUISE,
+      [
+        ...repeat(20, { ...high, ...FAR }),
+        ...repeat(20, { ...high, ...at(51, 0) }), // over the IAF at 9,810 ft: nothing, however long
+        ...repeat(15, { ...low, ...at(51, -0.8) }) // MID at 6,860 ft
+      ],
+      withFixes()
+    )
+    expect(r.phases.indexOf('approach')).toBe(40)
+    // Just above and just below the line (2,438.4 m), over the IAF.
+    const edge = (agl: number) =>
+      run(
+        IN_CRUISE,
+        [
+          ...repeat(20, { ...FAR, altitudeM: agl + 10, altitudeAglM: agl, verticalSpeedMs: 0 }),
+          ...repeat(12, { ...at(51, 0), altitudeM: agl + 10, altitudeAglM: agl, verticalSpeedMs: 0 })
+        ],
+        withFixes()
+      ).phases
+    expect(edge(2439)).not.toContain('approach')
+    expect(edge(2438)).toContain('approach')
+  })
+
   it('a loading position (0, 90) does not arm the rule: the aircraft holding at the IAF is not "seen away" from it', () => {
     const r = run(
       IN_CRUISE,
