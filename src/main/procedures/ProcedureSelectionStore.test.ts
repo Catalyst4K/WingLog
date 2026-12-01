@@ -181,6 +181,32 @@ describe('ProcedureSelectionStore: which flight it holds', () => {
   })
 })
 
+describe('ProcedureSelectionStore: the approach chosen, for the tracking', () => {
+  it('names the approach, its airport and transition for the flight shown, and none for any other flight', () => {
+    const { db, state, store, flight } = setup()
+    const f = flight()
+    setSelectedProcedures(db, f.id, chosen({ approachIdent: 'ILS Z 08', approachTransition: 'SY498' }))
+    state.shownId = f.id
+    store.refresh()
+    expect(store.approachRequest(f.id)).toMatchObject({
+      icao: 'ZJSY',
+      kind: 'approach',
+      identifier: 'ILS Z 08',
+      transition: 'SY498'
+    })
+    expect(store.approachRequest(f.id + 1)).toBeNull()
+  })
+
+  it('is null when no approach is chosen, and when no flight is shown', () => {
+    const { state, store, flight } = setup()
+    const f = flight()
+    expect(store.approachRequest(f.id)).toBeNull()
+    state.shownId = f.id
+    store.refresh()
+    expect(store.approachRequest(f.id)).toBeNull()
+  })
+})
+
 describe('ProcedureSelectionStore: a choice set by a screen', () => {
   it('replaces the choice, saves it on the flight, announces it and logs where it came from', () => {
     const { db, state, store, announced, flight } = setup()

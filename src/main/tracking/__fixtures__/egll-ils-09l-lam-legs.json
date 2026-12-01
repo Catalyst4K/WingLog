@@ -1,0 +1,93 @@
+[
+ {
+  "type": 15,
+  "fixIdent": "LAM",
+  "fixType": "V",
+  "fixLatitude": 51.646025106310844,
+  "fixLongitude": 0.1517026126384735,
+  "turnDirection": 0,
+  "courseDeg": 0,
+  "altitude1": 2133.60009765625,
+  "altitude2": 0,
+  "speedLimit": 220,
+  "routeDistanceM": 0
+ },
+ {
+  "type": 18,
+  "fixIdent": "LAM30",
+  "fixType": "W",
+  "fixLatitude": 51.59978047013283,
+  "fixLongitude": -0.6471307575702667,
+  "turnDirection": 0,
+  "courseDeg": 0,
+  "altitude1": 2133.60009765625,
+  "altitude2": 0,
+  "speedLimit": -1,
+  "routeDistanceM": 0
+ },
+ {
+  "type": 18,
+  "fixIdent": "LA34A",
+  "fixType": "W",
+  "fixLatitude": 51.59320570528507,
+  "fixLongitude": -0.7535165548324585,
+  "turnDirection": 0,
+  "courseDeg": 0,
+  "altitude1": 1828.800048828125,
+  "altitude2": 0,
+  "speedLimit": -1,
+  "routeDistanceM": 0
+ },
+ {
+  "type": 4,
+  "fixIdent": "GWC40",
+  "fixType": "W",
+  "fixLatitude": 51.51237230747938,
+  "fixLongitude": -0.7935109734535217,
+  "turnDirection": 0,
+  "courseDeg": 177,
+  "altitude1": 1066.800048828125,
+  "altitude2": 0,
+  "speedLimit": -1,
+  "routeDistanceM": 9260
+ },
+ {
+  "type": 4,
+  "fixIdent": "CF09L",
+  "fixType": "W",
+  "fixLatitude": 51.47622216492891,
+  "fixLongitude": -0.751480758190155,
+  "turnDirection": 1,
+  "courseDeg": 88,
+  "altitude1": 914.4000244140625,
+  "altitude2": 0,
+  "speedLimit": -1,
+  "routeDistanceM": 3704
+ },
+ {
+  "type": 4,
+  "fixIdent": "FF09L",
+  "fixType": "W",
+  "fixLatitude": 51.476600021123886,
+  "fixLongitude": -0.6848417222499847,
+  "turnDirection": 0,
+  "courseDeg": 88,
+  "altitude1": 762,
+  "altitude2": 762,
+  "speedLimit": -1,
+  "routeDistanceM": 4630
+ },
+ {
+  "type": 4,
+  "fixIdent": "RW09L",
+  "fixType": "R",
+  "fixLatitude": 51.47759109735489,
+  "fixLongitude": -0.4613502323627472,
+  "turnDirection": 0,
+  "courseDeg": 88,
+  "altitude1": 39.624000549316406,
+  "altitude2": 0,
+  "speedLimit": -1,
+  "routeDistanceM": 13890
+ }
+]

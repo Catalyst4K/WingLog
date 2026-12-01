@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { FlightPhase, SimTelemetry } from '@shared/ipc'
 import { METRES_PER_NM } from '@shared/geo'
-import type { GoAround, NearestAirport } from './approach-step'
+import type { ApproachFix, GoAround, NearestAirport } from './approach-step'
 import { INITIAL_PHASE_STATE, stepPhase, type PhaseSettings, type PhaseState } from './flight-phase-step'
 
 const T0 = Date.UTC(2026, 10, 21, 12, 0, 0)
@@ -50,6 +50,7 @@ function run(from: PhaseState, ticks: SimTelemetry[], over: Partial<PhaseSetting
     runwayCheck: () => null,
     nearestAirport: near(null),
     boxEpisodeAtMs: null,
+    approachFixes: () => null,
     ...over
   }
   let state = from
@@ -341,7 +342,8 @@ describe('Staying in Approach, touching down, going around', () => {
         autoShutdown: true,
         runwayCheck: () => null,
         nearestAirport: near(3),
-        boxEpisodeAtMs: T0 + 400_000
+        boxEpisodeAtMs: T0 + 400_000,
+        approachFixes: () => null
       }).state
       phases.push(state.phase)
     })
@@ -485,5 +487,126 @@ describe('A go-around after a touchdown', () => {
   it('a missing airport is logged as null', () => {
     const r = run(LANDING, [...rollout(3), ...airborne(15)])
     expect(r.goArounds[0].goAround.icao).toBeNull()
+  })
+})
+
+describe("Approach starts on passing the selected approach's first fix (Callum, 2026-12-01)", () => {
+  /** A made-up approach: the IAF, a fix 30 nm on, and the final approach fix. */
+  const FIXES: ApproachFix[] = [
+    { ident: 'IAF', lat: 51, lon: 0 },
+    { ident: 'MID', lat: 51, lon: -0.8 },
+    { ident: 'FAF', lat: 51, lon: -1.2 }
+  ]
+  /** 60 nm north of the IAF: far from every fix. */
+  const FAR = { latitude: 52, longitude: 0 }
+  const at = (lat: number, lon: number) => ({ latitude: lat, longitude: lon })
+  /** Level at 6,860 ft above the ground, so neither near-and-low nor a climb is in play. */
+  const LEVEL = { altitudeM: 2100, altitudeAglM: 2090, verticalSpeedMs: 0 }
+  const withFixes = (over: Partial<PhaseSettings> = {}): Partial<PhaseSettings> => ({
+    approachFixes: () => FIXES,
+    ...over
+  })
+
+  it('starts when the aircraft comes within 1 nm of the IAF, and not at 1.2 nm', () => {
+    const r = run(
+      IN_CRUISE,
+      [
+        ...repeat(20, { ...LEVEL, ...FAR }),
+        ...repeat(10, { ...LEVEL, ...at(51 + 1.2 / 60, 0) }),
+        ...repeat(5, { ...LEVEL, ...at(51 + 0.9 / 60, 0) })
+      ],
+      withFixes()
+    )
+    expect(r.phases.indexOf('approach')).toBe(30)
+  })
+
+  it('needs 10 s of not climbing: a climb through the fix does not start it, the level-off after it does', () => {
+    const r = run(
+      IN_CRUISE,
+      [
+        ...repeat(20, { ...LEVEL, ...FAR }),
+        ...repeat(8, { ...LEVEL, ...at(51, 0), verticalSpeedMs: 4 }),
+        ...repeat(12, { ...LEVEL, ...at(51, 0) })
+      ],
+      withFixes()
+    )
+    expect(r.phases.indexOf('approach')).toBe(37)
+  })
+
+  it('the Cleared Approach box does not start it while the approach has fixes, and does with none selected', () => {
+    const ticks = repeat(40, { ...LEVEL, ...at(52, 0) })
+    const opts = { nearestAirport: near(14), boxEpisodeAtMs: T0 }
+    expect(run(IN_CRUISE, ticks, withFixes(opts)).phases).not.toContain('approach')
+    expect(run(IN_CRUISE, ticks, opts).phases).toContain('approach')
+    // Fixes unknown (an empty list: the legs were not fetched) is today's rule.
+    expect(run(IN_CRUISE, ticks, { ...opts, approachFixes: () => [] }).phases).toContain('approach')
+  })
+
+  it('vectors that skip the IAF start it at the first fix actually passed', () => {
+    const r = run(
+      IN_CRUISE,
+      [
+        ...repeat(20, { ...LEVEL, ...FAR }),
+        ...repeat(15, { ...LEVEL, ...at(51.3, -0.8) }),
+        ...repeat(15, { ...LEVEL, ...at(51, -0.8) })
+      ],
+      withFixes()
+    )
+    // 18 nm off MID at first: not passed. On MID: the 36th tick.
+    expect(r.phases.indexOf('approach')).toBe(35)
+  })
+
+  it('is armed only once the aircraft has been seen more than 3 nm from every fix', () => {
+    // Starting right over the IAF (a flight picked up there): nothing until it has been away and comes back.
+    expect(run(IN_CRUISE, repeat(30, { ...LEVEL, ...at(51, 0) }), withFixes()).phases).not.toContain(
+      'approach'
+    )
+    const back = run(
+      IN_CRUISE,
+      [
+        ...repeat(15, { ...LEVEL, ...at(51, 0) }),
+        ...repeat(5, { ...LEVEL, ...at(51 + 4 / 60, 0) }),
+        ...repeat(15, { ...LEVEL, ...at(51, 0) })
+      ],
+      withFixes()
+    )
+    expect(back.phases.indexOf('approach')).toBe(20)
+  })
+
+  it('gear down and near-and-low stay as backstops for vectors that pass no fix of the approach', () => {
+    const up = repeat(12, { ...HIGH, ...FAR, gearHandlePosition: 0 })
+    const down = repeat(12, { ...HIGH, ...FAR, gearHandlePosition: 1 })
+    expect(run(IN_CRUISE, [...up, ...down], withFixes()).phases.at(-1)).toBe('approach')
+    const low = run(
+      IN_CRUISE,
+      [...repeat(12, { ...HIGH, ...FAR }), ...repeat(12, { ...LOW, ...FAR })],
+      withFixes({ nearestAirport: near(10) })
+    )
+    expect(low.phases.indexOf('approach')).toBe(12)
+  })
+
+  it('a go-around re-arms it: not again over the final fixes, but on passing the IAF for the next approach', () => {
+    const goAround = [
+      ...repeat(20, { ...LEVEL, ...FAR }),
+      ...repeat(12, { ...LEVEL, ...at(51, 0) }), // approach starts at the IAF
+      ...repeat(3, { ...LOW, altitudeAglM: 80, altitudeM: 90, ...at(51, -1.2) }),
+      ...repeat(10, { altitudeAglM: 200, altitudeM: 210, verticalSpeedMs: 3, ...at(51, -1.2) })
+    ]
+    const first = run(IN_CRUISE, goAround, withFixes({ nearestAirport: near(3) }))
+    expect(first.phases.at(-1)).toBe('climb')
+    // Level over the final fix, just after the go-around: it is not "passing the first fix".
+    const stillThere = run(
+      first.state,
+      repeat(30, { ...LEVEL, ...at(51, -1.2) }),
+      withFixes({ nearestAirport: near(3) })
+    )
+    expect(stillThere.phases).not.toContain('approach')
+    // Away and round again, through the IAF: Approach again.
+    const again = run(
+      first.state,
+      [...repeat(12, { ...LEVEL, ...FAR }), ...repeat(12, { ...LEVEL, ...at(51, 0) })],
+      withFixes({ nearestAirport: near(null) })
+    )
+    expect(again.phases.at(-1)).toBe('approach')
   })
 })

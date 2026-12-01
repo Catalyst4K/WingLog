@@ -41,7 +41,8 @@ const SETTINGS: PhaseSettings = {
   autoShutdown: true,
   runwayCheck: () => null,
   nearestAirport: () => null,
-  boxEpisodeAtMs: null
+  boxEpisodeAtMs: null,
+  approachFixes: () => null
 }
 const T0 = Date.UTC(2026, 9, 1, 12, 0, 0)
 

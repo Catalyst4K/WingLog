@@ -13,6 +13,7 @@ import { wireFlightNavdata } from './navdata/wire-flight-navdata'
 import { startTaxiRoute } from './taxi/start-taxi-route'
 import type { WorkerTraceRunner } from './taxi/worker-trace-runner'
 import type { ProcedureSelectionStore } from './procedures/ProcedureSelectionStore'
+import { createApproachFixesSource } from './procedures/approach-fixes-source'
 import { startProcedureSelection } from './procedures/start-procedure-selection'
 import type { TrackingController } from './tracking/TrackingController'
 
@@ -80,6 +81,7 @@ export function startFlightServices(
     trackingController,
     navdata
   })
+  trackingController.setApproachFixesSource(createApproachFixesSource({ selection, navdata }))
   return {
     selection,
     onFlightsChanged: () => {

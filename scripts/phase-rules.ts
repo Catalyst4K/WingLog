@@ -266,7 +266,8 @@ export function runRecipe(recipe: Recipe, seed: number, autoShutdown = true): Ru
     autoShutdown,
     runwayCheck: (lat) => Math.abs(lat - RUNWAY_LAT) < 0.0003,
     nearestAirport: () => null,
-    boxEpisodeAtMs: null
+    boxEpisodeAtMs: null,
+    approachFixes: () => null
   }
   const ticks: Tick[] = []
   const pieceOf: number[] = []

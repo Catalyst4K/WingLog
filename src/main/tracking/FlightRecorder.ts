@@ -11,7 +11,7 @@ import {
   type PhaseSettings,
   type PhaseState
 } from './flight-phase-step'
-import type { GoAround, NearestAirport } from './approach-step'
+import type { ApproachFix, GoAround, NearestAirport } from './approach-step'
 
 export { LEVEL_VS_MS, MOVING_MS } from './flight-phase-step'
 
@@ -36,7 +36,8 @@ export class FlightRecorder {
     autoShutdown: true,
     runwayCheck: () => null,
     nearestAirport: () => null,
-    boxEpisodeAtMs: null
+    boxEpisodeAtMs: null,
+    approachFixes: () => null
   }
 
   /**
@@ -90,6 +91,14 @@ export class FlightRecorder {
    */
   setClearedApproachEpisode(startedAtMs: number | null): void {
     this.settings.boxEpisodeAtMs = startedAtMs
+  }
+
+  /** Injected by TrackingController: the fixes of the flight's selected approach (approach-step.ts), read once a tick.
+   *
+   * @param source The fixes, or null when no approach is selected or its legs are not known.
+   */
+  setApproachFixes(source: () => readonly ApproachFix[] | null): void {
+    this.settings.approachFixes = source
   }
 
   /**

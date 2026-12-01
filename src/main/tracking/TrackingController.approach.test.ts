@@ -98,6 +98,32 @@ describe('TrackingController: the approach phase', () => {
     expect(controller.getActive()?.phase).toBe('approach')
   })
 
+  it("the selected approach's fixes reach the recorder: passing the IAF starts Approach, and the Cleared Approach box no longer does", () => {
+    const iaf = { ident: 'IAF', lat: 51.9, lon: -0.4614 }
+    const asked: number[] = []
+    const a = resumedIn('cruise')
+    a.controller.setApproachFixesSource((id) => {
+      asked.push(id)
+      return [iaf]
+    })
+    // An episode with fixes known, level inside 15 nm of Heathrow, 6 nm from the IAF: nothing.
+    a.controller.setClearedApproachEpisode(Date.now())
+    for (let i = 0; i < 12; i++) a.sim.emit('telemetry', sample({ latitude: 52.0 }))
+    expect(a.controller.getActive()?.phase).toBe('cruise')
+    expect(asked.every((id) => id === flightId)).toBe(true)
+    // Over the IAF (seen farther than 3 nm first): Approach.
+    for (let i = 0; i < 12; i++) a.sim.emit('telemetry', sample({ latitude: 51.9 }))
+    expect(a.controller.getActive()?.phase).toBe('approach')
+  })
+
+  it('a source with no fixes (no approach selected, or no legs) leaves the box a signal', () => {
+    const { controller, sim } = resumedIn('cruise')
+    controller.setApproachFixesSource(() => null)
+    controller.setClearedApproachEpisode(Date.now())
+    for (let i = 0; i < 12; i++) sim.emit('telemetry', sample())
+    expect(controller.getActive()?.phase).toBe('approach')
+  })
+
   it('without an episode the same level flight stays cruise', () => {
     const { controller, sim } = resumedIn('cruise')
     for (let i = 0; i < 12; i++) sim.emit('telemetry', sample())

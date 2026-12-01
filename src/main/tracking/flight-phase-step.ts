@@ -13,8 +13,10 @@ import {
   seedsApproach,
   settleAfterTouchdown,
   stepApproach,
+  trackFixes,
   trackSignals,
   type ApproachContext,
+  type ApproachFix,
   type ApproachMemory,
   type GoAround,
   type NearestAirport
@@ -97,6 +99,8 @@ export interface PhaseSettings {
   nearestAirport: (lat: number, lon: number) => NearestAirport | null
   /** When BeyondATC's latest "Cleared Approach" episode started (epoch ms), or null. Resetting it is the caller's job (TrackingController). */
   boxEpisodeAtMs: number | null
+  /** The fixes of the flight's selected approach, or null when none is selected or its legs are not known (approach-step.ts). Called once a tick. */
+  approachFixes: () => readonly ApproachFix[] | null
 }
 
 /** A flight at the gate, before anything has happened. */
@@ -200,7 +204,8 @@ export function buildTrackPoint(
  */
 function advancePhase(s: PhaseState, t: SimTelemetry, nowMs: number, settings: PhaseSettings): void {
   trackSignals(s.approach, t, nowMs)
-  const ctx = approachContext(settings.nearestAirport, t, settings.boxEpisodeAtMs)
+  const ctx = approachContext(settings.nearestAirport, t, settings.boxEpisodeAtMs, settings.approachFixes())
+  trackFixes(s.approach, t, ctx)
   switch (s.phase) {
     case 'preflight':
       fromPreflight(s, t, nowMs, ctx)
