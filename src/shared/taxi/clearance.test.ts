@@ -10,6 +10,10 @@ import {
   traceClearanceDetailed
 } from './clearance'
 import VHHH_436_RAW from './__fixtures__/vhhh-taxi-436-c8-c-f-a-b-n32r.json'
+import { toLocalXy } from '@shared/geo'
+import { routeProblems, sharpestTurn } from './route-checks'
+import { namedRuns } from './route-repeats'
+import { TURN_WINDOW_MAX_DEG } from './route-turns'
 
 describe('boxTaxiClearance', () => {
   it('reads a departure clearance to a holding point (real VHHH boxes, 2026-10-05)', () => {
@@ -340,6 +344,62 @@ describe('a stand clearance with a suffix (VHHH flight 436, 2026-11-13: "Taxi to
   ]
   const distanceM = (a: { lat: number; lon: number }, b: { lat: number; lon: number }): number =>
     Math.hypot((a.lat - b.lat) * 111_320, (a.lon - b.lon) * 111_320 * Math.cos((a.lat * Math.PI) / 180))
+
+  describe('the exact trace, checked as the taxi line checks it (flight 436 findings, step 7)', () => {
+    const clearance = {
+      ...boxTaxiClearance(boxes)!,
+      from: { lat: 22.32803, lon: 113.90531, headingDeg: 100 }
+    }
+    const ends = clearanceEnds(clearance, [N32, N32_R], [])
+    const traced = traceClearanceDetailed(
+      clearance,
+      segments,
+      ends.stand,
+      ends.threshold,
+      ends.holdShortRunway
+    )!
+    const request = {
+      segments,
+      taxiways: clearance.taxiways,
+      holdingPoint: clearance.holdingPoint,
+      from: clearance.from,
+      stand: ends.stand,
+      headingDeg: 100,
+      holdShortRunway: ends.holdShortRunway
+    }
+    const flat = (route: [number, number][]): [number, number][] =>
+      route.map(([lon, lat]) => {
+        const { x, y } = toLocalXy({ lat, lon }, route[0][1])
+        return [x, y]
+      })
+
+    it('follows the cleared taxiways in order to the stand, and fails the checks only for one sharp turn: no taxiway is driven again', () => {
+      expect(namedRuns(traced.route, segments)).toEqual(['C8', 'C', 'F', 'F7', 'A10', 'A11', 'B8', 'B7'])
+      expect(routeProblems(traced.route, request as never)).toEqual(['sharp-turn'])
+    })
+
+    it('the sharp turn is the hairpin where taxiway B7 ends and the stand’s lead-in begins, 8 m back the way it came, not a wander round the A and B loop', () => {
+      const route = traced.route
+      const xy = flat(route)
+      // The last stretch: along B7 to its end node, 8 m back to the lead-in's first node, then on to the stand.
+      const hairpin = Math.hypot(xy.at(-4)![0] - xy.at(-3)![0], xy.at(-4)![1] - xy.at(-3)![1])
+      expect(hairpin).toBeLessThan(10)
+      expect(sharpestTurn(xy)).toBeGreaterThan(TURN_WINDOW_MAX_DEG)
+      // Without those last few points (the corner cut, as a pilot would) there is nothing sharp: every other turn along the 4 km is gentle.
+      expect(sharpestTurn(xy.slice(0, -3))).toBeLessThanOrEqual(TURN_WINDOW_MAX_DEG)
+      expect(routeProblems(route.slice(0, -3), { ...request, stand: null } as never)).not.toContain(
+        'sharp-turn'
+      )
+    })
+
+    // It fails today, which is the point: the check rejects a line a pilot taxis. Corrected, this passes (vitest then reports it as unexpectedly passing).
+    it.fails(
+      'is a route an aircraft could taxi (the check reads the 8 m hairpin at the stand as a 187 degree turn)',
+      () => {
+        expect(routeProblems(traced.route, request as never)).toEqual([])
+      }
+    )
+  })
 
   it('draws the line to the stand, not to the end of the last taxiway 400 m short of it', () => {
     const clearance = {
