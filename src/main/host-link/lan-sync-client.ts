@@ -33,9 +33,8 @@ function rowFrom(value: unknown): SyncRow | null {
 
 /**
  * @param value The host's answer to a pull.
- * @returns Its rows, the cursor to ask from next, whether there is more, and the host's highest change number and epoch when it sent them (an older
- *   host does not).
- * @throws When the answer is not a page.
+ * @returns Its rows, the cursor to ask from next, whether there is more, and the host's highest change number and epoch.
+ * @throws When the answer is not a page, or leaves out the change number or the epoch (the sim PC runs the same sync version, so it always sends them).
  */
 function pageFrom(value: unknown): PulledPage {
   const page = typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : null
@@ -48,7 +47,12 @@ function pageFrom(value: unknown): PulledPage {
   ) {
     throw new Error('The sim PC sent a page that is not rows')
   }
-  if (!isOptionalCounter(page.head) || !isOptionalEpoch(page.epoch)) {
+  if (
+    page.head === undefined ||
+    !isOptionalCounter(page.head) ||
+    page.epoch === undefined ||
+    !isOptionalEpoch(page.epoch)
+  ) {
     throw new Error('The sim PC sent a page that is not rows')
   }
   const rows = page.rows.map(rowFrom)
@@ -57,8 +61,8 @@ function pageFrom(value: unknown): PulledPage {
     rows: rows as SyncRow[],
     cursor: page.cursor as number,
     more: page.more,
-    ...(page.head === undefined ? {} : { head: page.head as number }),
-    ...(page.epoch === undefined ? {} : { epoch: page.epoch as string })
+    head: page.head as number,
+    epoch: page.epoch as string
   }
 }
 
@@ -98,12 +102,11 @@ export function chunkRows(rows: SyncRow[]): SyncRow[][] {
 export class LanSyncClient implements PagedSyncClient {
   /**
    * @param ask Asks the sim PC a lookup.
-   * @param selfEpoch This computer's own database epoch, sent with each pull and push so the sim PC can tell when this database was restored;
-   *   left out, nothing is sent (an older sim PC ignores it anyway).
+   * @param selfEpoch This computer's own database epoch, sent with each pull and push so the sim PC can tell when this database was restored.
    */
   constructor(
     private readonly ask: Ask,
-    private readonly selfEpoch?: () => string
+    private readonly selfEpoch: () => string
   ) {}
 
   /**
@@ -123,9 +126,7 @@ export class LanSyncClient implements PagedSyncClient {
     cursor: number | null,
     known: KnownCounter
   ): Promise<PulledPage> {
-    // An older sim PC takes the first two and leaves the third, and reads only the fields of it that it knows.
-    const asked = this.selfEpoch ? { ...known, selfEpoch: this.selfEpoch() } : known
-    return pageFrom(await this.ask('sync.pull', table, cursor, asked))
+    return pageFrom(await this.ask('sync.pull', table, cursor, { ...known, selfEpoch: this.selfEpoch() }))
   }
 
   async syncPush(
@@ -138,9 +139,7 @@ export class LanSyncClient implements PagedSyncClient {
     const rejected: string[] = []
     let head: number | undefined
     for (const chunk of chunkRows(rows)) {
-      // An older sim PC takes the first two arguments and leaves the third.
-      const sent = this.selfEpoch ? [table, chunk, this.selfEpoch()] : [table, chunk]
-      const answer = (await this.ask('sync.push', ...sent)) as {
+      const answer = (await this.ask('sync.push', table, chunk, this.selfEpoch())) as {
         upserted?: unknown
         rejected?: unknown
         head?: unknown
@@ -149,13 +148,14 @@ export class LanSyncClient implements PagedSyncClient {
         !answer ||
         !Array.isArray(answer.upserted) ||
         !Array.isArray(answer.rejected) ||
+        answer.head === undefined ||
         !isOptionalCounter(answer.head)
       ) {
         throw new Error('The sim PC sent an answer that is not a result')
       }
       upserted.push(...(answer.upserted as string[]))
       rejected.push(...(answer.rejected as string[]))
-      if (answer.head !== undefined) head = Math.max(head ?? 0, answer.head as number)
+      head = Math.max(head ?? 0, answer.head as number)
     }
     return { upserted, rejected, ...(head === undefined ? {} : { head }) }
   }

@@ -14,7 +14,7 @@ import { logger } from '../logging/logger'
 import { homeNetworkLookup } from './home-lookup'
 
 /** Why a connection was refused before anything was sent over it. */
-export type SocketRefusal = 'certificate-changed' | 'not-secure'
+export type SocketRefusal = 'certificate-changed'
 
 /** What the twin knows of the sim PC's certificate, and how it is told what the connection found. */
 export interface SocketPin {
@@ -22,7 +22,7 @@ export interface SocketPin {
   expected: string | null
   /** Called with the pin of the certificate shown, when `expected` is null and the connection goes on. */
   onCertificate(pin: string): void
-  /** Called when the connection was refused: the certificate is not the expected one, or the far end did not answer in TLS. */
+  /** Called when the connection was refused: the certificate is not the expected one. */
   onRefused(reason: SocketRefusal): void
 }
 
@@ -76,9 +76,7 @@ function pinnedConnection(pin: SocketPin): (options: ConnectionOptions) => TLSSo
       minVersion: 'TLSv1.3',
       servername: isIP(options.host ?? '') ? '' : options.host
     })
-    let secure = false
     socket.once('secureConnect', () => {
-      secure = true
       const raw = socket.getPeerCertificate().raw as Buffer | undefined
       const seen = raw ? certificatePin(raw) : null
       if (seen === null || (pin.expected !== null && seen !== pin.expected)) {
@@ -86,20 +84,8 @@ function pinnedConnection(pin: SocketPin): (options: ConnectionOptions) => TLSSo
         pin.onRefused('certificate-changed')
       } else if (pin.expected === null) pin.onCertificate(seen)
     })
-    // The far end answered something other than TLS (an older sim PC answers its plain port): not a network problem.
-    socket.once('error', (error: NodeJS.ErrnoException) => {
-      if (!secure && isNotTlsError(error)) pin.onRefused('not-secure')
-    })
     return socket
   }
-}
-
-/**
- * @param error What a connection that has not finished its handshake failed with.
- * @returns True when it failed because the other end does not speak TLS.
- */
-function isNotTlsError(error: NodeJS.ErrnoException): boolean {
-  return error.code === 'EPROTO' || (error.code?.startsWith('ERR_SSL_') ?? false)
 }
 
 /**

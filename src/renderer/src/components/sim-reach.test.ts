@@ -7,9 +7,7 @@ const NOT_WORKING: (HostLinkState | LanLinkState)[] = [
   'connecting',
   'offline',
   'wrong-code',
-  'pair-again',
   'certificate-changed',
-  'not-secure',
   'starting',
   'needs-pairing'
 ]

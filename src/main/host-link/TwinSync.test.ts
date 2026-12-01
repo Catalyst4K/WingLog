@@ -58,7 +58,7 @@ describe('LanSyncClient and the host’s lookups, end to end between two databas
     return new TwinSync({
       db: twin,
       dbPath: join(dir, `client-${deviceId}.db`),
-      client: new LanSyncClient(ask),
+      client: new LanSyncClient(ask, () => 'twin-epoch'),
       canSync: () => true
     })
   }
@@ -187,7 +187,11 @@ describe('LanSyncClient and the host’s lookups, end to end between two databas
     // The host gives device 1 nothing it did not already have; device 2 would be given the Mac's row.
     const deviceQueries = twinSyncDeviceQueries(host, join(dir, 'host.db'))
     const page = (device: number) =>
-      deviceQueries['sync.pull'](device, 'aircraft', null) as { rows: SyncRow[] }
+      deviceQueries['sync.pull'](device, 'aircraft', null, {
+        seen: null,
+        epoch: null,
+        selfEpoch: 'twin-epoch'
+      }) as { rows: SyncRow[] }
     expect(page(1).rows).toEqual([])
     expect(page(2).rows).toHaveLength(1)
   })
@@ -218,7 +222,9 @@ describe('LanSyncClient says this computer’s own epoch (review of 2026-11-17, 
   const row = { uuid: 'a', updatedAt: 't', data: '{}' }
 
   it('sends it with each pull inside the counter it knows, and with each push as a third argument', async () => {
-    const ask = vi.fn(() => Promise.resolve({ rows: [], cursor: 0, more: false, upserted: [], rejected: [] }))
+    const ask = vi.fn(() =>
+      Promise.resolve({ rows: [], cursor: 0, more: false, head: 0, epoch: 'e', upserted: [], rejected: [] })
+    )
     const client = new LanSyncClient(ask, () => 'my-epoch')
 
     await client.syncPullPage('', '', 'aircraft', 4, { seen: 9, epoch: 'host-epoch' })
@@ -231,62 +237,54 @@ describe('LanSyncClient says this computer’s own epoch (review of 2026-11-17, 
     })
     expect(ask).toHaveBeenNthCalledWith(2, 'sync.push', 'aircraft', [row], 'my-epoch')
   })
-
-  it('sends exactly what it always did when it has none, so an older sim PC sees nothing new', async () => {
-    const ask = vi.fn(() => Promise.resolve({ rows: [], cursor: 0, more: false, upserted: [], rejected: [] }))
-    const client = new LanSyncClient(ask)
-
-    await client.syncPullPage('', '', 'aircraft', 4, { seen: 9, epoch: 'host-epoch' })
-    await client.syncPush('', '', 'aircraft', [row])
-
-    expect(ask).toHaveBeenNthCalledWith(1, 'sync.pull', 'aircraft', 4, { seen: 9, epoch: 'host-epoch' })
-    expect(ask).toHaveBeenNthCalledWith(2, 'sync.push', 'aircraft', [row])
-  })
 })
 
 describe('LanSyncClient refuses what is not rows', () => {
   const pull = (answer: unknown) =>
-    new LanSyncClient(() => Promise.resolve(answer)).syncPullPage('', '', 'aircraft', null, {
+    new LanSyncClient(
+      () => Promise.resolve(answer),
+      () => 'twin-epoch'
+    ).syncPullPage('', '', 'aircraft', null, {
       seen: null,
       epoch: null
     })
 
   it('on a pull that is not a page, a row that is not a row, or a cursor that is not a counter', async () => {
+    const counted = { head: 7, epoch: 'e-1' }
     await expect(pull('nope')).rejects.toThrow('not rows')
-    await expect(pull({ rows: [{ uuid: 'a' }], cursor: 1, more: false })).rejects.toThrow('not a row')
+    await expect(pull({ rows: [{ uuid: 'a' }], cursor: 1, more: false, ...counted })).rejects.toThrow(
+      'not a row'
+    )
     for (const bad of [
-      { rows: [], more: false },
-      { rows: [], cursor: -1, more: false },
-      { rows: [], cursor: 1 }
+      { rows: [], more: false, ...counted },
+      { rows: [], cursor: -1, more: false, ...counted },
+      { rows: [], cursor: 1, ...counted }
     ]) {
       await expect(pull(bad)).rejects.toThrow('not rows')
     }
     for (const head of [-1, 1.5, '3', null]) {
-      await expect(pull({ rows: [], cursor: 3, more: true, head })).rejects.toThrow('not rows')
+      await expect(pull({ rows: [], cursor: 3, more: true, head, epoch: 'e-1' })).rejects.toThrow('not rows')
     }
-    await expect(pull({ rows: [], cursor: 3, more: false, head: 7 })).resolves.toEqual({
+    // The sim PC runs the same sync version, so a page always says its highest change number and its epoch: one that leaves either out is refused.
+    await expect(pull({ rows: [], cursor: 3, more: false, epoch: 'e-1' })).rejects.toThrow('not rows')
+    await expect(pull({ rows: [], cursor: 3, more: false, head: 7 })).rejects.toThrow('not rows')
+    await expect(pull({ rows: [], cursor: 3, more: false, ...counted })).resolves.toEqual({
       rows: [],
       cursor: 3,
       more: false,
-      head: 7
-    })
-    await expect(pull({ rows: [], cursor: 3, more: true })).resolves.toEqual({
-      rows: [],
-      cursor: 3,
-      more: true
-    })
-    // The epoch (review of M8): a short text, or left out by an older sim PC.
-    await expect(pull({ rows: [], cursor: 3, more: false, head: 7, epoch: 'e-1' })).resolves.toMatchObject({
       head: 7,
       epoch: 'e-1'
     })
     for (const epoch of [5, '', 'x'.repeat(65), null]) {
-      await expect(pull({ rows: [], cursor: 3, more: false, epoch })).rejects.toThrow('not rows')
+      await expect(pull({ rows: [], cursor: 3, more: false, head: 7, epoch })).rejects.toThrow('not rows')
     }
   })
 
   it('on a push whose answer is not a result', async () => {
-    const client = new LanSyncClient(() => Promise.resolve({ upserted: 'x' }))
+    const client = new LanSyncClient(
+      () => Promise.resolve({ upserted: 'x' }),
+      () => 'twin-epoch'
+    )
     await expect(
       client.syncPush('', '', 'aircraft', [{ uuid: 'a', updatedAt: 'b', data: '{}' }])
     ).rejects.toThrow('not a result')
@@ -299,32 +297,42 @@ describe('LanSyncClient refuses what is not rows', () => {
       data: '{}'
     }))
     const heads = [40, 41]
-    const client = new LanSyncClient(() =>
-      Promise.resolve({ upserted: [], rejected: [], head: heads.shift() })
+    const client = new LanSyncClient(
+      () => Promise.resolve({ upserted: [], rejected: [], head: heads.shift() }),
+      () => 'twin-epoch'
     )
     await expect(client.syncPush('', '', 'aircraft', rows)).resolves.toEqual({
       upserted: [],
       rejected: [],
       head: 41
     })
-    // An older sim PC says no head.
-    const older = new LanSyncClient(() => Promise.resolve({ upserted: ['a'], rejected: [] }))
-    await expect(older.syncPush('', '', 'aircraft', rows.slice(0, 1))).resolves.toEqual({
-      upserted: ['a'],
-      rejected: []
-    })
+    // The sim PC runs the same sync version, so an answer with no head is refused.
+    const headless = new LanSyncClient(
+      () => Promise.resolve({ upserted: ['a'], rejected: [] }),
+      () => 'twin-epoch'
+    )
+    await expect(headless.syncPush('', '', 'aircraft', rows.slice(0, 1))).rejects.toThrow('not a result')
     for (const head of [-1, 'x', null]) {
-      const bad = new LanSyncClient(() => Promise.resolve({ upserted: [], rejected: [], head }))
+      const bad = new LanSyncClient(
+        () => Promise.resolve({ upserted: [], rejected: [], head }),
+        () => 'twin-epoch'
+      )
       await expect(bad.syncPush('', '', 'aircraft', rows.slice(0, 1))).rejects.toThrow('not a result')
     }
   })
 
   it('on a version that is not a version', async () => {
-    await expect(new LanSyncClient(() => Promise.resolve({ protocol: 'x' })).version()).rejects.toThrow(
-      'not a version'
-    )
     await expect(
-      new LanSyncClient(() => Promise.resolve({ protocol: 2, schema: 44 })).version()
+      new LanSyncClient(
+        () => Promise.resolve({ protocol: 'x' }),
+        () => 'twin-epoch'
+      ).version()
+    ).rejects.toThrow('not a version')
+    await expect(
+      new LanSyncClient(
+        () => Promise.resolve({ protocol: 2, schema: 44 }),
+        () => 'twin-epoch'
+      ).version()
     ).resolves.toEqual({
       protocol: 2,
       schema: 44
@@ -378,13 +386,15 @@ describe('TwinSync', () => {
       if (overrides.fail) throw new Error('down')
       if (calls === 1) await new Promise<void>((resolve) => (release = resolve))
       if (name === 'sync.version') return overrides.hostVersion ?? localSyncVersion(db)
-      return name === 'sync.pull' ? { rows: [], cursor: 0, more: false } : { upserted: [], rejected: [] }
+      return name === 'sync.pull'
+        ? { rows: [], cursor: 0, more: false, head: 0, epoch: 'e' }
+        : { upserted: [], rejected: [], head: 0 }
     })
     const dir = mkdtempSync(join(tmpdir(), 'winglog-twin-'))
     const twin = new TwinSync({
       db,
       dbPath: join(dir, 'winglog.db'),
-      client: new LanSyncClient(ask),
+      client: new LanSyncClient(ask, () => 'twin-epoch'),
       canSync: overrides.canSync ?? (() => true),
       afterSync: overrides.afterSync
     })
@@ -524,14 +534,20 @@ describe('TwinSync', () => {
   })
   describe('answers that are not objects at all', () => {
     it('a page whose row is null, and a version that is null or text', async () => {
-      const pull = new LanSyncClient(() => Promise.resolve({ rows: [null], cursor: 1, more: false }))
+      const pull = new LanSyncClient(
+        () => Promise.resolve({ rows: [null], cursor: 1, more: false, head: 1, epoch: 'e' }),
+        () => 'twin-epoch'
+      )
       await expect(pull.syncPullPage('', '', 'aircraft', null, { seen: null, epoch: null })).rejects.toThrow(
         'not a row'
       )
       for (const answer of [null, 'v2']) {
-        await expect(new LanSyncClient(() => Promise.resolve(answer)).version()).rejects.toThrow(
-          'not a version'
-        )
+        await expect(
+          new LanSyncClient(
+            () => Promise.resolve(answer),
+            () => 'twin-epoch'
+          ).version()
+        ).rejects.toThrow('not a version')
       }
     })
   })
@@ -615,14 +631,16 @@ describe('TwinSync', () => {
     const track = new TwinSync({
       db,
       dbPath: join(dir, 'winglog.db'),
-      client: new LanSyncClient((name) =>
-        Promise.resolve(
-          name === 'sync.version'
-            ? (versionAsks++, current === oldHost ? localSyncVersion(db) : newHostVersion(db))
-            : name === 'sync.pull'
-              ? { rows: [], cursor: 0, more: false }
-              : { upserted: [], rejected: [] }
-        )
+      client: new LanSyncClient(
+        (name) =>
+          Promise.resolve(
+            name === 'sync.version'
+              ? (versionAsks++, current === oldHost ? localSyncVersion(db) : newHostVersion(db))
+              : name === 'sync.pull'
+                ? { rows: [], cursor: 0, more: false, head: 0, epoch: 'e' }
+                : { upserted: [], rejected: [], head: 0 }
+          ),
+        () => 'twin-epoch'
       ),
       canSync: () => true,
       afterSync: (guard) =>

@@ -287,15 +287,11 @@
         "connecting": "Verbinde …",
         "offline": "Nicht erreichbar, neuer Versuch",
         "wrong-code": "Falscher Code",
-        "pair-again": "Erneut koppeln",
         "certificate-changed": "Zertifikat geändert",
-        "not-secure": "Nicht verschlüsselt",
         "unpaired": "Nicht gekoppelt"
       },
       "refused": {
-        "pair-again": "Die Verbindung zum Sim-PC ist jetzt verschlüsselt. Kopple diesen Computer erneut.",
-        "certificate-changed": "Das Sicherheitszertifikat des Sim-PCs hat sich geändert, seit dieser Computer gekoppelt wurde. Wurde WingLog auf dem Sim-PC neu installiert oder wurden seine Daten zurückgesetzt, kopple erneut. Andernfalls gibt sich womöglich etwas in deinem Netzwerk als Sim-PC aus.",
-        "not-secure": "Der Sim-PC hat nicht mit einer verschlüsselten Verbindung geantwortet. Aktualisiere WingLog auf dem Sim-PC."
+        "certificate-changed": "Das Sicherheitszertifikat des Sim-PCs hat sich geändert, seit dieser Computer gekoppelt wurde. Wurde WingLog auf dem Sim-PC neu installiert oder wurden seine Daten zurückgesetzt, kopple erneut. Andernfalls gibt sich womöglich etwas in deinem Netzwerk als Sim-PC aus."
       },
       "badAddress": "Gib die Adresse des Sim-PCs mit Port ein, eine Adresse in deinem Heimnetz, etwa 192.168.1.20:5051.",
       "versionProblem": {
@@ -411,9 +407,7 @@
         "offline": "nicht erreichbar",
         "unpaired": "nicht gekoppelt",
         "wrong-code": "nicht gekoppelt",
-        "pair-again": "erneut koppeln",
-        "certificate-changed": "Zertifikat geändert",
-        "not-secure": "nicht verschlüsselt"
+        "certificate-changed": "Zertifikat geändert"
       },
       "simPcUnpaired": "Kein Sim-PC gekoppelt",
       "simPcNoSim": "Mit dem Sim-PC verbunden; sein Simulator läuft nicht",

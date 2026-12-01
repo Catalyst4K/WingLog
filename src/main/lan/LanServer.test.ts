@@ -810,11 +810,13 @@ describe('LanServer', () => {
       expect(ran).toEqual([])
     })
 
-    it("runs a twin's own version of a command where there is one, and a phone's the shared one", async () => {
+    it('runs track.setProcedureSelection for a phone, and refuses it to a twin, which asks track.chooseProcedures instead', async () => {
       const calls: string[] = []
       const { server, pair, connectTwin } = await setup({
-        commands: { 'track.setProcedureSelection': () => void calls.push('shared') },
-        twinCommands: { 'track.setProcedureSelection': () => void calls.push('twin') }
+        commands: {
+          'track.setProcedureSelection': () => void calls.push('phone'),
+          'gsx.toggleMenu': () => void calls.push('shared')
+        }
       })
       const { client: phone } = await pair()
       phone.send({ t: 'cmd', name: 'track.setProcedureSelection', args: [{}] })
@@ -823,8 +825,11 @@ describe('LanServer', () => {
       twin.send({ t: 'pair', code: server.openPairing('twin').code, name: 'Mac', kind: 'twin' })
       await twin.message('paired')
       twin.send({ t: 'cmd', name: 'track.setProcedureSelection', args: [{}] })
+      expect((await twin.message('error')).message).toBe('Not allowed')
+      // A command a twin may send still runs for it.
+      twin.send({ t: 'cmd', name: 'gsx.toggleMenu', args: [] })
       await twin.waitFor(() => calls.length === 2)
-      expect(calls).toEqual(['shared', 'twin'])
+      expect(calls).toEqual(['phone', 'shared'])
     })
 
     it('drops garbage without closing or throwing', async () => {
@@ -998,7 +1003,7 @@ describe('LanServer', () => {
       await secure.message('paired')
     })
 
-    it('revokes a twin token presented over ws://: it was sent in the clear, so it fails over wss:// too, and is logged once without the token', async () => {
+    it('refuses a twin token presented over ws:// with denied and no snapshot, logs it once without the token, and leaves the twin paired (the older-build revocation is gone)', async () => {
       vi.mocked(logger.warn).mockClear()
       const store = deviceStore()
       const { server, connect, connectTwin } = await setup({ devices: store.devices })
@@ -1006,21 +1011,18 @@ describe('LanServer', () => {
       secure.send({ t: 'pair', code: server.openPairing('twin').code, name: 'Mac', kind: 'twin' })
       const { token } = await secure.message('paired')
       await secure.message('snapshot')
-      const plain = await connect()
-      plain.send({ t: 'hello', token })
-      await plain.message('denied')
-      expect(plain.received.some((m) => m.t === 'snapshot')).toBe(false)
-      expect(store.revoked).toEqual([1])
-      // Its open TLS socket is told it is denied and dropped.
-      await secure.message('denied')
-      await secure.waitFor(() => secure.closed)
-      // The token no longer works anywhere, and asking again does not log again.
-      for (const open of [connectTwin, connect]) {
-        const again = await open()
-        again.send({ t: 'hello', token })
-        await again.message('denied')
-        expect(again.received.some((m) => m.t === 'snapshot')).toBe(false)
+      for (let i = 0; i < 2; i += 1) {
+        const plain = await connect()
+        plain.send({ t: 'hello', token })
+        await plain.message('denied')
+        expect(plain.received.some((m) => m.t === 'snapshot')).toBe(false)
       }
+      expect(store.revoked).toEqual([])
+      // Its own TLS socket is untouched, and the token still works over wss://.
+      expect(secure.closed).toBe(false)
+      const again = await connectTwin()
+      again.send({ t: 'hello', token })
+      await again.message('snapshot')
       const logged = warnings().filter((line) => line.includes('without encryption'))
       expect(logged).toHaveLength(1)
       expect(logged[0]).not.toContain(token)

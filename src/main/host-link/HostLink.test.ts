@@ -366,13 +366,6 @@ describe('HostLink', () => {
     expect(changed.getStatus().state).toBe('certificate-changed')
     expect(() => changed.command('atc.setAction', ['x'])).toThrow(REFUSED)
     await expect(changed.commandAfterSync('gsx.startRoutine', ['r'])).rejects.toThrow(REFUSED)
-
-    const insecure = make(memoryStore())
-    insecure.pair('192.168.1.20:5051', '123456')
-    pins.at(-1)?.onRefused?.('not-secure')
-    expect(insecure.getStatus().state).toBe('not-secure')
-    expect(() => insecure.command('atc.setAction', ['x'])).toThrow(REFUSED)
-    await expect(insecure.query('stands', 'EGLL')).rejects.toThrow(REFUSED)
   })
 
   it('says to pair after Forget, from the same text the relay uses', async () => {
@@ -382,10 +375,10 @@ describe('HostLink', () => {
     expect(() => link.command('atc.setAction', ['x'])).toThrow(NOT_PAIRED)
   })
 
-  it('says to pair, not to wait, for a link from before encryption that must be paired again', async () => {
+  it('treats a link stored before encryption (no pin) as not paired: it says to pair, not to wait', async () => {
     const link = make(memoryStore({ address: '192.168.1.20:5051', token: 't', pin: null }))
     await link.start()
-    expect(link.getStatus().state).toBe('pair-again')
+    expect(link.getStatus().state).toBe('unpaired')
     expect(() => link.command('atc.setAction', ['Request Taxi'])).toThrow(NOT_PAIRED)
   })
 
@@ -816,29 +809,19 @@ describe('HostLink', () => {
       expect(sockets).toHaveLength(1)
     })
 
-    it('asks to pair again, and opens nothing, for a pairing stored before the link was encrypted', async () => {
+    it('treats a pairing stored before the link was encrypted as not paired, and opens nothing', async () => {
       const store = memoryStore({ address: '192.168.1.20:5051', token: 'saved', pin: null })
       const link = make(store)
       await link.start()
       expect(sockets).toHaveLength(0)
-      expect(link.getStatus()).toEqual({
-        state: 'pair-again',
-        address: '192.168.1.20:5051',
-        hostSim: null,
-        sync: IDLE
-      })
-      expect(statuses.at(-1)?.state).toBe('pair-again')
+      expect(link.getStatus()).toEqual({ state: 'unpaired', address: null, hostSim: null, sync: IDLE })
       expect(store.cleared).toBe(0)
-      // Pairing again clears it, and forgetting does too.
+      // Pairing then works as for a first pairing.
       link.pair('192.168.1.20:5051', '123456')
       expect(link.getStatus().state).toBe('connecting')
-      const other = make(store)
-      await other.start()
-      other.forget()
-      expect(other.getStatus().state).toBe('unpaired')
     })
 
-    for (const reason of ['certificate-changed', 'not-secure'] as const) {
+    for (const reason of ['certificate-changed'] as const) {
       it(`says ${reason} when the connection is refused, keeps the token, and never sends it`, async () => {
         vi.useFakeTimers()
         const store = memoryStore({ address: '192.168.1.20:5051', token: 'saved', pin: PIN })

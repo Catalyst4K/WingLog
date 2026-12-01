@@ -155,22 +155,23 @@ export function trackCommands(selection: {
   }
 }
 
+/** The commands only a phone sends. A twin asks `track.chooseProcedures` instead, a lookup named to its flight, and is refused these. */
+const PHONE_ONLY_COMMANDS: readonly LiveCommand[] = ['track.setProcedureSelection']
+
 /**
- * @param tables What every device may send, and what a twin runs its own way instead, when there is anything.
- * @param tables.commands What every device may send.
- * @param tables.twinCommands What a twin runs its own way instead.
+ * @param tables What the devices may send.
+ * @param tables.commands What a phone may send.
  * @param kind The kind of device that sent the command.
- * @returns The table to look the command up in.
+ * @returns The table to look the command up in: a twin's is the phone's without the phone-only commands.
  */
 export function commandsFor(
-  tables: {
-    commands: Partial<Record<LiveCommand, CommandFn>>
-    twinCommands?: Partial<Record<LiveCommand, CommandFn>>
-  },
+  tables: { commands: Partial<Record<LiveCommand, CommandFn>> },
   kind: string | null
 ): Partial<Record<LiveCommand, CommandFn>> {
-  const { commands, twinCommands } = tables
-  return kind === 'twin' && twinCommands ? { ...commands, ...twinCommands } : commands
+  if (kind !== 'twin') return tables.commands
+  return Object.fromEntries(
+    Object.entries(tables.commands).filter(([name]) => !PHONE_ONLY_COMMANDS.includes(name as LiveCommand))
+  )
 }
 
 /**

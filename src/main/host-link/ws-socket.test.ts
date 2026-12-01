@@ -119,7 +119,7 @@ describe('openHostSocket', () => {
     expect(host.messages).toEqual([])
   })
 
-  it('tells an older sim PC (plain HTTP on the port) from a network problem: not secure', async () => {
+  it('treats a far end that does not speak TLS (an old sim PC on its plain port) as ordinary offline: closed, and no refusal', async () => {
     const old = createHttpServer((_req, res) => res.end('page'))
     const wss = new WebSocketServer({ noServer: true })
     old.on('upgrade', (req, socket, head) => wss.handleUpgrade(req, socket, head, () => undefined))
@@ -128,7 +128,7 @@ describe('openHostSocket', () => {
     const { pin, told } = listener('x'.repeat(43))
     const result = await open(`wss://127.0.0.1:${(old.address() as AddressInfo).port}/live`, pin)
     expect(result.opened).toBe(false)
-    expect(told.refusals).toEqual(['not-secure'])
+    expect(told.refusals).toEqual([])
   })
 
   it('treats a closed port as ordinary offline: closed, and no refusal', async () => {

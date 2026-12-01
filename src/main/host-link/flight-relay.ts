@@ -95,9 +95,12 @@ export class FlightRelay implements FlightRelayPort {
     await sync.run()
   }
 
-  /** @returns The link, or an error to show when there is none. */
+  /**
+   * @returns The link. It is bound at start-up, before any window can press a button, so a missing one is a bug, not something to tell the pilot.
+   * @throws When nothing has been bound.
+   */
   private connected(): { sync: SyncNow; ask: Ask } {
-    if (!this.target) throw new Error(t('errors.simPcNotConnected'))
+    if (!this.target) throw new Error('The flight relay was used before it was bound to the link')
     return this.target
   }
 

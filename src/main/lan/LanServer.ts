@@ -76,7 +76,6 @@ export interface LanServerDeps {
   hub: Pick<LiveHub, 'subscribe' | 'snapshot'>
   /** The commands a device may send (BeyondATC and GSX only). */
   commands: Partial<Record<LiveCommand, (...args: unknown[]) => void>>
-  /** A twin's own versions of commands (same names and checks, its own source in the log). */ twinCommands?: LanServerDeps['commands']
   devices: {
     add(name: string, tokenHash: string, kind: LanDeviceKind): number
     find(tokenHash: string): { id: number; kind: LanDeviceKind } | null
@@ -626,7 +625,6 @@ export class LanServer {
       client.socket.close()
       return
     }
-    if (device.kind === 'twin' && !client.secure) return this.revokeTwinSeenInTheClear(client, device.id)
     if (this.deniedOnWrongSide(client, device.kind)) return
     // A known token whose kind is switched off: close without `denied`, so the device keeps the token and tries again when the
     // switch is back on. Only a holder of a valid token sees this, and it already knows the token is valid.
@@ -639,26 +637,8 @@ export class LanServer {
   }
 
   /**
-   * A twin's token that arrived without TLS has crossed the network in the clear, so anyone on it may have read it: the device is revoked
-   * (the pilot pairs it again), its other sockets are dropped, and it is answered `denied`. Only a holder of the token can cause this.
-   *
-   * @param client The socket it came on.
-   * @param deviceId The twin the token belongs to.
-   */
-  private revokeTwinSeenInTheClear(client: Client, deviceId: number): void {
-    this.deps.devices.revoke(deviceId)
-    logger.warn(
-      `[lan] twin device ${deviceId} sent its token without encryption, so it was unpaired: it has to pair again, after WingLog is updated on it`
-    )
-    this.disconnectDevice(deviceId)
-    this.send(client, { t: 'denied' })
-    client.socket.close()
-    this.deps.devices.forget(deviceId)
-  }
-
-  /**
    * Answers a device that came by the wrong side with `denied`, and closes it: a twin is let in only over TLS and a phone only in the
-   * clear. A twin without TLS is a WingLog from before the link was encrypted, so the log says so.
+   * clear. The log says when a twin came without TLS.
    *
    * @param client The socket.
    * @param kind The kind of device it says it is, or its token belongs to.

@@ -449,7 +449,7 @@ describe('Add a device on a client: Connect to a sim PC', () => {
     expect(wrong.querySelector('[data-slot="status-light"]')).toHaveAttribute('data-state', 'red')
   })
 
-  it.each(['pair-again', 'certificate-changed', 'wrong-code'] as const)(
+  it.each(['certificate-changed', 'wrong-code'] as const)(
     'offers Add a device again when the link is %s',
     async (state) => {
       setup({ capabilities: MAC, link: { ...UNPAIRED, state, address: '192.168.1.20:5051' } })

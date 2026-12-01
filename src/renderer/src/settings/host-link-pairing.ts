@@ -3,7 +3,7 @@
 import type { HostLinkState, HostLinkStatus } from '@shared/ipc'
 
 /** The states that come with a line saying what happened and what to do, and with Add a device again. */
-const REFUSED_STATES = ['pair-again', 'certificate-changed', 'not-secure'] as const
+const REFUSED_STATES = ['certificate-changed'] as const
 
 /**
  * @param state A link state.

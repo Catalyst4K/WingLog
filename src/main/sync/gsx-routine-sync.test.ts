@@ -150,7 +150,7 @@ describe('GSX routines between two computers, through the real sync', () => {
     }
     await runCursorSync(
       client,
-      new LanSyncClient(ask),
+      new LanSyncClient(ask, () => 'twin-epoch'),
       { email: 'twin', token: '' },
       join(dir, 'client.db'),
       'host'

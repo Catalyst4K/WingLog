@@ -412,15 +412,14 @@ describe('DevicesPage on a client', () => {
     }
   )
 
-  it.each([
-    ['pair-again', /link to the sim PC is now encrypted\. Pair this computer again/],
-    ['certificate-changed', /security certificate has changed since this computer paired/],
-    ['not-secure', /did not answer with an encrypted connection/]
-  ] as const)('says what happened and what to do when the link is %s', async (state, line) => {
-    setup({ capabilities: MAC, link: { ...CONNECTED, state, hostSim: null } })
-    renderPage()
-    expect(await screen.findByRole('alert')).toHaveTextContent(line)
-  })
+  it.each([['certificate-changed', /security certificate has changed since this computer paired/]] as const)(
+    'says what happened and what to do when the link is %s',
+    async (state, line) => {
+      setup({ capabilities: MAC, link: { ...CONNECTED, state, hostSim: null } })
+      renderPage()
+      expect(await screen.findByRole('alert')).toHaveTextContent(line)
+    }
+  )
 
   it('says which computer to update when the two run different versions of the sync', async () => {
     setup({
