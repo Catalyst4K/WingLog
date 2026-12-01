@@ -55,7 +55,15 @@
     "photoInvalid": "“{{field}}”不是 WingLog 可以保存的图片或链接",
     "photoUnreadable": "WingLog 无法将该文件作为图片读取。请选择 JPEG 或 PNG。",
     "photoTooDetailed": "这张图片过于精细，无法保存。请换一张较小的。",
-    "photoFileTooLarge": "该文件太大，不能作为照片（上限 25 MB）"
+    "photoFileTooLarge": "该文件太大，不能作为照片（上限 25 MB）",
+    "simPcCouldNotAnswer": "模拟器电脑无法响应。请稍后再试。",
+    "refusal": {
+      "no-flight": "模拟器电脑上还没有该航班。请稍后再试。",
+      "not-planned": "该航班在模拟器电脑上已经开始或已被取消。",
+      "other-flight-tracking": "模拟器电脑正在跟踪另一个航班。",
+      "not-tracked": "这不是模拟器电脑当前正在跟踪的航班。",
+      "invalid": "模拟器电脑未接受该请求。"
+    }
   },
   "labels": {
     "unknownRegistration": "（未知）",

@@ -17,7 +17,7 @@ import {
 } from '../db/sync-change-repo'
 import { TRACK_PAGE_ROWS, twinSyncDeviceQueries, twinSyncQueries } from '../lan/twin-sync'
 import { readCounterMark, reconcileCounterMark } from '../sync/counter-mark'
-import { localSyncVersion, type SyncVersion } from '../sync/sync-version'
+import { localSyncVersion, SYNC_PROTOCOL_VERSION, type SyncVersion } from '../sync/sync-version'
 import { chunkRows, LanSyncClient, PUSH_CHUNK_ROWS } from './lan-sync-client'
 import { syncTrackPoints } from './track-point-sync'
 import { TwinSync } from './TwinSync'
@@ -505,6 +505,19 @@ describe('TwinSync', () => {
     release()
     await done
     expect(twin.status().problem).toBe('update-this-computer')
+    cleanup()
+  })
+
+  it('names the sim PC as the one to update when its protocol is the lower one, after the version bump too', async () => {
+    const local = localSyncVersion(freshDb())
+    expect(local.protocol).toBe(SYNC_PROTOCOL_VERSION)
+    const { twin, release, cleanup } = sync({
+      hostVersion: { protocol: local.protocol - 1, schema: local.schema }
+    })
+    const done = twin.run()
+    release()
+    await done
+    expect(twin.status().problem).toBe('update-sim-pc')
     cleanup()
   })
 

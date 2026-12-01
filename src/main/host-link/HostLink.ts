@@ -7,9 +7,11 @@
  */
 
 import { CLEARABLE_TOPICS, type LiveTopic, type LiveTopics } from '@shared/live'
+import { isRefusalReason, type RefusalReason } from '@shared/lan-refusal'
 import {
   LanConnection,
   LINK_FAILURE,
+  LookupRefused,
   type LanLinkState,
   type LinkSocket,
   type TokenStore
@@ -232,15 +234,26 @@ export class HostLink {
   /**
    * @param error What a connection threw or rejected with.
    * @returns The connection's own English in the pilot's language: "Not connected" (a command sent while it is down, a lookup it gave up
-   *   on after being down too long) as the refusal; a lookup given up on because the sim PC answered its last try with an error (most
-   *   often a refusal), or did not answer it in time, as its own text. Any other error as it came.
+   *   on after being down too long) as the refusal; a lookup the sim PC refused as the text for its reason when this build knows the reason,
+   *   and otherwise as the generic refusal text (the reason came across the trust boundary and is not shown as it came); a lookup the sim PC
+   *   failed on in every try, or did not answer in time, as its own text. Any other error as it came.
    */
   private translated(error: unknown): unknown {
     if (!(error instanceof Error)) return error
+    if (error instanceof LookupRefused) return new Error(this.refusalReasonText(error.reason))
     if (error.message === LINK_FAILURE.notConnected) return new Error(this.refusalText())
-    if (error.message === LINK_FAILURE.couldNotAnswer) return new Error(t('errors.simPcTurnedDown'))
+    if (error.message === LINK_FAILURE.couldNotAnswer) return new Error(t('errors.simPcCouldNotAnswer'))
     if (error.message === LINK_FAILURE.didNotAnswer) return new Error(t('errors.simPcDidNotAnswer'))
     return error
+  }
+
+  /**
+   * @param reason What the sim PC said when it refused a lookup, unchecked.
+   * @returns The text for a reason this build knows, in the pilot's language; the generic refusal text for any other.
+   */
+  private refusalReasonText(reason: string): string {
+    if (!isRefusalReason(reason)) return t('errors.simPcTurnedDown')
+    return t(`errors.refusal.${reason satisfies RefusalReason}`)
   }
 
   /** Closes the link for good (the app is quitting). */

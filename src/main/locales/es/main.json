@@ -55,7 +55,15 @@
     "photoInvalid": "«{{field}}» no es una imagen ni un enlace que WingLog pueda guardar",
     "photoUnreadable": "WingLog no pudo leer ese archivo como imagen. Elige un JPEG o PNG.",
     "photoTooDetailed": "Esa imagen tiene demasiado detalle para guardarla. Prueba con una más pequeña.",
-    "photoFileTooLarge": "Ese archivo es demasiado grande para ser una foto (el límite es 25 MB)"
+    "photoFileTooLarge": "Ese archivo es demasiado grande para ser una foto (el límite es 25 MB)",
+    "simPcCouldNotAnswer": "El PC del simulador no ha podido responder. Inténtalo de nuevo en un momento.",
+    "refusal": {
+      "no-flight": "El PC del simulador aún no tiene ese vuelo. Inténtalo de nuevo en un momento.",
+      "not-planned": "Ese vuelo ya ha empezado o se ha cancelado en el PC del simulador.",
+      "other-flight-tracking": "El PC del simulador ya está siguiendo otro vuelo.",
+      "not-tracked": "Ese no es el vuelo que el PC del simulador está siguiendo ahora.",
+      "invalid": "El PC del simulador no ha aceptado esa petición."
+    }
   },
   "labels": {
     "unknownRegistration": "(desconocida)",

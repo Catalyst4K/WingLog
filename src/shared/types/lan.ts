@@ -110,7 +110,17 @@ export type LanServerMessage =
    * The answer to a device's query: the data, or `error` when it could not be answered. `busy` means it was not tried because the
    * device has too many waiting or sent too fast: asking again after `retryAfterMs` may work, and is worth doing.
    */
-  | { t: 'result'; id: number; data?: unknown; error?: true; busy?: true; retryAfterMs?: number }
+  | {
+      t: 'result'
+      id: number
+      data?: unknown
+      error?: true
+      busy?: true
+      retryAfterMs?: number
+      /** The lookup was turned down (not failed): asking again cannot help. `reason` says why, as one of REFUSAL_REASONS. */
+      refused?: true
+      reason?: string
+    }
 
 /** Where a client's link to the sim PC's WingLog stands (winglog-backend's docs/plans/multi-device.md, Part 2). */
 export type HostLinkState =

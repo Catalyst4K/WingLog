@@ -5,6 +5,7 @@ import { createConnection, type AddressInfo } from 'node:net'
 import type { TLSSocket } from 'node:tls'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { WebSocket } from 'ws'
+import { LookupRefusal } from '@shared/lan-refusal'
 import { logger } from '../logging/logger'
 import { LiveHub } from '../live/LiveHub'
 import { hashToken } from './pairing'
@@ -725,7 +726,11 @@ describe('LanServer', () => {
       const results = client.received.filter((m) => m.t === 'result')
       expect(results).toContainEqual({ t: 'result', id: 1, data: [{ icao: 'WSSS' }, 'x'] })
       expect(results).toContainEqual({ t: 'result', id: 2, data: 'later x' })
-      for (const id of [3, 4, 5, 7, 8]) expect(results).toContainEqual({ t: 'result', id, error: true })
+      for (const id of [3, 4, 5]) expect(results).toContainEqual({ t: 'result', id, error: true })
+      // Arguments that cannot be right are refused, not failed (step 3).
+      for (const id of [7, 8]) {
+        expect(results).toContainEqual({ t: 'result', id, error: true, refused: true, reason: 'invalid' })
+      }
     })
 
     it('tells a twin, once for a burst of changes, that the PC’s database changed, and tells a second screen nothing', async () => {
@@ -743,6 +748,60 @@ describe('LanServer', () => {
 
       expect(twin.received.filter((m) => m.t === 'sync')).toHaveLength(1)
       expect(screen.received.filter((m) => m.t === 'sync')).toHaveLength(0)
+    })
+
+    describe('a lookup the PC turns down (pre-release clean-up, step 3)', () => {
+      it('answers a refusal as a refusal with its reason, a failure as a failure, and logs each once', async () => {
+        vi.mocked(logger.warn).mockClear()
+        const warnings = (): string[] => vi.mocked(logger.warn).mock.calls.map((call) => String(call[0]))
+        const { pair } = await setup({
+          queries: {
+            refuses: () => {
+              throw new LookupRefusal('not-planned', 'The flight is not planned')
+            },
+            refusesLater: () => Promise.reject(new LookupRefusal('no-flight')),
+            fails: () => {
+              throw new Error('disk full')
+            }
+          }
+        })
+        const { client } = await pair()
+        client.send({ t: 'query', id: 1, name: 'refuses' })
+        client.send({ t: 'query', id: 2, name: 'refusesLater' })
+        client.send({ t: 'query', id: 3, name: 'fails' })
+        await client.waitFor(() => client.received.filter((m) => m.t === 'result').length === 3)
+        const results = client.received.filter((m) => m.t === 'result')
+        expect(results).toContainEqual({
+          t: 'result',
+          id: 1,
+          error: true,
+          refused: true,
+          reason: 'not-planned'
+        })
+        expect(results).toContainEqual({
+          t: 'result',
+          id: 2,
+          error: true,
+          refused: true,
+          reason: 'no-flight'
+        })
+        expect(results).toContainEqual({ t: 'result', id: 3, error: true })
+        expect(warnings().filter((line) => line.includes('lookup "refuses" failed'))).toHaveLength(1)
+        expect(warnings().filter((line) => line.includes('lookup "fails" failed'))).toHaveLength(1)
+      })
+
+      it('refuses a lookup whose arguments cannot be right as invalid, and answers an unknown lookup as a plain failure', async () => {
+        const { pair } = await setup()
+        const { client } = await pair()
+        client.send({ t: 'query', id: 1, name: 'echo', args: [1, 2, 3, 4, 5, 6, 7] })
+        client.send({ t: 'query', id: 2, name: 'echo', args: 'not a list' })
+        client.send({ t: 'query', id: 3, name: 'no.such.lookup', args: [] })
+        await client.waitFor(() => client.received.filter((m) => m.t === 'result').length === 3)
+        const results = client.received.filter((m) => m.t === 'result')
+        expect(results).toContainEqual({ t: 'result', id: 1, error: true, refused: true, reason: 'invalid' })
+        expect(results).toContainEqual({ t: 'result', id: 2, error: true, refused: true, reason: 'invalid' })
+        expect(results).toContainEqual({ t: 'result', id: 3, error: true })
+      })
     })
 
     describe('a lookup that needs to know which device is asking', () => {

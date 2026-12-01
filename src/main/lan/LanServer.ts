@@ -11,6 +11,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import type { Duplex } from 'node:stream'
 import { WebSocketServer, type WebSocket } from 'ws'
 import { laneOf, type LanQueryLane } from '@shared/lan-queries'
+import { LookupRefusal } from '@shared/lan-refusal'
 import { parseReport, parseReportDetail } from '@shared/lan-report'
 import type { LiveCommand, LiveTopic } from '@shared/live'
 import type { LanDeviceKind } from '@shared/ipc'
@@ -594,7 +595,13 @@ export class LanServer {
       logger.warn(
         `[lan] device ${client.deviceId}: lookup refused (${query ? 'bad arguments' : 'unknown lookup'} ${logName(name)})`
       )
-      this.send(client, { t: 'result', id, error: true })
+      // A lookup with arguments that cannot be right is refused, so the twin does not ask again; one with no such name is a failure.
+      this.send(
+        client,
+        query
+          ? { t: 'result', id, error: true, refused: true, reason: 'invalid' }
+          : { t: 'result', id, error: true }
+      )
       return
     }
     const lane = laneOf(name as string)
@@ -614,7 +621,12 @@ export class LanServer {
         },
         (error: unknown) => {
           logger.warn(`[lan] lookup ${logName(name)} failed: ${describeError(error)}`)
-          this.send(client, { t: 'result', id, error: true })
+          this.send(
+            client,
+            error instanceof LookupRefusal
+              ? { t: 'result', id, error: true, refused: true, reason: error.reason }
+              : { t: 'result', id, error: true }
+          )
         }
       )
       .finally(() => (client.pending[lane] -= 1))

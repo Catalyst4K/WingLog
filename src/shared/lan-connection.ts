@@ -48,8 +48,19 @@ export const LINK_FAILURE = {
   /** The last of the four tries was answered with an error (a refusal, a failure, or busy): the earlier ones may have timed out. */
   couldNotAnswer: 'The PC could not answer',
   /** The last of the four tries had no answer in time: the earlier ones may have been answered with an error. */
-  didNotAnswer: 'The PC did not answer'
+  didNotAnswer: 'The PC did not answer',
+  /** The PC turned the lookup down (a refusal with a reason, see `LookupRefused`); not tried again. */
+  refused: 'The PC refused'
 } as const
+
+/** What a lookup the PC refused is rejected with: its reason is whatever the PC said, not trusted, so a reader checks it against the ones it knows. */
+export class LookupRefused extends Error {
+  /** @param reason The PC's reason code, unchecked. */
+  constructor(readonly reason: string) {
+    super(LINK_FAILURE.refused)
+    this.name = 'LookupRefused'
+  }
+}
 
 /** Where the token is kept: the browser's local storage, or a stand-in in tests. */
 export interface TokenStore {
@@ -509,9 +520,18 @@ export class LanConnection {
     error?: true
     busy?: true
     retryAfterMs?: number
+    refused?: true
+    reason?: string
   }): void {
     const lookup = this.inFlight.get(message.id)
     if (!lookup) return
+    if (message.error && message.refused) {
+      // Turned down, not failed: no more tries, and no report of a failure.
+      this.letGo(lookup)
+      this.settle(lookup, new LookupRefused(message.reason ?? ''))
+      this.sendWaiting()
+      return
+    }
     if (message.error) {
       this.failed(lookup, LINK_FAILURE.couldNotAnswer, message.busy ? message.retryAfterMs : undefined)
       return
@@ -663,7 +683,9 @@ const READERS: Record<string, (r: Record<string, unknown>) => LanServerMessage |
           data: r.data,
           ...(r.error === true ? { error: true as const } : {}),
           ...(r.busy === true ? { busy: true as const } : {}),
-          ...(typeof r.retryAfterMs === 'number' ? { retryAfterMs: r.retryAfterMs } : {})
+          ...(typeof r.retryAfterMs === 'number' ? { retryAfterMs: r.retryAfterMs } : {}),
+          ...(r.refused === true ? { refused: true as const } : {}),
+          ...(typeof r.reason === 'string' && r.reason.length <= 40 ? { reason: r.reason } : {})
         }
       : null,
   topic: (r) =>

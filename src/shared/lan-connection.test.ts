@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { LanConnection, parseServerMessage, type LinkSocket, type TokenStore } from './lan-connection'
+import {
+  LanConnection,
+  LookupRefused,
+  parseServerMessage,
+  type LinkSocket,
+  type TokenStore
+} from './lan-connection'
 
 class FakeSocket implements LinkSocket {
   readyState = 0
@@ -422,6 +428,44 @@ describe('LanConnection', () => {
       // A slow one answered frees a slow slot.
       sockets[0].say({ t: 'result', id: 1, data: null })
       expect(sentQueries(sockets).map((m) => m.args[0])).toEqual(['EGLL', 'WSSS', 'quick', 'VHHH'])
+    })
+
+    describe('a lookup the PC refuses (pre-release clean-up, step 3)', () => {
+      it('is given up on at once with the reason, not asked again after 1, 2 and 4 seconds, and not reported as a failure', async () => {
+        const { link, sockets } = liveLink()
+        const asked = link.query('flight.cancel', 'uuid-1')
+        const outcome = asked.then(
+          () => null,
+          (error: unknown) => error
+        )
+        sockets[0].say({
+          t: 'result',
+          id: sentQueries(sockets)[0].id,
+          error: true,
+          refused: true,
+          reason: 'not-planned'
+        })
+        const error = await outcome
+        expect(error).toBeInstanceOf(LookupRefused)
+        expect((error as LookupRefused).reason).toBe('not-planned')
+        vi.advanceTimersByTime(30_000)
+        expect(sentQueries(sockets)).toHaveLength(1)
+        expect(sockets[0].sent.filter((m) => (m as { t?: string }).t === 'report')).toEqual([])
+      })
+
+      it('keeps the other lookups going, and still asks again after a failure that is not a refusal', async () => {
+        const { link, sockets } = liveLink()
+        const refused = link.query('flight.cancel', 'u').catch((error: unknown) => error)
+        const failed = link.query('echo', 'x')
+        const [first, second] = sentQueries(sockets)
+        sockets[0].say({ t: 'result', id: first.id, error: true, refused: true, reason: 'invalid' })
+        sockets[0].say({ t: 'result', id: second.id, error: true })
+        expect(await refused).toBeInstanceOf(LookupRefused)
+        vi.advanceTimersByTime(1000)
+        expect(sentQueries(sockets)).toHaveLength(3)
+        sockets[0].say({ t: 'result', id: sentQueries(sockets)[2].id, data: 'y' })
+        await expect(failed).resolves.toBe('y')
+      })
     })
 
     describe('when the link drops', () => {

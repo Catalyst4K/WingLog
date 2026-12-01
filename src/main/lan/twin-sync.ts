@@ -5,6 +5,7 @@
  * a time, and a twin's own pushes are left out of what it is given.
  */
 
+import { LookupRefusal } from '@shared/lan-refusal'
 import type { WingLogDb } from '../db/client'
 import { SYNC_TABLES, type SyncRow, type SyncTable } from '../backend/sync-client'
 import { getFlightIdByUuid } from '../db/flight-repo'
@@ -59,7 +60,7 @@ export function twinOrigin(deviceId: number): string {
  */
 function tableArg(value: unknown): SyncTable {
   const table = SYNC_TABLES.find((name) => name === value)
-  if (!table) throw new Error('Unknown table')
+  if (!table) throw new LookupRefusal('invalid', 'Unknown table')
   return table
 }
 
@@ -71,7 +72,7 @@ function tableArg(value: unknown): SyncTable {
 function cursorArg(value: unknown): number | null {
   if (value === null) return null
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0)
-    throw new Error('Invalid cursor')
+    throw new LookupRefusal('invalid', 'Invalid cursor')
   return value
 }
 
@@ -84,7 +85,7 @@ function cursorArg(value: unknown): number | null {
 function epochArg(value: unknown, nullable = false): string | null {
   if (value === null && nullable) return null
   if (typeof value !== 'string' || value.length === 0 || value.length > MAX_KEY_CHARS) {
-    throw new Error('Invalid counter')
+    throw new LookupRefusal('invalid', 'Invalid counter')
   }
   return value
 }
@@ -97,7 +98,7 @@ function epochArg(value: unknown, nullable = false): string | null {
  */
 function knownArg(value: unknown): KnownByTwin {
   const record = typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : null
-  if (!record || record.seen === undefined) throw new Error('Invalid counter')
+  if (!record || record.seen === undefined) throw new LookupRefusal('invalid', 'Invalid counter')
   return {
     seen: cursorArg(record.seen),
     epoch: epochArg(record.epoch, true),
@@ -129,7 +130,8 @@ function noteTwinSelfEpoch(db: WingLogDb, deviceId: number, selfEpoch: string): 
  * @throws When there are too many, or one is malformed or too large.
  */
 function rowsArg(value: unknown): SyncRow[] {
-  if (!Array.isArray(value) || value.length > MAX_PUSH_ROWS) throw new Error('Invalid rows')
+  if (!Array.isArray(value) || value.length > MAX_PUSH_ROWS)
+    throw new LookupRefusal('invalid', 'Invalid rows')
   return value.map((row: unknown) => {
     const record = typeof row === 'object' && row !== null ? (row as Record<string, unknown>) : null
     if (
@@ -142,7 +144,7 @@ function rowsArg(value: unknown): SyncRow[] {
       record.updatedAt.length > MAX_KEY_CHARS ||
       Buffer.byteLength(record.data) > MAX_ROW_DATA_BYTES
     ) {
-      throw new Error('Invalid row')
+      throw new LookupRefusal('invalid', 'Invalid row')
     }
     return { uuid: record.uuid, updatedAt: record.updatedAt, data: record.data }
   })
@@ -230,7 +232,7 @@ export function trackPointsPage(db: WingLogDb, uuid: string, offset: number): Tr
  */
 function uuidArg(value: unknown): string {
   if (typeof value !== 'string' || value.length === 0 || value.length > MAX_KEY_CHARS)
-    throw new Error('Invalid flight')
+    throw new LookupRefusal('invalid', 'Invalid flight')
   return value
 }
 
@@ -241,7 +243,7 @@ function uuidArg(value: unknown): string {
  */
 function offsetArg(value: unknown): number {
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0)
-    throw new Error('Invalid offset')
+    throw new LookupRefusal('invalid', 'Invalid offset')
   return value
 }
 

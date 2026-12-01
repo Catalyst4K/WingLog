@@ -322,7 +322,7 @@ describe('HostLink', () => {
       }
     }
 
-    it('says the sim PC turned it down when it answers with an error on every try (a refusal, such as a Cancel of a flight that is no longer planned)', async () => {
+    it('says the sim PC could not answer when it fails on every try (an error with no refusal): a failure is asked again, three times, and then reported as one', async () => {
       const link = pairedAndUp()
       const outcome = link.query('stands', 'EGLL').then(
         () => 'answered',
@@ -337,6 +337,38 @@ describe('HostLink', () => {
         vi.advanceTimersByTime(waitMs)
       }
       sockets[0]?.hear({ t: 'result', id: 4, error: true })
+      expect(await outcome).toBe("The sim PC couldn't answer. Try again in a moment.")
+    })
+
+    it.each([
+      ['no-flight', 'The sim PC does not have that flight yet. Try again in a moment.'],
+      ['not-planned', 'That flight has already started, or was cancelled, on the sim PC.'],
+      ['other-flight-tracking', 'The sim PC is already tracking another flight.'],
+      ['not-tracked', 'That is not the flight the sim PC is tracking now.'],
+      ['invalid', "The sim PC didn't accept that request."]
+    ])(
+      'gives up at once on a refusal (%s), asks the sim PC once, and says why in the pilot’s language',
+      async (reason, words) => {
+        const link = pairedAndUp()
+        const outcome = link.query('flight.cancel', 'uuid-1').then(
+          () => 'answered',
+          (error: Error) => error.message
+        )
+        sockets[0]?.hear({ t: 'result', id: 1, error: true, refused: true, reason })
+        expect(await outcome).toBe(words)
+        // No retry after 1, 2 or 4 seconds.
+        vi.advanceTimersByTime(10_000)
+        expect(sockets[0]?.sent.filter((m) => (m as { t?: string }).t === 'query')).toHaveLength(1)
+      }
+    )
+
+    it('shows the generic refusal text for a reason this build does not know, and never the sim PC’s own words', async () => {
+      const link = pairedAndUp()
+      const outcome = link.query('flight.cancel', 'uuid-1').then(
+        () => 'answered',
+        (error: Error) => error.message
+      )
+      sockets[0]?.hear({ t: 'result', id: 1, error: true, refused: true, reason: '<b>newer-reason</b>' })
       expect(await outcome).toBe(
         'The sim PC turned that down. The flight may have changed there: look at WingLog on the sim PC.'
       )
