@@ -17,7 +17,12 @@
 import { EventEmitter } from 'node:events'
 import { starLastIdent, suggestApproach } from '@shared/approach-suggestion'
 import type { Flight, ProcedureSelection } from '@shared/ipc'
-import { arrivalAirport, selectionFromFlight } from '@shared/procedure-selection'
+import {
+  arrivalAirport,
+  procedureRequests,
+  selectionFromFlight,
+  type ProcedureRequest
+} from '@shared/procedure-selection'
 import { logger } from '../logging/logger'
 import { assembleFlightRoute } from '../navdata/assemble-flight-route'
 import type { SimFacilitiesProvider } from '../navdata/sim-facilities-provider'
@@ -63,6 +68,16 @@ export class ProcedureSelectionStore extends EventEmitter<{ changed: [ProcedureS
   /** @returns The choice for the flight shown, or undefined when there is none. */
   current(): ProcedureSelection | undefined {
     return this.shown?.selection
+  }
+
+  /**
+   * @param flightId A flight.
+   * @returns The approach (airport, name, transition) chosen for it, or null when it is not the flight shown or has none.
+   */
+  approachRequest(flightId: number): ProcedureRequest | null {
+    const shown = this.shown
+    if (!shown || shown.flight.id !== flightId) return null
+    return procedureRequests(shown.flight, shown.selection).approach
   }
 
   /** @returns The id (on this computer) of the flight shown, or null when none is. */

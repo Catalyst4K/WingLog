@@ -6,7 +6,7 @@
  * and the box come in as inputs.
  */
 import type { SimTelemetry } from '@shared/ipc'
-import { METRES_PER_NM } from '@shared/geo'
+import { greatCircleM, METRES_PER_NM } from '@shared/geo'
 import { METRES_PER_FOOT } from '@shared/units'
 import { LEVEL_VS_MS } from './flight-phase-step'
 
@@ -16,6 +16,11 @@ const NEAR_AIRPORT_M = 15 * METRES_PER_NM
 const NEAR_LOW_AGL_M = 4000 * METRES_PER_FOOT
 /** The Cleared Approach box counts only below this height above the ground (Callum, 2026-12-01): ATC clears an approach from far out and high. */
 const BOX_MAX_AGL_M = 8000 * METRES_PER_FOOT
+/** The aircraft has passed a fix of the selected approach when it comes within this distance of it (Callum, 2026-12-01; set from the captures). */
+const FIX_PASS_M = 1 * METRES_PER_NM
+/** The fix rule is armed once the aircraft has been seen farther than this from every fix of the approach, so a go-around over the final fixes, or a
+ *  climb-out near the approach, is not taken for passing the first fix. */
+const FIX_CLEAR_M = 3 * METRES_PER_NM
 /** "Not climbing": vertical speed at or below this (m/s, about +200 fpm) ... */
 const NOT_CLIMBING_VS_MS = 1
 /** ... for this many 1 Hz samples in a row. */
@@ -40,6 +45,13 @@ const AFTER_TOUCHDOWN_CONFIRM_SAMPLES = 10
 export interface NearestAirport {
   icao: string
   distanceM: number
+}
+
+/** A fix of the selected approach, in flying order from its initial approach fix. */
+export interface ApproachFix {
+  ident: string
+  lat: number
+  lon: number
 }
 
 /** A go-around, as the machine reports it. */
@@ -73,6 +85,8 @@ export interface ApproachMemory {
   lowAglM: number
   lowAtMs: number | null
   lowIcao: string | null
+  /** The aircraft has been seen farther than FIX_CLEAR_M from every fix of the selected approach since the last touchdown, go-around or approach start: the fix rule is armed. */
+  fixClear: boolean
   /** The BeyondATC box episode already used up (its start time, epoch ms). */
   boxUsedMs: number | null
   /** A climb-out after a touchdown, waiting to be confirmed as a go-around: since when, where, and how many airborne samples so far. */
@@ -97,6 +111,7 @@ export const INITIAL_APPROACH_MEMORY: ApproachMemory = {
   lowAglM: Number.POSITIVE_INFINITY,
   lowAtMs: null,
   lowIcao: null,
+  fixClear: false,
   boxUsedMs: null,
   pendingAtMs: null,
   pendingIcao: null,
@@ -109,18 +124,23 @@ export interface ApproachContext {
   nearest: () => NearestAirport | null
   /** When the latest BeyondATC "Cleared Approach" episode started (epoch ms), or null. */
   boxEpisodeAtMs: number | null
+  /** The fixes of the flight's selected approach (its transition's first leg onward), or null when none is selected or its legs are not known. While
+   *  there are some, passing one starts Approach and the box does not. */
+  fixes: readonly ApproachFix[] | null
 }
 
 /**
  * @param lookup Finds the nearest airport to a position.
  * @param t This tick.
  * @param boxEpisodeAtMs When the latest "Cleared Approach" episode started, or null.
+ * @param fixes The selected approach's fixes, or null when they are not known.
  * @returns The context, whose `nearest` runs the lookup only on first use.
  */
 export function approachContext(
   lookup: (lat: number, lon: number) => NearestAirport | null,
   t: SimTelemetry,
-  boxEpisodeAtMs: number | null
+  boxEpisodeAtMs: number | null,
+  fixes: readonly ApproachFix[] | null = null
 ): ApproachContext {
   let asked = false
   let found: NearestAirport | null = null
@@ -132,7 +152,8 @@ export function approachContext(
       }
       return found
     },
-    boxEpisodeAtMs
+    boxEpisodeAtMs,
+    fixes: fixes !== null && fixes.length > 0 ? fixes : null
   }
 }
 
@@ -198,12 +219,46 @@ function onTheGround(m: ApproachMemory): void {
   }
   m.notClimbingSamples = 0
   m.climbSamples = 0
+  m.fixClear = false
   m.lowAglM = Number.POSITIVE_INFINITY
   if (m.groundRun >= 3) m.highAltM = Number.NEGATIVE_INFINITY
 }
 
 /**
- * Whether any of the three signals starts Approach this tick.
+ * @param t This tick.
+ * @param fixes The approach's fixes.
+ * @returns The distance to the nearest of them, metres.
+ */
+function nearestFixM(t: SimTelemetry, fixes: readonly ApproachFix[]): number {
+  const here = { lat: t.latitude, lon: t.longitude }
+  return Math.min(...fixes.map((fix) => greatCircleM(here, fix)))
+}
+
+/**
+ * @param t A sample.
+ * @returns True at the position the sim reports while loading: (0, 0) or (0, 90), within 0.01 degrees (flights 253, 256).
+ */
+function atLoadingPosition(t: SimTelemetry): boolean {
+  return Math.abs(t.latitude) < 0.01 && (Math.abs(t.longitude) < 0.01 || Math.abs(t.longitude - 90) < 0.01)
+}
+
+/**
+ * Arms the fix rule once the aircraft has been seen well away from every fix of the selected approach. Every tick.
+ *
+ * @param m The memory, changed in place.
+ * @param t This tick.
+ * @param ctx The approach's fixes.
+ */
+export function trackFixes(m: ApproachMemory, t: SimTelemetry, ctx: ApproachContext): void {
+  // A loading position ((0, 0), (0, 90)) is far from every fix and must not arm the rule.
+  if (t.onGround || ctx.fixes === null || m.fixClear || atLoadingPosition(t)) return
+  if (nearestFixM(t, ctx.fixes) > FIX_CLEAR_M) m.fixClear = true
+}
+
+/**
+ * Whether any of the signals starts Approach this tick. With a selected approach whose fixes are known, passing one of its fixes is the first
+ * signal and the Cleared Approach box is not a signal at all (Callum, 2026-12-01); gear and near-and-low stay as late backstops. Without one,
+ * the three signals are as before.
  *
  * @param m The memory.
  * @param t This tick.
@@ -212,6 +267,7 @@ function onTheGround(m: ApproachMemory): void {
  */
 export function approachSignalHolds(m: ApproachMemory, t: SimTelemetry, ctx: ApproachContext): boolean {
   if (m.notClimbingSamples < NOT_CLIMBING_SAMPLES) return false
+  if (passedAFix(m, t, ctx)) return true
   const lowEnough = t.altitudeAglM <= NEAR_LOW_AGL_M
   const gearDown = m.gearUpSeen && t.gearHandlePosition === 1
   const boxArmed = boxIsReady(m, t, ctx)
@@ -226,10 +282,21 @@ export function approachSignalHolds(m: ApproachMemory, t: SimTelemetry, ctx: App
 /**
  * @param m The memory.
  * @param t This tick.
- * @param ctx The box's latest episode.
+ * @param ctx The selected approach's fixes.
+ * @returns True when the fix rule is armed and the aircraft is within passing distance of a fix of the selected approach.
+ */
+function passedAFix(m: ApproachMemory, t: SimTelemetry, ctx: ApproachContext): boolean {
+  return ctx.fixes !== null && m.fixClear && nearestFixM(t, ctx.fixes) <= FIX_PASS_M
+}
+
+/**
+ * @param m The memory.
+ * @param t This tick.
+ * @param ctx The box's latest episode, and whether the selected approach has fixes (then the box is no signal).
  * @returns True when an episode of the Cleared Approach box is waiting to be used and the aircraft is below the height it counts from.
  */
 function boxIsReady(m: ApproachMemory, t: SimTelemetry, ctx: ApproachContext): boolean {
+  if (ctx.fixes !== null) return false
   const armed = ctx.boxEpisodeAtMs !== null && ctx.boxEpisodeAtMs !== m.boxUsedMs
   return armed && t.altitudeAglM <= BOX_MAX_AGL_M
 }
@@ -245,6 +312,7 @@ function boxIsReady(m: ApproachMemory, t: SimTelemetry, ctx: ApproachContext): b
 export function beginApproach(m: ApproachMemory, t: SimTelemetry, nowMs: number, ctx: ApproachContext): void {
   m.climbSamples = 0
   m.lowAglM = Number.POSITIVE_INFINITY
+  m.fixClear = false
   if (ctx.boxEpisodeAtMs !== null) m.boxUsedMs = ctx.boxEpisodeAtMs
   noteLowest(m, t, nowMs, ctx)
 }
@@ -305,6 +373,7 @@ export function stepApproach(
   m.climbSamples = 0
   m.gearUpSeen = false
   m.gearUpSamples = 0
+  m.fixClear = false
   return { outcome: 'goAround', goAround: logged }
 }
 

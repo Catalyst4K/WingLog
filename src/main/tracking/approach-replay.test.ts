@@ -4,11 +4,12 @@
  */
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import type { FlightPhase } from '@shared/ipc'
+import type { FlightPhase, NavdataLeg } from '@shared/ipc'
 import { nearestVendoredRunway } from '../airports/nearest-runway'
 import { parseFlightFixture } from '../sim/flight-fixture'
 import { INITIAL_PHASE_STATE, stepPhase, type PhaseSettings, type PhaseState } from './flight-phase-step'
-import type { GoAround } from './approach-step'
+import type { ApproachFix, GoAround } from './approach-step'
+import { approachFixesFromLegs } from './approach-fixes'
 
 /** Where a fixture's path is, whatever the platform. */
 function fixturePath(name: string): string {
@@ -30,9 +31,14 @@ const hms = (ms: number): string => new Date(ms).toISOString().slice(11, 19)
  *
  * @param file The fixture's file name.
  * @param start The state to begin in (a fixture that starts in the air is begun in the phase it was in).
+ * @param fixes The fixes of the flight's selected approach, or null for none selected.
  * @returns The phase changes and the go-arounds logged.
  */
-function replay(file: string, start: PhaseState = INITIAL_PHASE_STATE): Replay {
+function replay(
+  file: string,
+  start: PhaseState = INITIAL_PHASE_STATE,
+  fixes: readonly ApproachFix[] | null = null
+): Replay {
   const { header, events } = parseFlightFixture(readFileSync(fixturePath(file), 'utf8'))
   const t0 = Date.parse(header.capturedAt)
   const episodes: number[] = []
@@ -48,7 +54,8 @@ function replay(file: string, start: PhaseState = INITIAL_PHASE_STATE): Replay {
     autoShutdown: true,
     runwayCheck: () => null,
     nearestAirport: nearestVendoredRunway,
-    boxEpisodeAtMs: null
+    boxEpisodeAtMs: null,
+    approachFixes: () => fixes
   }
   let state = start
   const out: Replay = { changes: [], goArounds: [] }
@@ -132,5 +139,36 @@ describe('no false go-around on the other committed captures', () => {
     const r = replay('tier2-vfr-no-ofp-short-hop.ndjson')
     expect(r.changes.filter((c) => c.endsWith('> approach'))).toHaveLength(1)
     expect(r.goArounds).toEqual([])
+  })
+})
+
+describe('flight 258 (EGLL, ILS 09L via LAM, A380): Approach starts at the first fix of the approach', () => {
+  /** The approach's legs as cached in the pilot's database, as fixes: LAM, LAM30, LA34A, GWC40, CF09L, FF09L, RW09L. */
+  const legs = JSON.parse(readFileSync(fixturePath('egll-ils-09l-lam-legs.json'), 'utf8')) as NavdataLeg[]
+  const fixes = approachFixesFromLegs(legs)
+  const inDescent = { ...INITIAL_PHASE_STATE, phase: 'descent' as const }
+
+  it('starts on passing LAM, 1 nm out at 13:20:08 (7,386 ft; the box arrived at 13:18:02 and is not a signal), and lands at 13:34:17', () => {
+    const result = replay('approach-iaf-egll.ndjson', inDescent, fixes)
+    expect(result.changes).toEqual([
+      '13:20:08 descent > approach',
+      '13:34:17 approach > landing',
+      '13:35:05 landing > taxi'
+    ])
+    expect(result.goArounds).toEqual([])
+  })
+
+  it('with no approach selected it starts as before, on the box once the aircraft is below 8,000 ft: 13:19:29, 39 s earlier', () => {
+    expect(replay('approach-iaf-egll.ndjson', inDescent).changes).toEqual([
+      '13:19:29 descent > approach',
+      '13:34:17 approach > landing',
+      '13:35:05 landing > taxi'
+    ])
+  })
+
+  it('with legs unknown (an empty list) it is the same as with none selected', () => {
+    expect(replay('approach-iaf-egll.ndjson', inDescent, approachFixesFromLegs([])).changes[0]).toBe(
+      '13:19:29 descent > approach'
+    )
   })
 })

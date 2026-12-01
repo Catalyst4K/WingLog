@@ -15,6 +15,7 @@ function start(isClient: boolean) {
   const ipc = fakeIpc()
   const hub = new LiveHub()
   const taxiRoutes: unknown[] = []
+  const setApproachFixesSource = vi.fn()
   hub.subscribe((topic, payload) => {
     if (topic === 'taxiRoute') taxiRoutes.push(payload)
   })
@@ -22,7 +23,10 @@ function start(isClient: boolean) {
     db,
     sim: Object.assign(new EventEmitter(), { getStatus: () => ({ state: 'disconnected' }) }) as never,
     liveHub: hub,
-    trackingController: Object.assign(new EventEmitter(), { getActive: () => undefined }) as never,
+    trackingController: Object.assign(new EventEmitter(), {
+      getActive: () => undefined,
+      setApproachFixesSource
+    }) as never,
     navdata: {
       getTaxiNetwork: () => [],
       listRunways: () => [],
@@ -34,7 +38,7 @@ function start(isClient: boolean) {
     onWrite: vi.fn(),
     client: isClient ? { hostFlying: () => false } : undefined
   })
-  return { ipc, hub, taxiRoutes, services }
+  return { ipc, hub, taxiRoutes, services, setApproachFixesSource }
 }
 
 describe('startFlightServices', () => {
@@ -53,6 +57,13 @@ describe('startFlightServices', () => {
     hub.publish('simTelemetry', { latitude: 1, longitude: 2 } as never)
     expect(taxiRoutes).toEqual([line])
     expect(() => services.stop()).not.toThrow()
+  })
+
+  it('gives tracking the source of the fixes of the selected approach, on the sim PC and on a client', () => {
+    for (const isClient of [false, true]) {
+      const { setApproachFixesSource } = start(isClient)
+      expect(setApproachFixesSource).toHaveBeenCalledWith(expect.any(Function))
+    }
   })
 
   it('still holds the procedure choice on a client', () => {

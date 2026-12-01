@@ -15,7 +15,7 @@ import type { FlightStore } from './flight-store'
 import type { SimAirfieldMatch } from '../airports/sim-airfield'
 import type { SimConnectSource, TouchdownSeverity } from '../sim/SimConnectSource'
 import { FlightRecorder, MOVING_MS } from './FlightRecorder'
-import type { GoAround } from './approach-step'
+import type { ApproachFix, GoAround } from './approach-step'
 import { seedPhaseFromTelemetry } from './free-flight'
 import { landingRunwayResolver } from '../airports/landing-runway'
 import { buildLandingRecord } from './landing-capture'
@@ -492,6 +492,17 @@ export class TrackingController extends EventEmitter<TrackingControllerEvents> {
     this.recorder?.setClearedApproachEpisode(startedAtMs)
   }
 
+  /** Where the selected approach's fixes come from (the procedure selection store and the navdata cache), set once at start-up; none in tests. */
+  private approachFixesSource: ((flightId: number) => readonly ApproachFix[] | null) | null = null
+
+  /**
+   * @param source The fixes of a flight's selected approach, or null when none is selected or its legs are not known. Read once a second while
+   *   tracking: with fixes, the approach phase starts when one is passed, and BeyondATC's Cleared Approach box is not a signal (approach-step.ts).
+   */
+  setApproachFixesSource(source: (flightId: number) => readonly ApproachFix[] | null): void {
+    this.approachFixesSource = source
+  }
+
   /** The recorder's "on a runway?" check, from the departure airport's cached runways, read
    *  when asked (the cache can fill after tracking starts). Null with nothing cached. Also its nearest-airport lookup, for the approach phase.
    *
@@ -499,6 +510,7 @@ export class TrackingController extends EventEmitter<TrackingControllerEvents> {
    */
   private attachRunwayCheck(flightId: number): void {
     this.recorder?.setNearestAirport(nearestVendoredRunway)
+    this.recorder?.setApproachFixes(() => this.approachFixesSource?.(flightId) ?? null)
     this.recorder?.setRunwayCheck((lat, lon) => {
       const depIcao = this.store.getFlight(flightId)?.depIcao
       return depIcao ? isOnRunway(this.store.listRunways(depIcao), lat, lon) : null
