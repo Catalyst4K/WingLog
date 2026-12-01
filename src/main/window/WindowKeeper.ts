@@ -19,6 +19,8 @@ export interface KeptWindow {
   show(): void
   focus(): void
   isMinimized(): boolean
+  /** True once the window has been destroyed: asking it anything else then throws "Object has been destroyed". */
+  isDestroyed(): boolean
   restore(): void
   on(event: 'close', listener: (event: KeeperCloseEvent) => void): void
 }
@@ -54,8 +56,9 @@ export class WindowKeeper {
     this.isQuitting = false
   }
 
-  /** Shows the window again, as the Dock icon asks. */
+  /** Shows the window again, as the Dock icon asks. A window already destroyed (the app is quitting) is left alone. */
   reopen(): void {
+    if (this.window.isDestroyed()) return
     if (this.window.isMinimized()) this.window.restore()
     this.window.show()
     this.window.focus()

@@ -123,6 +123,27 @@ export interface LiveTopics {
 
 export type LiveTopic = keyof LiveTopics
 
+/** The topics whose value type allows null: the host clears these (a finished routine, a cleared route), so null is a real value for them. */
+type ClearableTopic = { [T in LiveTopic]: null extends LiveTopics[T] ? T : never }[LiveTopic]
+
+/**
+ * Every topic typed `| null` above, and no other (the type makes this list exactly them: a topic missing from it, or one that cannot be null,
+ * does not compile). A computer following a sim PC takes a null for these and for no other topic (winglog-backend's
+ * docs/plans/flight-test-findings-2026-11-13.md, steps 8 R5 and R6).
+ */
+const CLEARABLE: Record<ClearableTopic, true> = {
+  procedureSelection: true,
+  plannedRoute: true,
+  taxiRoute: true,
+  gsxRemoteGate: true,
+  gsxRemotePrompt: true,
+  gsxRoutine: true,
+  beyondAtcArrival: true
+}
+
+/** @see CLEARABLE */
+export const CLEARABLE_TOPICS: ReadonlySet<LiveTopic> = new Set(Object.keys(CLEARABLE) as LiveTopic[])
+
 /** The latest payload of each topic that has published at least once. */
 export type LiveSnapshot = Partial<LiveTopics>
 

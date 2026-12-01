@@ -8,13 +8,24 @@ import {
 } from './WindowKeeper'
 
 /** A window that records what was done to it and lets a test fire its close event. */
-function fakeWindow(minimized = false): KeptWindow & { close(): { prevented: boolean } } {
+function fakeWindow(minimized = false): KeptWindow & { close(): { prevented: boolean }; destroy(): void } {
   let onClose: ((event: KeeperCloseEvent) => void) | null = null
+  let destroyed = false
+  const throwIfDestroyed = (): void => {
+    if (destroyed) throw new TypeError('Object has been destroyed')
+  }
   return {
+    destroy: () => {
+      destroyed = true
+    },
+    isDestroyed: () => destroyed,
     hide: vi.fn(),
-    show: vi.fn(),
-    focus: vi.fn(),
-    isMinimized: () => minimized,
+    show: vi.fn(throwIfDestroyed),
+    focus: vi.fn(throwIfDestroyed),
+    isMinimized: () => {
+      throwIfDestroyed()
+      return minimized
+    },
     restore: vi.fn(),
     on: (_event, listener) => {
       onClose = listener
@@ -80,6 +91,17 @@ describe('WindowKeeper', () => {
     expect(window.restore).toHaveBeenCalledTimes(1)
     expect(window.show).toHaveBeenCalledTimes(1)
     expect(window.focus).toHaveBeenCalledTimes(1)
+  })
+
+  it('a Dock click after the window was destroyed during quitting is ignored, not thrown', () => {
+    const window = fakeWindow()
+    const keeper = new WindowKeeper(window)
+    keeper.start()
+    keeper.markQuitting()
+    window.destroy()
+    expect(() => keeper.reopen()).not.toThrow()
+    expect(window.show).not.toHaveBeenCalled()
+    expect(window.focus).not.toHaveBeenCalled()
   })
 
   it('does not restore a window that is not minimised', () => {

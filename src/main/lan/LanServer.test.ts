@@ -1,3 +1,4 @@
+import { CLEARABLE_TOPICS } from '@shared/live'
 import { createServer, request } from 'node:http'
 import { request as httpsRequest } from 'node:https'
 import { createConnection, type AddressInfo } from 'node:net'
@@ -538,7 +539,16 @@ describe('LanServer', () => {
       const again = await connect()
       again.send({ t: 'hello', token })
       const snapshot = await again.message('snapshot')
-      expect(Object.keys(snapshot.topics as object)).toEqual(['simTelemetry'])
+      const topics = snapshot.topics as Record<string, unknown>
+      // What was published, and an explicit null for each topic that can be cleared and has not been (so a reconnecting computer drops what it held).
+      expect(topics.simTelemetry).toEqual({ latitude: 1.37 })
+      expect(topics).not.toHaveProperty('somethingNew')
+      expect(
+        Object.keys(topics)
+          .filter((name) => name !== 'simTelemetry')
+          .sort()
+      ).toEqual([...CLEARABLE_TOPICS].sort())
+      expect(topics.gsxRoutine).toBeNull()
       expect(store.seen).toHaveLength(1)
     })
 

@@ -6,7 +6,7 @@
  * retries are the shared `LanConnection`'s, the same code the phone's page runs.
  */
 
-import type { LiveTopic, LiveTopics } from '@shared/live'
+import { CLEARABLE_TOPICS, type LiveTopic, type LiveTopics } from '@shared/live'
 import { LanConnection, type LanLinkState, type LinkSocket, type TokenStore } from '@shared/lan-connection'
 import { parseHostAddress } from '@shared/host-address'
 import type { HostLinkState, HostLinkStatus, LanFlightSnapshot, TrackPoint } from '@shared/ipc'
@@ -322,9 +322,12 @@ export class HostLink {
   private republish<T extends LiveTopic>(topic: T, payload: unknown): void {
     const mapped = this.deps.mapTopic ? this.deps.mapTopic(topic, payload) : payload
     // A value that cannot be re-labelled yet (its flight has not synced) is held back, not shown against the wrong flight.
-    // A null is the host clearing the topic (a finished routine, a cleared route) and must reach the hub like any other value.
-    if (mapped !== HELD_BACK) this.deps.hub.publish(topic, mapped as LiveTopics[T])
-    if (topic === 'simConnectionStatus') {
+    // A null is the host clearing the topic (a finished routine, a cleared route) and must reach the hub like any other value, but only for a topic
+    // that can be cleared: a host on another version could send null for one a panel reads without checking (the live telemetry, a transcript).
+    const publishable = mapped !== HELD_BACK && (mapped !== null || CLEARABLE_TOPICS.has(topic))
+    if (publishable) this.deps.hub.publish(topic, mapped as LiveTopics[T])
+    // The sim PC's own word, not parsed: a status that is not an object is ignored.
+    if (topic === 'simConnectionStatus' && typeof payload === 'object' && payload !== null) {
       this.hostSimChanged((payload as LiveTopics['simConnectionStatus']).state)
     }
   }
