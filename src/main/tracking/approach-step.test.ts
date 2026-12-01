@@ -542,6 +542,25 @@ describe("Approach starts on passing the selected approach's first fix (Callum, 
     expect(run(IN_CRUISE, ticks, { ...opts, approachFixes: () => [] }).phases).toContain('approach')
   })
 
+  it('a suggested approach (not chosen by the pilot) leaves the box a signal, and the first of box and fix wins (D4)', () => {
+    const ticks = repeat(40, { ...LEVEL, ...at(52, 0) })
+    const opts = { nearestAirport: near(14), boxEpisodeAtMs: T0 }
+    expect(run(IN_CRUISE, ticks, withFixes({ ...opts, approachChosen: () => false })).phases).toContain(
+      'approach'
+    )
+    // The same flight with the approach chosen: the box is off.
+    expect(run(IN_CRUISE, ticks, withFixes({ ...opts, approachChosen: () => true })).phases).not.toContain(
+      'approach'
+    )
+    // A suggested approach still starts on the fix when the box has not come first.
+    const viaFix = run(
+      IN_CRUISE,
+      [...repeat(20, { ...LEVEL, ...FAR }), ...repeat(12, { ...LEVEL, ...at(51, 0) })],
+      withFixes({ approachChosen: () => false })
+    )
+    expect(viaFix.phases.indexOf('approach')).toBe(20)
+  })
+
   it('vectors that skip the IAF start it at the first fix actually passed', () => {
     const r = run(
       IN_CRUISE,

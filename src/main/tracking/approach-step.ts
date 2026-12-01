@@ -127,6 +127,8 @@ export interface ApproachContext {
   /** The fixes of the flight's selected approach (its transition's first leg onward), or null when none is selected or its legs are not known. While
    *  there are some, passing one starts Approach and the box does not. */
   fixes: readonly ApproachFix[] | null
+  /** Whether the selected approach was chosen by the pilot and not only suggested by WingLog: only then is the box switched off (D4). */
+  fixesChosen: boolean
 }
 
 /**
@@ -134,13 +136,15 @@ export interface ApproachContext {
  * @param t This tick.
  * @param boxEpisodeAtMs When the latest "Cleared Approach" episode started, or null.
  * @param fixes The selected approach's fixes, or null when they are not known.
+ * @param fixesChosen Whether the pilot chose that approach (and not WingLog's suggestion).
  * @returns The context, whose `nearest` runs the lookup only on first use.
  */
 export function approachContext(
   lookup: (lat: number, lon: number) => NearestAirport | null,
   t: SimTelemetry,
   boxEpisodeAtMs: number | null,
-  fixes: readonly ApproachFix[] | null = null
+  fixes: readonly ApproachFix[] | null = null,
+  fixesChosen = true
 ): ApproachContext {
   let asked = false
   let found: NearestAirport | null = null
@@ -153,7 +157,8 @@ export function approachContext(
       return found
     },
     boxEpisodeAtMs,
-    fixes: fixes !== null && fixes.length > 0 ? fixes : null
+    fixes: fixes !== null && fixes.length > 0 ? fixes : null,
+    fixesChosen
   }
 }
 
@@ -292,11 +297,11 @@ function passedAFix(m: ApproachMemory, t: SimTelemetry, ctx: ApproachContext): b
 /**
  * @param m The memory.
  * @param t This tick.
- * @param ctx The box's latest episode, and whether the selected approach has fixes (then the box is no signal).
+ * @param ctx The box's latest episode, and whether the pilot chose an approach whose fixes are known (then the box is no signal).
  * @returns True when an episode of the Cleared Approach box is waiting to be used and the aircraft is below the height it counts from.
  */
 function boxIsReady(m: ApproachMemory, t: SimTelemetry, ctx: ApproachContext): boolean {
-  if (ctx.fixes !== null) return false
+  if (ctx.fixes !== null && ctx.fixesChosen) return false
   const armed = ctx.boxEpisodeAtMs !== null && ctx.boxEpisodeAtMs !== m.boxUsedMs
   return armed && t.altitudeAglM <= BOX_MAX_AGL_M
 }

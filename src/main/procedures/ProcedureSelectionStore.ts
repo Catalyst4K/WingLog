@@ -80,6 +80,20 @@ export class ProcedureSelectionStore extends EventEmitter<{ changed: [ProcedureS
     return procedureRequests(shown.flight, shown.selection).approach
   }
 
+  /**
+   * Whether the approach of the flight shown was chosen by a person (the window, a phone or a twin) and not only suggested by this store (D4,
+   * winglog-backend's docs/plans/approach-phase.md, step 8). Only a chosen approach switches BeyondATC's Cleared Approach box off as a signal.
+   * After a restart the row is reloaded with no memory of the suggestion, so a suggested approach then counts as chosen.
+   *
+   * @param flightId A flight.
+   * @returns True when the flight is the one shown and its approach was not merely suggested; true too when it has no approach.
+   */
+  approachChosen(flightId: number): boolean {
+    const shown = this.shown
+    if (!shown || shown.flight.id !== flightId) return true
+    return shown.suggested === null || shown.suggested !== shown.selection.approachIdent
+  }
+
   /** @returns The id (on this computer) of the flight shown, or null when none is. */
   shownFlightId(): number | null {
     return this.shown?.flight.id ?? null
@@ -181,6 +195,8 @@ export class ProcedureSelectionStore extends EventEmitter<{ changed: [ProcedureS
     if (shown.selection.approachIdent && !selection.approachIdent && before === after)
       shown.cleared.add(after)
     shown.selection = selection
+    // A different approach than the one suggested was chosen by a person: it is theirs from now on, even if they later pick the suggested one.
+    if (selection.approachIdent !== shown.suggested) shown.suggested = null
     if (source !== 'sync') this.deps.save(shown.flight.id, selection)
     shown.saved = selection
     logger.info(`[selection] flight ${shown.flight.id}: ${describe(selection)} (from the ${source})`)

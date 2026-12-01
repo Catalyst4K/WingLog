@@ -62,7 +62,7 @@ describe('startFlightServices', () => {
   it('gives tracking the source of the fixes of the selected approach, on the sim PC and on a client', () => {
     for (const isClient of [false, true]) {
       const { setApproachFixesSource } = start(isClient)
-      expect(setApproachFixesSource).toHaveBeenCalledWith(expect.any(Function))
+      expect(setApproachFixesSource).toHaveBeenCalledWith(expect.any(Function), expect.any(Function))
     }
   })
 

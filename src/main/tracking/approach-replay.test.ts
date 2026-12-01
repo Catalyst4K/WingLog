@@ -32,12 +32,14 @@ const hms = (ms: number): string => new Date(ms).toISOString().slice(11, 19)
  * @param file The fixture's file name.
  * @param start The state to begin in (a fixture that starts in the air is begun in the phase it was in).
  * @param fixes The fixes of the flight's selected approach, or null for none selected.
+ * @param chosen Whether the pilot chose that approach (and WingLog did not only suggest it).
  * @returns The phase changes and the go-arounds logged.
  */
 function replay(
   file: string,
   start: PhaseState = INITIAL_PHASE_STATE,
-  fixes: readonly ApproachFix[] | null = null
+  fixes: readonly ApproachFix[] | null = null,
+  chosen = true
 ): Replay {
   const { header, events } = parseFlightFixture(readFileSync(fixturePath(file), 'utf8'))
   const t0 = Date.parse(header.capturedAt)
@@ -55,7 +57,8 @@ function replay(
     runwayCheck: () => null,
     nearestAirport: nearestVendoredRunway,
     boxEpisodeAtMs: null,
-    approachFixes: () => fixes
+    approachFixes: () => fixes,
+    approachChosen: () => chosen
   }
   let state = start
   const out: Replay = { changes: [], goArounds: [] }
@@ -164,6 +167,12 @@ describe('flight 258 (EGLL, ILS 09L via LAM, A380): Approach starts at the first
       '13:34:17 approach > landing',
       '13:35:05 landing > taxi'
     ])
+  })
+
+  it('with the approach only suggested by WingLog, the box still counts and starts it at 13:19:29, 39 s before LAM (D4)', () => {
+    expect(replay('approach-iaf-egll.ndjson', inDescent, fixes, false).changes[0]).toBe(
+      '13:19:29 descent > approach'
+    )
   })
 
   it('with legs unknown (an empty list) it is the same as with none selected', () => {

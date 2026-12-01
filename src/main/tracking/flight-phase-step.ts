@@ -101,6 +101,8 @@ export interface PhaseSettings {
   boxEpisodeAtMs: number | null
   /** The fixes of the flight's selected approach, or null when none is selected or its legs are not known (approach-step.ts). Called once a tick. */
   approachFixes: () => readonly ApproachFix[] | null
+  /** Whether the selected approach was chosen by the pilot; a suggested one leaves the box a signal (D4). Absent means chosen. */
+  approachChosen?: () => boolean
 }
 
 /** A flight at the gate, before anything has happened. */
@@ -204,7 +206,13 @@ export function buildTrackPoint(
  */
 function advancePhase(s: PhaseState, t: SimTelemetry, nowMs: number, settings: PhaseSettings): void {
   trackSignals(s.approach, t, nowMs)
-  const ctx = approachContext(settings.nearestAirport, t, settings.boxEpisodeAtMs, settings.approachFixes())
+  const ctx = approachContext(
+    settings.nearestAirport,
+    t,
+    settings.boxEpisodeAtMs,
+    settings.approachFixes(),
+    settings.approachChosen?.() ?? true
+  )
   trackFixes(s.approach, t, ctx)
   switch (s.phase) {
     case 'preflight':

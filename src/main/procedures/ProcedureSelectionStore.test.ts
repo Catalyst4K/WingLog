@@ -207,6 +207,56 @@ describe('ProcedureSelectionStore: the approach chosen, for the tracking', () =>
   })
 })
 
+describe('ProcedureSelectionStore: whether the approach was chosen or only suggested (D4)', () => {
+  const ils = [proc('ILS 09L'), proc('ILS 27R')]
+
+  it('an approach the store suggested is not chosen; one a screen sets is', () => {
+    const { state, store, flight } = setup()
+    state.approaches.ZJSY = ils
+    const f = flight()
+    state.shownId = f.id
+    store.refresh()
+    const suggested = store.current()?.approachIdent
+    expect(suggested).toBeTruthy()
+    expect(store.approachChosen(f.id)).toBe(false)
+    const other = ils.find((o) => o.identifier !== suggested)!.identifier
+    store.set({ ...store.current()!, approachIdent: other, approachTransition: null }, 'window')
+    expect(store.approachChosen(f.id)).toBe(true)
+    // Picking the first suggestion again later is the pilot's choice too.
+    store.set({ ...store.current()!, approachIdent: suggested!, approachTransition: null }, 'phone')
+    expect(store.approachChosen(f.id)).toBe(true)
+  })
+
+  it('an approach already on the flight when it is shown (a restart, or an earlier choice) counts as chosen', () => {
+    const { db, state, store, flight } = setup()
+    state.approaches.ZJSY = ils
+    const f = flight()
+    setSelectedProcedures(db, f.id, chosen({ approachIdent: 'ILS 27R' }))
+    state.shownId = f.id
+    store.refresh()
+    expect(store.approachChosen(f.id)).toBe(true)
+  })
+
+  it('is true for a flight that is not the one shown, and when no approach is held', () => {
+    const { state, store, flight } = setup()
+    const f = flight()
+    state.shownId = f.id
+    store.refresh()
+    expect(store.approachChosen(f.id + 1)).toBe(true)
+    expect(store.approachChosen(f.id)).toBe(true)
+  })
+
+  it('a change to another part of the choice leaves the approach suggested', () => {
+    const { state, store, flight } = setup()
+    state.approaches.ZJSY = ils
+    const f = flight()
+    state.shownId = f.id
+    store.refresh()
+    store.set({ ...store.current()!, sidIdent: 'XYZ1A' }, 'window')
+    expect(store.approachChosen(f.id)).toBe(false)
+  })
+})
+
 describe('ProcedureSelectionStore: a choice set by a screen', () => {
   it('replaces the choice, saves it on the flight, announces it and logs where it came from', () => {
     const { db, state, store, announced, flight } = setup()
