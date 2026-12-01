@@ -573,6 +573,19 @@ describe("Approach starts on passing the selected approach's first fix (Callum, 
     expect(back.phases.indexOf('approach')).toBe(20)
   })
 
+  it('a loading position (0, 90) does not arm the rule: the aircraft holding at the IAF is not "seen away" from it', () => {
+    const r = run(
+      IN_CRUISE,
+      [
+        ...repeat(15, { ...LEVEL, ...at(51, 0) }),
+        ...repeat(5, { ...LEVEL, latitude: 0, longitude: 90 }),
+        ...repeat(15, { ...LEVEL, ...at(51, 0) })
+      ],
+      withFixes()
+    )
+    expect(r.phases).not.toContain('approach')
+  })
+
   it('gear down and near-and-low stay as backstops for vectors that pass no fix of the approach', () => {
     const up = repeat(12, { ...HIGH, ...FAR, gearHandlePosition: 0 })
     const down = repeat(12, { ...HIGH, ...FAR, gearHandlePosition: 1 })

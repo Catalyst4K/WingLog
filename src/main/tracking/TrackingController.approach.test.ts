@@ -106,7 +106,7 @@ describe('TrackingController: the approach phase', () => {
       asked.push(id)
       return [iaf]
     })
-    // An episode with fixes known, level inside 15 nm of Heathrow, 6 nm from the IAF: nothing.
+    // An episode with fixes known, level inside 15 nm of Luton's runway, 6 nm from the IAF: nothing.
     a.controller.setClearedApproachEpisode(Date.now())
     for (let i = 0; i < 12; i++) a.sim.emit('telemetry', sample({ latitude: 52.0 }))
     expect(a.controller.getActive()?.phase).toBe('cruise')

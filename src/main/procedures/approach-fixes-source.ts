@@ -5,6 +5,7 @@
 import { visualApproachRunway } from '@shared/visual-approach'
 import type { ProcedureRequest } from '@shared/procedure-selection'
 import type { NavdataProvider } from '../navdata/navdata-provider'
+import { logger } from '../logging/logger'
 import { approachFixesFromLegs } from '../tracking/approach-fixes'
 import type { ApproachFix } from '../tracking/approach-step'
 
@@ -36,14 +37,21 @@ export function createApproachFixesSource(
     const key = `${flightId}|${request.icao}|${request.identifier}|${request.transition ?? ''}`
     const at = now()
     if (kept?.key === key && at - kept.atMs < (kept.fixes ? KEEP_MS : KEEP_EMPTY_MS)) return kept.fixes
-    const legs = deps.navdata.getProcedureWaypoints(
-      request.icao,
-      'approach',
-      request.identifier,
-      request.runway,
-      request.transition
-    )
-    const fixes = approachFixesFromLegs(legs)
+    let fixes: ApproachFix[] = []
+    try {
+      fixes = approachFixesFromLegs(
+        deps.navdata.getProcedureWaypoints(
+          request.icao,
+          'approach',
+          request.identifier,
+          request.runway,
+          request.transition
+        )
+      )
+    } catch (error) {
+      // A failed read must not cost a tick every second: it counts as unknown legs and is asked again in 15 s.
+      logger.warn('[approach] reading the approach legs failed:', error)
+    }
     kept = { key, fixes: fixes.length > 0 ? fixes : null, atMs: at }
     return kept.fixes
   }

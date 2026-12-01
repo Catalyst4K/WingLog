@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+vi.mock('../logging/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn() } }))
 import type { NavdataLeg } from '@shared/ipc'
 import type { ProcedureRequest } from '@shared/procedure-selection'
 import { createApproachFixesSource } from './approach-fixes-source'
@@ -74,6 +75,19 @@ describe('createApproachFixesSource', () => {
     state.legs = [leg('LAM', 51.6)]
     state.now += 6_000
     expect(source(7)?.map((f) => f.ident)).toEqual(['LAM'])
+  })
+
+  it('a failing cache read is logged and counts as unknown legs, asked again after 15 s', () => {
+    const { state, source, getProcedureWaypoints } = setup()
+    getProcedureWaypoints.mockImplementationOnce(() => {
+      throw new Error('db')
+    })
+    expect(source(7)).toBeNull()
+    state.now += 5_000
+    expect(source(7)).toBeNull()
+    expect(getProcedureWaypoints).toHaveBeenCalledTimes(1)
+    state.now += 11_000
+    expect(source(7)?.map((f) => f.ident)).toEqual(['LAM', 'FF09L'])
   })
 
   it('looks again at once when the choice changes (another approach or transition)', () => {

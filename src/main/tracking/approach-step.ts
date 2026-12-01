@@ -235,6 +235,14 @@ function nearestFixM(t: SimTelemetry, fixes: readonly ApproachFix[]): number {
 }
 
 /**
+ * @param t A sample.
+ * @returns True at the position the sim reports while loading: (0, 0) or (0, 90), within 0.01 degrees (flights 253, 256).
+ */
+function atLoadingPosition(t: SimTelemetry): boolean {
+  return Math.abs(t.latitude) < 0.01 && (Math.abs(t.longitude) < 0.01 || Math.abs(t.longitude - 90) < 0.01)
+}
+
+/**
  * Arms the fix rule once the aircraft has been seen well away from every fix of the selected approach. Every tick.
  *
  * @param m The memory, changed in place.
@@ -242,7 +250,8 @@ function nearestFixM(t: SimTelemetry, fixes: readonly ApproachFix[]): number {
  * @param ctx The approach's fixes.
  */
 export function trackFixes(m: ApproachMemory, t: SimTelemetry, ctx: ApproachContext): void {
-  if (t.onGround || ctx.fixes === null || m.fixClear) return
+  // A loading position ((0, 0), (0, 90)) is far from every fix and must not arm the rule.
+  if (t.onGround || ctx.fixes === null || m.fixClear || atLoadingPosition(t)) return
   if (nearestFixM(t, ctx.fixes) > FIX_CLEAR_M) m.fixClear = true
 }
 
