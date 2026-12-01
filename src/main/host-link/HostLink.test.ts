@@ -296,6 +296,53 @@ describe('HostLink', () => {
     }
   })
 
+  describe('a lookup the sim PC itself fails, in the pilot’s language (ideas.md, loose end from twin-cancel-and-clearance-log)', () => {
+    beforeEach(() => {
+      vi.useFakeTimers()
+      // No jitter: the retries wait 1, 2 and 4 seconds.
+      vi.spyOn(Math, 'random').mockReturnValue(1)
+    })
+    afterEach(() => void vi.restoreAllMocks())
+
+    /** Moves time on in steps with the sim PC's heartbeat arriving, so a long wait is not taken for a dead link. */
+    function waitWithHeartbeat(ms: number): void {
+      for (let left = ms; left > 0; left -= 5000) {
+        vi.advanceTimersByTime(Math.min(5000, left))
+        sockets[0]?.hear({ t: 'hb' })
+      }
+    }
+
+    it('says the sim PC could not do it when it answers with an error on every try (a refusal, such as a Cancel of a flight that is no longer planned)', async () => {
+      const link = pairedAndUp()
+      const outcome = link.query('stands', 'EGLL').then(
+        () => 'answered',
+        (error: Error) => error.message
+      )
+      for (const [id, waitMs] of [
+        [1, 1000],
+        [2, 2000],
+        [3, 4000]
+      ] as const) {
+        sockets[0]?.hear({ t: 'result', id, error: true })
+        vi.advanceTimersByTime(waitMs)
+      }
+      sockets[0]?.hear({ t: 'result', id: 4, error: true })
+      expect(await outcome).toBe("The sim PC couldn't do that. Check the sim PC, then try again.")
+    })
+
+    it('says the sim PC did not answer in time when it never answers', async () => {
+      const link = pairedAndUp()
+      const outcome = link.query('airfields').then(
+        () => 'answered',
+        (error: Error) => error.message
+      )
+      // Four tries of ten seconds each, with waits of 1, 2 and 4 seconds between them.
+      waitWithHeartbeat(4 * 10_000 + 1000 + 2000 + 4000)
+      expect(await outcome).toBe("The sim PC didn't answer in time. Try again in a moment.")
+      expect(link.getStatus().state).toBe('connected')
+    })
+  })
+
   it('says to pair when the sim PC no longer knows this computer or the code was wrong, and that the connection was refused when its certificate changed or it is not secure', async () => {
     const denied = pairedAndUp()
     sockets[0]?.hear({ t: 'denied' })

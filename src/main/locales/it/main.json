@@ -45,6 +45,8 @@
     "simPcNotPaired": "Questo computer non è associato a un PC del simulatore. Associalo in Impostazioni → Dispositivi.",
     "simPcRefused": "La connessione al PC del simulatore è stata rifiutata. Vedi Impostazioni → Dispositivi.",
     "simPcSyncFailed": "Non è stato possibile sincronizzare questo computer con il PC del simulatore. Riprova, o vedi Impostazioni → Dispositivi.",
+    "simPcCouldNotAnswer": "Il PC del simulatore non è riuscito a farlo. Controlla il PC del simulatore, poi riprova.",
+    "simPcDidNotAnswer": "Il PC del simulatore non ha risposto in tempo. Riprova tra un attimo.",
     "procedureChoiceOtherFlight": "Il PC del simulatore ora mostra un altro volo, quindi non ha applicato questa scelta. Controlla il volo e scegli di nuovo.",
     "procedureChoiceNoFlight": "Il PC del simulatore non ha nessun volo a cui applicare questa scelta. Scegli di nuovo quando verrà mostrato un volo.",
     "freeFlightOnSimPc": "I voli liberi si avviano dal PC del simulatore.",

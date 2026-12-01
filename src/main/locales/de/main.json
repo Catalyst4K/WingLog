@@ -45,6 +45,8 @@
     "simPcNotPaired": "Dieser Computer ist nicht mit einem Sim-PC gekoppelt. Kopple ihn unter Einstellungen → Geräte.",
     "simPcRefused": "Die Verbindung zum Sim-PC wurde abgelehnt. Siehe Einstellungen → Geräte.",
     "simPcSyncFailed": "Dieser Computer konnte nicht mit dem Sim-PC abgeglichen werden. Versuche es erneut oder prüfe Einstellungen → Geräte.",
+    "simPcCouldNotAnswer": "Der Sim-PC konnte das nicht ausführen. Prüfe den Sim-PC und versuche es dann erneut.",
+    "simPcDidNotAnswer": "Der Sim-PC hat nicht rechtzeitig geantwortet. Versuche es gleich noch einmal.",
     "procedureChoiceOtherFlight": "Der Sim-PC zeigt jetzt einen anderen Flug und hat diese Auswahl nicht übernommen. Prüfe den Flug und wähle erneut.",
     "procedureChoiceNoFlight": "Der Sim-PC hat keinen Flug, für den er diese Auswahl übernehmen könnte. Wähle erneut, sobald ein Flug angezeigt wird.",
     "freeFlightOnSimPc": "Freie Flüge werden am Sim-PC gestartet.",
