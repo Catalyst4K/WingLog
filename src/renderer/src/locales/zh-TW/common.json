@@ -893,9 +893,9 @@
       "plan": "計畫",
       "taxiRoute": "滑行路線",
       "atcCentre": "區域管制中心（著色）",
-      "atcApproach": "進場區域（較淺著色）",
-      "atcTower": "塔臺範圍圈（約 5 海里）",
-      "atcAirport": "有 ATC 的機場（D G T A I：許可、地面、塔台、進場、ATIS）",
+      "atcApproach": "近場管制區（較淺著色）",
+      "atcTower": "塔台範圍圈（約 5 海里）",
+      "atcAirport": "有 ATC 的機場（D G T A I：許可、地面、塔台、近場、ATIS）",
       "fixEnroute": "航路點",
       "fixProcedure": "SID 或 STAR 點",
       "fixApproach": "進場點"
@@ -1165,7 +1165,7 @@
     "setFrequency": "設定",
     "selectFrequency": "選擇頻率…",
     "departure": "離場",
-    "arrival": "進場",
+    "arrival": "到場",
     "noFrequencies": "該機場暫無頻率。",
     "frequencyType": {
       "approach": "近場",
@@ -1331,7 +1331,7 @@
       "gsxRemote": "GSX Remote Control",
       "gsxRemoteDetail": "直接在 WingLog 中操作 GSX 地勤服務選單。",
       "beyondAtc": "BeyondATC",
-      "beyondAtcDetail": "顯示 BeyondATC 的許可與無線電通話，填寫你的離場和進場程序，繪製滑行路線，並可依飛行計畫申請階梯爬升。",
+      "beyondAtcDetail": "顯示 BeyondATC 的許可與無線電通話，填寫你的離場和到場程序，繪製滑行路線，並可依飛行計畫申請階梯爬升。",
       "beyondAtcRunning": "BeyondATC 正在這台電腦上執行。",
       "notAffiliated": "WingLog 與 GSX 和 BeyondATC 的開發商沒有關聯。它們是各自獨立的產品。"
     },
@@ -1395,7 +1395,7 @@
     },
     "atis": {
       "departure": "{{network}} 離場 ATIS {{code}}",
-      "arrival": "{{network}} 進場 ATIS {{code}}",
+      "arrival": "{{network}} 到場 ATIS {{code}}",
       "single": "{{network}} ATIS {{code}}",
       "runwayShort": "跑道 {{runway}}",
       "runway": "使用跑道（來自 ATIS）：{{runway}}",

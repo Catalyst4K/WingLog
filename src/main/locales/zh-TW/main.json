@@ -45,7 +45,7 @@
     "simPcNotPaired": "這台電腦尚未與模擬器電腦配對。請在「設定 → 裝置」中配對。",
     "simPcRefused": "與模擬器電腦的連線被拒絕。請查看「設定 → 裝置」。",
     "simPcSyncFailed": "無法將這台電腦與模擬器電腦同步。請重試，或查看「設定 → 裝置」。",
-    "simPcCouldNotAnswer": "模擬器電腦拒絕了此操作。那邊的航班可能已有變動：請查看模擬器電腦上的 WingLog。",
+    "simPcTurnedDown": "模擬器電腦拒絕了此操作。那邊的航班可能已有變動：請查看模擬器電腦上的 WingLog。",
     "simPcDidNotAnswer": "模擬器電腦未能及時回應。請稍後再試。",
     "procedureChoiceOtherFlight": "模擬器電腦目前顯示的是另一個航班，因此沒有採用此選擇。請確認航班後重新選擇。",
     "procedureChoiceNoFlight": "模擬器電腦沒有可套用此選擇的航班。請在其顯示航班後再重新選擇。",

@@ -45,7 +45,7 @@
     "simPcNotPaired": "Este ordenador no está vinculado con ningún PC del simulador. Vincúlalo en Ajustes → Dispositivos.",
     "simPcRefused": "Se rechazó la conexión con el PC del simulador. Consulta Ajustes → Dispositivos.",
     "simPcSyncFailed": "No se pudo poner este ordenador al día con el PC del simulador. Inténtalo de nuevo o consulta Ajustes → Dispositivos.",
-    "simPcCouldNotAnswer": "El PC del simulador lo ha rechazado. Puede que el vuelo haya cambiado allí: mira WingLog en el PC del simulador.",
+    "simPcTurnedDown": "El PC del simulador lo ha rechazado. Puede que el vuelo haya cambiado allí: mira WingLog en el PC del simulador.",
     "simPcDidNotAnswer": "El PC del simulador no ha respondido a tiempo. Inténtalo de nuevo en un momento.",
     "procedureChoiceOtherFlight": "El PC del simulador muestra ahora otro vuelo, así que no ha aplicado esta elección. Comprueba el vuelo y vuelve a elegir.",
     "procedureChoiceNoFlight": "El PC del simulador no tiene ningún vuelo al que aplicar esta elección. Vuelve a elegir cuando se muestre un vuelo.",

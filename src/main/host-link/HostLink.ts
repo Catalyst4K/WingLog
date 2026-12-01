@@ -242,7 +242,7 @@ export class HostLink {
   private translated(error: unknown): unknown {
     if (!(error instanceof Error)) return error
     if (error.message === LINK_FAILURE.notConnected) return new Error(this.refusalText())
-    if (error.message === LINK_FAILURE.couldNotAnswer) return new Error(t('errors.simPcCouldNotAnswer'))
+    if (error.message === LINK_FAILURE.couldNotAnswer) return new Error(t('errors.simPcTurnedDown'))
     if (error.message === LINK_FAILURE.didNotAnswer) return new Error(t('errors.simPcDidNotAnswer'))
     return error
   }
