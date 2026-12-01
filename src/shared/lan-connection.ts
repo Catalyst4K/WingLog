@@ -154,6 +154,7 @@ export class LanConnection {
    * @param createSocket Opens a socket (the browser's WebSocket in the page).
    * @param deviceName The label the PC shows for this device when it pairs.
    * @param log Where the link says why it dropped (the sim PC's log on a twin); nothing on the second screen's page.
+   * @param syncVersion The sync protocol version a twin speaks, said in its hello so the sim PC can show which computer needs updating; the phone says none.
    */
   constructor(
     private readonly url: string,
