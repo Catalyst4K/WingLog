@@ -341,7 +341,9 @@
       "forget": "Olvidar",
       "forgetTitle": "¿Olvidar el PC del simulador?",
       "forgetBody": "Este ordenador tendrá que vincularse de nuevo.",
-      "phonesPairWithSimPc": "Los móviles y tabletas se vinculan con el PC del simulador, no con este ordenador: en el PC del simulador, abre Ajustes → Dispositivos → Añadir un dispositivo."
+      "phonesPairWithSimPc": "Los móviles y tabletas se vinculan con el PC del simulador, no con este ordenador: en el PC del simulador, abre Ajustes → Dispositivos → Añadir un dispositivo.",
+      "updateDevice": "Actualiza WingLog en este dispositivo",
+      "updateSimPc": "Actualiza WingLog en este PC (el PC del simulador)"
     },
     "addDevice": {
       "title": "Añadir un dispositivo",

@@ -1,6 +1,7 @@
 import { createServer as createHttpServer, type Server as HttpServer } from 'node:http'
 import { createServer as createHttpsServer, type Server as HttpsServer } from 'node:https'
 import { createServer as createNetServer, type AddressInfo } from 'node:net'
+import { createServer as createTlsServer, type Server as TlsServer } from 'node:tls'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { WebSocketServer } from 'ws'
 import type { LinkSocket } from '@shared/lan-connection'
@@ -19,11 +20,11 @@ interface TestHost {
 }
 
 describe('openHostSocket', () => {
-  const servers: (HttpsServer | HttpServer)[] = []
+  const servers: (HttpsServer | HttpServer | TlsServer)[] = []
   afterEach(() => {
     for (const server of servers.splice(0)) {
       server.close()
-      server.closeAllConnections()
+      if ('closeAllConnections' in server) server.closeAllConnections()
     }
   })
 
@@ -57,9 +58,13 @@ describe('openHostSocket', () => {
   }
 
   /** Opens a socket, and says whether it opened (and sends a message when it did) before it closed. */
-  function open(url: string, pin: SocketPin): Promise<{ socket: LinkSocket; opened: boolean }> {
+  function open(
+    url: string,
+    pin: SocketPin,
+    token: string | null = null
+  ): Promise<{ socket: LinkSocket; opened: boolean }> {
     return new Promise((resolve) => {
-      const socket = openHostSocket(url, pin)
+      const socket = openHostSocket(url, pin, token)
       let opened = false
       socket.onopen = () => {
         opened = true
@@ -100,6 +105,107 @@ describe('openHostSocket', () => {
     expect(told).toEqual({ certificates: [], refusals: ['certificate-changed'] })
     expect(host.upgrades).toBe(0)
     expect(host.messages).toEqual([])
+  })
+
+  describe('the device token in the upgrade request (audit L12)', () => {
+    /** A TLS server with its own certificate that records every byte it is sent after the handshake, as a stranger would. */
+    async function rawTlsHost(): Promise<{ port: number; bytes: () => string }> {
+      const { keyPem, certPem } = makeHostCertificate()
+      const received: Buffer[] = []
+      const server = createTlsServer({ key: keyPem, cert: certPem, minVersion: 'TLSv1.3' }, (socket) => {
+        socket.on('data', (chunk: Buffer) => received.push(chunk))
+        socket.on('error', () => undefined)
+      })
+      servers.push(server)
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+      return {
+        port: (server.address() as AddressInfo).port,
+        bytes: () => Buffer.concat(received).toString('latin1')
+      }
+    }
+
+    it('never reaches a server whose certificate is not the pinned one: not one byte of the request is sent, so no Authorization header arrives', async () => {
+      const token = 'secret-device-token-0123456789abcdefghijklmnop'
+      const pinned = await tlsHost()
+      // Several times, so a race between the pin check and the first write would show.
+      for (let i = 0; i < 8; i += 1) {
+        const stranger = await rawTlsHost()
+        const { pin, told } = listener(pinned.pin)
+        const result = await open(`wss://127.0.0.1:${stranger.port}/live`, pin, token)
+        expect(result.opened).toBe(false)
+        expect(told.refusals).toEqual(['certificate-changed'])
+        expect(stranger.bytes()).toBe('')
+        expect(stranger.bytes()).not.toContain('Authorization')
+        expect(stranger.bytes()).not.toContain(token)
+      }
+    })
+
+    it('sends it as Authorization: Bearer in the upgrade request once the certificate matches the pin', async () => {
+      const host = await tlsHost()
+      const seen: (string | undefined)[] = []
+      const server = servers[servers.length - 1] as HttpsServer
+      server.on('upgrade', (req) => seen.push(req.headers.authorization))
+      const { pin } = listener(host.pin)
+      const result = await open(`wss://127.0.0.1:${host.port}/live`, pin, 'the-token')
+      expect(result.opened).toBe(true)
+      expect(seen).toEqual(['Bearer the-token'])
+    })
+
+    it('sends none on a pairing connection, which has no token', async () => {
+      const host = await tlsHost()
+      const seen: (string | undefined)[] = []
+      ;(servers[servers.length - 1] as HttpsServer).on('upgrade', (req) =>
+        seen.push(req.headers.authorization)
+      )
+      const { pin } = listener(null)
+      await open(`wss://127.0.0.1:${host.port}/live`, pin)
+      expect(seen).toEqual([undefined])
+    })
+
+    it('hands a 401 at the upgrade on to the link as denied, so the token is cleared and the Mac shows Not paired, and closes the socket', async () => {
+      const { keyPem, certPem, certDer } = makeHostCertificate()
+      const server = createHttpsServer({ key: keyPem, cert: certPem, minVersion: 'TLSv1.3' })
+      server.on('upgrade', (_req, socket) => {
+        socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n')
+        socket.destroy()
+      })
+      servers.push(server)
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+      const { port } = server.address() as AddressInfo
+      const { pin } = listener(certificatePin(certDer))
+      const heard: string[] = []
+      let closed = false
+      await new Promise<void>((resolve) => {
+        const socket = openHostSocket(`wss://127.0.0.1:${port}/live`, pin, 'revoked-token')
+        socket.onmessage = (event: { data: unknown }) => heard.push(String(event.data))
+        socket.onclose = () => {
+          closed = true
+          resolve()
+        }
+      })
+      expect(heard).toEqual(['{"t":"denied"}'])
+      expect(closed).toBe(true)
+    })
+
+    it('does not say denied for any other answer to the upgrade', async () => {
+      const { keyPem, certPem, certDer } = makeHostCertificate()
+      const server = createHttpsServer({ key: keyPem, cert: certPem, minVersion: 'TLSv1.3' })
+      server.on('upgrade', (_req, socket) => {
+        socket.write('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n')
+        socket.destroy()
+      })
+      servers.push(server)
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+      const { port } = server.address() as AddressInfo
+      const { pin } = listener(certificatePin(certDer))
+      const heard: string[] = []
+      await new Promise<void>((resolve) => {
+        const socket = openHostSocket(`wss://127.0.0.1:${port}/live`, pin, 't')
+        socket.onmessage = (event: { data: unknown }) => heard.push(String(event.data))
+        socket.onclose = () => resolve()
+      })
+      expect(heard).toEqual([])
+    })
   })
 
   it('accepts the certificate shown on a pairing from typed text, and reports its pin', async () => {

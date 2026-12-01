@@ -19,7 +19,17 @@ const BASE: LanStatus = {
   pairing: null,
   twinPairing: null,
   twinCertificate: 'p'.repeat(43),
-  devices: [{ id: 1, kind: 'screen', name: 'iPad', createdAt: 'x', lastSeenAt: null, connected: false }]
+  devices: [
+    {
+      id: 1,
+      kind: 'screen',
+      name: 'iPad',
+      createdAt: 'x',
+      lastSeenAt: null,
+      connected: false,
+      needsUpdate: null
+    }
+  ]
 }
 
 const UNPAIRED: HostLinkStatus = {
@@ -89,7 +99,15 @@ function setup(
         [field(kind)]: null,
         devices: [
           ...lan.devices,
-          { id: lan.devices.length + 1, kind, name, createdAt: 'y', lastSeenAt: null, connected: true }
+          {
+            id: lan.devices.length + 1,
+            kind,
+            name,
+            createdAt: 'y',
+            lastSeenAt: null,
+            connected: true,
+            needsUpdate: null
+          }
         ]
       }
     },

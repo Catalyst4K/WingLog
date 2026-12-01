@@ -18,6 +18,7 @@ import { parseHostAddress } from '@shared/host-address'
 import type { HostLinkState, HostLinkStatus, LanFlightSnapshot, TrackPoint } from '@shared/ipc'
 import { t } from '../i18n'
 import { logger } from '../logging/logger'
+import { SYNC_PROTOCOL_VERSION } from '../sync/sync-version'
 import { LAN_TOPICS } from '../lan/LanServer'
 import type { LiveHub } from '../live/LiveHub'
 import { HELD_BACK } from './flight-mirror'
@@ -43,7 +44,7 @@ export interface HostLinkDeps {
   hub: LiveHub
   store: HostLinkStore
   /** Opens a socket to the host (the `ws` client; a test double in tests), checking its certificate against the pin given. */
-  createSocket: (url: string, pin: SocketPin) => LinkSocket
+  createSocket: (url: string, pin: SocketPin, token: string | null) => LinkSocket
   /** The name the host lists this computer by. */
   deviceName: string
   /** Called whenever the status changes. */
@@ -274,9 +275,10 @@ export class HostLink {
     const connection = new LanConnection(
       `wss://${address}/live`,
       tokens,
-      (url) => this.deps.createSocket(url, this.socketPin()),
+      (url) => this.deps.createSocket(url, this.socketPin(), this.pairing ? null : this.token),
       this.deps.deviceName,
-      (line) => logger.info(`[host-link] ${line}`)
+      (line) => logger.info(`[host-link] ${line}`),
+      SYNC_PROTOCOL_VERSION
     )
     this.connection = connection
     this.unsubscribers = [

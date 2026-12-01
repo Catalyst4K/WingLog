@@ -27,7 +27,7 @@ class FakeSocket implements LinkSocket {
   }
 }
 
-function setup(token: string | null = null) {
+function setup(token: string | null = null, syncVersion: number | null = null) {
   let stored = token
   const store: TokenStore = {
     get: () => stored,
@@ -43,7 +43,9 @@ function setup(token: string | null = null) {
       sockets.push(socket)
       return socket
     },
-    "Callum's iPad"
+    "Callum's iPad",
+    undefined,
+    syncVersion
   )
   const states: string[] = []
   link.onState((s) => states.push(s))
@@ -141,6 +143,47 @@ describe('LanConnection', () => {
     link.start()
     sockets[0].open()
     expect(sockets[0].sent).toEqual([{ t: 'hello', token: 'tok' }])
+  })
+
+  it('says its sync version in the hello when it has one (a twin does, a phone does not), so the sim PC can show which computer to update', () => {
+    const twin = setup('tok', 3)
+    twin.link.start()
+    twin.sockets[0].open()
+    expect(twin.sockets[0].sent).toEqual([{ t: 'hello', token: 'tok', syncVersion: 3 }])
+  })
+
+  it('opens again at once with the new token when the PC closes a twin pairing socket after paired: no wait, no offline, the hello says the token', () => {
+    const { link, sockets, states, token } = setup(null, 3)
+    link.start()
+    link.pair('123456', 'twin')
+    sockets[0].open()
+    sockets[0].say({ t: 'paired', token: 'new-token' })
+    sockets[0].drop()
+    // Not after a backoff: the next socket is already there.
+    expect(sockets).toHaveLength(2)
+    expect(states).toEqual(['needs-pairing', 'starting'])
+    expect(token()).toBe('new-token')
+    sockets[1].open()
+    expect(sockets[1].sent).toEqual([{ t: 'hello', token: 'new-token', syncVersion: 3 }])
+    sockets[1].say({ t: 'snapshot', topics: {}, flight: null })
+    expect(states).toEqual(['needs-pairing', 'starting', 'connected'])
+    // From here a close is a dropped link, as always: offline and a retry.
+    sockets[1].drop()
+    expect(states.at(-1)).toBe('offline')
+  })
+
+  it('does not reconnect again after a phone pairing that was followed by its snapshot', () => {
+    const { link, sockets } = setup()
+    link.start()
+    link.pair('123456')
+    sockets[0].open()
+    sockets[0].say({ t: 'paired', token: 'tok' })
+    sockets[0].say({ t: 'snapshot', topics: {}, flight: null })
+    sockets[0].drop()
+    // Offline, retrying after the usual wait, not at once.
+    expect(sockets).toHaveLength(1)
+    vi.advanceTimersByTime(1000)
+    expect(sockets).toHaveLength(2)
   })
 
   it('forgets a token the PC no longer knows (revoked) and asks for a code again', () => {

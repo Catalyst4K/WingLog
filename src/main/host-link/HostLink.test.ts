@@ -9,6 +9,7 @@ import { FlightRelay } from './flight-relay'
 import type { TwinSyncStatus } from './TwinSync'
 import type { HostLinkStore, StoredHostLink } from './host-link-store'
 import type { SocketPin } from './ws-socket'
+import { SYNC_PROTOCOL_VERSION } from '../sync/sync-version'
 
 vi.mock('../logging/logger', () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }))
 
@@ -76,12 +77,14 @@ describe('HostLink', () => {
   let sockets: FakeSocket[]
   /** What each socket was given to check the certificate against, in the order they were opened. */
   let pins: SocketPin[]
+  let tokensGiven: (string | null)[]
   let statuses: HostLinkStatus[]
 
   beforeEach(() => {
     hub = new LiveHub()
     sockets = []
     pins = []
+    tokensGiven = []
     statuses = []
   })
 
@@ -91,10 +94,11 @@ describe('HostLink', () => {
     return new HostLink({
       hub,
       store,
-      createSocket: (url, pin) => {
+      createSocket: (url, pin, token) => {
         const socket = new FakeSocket(url)
         sockets.push(socket)
         pins.push(pin)
+        tokensGiven.push(token)
         return socket
       },
       deviceName: 'WingLog on MAC',
@@ -203,7 +207,13 @@ describe('HostLink', () => {
     expect(sockets[0]?.url).toBe('wss://10.0.0.7:49321/live')
     expect(pins[0]?.expected).toBe(PIN)
     sockets[0]?.open()
-    expect(sockets[0]?.sent[0]).toEqual({ t: 'hello', token: 'saved-token' })
+    // The hello says this computer's sync version (so the sim PC can show which computer to update), and the token also goes in the upgrade request.
+    expect(sockets[0]?.sent[0]).toEqual({
+      t: 'hello',
+      token: 'saved-token',
+      syncVersion: SYNC_PROTOCOL_VERSION
+    })
+    expect(tokensGiven[0]).toBe('saved-token')
     expect(link.getStatus().state).toBe('connecting')
     sockets[0]?.hear({ t: 'snapshot', topics: {}, flight: null })
     expect(link.getStatus().state).toBe('connected')
@@ -847,7 +857,11 @@ describe('HostLink', () => {
         sockets[2]?.open()
         sockets[2]?.hear({ t: 'snapshot', topics: {}, flight: null })
         expect(link.getStatus().state).toBe('connected')
-        expect(sockets[2]?.sent[0]).toEqual({ t: 'hello', token: 'saved' })
+        expect(sockets[2]?.sent[0]).toEqual({
+          t: 'hello',
+          token: 'saved',
+          syncVersion: SYNC_PROTOCOL_VERSION
+        })
         link.stop()
       })
 

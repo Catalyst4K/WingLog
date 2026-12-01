@@ -18,7 +18,8 @@ const MAC_TWIN: LanDevice = {
   name: 'MacBook Air',
   createdAt: '2026-11-20T10:00:00.000Z',
   lastSeenAt: '2026-11-23T09:00:00.000Z',
-  connected: true
+  connected: true,
+  needsUpdate: null
 }
 const IPAD: LanDevice = {
   id: 2,
@@ -26,7 +27,8 @@ const IPAD: LanDevice = {
   name: 'iPad',
   createdAt: '2026-11-21T10:00:00.000Z',
   lastSeenAt: TWO_DAYS_AGO,
-  connected: false
+  connected: false,
+  needsUpdate: null
 }
 
 const ON: LanStatus = {
@@ -129,6 +131,26 @@ describe('DevicesPage on the sim PC', () => {
       .getAllByText(/^(MacBook Air|iPad)$/)
       .map((element) => element.textContent)
     expect(names).toEqual(['MacBook Air', 'iPad'])
+  })
+
+  it('says on a computer row which WingLog to update: its own when it is older, this PC when it is newer, and nothing otherwise', async () => {
+    setup({
+      lan: {
+        ...ON,
+        devices: [
+          { ...MAC_TWIN, needsUpdate: 'device' },
+          { ...MAC_TWIN, id: 3, name: 'MacBook Pro', needsUpdate: 'sim-pc' },
+          IPAD
+        ]
+      }
+    })
+    renderPage()
+    await screen.findByText('MacBook Air')
+    expect(within(rowOf('MacBook Air')).getByText('Update WingLog on this device')).toBeInTheDocument()
+    expect(
+      within(rowOf('MacBook Pro')).getByText('Update WingLog on this PC (the sim PC)')
+    ).toBeInTheDocument()
+    expect(within(rowOf('iPad')).queryByText(/Update WingLog/)).not.toBeInTheDocument()
   })
 
   it('says when nothing is paired', async () => {

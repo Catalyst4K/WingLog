@@ -139,6 +139,15 @@ function DeviceRow(props: {
           </Button>
         </span>
       )}
+      {device.needsUpdate && (
+        <p className="m-0 basis-full text-sm text-destructive">
+          {t(
+            device.needsUpdate === 'device'
+              ? 'settingsView.devices.updateDevice'
+              : 'settingsView.devices.updateSimPc'
+          )}
+        </p>
+      )}
       {refused && (
         <p role="alert" className="m-0 basis-full text-sm text-destructive">
           {t('settingsView.devices.renameFailed')}

@@ -339,7 +339,9 @@
       "forget": "Vergessen",
       "forgetTitle": "Sim-PC vergessen?",
       "forgetBody": "Dieser Computer muss danach neu gekoppelt werden.",
-      "phonesPairWithSimPc": "Handys und Tablets werden mit dem Sim-PC gekoppelt, nicht mit diesem Computer: Öffne am Sim-PC Einstellungen → Geräte → Gerät hinzufügen."
+      "phonesPairWithSimPc": "Handys und Tablets werden mit dem Sim-PC gekoppelt, nicht mit diesem Computer: Öffne am Sim-PC Einstellungen → Geräte → Gerät hinzufügen.",
+      "updateDevice": "WingLog auf diesem Gerät aktualisieren",
+      "updateSimPc": "WingLog auf diesem PC (dem Sim-PC) aktualisieren"
     },
     "addDevice": {
       "title": "Gerät hinzufügen",

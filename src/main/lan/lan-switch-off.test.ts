@@ -95,8 +95,13 @@ describe('a device linked to the PC when its switch is turned off', () => {
     const link = new LanConnection(
       `${kind === 'twin' ? 'wss' : 'ws'}://${HOST}:${harness.port}/live`,
       { get: () => token, set: (t) => (token = t), clear: () => (token = null) },
-      // A twin connects over TLS; this test is about the switches, not the certificate (ws-socket.test.ts checks that).
-      (url) => new WebSocket(url, { rejectUnauthorized: false }) as unknown as LinkSocket,
+      // A twin connects over TLS with its token in the upgrade request, as the Mac's link does; this test is about the switches, not the
+      // certificate (ws-socket.test.ts checks that).
+      (url) =>
+        new WebSocket(url, {
+          rejectUnauthorized: false,
+          ...(kind === 'twin' && token ? { headers: { Authorization: `Bearer ${token}` } } : {})
+        }) as unknown as LinkSocket,
       kind === 'twin' ? 'Mac' : 'Phone'
     )
     links.push(link)

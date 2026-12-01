@@ -7,8 +7,11 @@
 import { sql } from 'drizzle-orm'
 import type { WingLogDb } from '../db/client'
 
-/** Changes whenever what travels between two computers changes shape: version 2 is the counted cursors and the compressed OFP. */
-export const SYNC_PROTOCOL_VERSION = 2
+/**
+ * Changes whenever what travels between two computers changes shape: version 2 was the counted cursors and the compressed OFP; version 3 is
+ * the clean-up before v2.0 (the sync's counters and epochs always sent, the twin's token in the upgrade request, a refusal answered as one).
+ */
+export const SYNC_PROTOCOL_VERSION = 3
 
 /** What one computer reports of itself. */
 export interface SyncVersion {

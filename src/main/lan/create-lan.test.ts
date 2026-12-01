@@ -231,6 +231,36 @@ describe('lanQueries', () => {
   })
 })
 
+/**
+ * Pairs another WingLog as the Mac does: a socket with no token takes the code and is closed, then it opens a socket with its token in the
+ * upgrade request and says hello.
+ *
+ * @param port The server's port.
+ * @param code The twin pairing code.
+ * @returns The socket it ends on, and everything the server said on it (the snapshot is the first).
+ */
+async function pairedTwinSocket(
+  port: number,
+  code: string
+): Promise<{ ws: WebSocket; messages: Record<string, unknown>[] }> {
+  const open = async (headers?: Record<string, string>) => {
+    const messages: Record<string, unknown>[] = []
+    const ws = new WebSocket(`wss://127.0.0.1:${port}/live`, { rejectUnauthorized: false, headers })
+    ws.on('message', (data) => messages.push(JSON.parse(data.toString())))
+    ws.on('error', () => undefined)
+    await new Promise<void>((resolve) => ws.once('open', () => resolve()))
+    return { ws, messages }
+  }
+  const pairing = await open()
+  pairing.ws.send(JSON.stringify({ t: 'pair', code, name: 'Mac', kind: 'twin' }))
+  await expect.poll(() => pairing.messages.some((m) => m.t === 'paired')).toBe(true)
+  const token = (pairing.messages.find((m) => m.t === 'paired') as { token: string }).token
+  const twin = await open({ authorization: `Bearer ${token}` })
+  twin.ws.send(JSON.stringify({ t: 'hello', token }))
+  await expect.poll(() => twin.messages.some((m) => m.t === 'snapshot')).toBe(true)
+  return twin
+}
+
 describe('createLan', () => {
   const folders: string[] = []
   let lan: LanController | null = null
@@ -462,20 +492,7 @@ describe('createLan', () => {
     const port = await freePort()
     setLanSettings(db, { enabled: false, port, twinEnabled: true })
     await lan.init()
-    const messages: Record<string, unknown>[] = []
-    const ws = new WebSocket(`wss://127.0.0.1:${port}/live`, { rejectUnauthorized: false })
-    ws.on('message', (data) => messages.push(JSON.parse(data.toString())))
-    ws.on('error', () => undefined)
-    await new Promise<void>((resolve) => ws.once('open', () => resolve()))
-    ws.send(
-      JSON.stringify({
-        t: 'pair',
-        code: lan.startPairing('twin').twinPairing!.code,
-        name: 'Mac',
-        kind: 'twin'
-      })
-    )
-    await expect.poll(() => messages.some((m) => m.t === 'snapshot')).toBe(true)
+    const { ws, messages } = await pairedTwinSocket(port, lan.startPairing('twin').twinPairing!.code)
     expect(hub.snapshot().plannedRoute?.selection.sidIdent).toBeNull()
 
     // The Mac's copy of the same flight, with the choice the pilot accepted there.
@@ -533,20 +550,7 @@ describe('createLan', () => {
     const port = await freePort()
     setLanSettings(db, { enabled: false, port, twinEnabled: true })
     await lan.init()
-    const messages: Record<string, unknown>[] = []
-    const ws = new WebSocket(`wss://127.0.0.1:${port}/live`, { rejectUnauthorized: false })
-    ws.on('message', (data) => messages.push(JSON.parse(data.toString())))
-    ws.on('error', () => undefined)
-    await new Promise<void>((resolve) => ws.once('open', () => resolve()))
-    ws.send(
-      JSON.stringify({
-        t: 'pair',
-        code: lan.startPairing('twin').twinPairing!.code,
-        name: 'Mac',
-        kind: 'twin'
-      })
-    )
-    await expect.poll(() => messages.some((m) => m.t === 'snapshot')).toBe(true)
+    const { ws, messages } = await pairedTwinSocket(port, lan.startPairing('twin').twinPairing!.code)
     const choice = { ...emptyProcedureSelection(), sidIdent: 'BPK7F' }
     const ask = async (id: number, flightUuid: string): Promise<unknown> => {
       ws.send(JSON.stringify({ t: 'query', id, name: 'track.chooseProcedures', args: [choice, flightUuid] }))

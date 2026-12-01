@@ -106,6 +106,11 @@ export class LanConnection {
   /** What this device says it is when it pairs: a twin (another WingLog) says so; a second screen says nothing. */
   private pairingKind: 'twin' | null = null
   private stopped = false
+  /**
+   * The PC said `paired` and the snapshot has not come yet. A twin's pairing socket is closed by the PC as soon as it has paired (a socket with no
+   * token may only pair), so its close is not the link dropping: the link opens again at once with the new token, with no wait and no "offline".
+   */
+  private pairedAwaitingSnapshot = false
   private flightSnapshot: LanFlightSnapshot | null = null
   private trackPoints: TrackPoint[] = []
   private readonly trackListeners = new Set<() => void>()
@@ -145,7 +150,9 @@ export class LanConnection {
     private readonly createSocket: (url: string) => LinkSocket,
     private readonly deviceName: string,
     /** Where the link says why it dropped (the sim PC's log on a twin); nothing on the second screen's page. */
-    private readonly log: (line: string) => void = () => undefined
+    private readonly log: (line: string) => void = () => undefined,
+    /** The sync protocol version a twin speaks, said in its hello so the sim PC can show which computer needs updating; the phone says none. */
+    private readonly syncVersion: number | null = null
   ) {}
 
   /** @returns Where the link stands. */
@@ -412,7 +419,13 @@ export class LanConnection {
           })
         )
       } else {
-        socket.send(JSON.stringify({ t: 'hello', token: this.store.get() }))
+        socket.send(
+          JSON.stringify({
+            t: 'hello',
+            token: this.store.get(),
+            ...(this.syncVersion === null ? {} : { syncVersion: this.syncVersion })
+          })
+        )
       }
     }
     socket.onmessage = (event: { data: unknown }) =>
@@ -424,6 +437,11 @@ export class LanConnection {
       this.socket = null
       this.holdLookups()
       if (this.stopped) return
+      if (this.pairedAwaitingSnapshot) {
+        this.pairedAwaitingSnapshot = false
+        this.connect()
+        return
+      }
       if (this.pairingCode !== null) {
         // The PC never answered the code (it was unreachable): back to asking for it, as there is no token to retry with.
         this.pairingCode = null
@@ -464,6 +482,7 @@ export class LanConnection {
     if (message.t === 'paired') {
       this.store.set(message.token)
       this.pairingCode = null
+      this.pairedAwaitingSnapshot = true
     } else if (message.t === 'denied') {
       this.handleDenied()
     } else if (message.t === 'snapshot') {
@@ -566,6 +585,7 @@ export class LanConnection {
    */
   private handleSnapshot(topics: LiveSnapshot, flight: LanFlightSnapshot | null): void {
     this.backoff = 1000
+    this.pairedAwaitingSnapshot = false
     // The PC may have refreshed its data, or restarted, while the link was down.
     this.kept.clear()
     this.downSince = null

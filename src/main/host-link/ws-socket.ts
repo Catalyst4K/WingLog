@@ -91,16 +91,20 @@ function pinnedConnection(pin: SocketPin): (options: ConnectionOptions) => TLSSo
 /**
  * @param url The host's WebSocket address (`wss://host:port/live`).
  * @param pin What the certificate is checked against, and who is told what the connection found.
+ * @param token This computer's device token, sent as `Authorization: Bearer` in the upgrade request (inside TLS), or null on a pairing connection.
+ *   It is written only once the connection is open to the request, which happens after the pinned certificate has been checked: a connection
+ *   that fails the pin is destroyed on `secureConnect`, before the request leaves (a test holds this to a server with the wrong certificate).
  * @returns The socket, opening now. Its handlers are set by the caller before the connection completes. An address typed as a number that is
  *   not on the home network is never connected to: the socket comes back closed (audit L8; Node does not call `lookup` for such an address).
  */
-export function openHostSocket(url: string, pin: SocketPin): LinkSocket {
+export function openHostSocket(url: string, pin: SocketPin, token: string | null = null): LinkSocket {
   const literal = literalAddress(url)
   if (literal !== null && !isHomeNetworkAddress(literal)) return refusedSocket(literal)
   // No Origin header is sent, which the host's upgrade check allows (it only refuses an Origin that names another server).
   const socket = new WebSocket(url, {
     handshakeTimeout: HANDSHAKE_TIMEOUT_MS,
     maxPayload: 8 * 1024 * 1024,
+    ...(token === null ? {} : { headers: { Authorization: `Bearer ${token}` } }),
     createConnection: pinnedConnection(pin) as never,
     // The name is looked up here, and the connection goes to an address that was checked as being on the home network (audit L8).
     lookup: homeNetworkLookup() as never
@@ -121,6 +125,13 @@ export function openHostSocket(url: string, pin: SocketPin): LinkSocket {
   })
   // The close code goes on to the link, which writes it in the log: it says who ended the connection.
   socket.on('close', (code) => link.onclose?.({ code } as never))
+  // A 401 at the upgrade means the sim PC does not know this computer's token (it was revoked): to the link that is `denied`, as a revoked twin
+  // was told over the open socket before. Any other answer to the upgrade is just a failed connection.
+  socket.on('unexpected-response', (_request, response) => {
+    if (response.statusCode === 401) link.onmessage?.({ data: JSON.stringify({ t: 'denied' }) } as never)
+    response.resume()
+    socket.terminate()
+  })
   // A failed connection is followed by `close`, which is what the link reacts to.
   socket.on('error', () => undefined)
   return link

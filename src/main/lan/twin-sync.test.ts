@@ -10,7 +10,7 @@ import { createFlight } from '../db/flight-repo'
 import { aircraft, flight } from '../db/schema'
 import type { SyncRow } from '../backend/sync-client'
 import { readCounterMark } from '../sync/counter-mark'
-import { localSyncVersion } from '../sync/sync-version'
+import { localSyncVersion, SYNC_PROTOCOL_VERSION } from '../sync/sync-version'
 import { highestChangeSeq } from '../db/sync-change-repo'
 import { countDeferredRows } from '../db/sync-deferred-repo'
 import {
@@ -330,7 +330,7 @@ describe('a twin’s sync lookups on the host', () => {
 
   it('answers the host’s protocol and database version', () => {
     expect(queries['sync.version']()).toEqual(localSyncVersion(db))
-    expect(localSyncVersion(db)).toMatchObject({ protocol: 2 })
+    expect(localSyncVersion(db)).toMatchObject({ protocol: SYNC_PROTOCOL_VERSION })
     expect(localSyncVersion(db).schema).toBeGreaterThan(1_790_000_000_000)
   })
 
