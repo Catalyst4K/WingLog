@@ -327,7 +327,9 @@ describe('HostLink', () => {
         vi.advanceTimersByTime(waitMs)
       }
       sockets[0]?.hear({ t: 'result', id: 4, error: true })
-      expect(await outcome).toBe("The sim PC turned that down. The flight may have changed there: look at WingLog on the sim PC.")
+      expect(await outcome).toBe(
+        'The sim PC turned that down. The flight may have changed there: look at WingLog on the sim PC.'
+      )
     })
 
     it('says the sim PC did not answer in time when it never answers', async () => {

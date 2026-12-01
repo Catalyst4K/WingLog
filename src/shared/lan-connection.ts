@@ -183,7 +183,8 @@ export class LanConnection {
     const key = isKept(name) ? JSON.stringify([name, args]) : null
     const keptAnswer = key === null ? undefined : this.kept.get(key)
     if (keptAnswer) return Promise.resolve(keptAnswer.data)
-    if (!this.socket || this.current !== 'connected') return Promise.reject(new Error(LINK_FAILURE.notConnected))
+    if (!this.socket || this.current !== 'connected')
+      return Promise.reject(new Error(LINK_FAILURE.notConnected))
     return new Promise((resolve, reject) => {
       const shared = key === null ? undefined : this.sharing.get(key)
       if (shared) {
