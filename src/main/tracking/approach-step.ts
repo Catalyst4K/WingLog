@@ -14,8 +14,9 @@ import { LEVEL_VS_MS } from './flight-phase-step'
 const NEAR_AIRPORT_M = 15 * METRES_PER_NM
 /** Below this height above the ground, for the near-and-low signal. */
 const NEAR_LOW_AGL_M = 4000 * METRES_PER_FOOT
-/** The Cleared Approach box counts only below this height above the ground (Callum, 2026-12-01): ATC clears an approach from far out and high. */
-const BOX_MAX_AGL_M = 8000 * METRES_PER_FOOT
+/** The Cleared Approach box and passing a fix of the selected approach both start Approach only below this height above the ground (Callum, 2026-12-01):
+ *  ATC clears an approach from far out and high, and a hold at the IAF can be at any level. One constant for both. */
+const START_MAX_AGL_M = 8000 * METRES_PER_FOOT
 /** The aircraft has passed a fix of the selected approach when it comes within this distance of it (Callum, 2026-12-01; set from the captures). */
 const FIX_PASS_M = 1 * METRES_PER_NM
 /** The fix rule is armed once the aircraft has been seen farther than this from every fix of the approach, so a go-around over the final fixes, or a
@@ -127,6 +128,8 @@ export interface ApproachContext {
   /** The fixes of the flight's selected approach (its transition's first leg onward), or null when none is selected or its legs are not known. While
    *  there are some, passing one starts Approach and the box does not. */
   fixes: readonly ApproachFix[] | null
+  /** Whether the selected approach was chosen by the pilot and not only suggested by WingLog: only then is the box switched off (D4). */
+  fixesChosen: boolean
 }
 
 /**
@@ -134,13 +137,15 @@ export interface ApproachContext {
  * @param t This tick.
  * @param boxEpisodeAtMs When the latest "Cleared Approach" episode started, or null.
  * @param fixes The selected approach's fixes, or null when they are not known.
+ * @param fixesChosen Whether the pilot chose that approach (and not WingLog's suggestion).
  * @returns The context, whose `nearest` runs the lookup only on first use.
  */
 export function approachContext(
   lookup: (lat: number, lon: number) => NearestAirport | null,
   t: SimTelemetry,
   boxEpisodeAtMs: number | null,
-  fixes: readonly ApproachFix[] | null = null
+  fixes: readonly ApproachFix[] | null = null,
+  fixesChosen = true
 ): ApproachContext {
   let asked = false
   let found: NearestAirport | null = null
@@ -153,7 +158,8 @@ export function approachContext(
       return found
     },
     boxEpisodeAtMs,
-    fixes: fixes !== null && fixes.length > 0 ? fixes : null
+    fixes: fixes !== null && fixes.length > 0 ? fixes : null,
+    fixesChosen
   }
 }
 
@@ -283,22 +289,27 @@ export function approachSignalHolds(m: ApproachMemory, t: SimTelemetry, ctx: App
  * @param m The memory.
  * @param t This tick.
  * @param ctx The selected approach's fixes.
- * @returns True when the fix rule is armed and the aircraft is within passing distance of a fix of the selected approach.
+ * @returns True when the fix rule is armed, the aircraft is below the start height and within passing distance of a fix of the selected approach.
  */
 function passedAFix(m: ApproachMemory, t: SimTelemetry, ctx: ApproachContext): boolean {
-  return ctx.fixes !== null && m.fixClear && nearestFixM(t, ctx.fixes) <= FIX_PASS_M
+  return (
+    ctx.fixes !== null &&
+    m.fixClear &&
+    t.altitudeAglM <= START_MAX_AGL_M &&
+    nearestFixM(t, ctx.fixes) <= FIX_PASS_M
+  )
 }
 
 /**
  * @param m The memory.
  * @param t This tick.
- * @param ctx The box's latest episode, and whether the selected approach has fixes (then the box is no signal).
+ * @param ctx The box's latest episode, and whether the pilot chose an approach whose fixes are known (then the box is no signal).
  * @returns True when an episode of the Cleared Approach box is waiting to be used and the aircraft is below the height it counts from.
  */
 function boxIsReady(m: ApproachMemory, t: SimTelemetry, ctx: ApproachContext): boolean {
-  if (ctx.fixes !== null) return false
+  if (ctx.fixes !== null && ctx.fixesChosen) return false
   const armed = ctx.boxEpisodeAtMs !== null && ctx.boxEpisodeAtMs !== m.boxUsedMs
-  return armed && t.altitudeAglM <= BOX_MAX_AGL_M
+  return armed && t.altitudeAglM <= START_MAX_AGL_M
 }
 
 /**

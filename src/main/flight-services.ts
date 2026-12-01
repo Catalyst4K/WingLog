@@ -81,7 +81,9 @@ export function startFlightServices(
     trackingController,
     navdata
   })
-  trackingController.setApproachFixesSource(createApproachFixesSource({ selection, navdata }))
+  trackingController.setApproachFixesSource(createApproachFixesSource({ selection, navdata }), (flightId) =>
+    selection.approachChosen(flightId)
+  )
   return {
     selection,
     onFlightsChanged: () => {

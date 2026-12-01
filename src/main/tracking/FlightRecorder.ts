@@ -101,6 +101,14 @@ export class FlightRecorder {
     this.settings.approachFixes = source
   }
 
+  /** Injected by TrackingController: whether the selected approach was chosen by the pilot (and not suggested), read once a tick.
+   *
+   * @param source True when chosen.
+   */
+  setApproachChosen(source: () => boolean): void {
+    this.settings.approachChosen = source
+  }
+
   /**
    * "Freeze the phase machine on pause" (PLAN.md §7) — no transitions, no points, while true.
    *

@@ -116,6 +116,17 @@ describe('TrackingController: the approach phase', () => {
     expect(a.controller.getActive()?.phase).toBe('approach')
   })
 
+  it('a suggested approach (not chosen) leaves the box a signal even with fixes known (D4)', () => {
+    const { controller, sim } = resumedIn('cruise')
+    controller.setApproachFixesSource(
+      () => [{ ident: 'IAF', lat: 51.9, lon: -0.4614 }],
+      () => false
+    )
+    controller.setClearedApproachEpisode(Date.now())
+    for (let i = 0; i < 12; i++) sim.emit('telemetry', sample({ latitude: 52.0 }))
+    expect(controller.getActive()?.phase).toBe('approach')
+  })
+
   it('a source with no fixes (no approach selected, or no legs) leaves the box a signal', () => {
     const { controller, sim } = resumedIn('cruise')
     controller.setApproachFixesSource(() => null)

@@ -56,6 +56,8 @@ const OFP = JSON.stringify({
   }
 })
 
+const ZJSY = [proc('ILS X 08', 'SY400'), proc('ILS Z 08', 'SY498')]
+
 const chosen = (over: Partial<ProcedureSelection> = {}): ProcedureSelection => ({
   ...emptyProcedureSelection(),
   ...over
@@ -207,6 +209,183 @@ describe('ProcedureSelectionStore: the approach chosen, for the tracking', () =>
   })
 })
 
+describe('ProcedureSelectionStore: whether the approach was chosen or only suggested (D4)', () => {
+  const ils = [proc('ILS 09L'), proc('ILS 27R')]
+
+  it('an approach the store suggested is not chosen; one a screen sets is', () => {
+    const { state, store, flight } = setup()
+    state.approaches.ZJSY = ils
+    const f = flight()
+    state.shownId = f.id
+    store.refresh()
+    const suggested = store.current()?.approachIdent
+    expect(suggested).toBeTruthy()
+    expect(store.approachChosen(f.id)).toBe(false)
+    const other = ils.find((o) => o.identifier !== suggested)!.identifier
+    store.set({ ...store.current()!, approachIdent: other, approachTransition: null }, 'window')
+    expect(store.approachChosen(f.id)).toBe(true)
+    // Picking the first suggestion again later is the pilot's choice too.
+    store.set({ ...store.current()!, approachIdent: suggested!, approachTransition: null }, 'phone')
+    expect(store.approachChosen(f.id)).toBe(true)
+  })
+
+  it('an approach already on the flight when it is shown (a restart, or an earlier choice) counts as chosen', () => {
+    const { db, state, store, flight } = setup()
+    state.approaches.ZJSY = ils
+    const f = flight()
+    setSelectedProcedures(db, f.id, chosen({ approachIdent: 'ILS 27R' }))
+    state.shownId = f.id
+    store.refresh()
+    expect(store.approachChosen(f.id)).toBe(true)
+  })
+
+  it('is true for a flight that is not the one shown, and when no approach is held', () => {
+    const { state, store, flight } = setup()
+    const f = flight()
+    state.shownId = f.id
+    store.refresh()
+    expect(store.approachChosen(f.id + 1)).toBe(true)
+    expect(store.approachChosen(f.id)).toBe(true)
+  })
+
+  it('a change to another part of the choice leaves the approach suggested', () => {
+    const { state, store, flight } = setup()
+    state.approaches.ZJSY = ils
+    const f = flight()
+    state.shownId = f.id
+    store.refresh()
+    store.set({ ...store.current()!, sidIdent: 'XYZ1A' }, 'window')
+    expect(store.approachChosen(f.id)).toBe(false)
+  })
+})
+
+describe('ProcedureSelectionStore: chosen or suggested, through the store other paths (D4)', () => {
+  it('stays suggested when the store swaps its own suggestion for the approach the STAR leads into', () => {
+    const { state, store, flight } = setup()
+    state.approaches.ZJSY = ZJSY
+    const f = flight()
+    state.shownId = f.id
+    store.refresh()
+    state.starLegs = [leg('SY498')]
+    store.set(chosen({ ...store.current(), starIdent: 'UPRS2C' }), 'phone')
+    expect(store.current()?.approachIdent).toBe('ILS Z 08')
+    expect(store.approachChosen(f.id)).toBe(false)
+  })
+
+  it("a pilot's pick followed by the suggested approach again is never swapped for the STAR's approach", () => {
+    const { state, store, flight } = setup()
+    state.approaches.ZJSY = ZJSY
+    const f = flight()
+    state.shownId = f.id
+    store.refresh()
+    const suggested = store.current()!.approachIdent!
+    store.set({ ...store.current()!, approachIdent: 'ILS Z 08', approachTransition: null }, 'window')
+    store.set({ ...store.current()!, approachIdent: suggested, approachTransition: null }, 'window')
+    state.starLegs = [leg('SY498')]
+    store.set(chosen({ ...store.current(), starIdent: 'UPRS2C' }), 'window')
+    expect(store.current()?.approachIdent).toBe(suggested)
+    expect(store.approachChosen(f.id)).toBe(true)
+  })
+
+  it('takes up a row written by another WingLog: the same approach stays suggested, a different one is chosen', () => {
+    const { db, state, store, flight } = setup()
+    state.approaches.ZJSY = ZJSY
+    const f = flight()
+    state.shownId = f.id
+    store.refresh()
+    const suggested = store.current()!.approachIdent!
+    setSelectedProcedures(db, f.id, chosen({ ...store.current(), sidIdent: 'BPK7F' }))
+    store.refresh()
+    expect(store.approachChosen(f.id)).toBe(false)
+    setSelectedProcedures(db, f.id, chosen({ ...store.current(), approachIdent: 'ILS Z 08' }))
+    expect(suggested).not.toBe('ILS Z 08')
+    store.refresh()
+    expect(store.approachChosen(f.id)).toBe(true)
+  })
+
+  it('a new arrival airport clears the approach, and the approach suggested for it is suggested again', () => {
+    const { db, state, store, flight } = setup()
+    state.approaches.ZJSY = ZJSY
+    state.approaches.ZGSZ = [proc('ILS 33')]
+    const f = flight()
+    state.shownId = f.id
+    store.refresh()
+    store.set({ ...store.current()!, approachIdent: 'ILS Z 08', approachTransition: null }, 'window')
+    expect(store.approachChosen(f.id)).toBe(true)
+    setArrIcao(db, f.id, 'ZGSZ')
+    store.refresh()
+    expect(store.current()?.approachIdent).toBe('ILS 33')
+    expect(store.approachChosen(f.id)).toBe(false)
+  })
+
+  it('showing another flight and coming back keeps the suggestion: a saved approach equal to the default counts as suggested again', () => {
+    const { state, store, flight } = setup()
+    state.approaches.ZJSY = ZJSY
+    const a = flight()
+    const b = flight()
+    state.shownId = a.id
+    store.refresh()
+    expect(store.approachChosen(a.id)).toBe(false)
+    state.shownId = b.id
+    store.refresh()
+    state.shownId = a.id
+    store.refresh()
+    expect(store.approachChosen(a.id)).toBe(false)
+  })
+
+  it('a flight Dispatch saved with the default approach (nothing says it was a suggestion) loads as suggested, also after a restart', () => {
+    const { db, state, makeStore, flight } = setup()
+    state.approaches.ZJSY = ZJSY
+    const f = flight()
+    setSelectedProcedures(db, f.id, chosen({ approachIdent: 'ILS X 08', approachTransition: null }))
+    state.shownId = f.id
+    const first = makeStore()
+    first.refresh()
+    expect(first.approachChosen(f.id)).toBe(false)
+    const restarted = makeStore()
+    restarted.refresh()
+    expect(restarted.approachChosen(f.id)).toBe(false)
+  })
+
+  it('a saved approach that is not the default, or whose transition is not, loads as chosen', () => {
+    const { db, state, makeStore, flight } = setup()
+    state.approaches.ZJSY = ZJSY
+    const f = flight()
+    setSelectedProcedures(db, f.id, chosen({ approachIdent: 'ILS Z 08', approachTransition: 'SY498' }))
+    state.shownId = f.id
+    const other = makeStore()
+    other.refresh()
+    expect(other.approachChosen(f.id)).toBe(true)
+    setSelectedProcedures(db, f.id, chosen({ approachIdent: 'ILS X 08', approachTransition: 'SY400' }))
+    const transition = makeStore()
+    transition.refresh()
+    expect(transition.approachChosen(f.id)).toBe(true)
+  })
+
+  it('with no navdata cached for the arrival at load, the saved approach counts as chosen', () => {
+    const { db, state, makeStore, flight } = setup()
+    const f = flight()
+    setSelectedProcedures(db, f.id, chosen({ approachIdent: 'ILS X 08', approachTransition: null }))
+    state.shownId = f.id
+    const store = makeStore()
+    store.refresh()
+    expect(store.approachChosen(f.id)).toBe(true)
+  })
+
+  it('choosing a transition for the suggested approach confirms it', () => {
+    const { state, store, flight } = setup()
+    state.approaches.ZJSY = ZJSY
+    const f = flight()
+    state.shownId = f.id
+    store.refresh()
+    expect(store.current()?.approachIdent).toBe('ILS X 08')
+    expect(store.approachChosen(f.id)).toBe(false)
+    store.set({ ...store.current()!, approachTransition: 'SY400' }, 'window')
+    expect(store.current()?.approachIdent).toBe('ILS X 08')
+    expect(store.approachChosen(f.id)).toBe(true)
+  })
+})
+
 describe('ProcedureSelectionStore: a choice set by a screen', () => {
   it('replaces the choice, saves it on the flight, announces it and logs where it came from', () => {
     const { db, state, store, announced, flight } = setup()
@@ -294,8 +473,6 @@ describe('ProcedureSelectionStore: a choice set by a screen', () => {
 })
 
 describe('ProcedureSelectionStore: the suggested approach', () => {
-  const ZJSY = [proc('ILS X 08', 'SY400'), proc('ILS Z 08', 'SY498')]
-
   it("suggests one when the arrival's approaches arrive after the flight started (the 2026-10-22 case), saves and announces it", () => {
     const { db, state, store, announced, flight } = setup()
     const f = flight()
