@@ -77,6 +77,8 @@ const IN_CRUISE: PhaseState = { ...INITIAL_PHASE_STATE, phase: 'cruise' }
 /** High and level, far up: the highest point the drop is measured from. */
 const HIGH = { altitudeM: 3000, altitudeAglM: 2990, verticalSpeedMs: 0 }
 /** Low and level, near the field: below 4,000 ft AGL (1,219 m) and well below the high point. */
+/** Level at 6,860 ft above the ground: below the 8,000 ft the Cleared Approach box needs, above the 4,000 ft of near-and-low. */
+const BOX_LEVEL = { altitudeM: 2100, altitudeAglM: 2090, verticalSpeedMs: 0 }
 const LOW = { altitudeM: 900, altitudeAglM: 890, verticalSpeedMs: -1 }
 
 describe('Approach starts on any one of three signals', () => {
@@ -159,23 +161,53 @@ describe('Approach starts on any one of three signals', () => {
     const episode = T0 + 1000
     // 36 nm out: nothing, however long.
     expect(
-      run(IN_CRUISE, repeat(40, HIGH), { nearestAirport: near(36), boxEpisodeAtMs: episode }).phases
+      run(IN_CRUISE, repeat(40, BOX_LEVEL), { nearestAirport: near(36), boxEpisodeAtMs: episode }).phases
     ).not.toContain('approach')
     // Inside 15 nm: approach at once (10 s not climbing already counted).
-    const r = run(IN_CRUISE, repeat(40, HIGH), { nearestAirport: near(14), boxEpisodeAtMs: episode })
+    const r = run(IN_CRUISE, repeat(40, BOX_LEVEL), { nearestAirport: near(14), boxEpisodeAtMs: episode })
     expect(r.phases.indexOf('approach')).toBe(9)
   })
 
+  it('the box counts only below 8,000 ft above the ground: flight 258 was cleared at 11,180 ft, 10 nm from a small field beneath its route (Callum, 2026-12-01)', () => {
+    const above = { altitudeM: 3500, altitudeAglM: 3400, verticalSpeedMs: 0 } // 11,155 ft
+    expect(
+      run(IN_CRUISE, repeat(60, above), { nearestAirport: near(10), boxEpisodeAtMs: T0 }).phases
+    ).not.toContain('approach')
+    // The episode stays armed: once the aircraft has come down below 8,000 ft (2,438 m) and held it 10 s, it counts, and is used up.
+    const down = [
+      ...repeat(30, above),
+      ...repeat(30, { altitudeM: 2400, altitudeAglM: 2390, verticalSpeedMs: -1 })
+    ]
+    const r = run(IN_CRUISE, down, { nearestAirport: near(10), boxEpisodeAtMs: T0 })
+    expect(r.phases.indexOf('approach')).toBe(30)
+    // Just above the line does not count, just below does (the line is 2,438.4 m).
+    const edge = (agl: number) =>
+      run(IN_CRUISE, repeat(20, { altitudeM: agl + 10, altitudeAglM: agl, verticalSpeedMs: 0 }), {
+        nearestAirport: near(10),
+        boxEpisodeAtMs: T0
+      }).phases
+    expect(edge(2439)).not.toContain('approach')
+    expect(edge(2438)).toContain('approach')
+  })
+
+  it('does not change the other two signals above 8,000 ft: the gear down, and near-and-low, start it as before', () => {
+    const up = repeat(12, { ...HIGH, gearHandlePosition: 0 })
+    const down = repeat(12, { ...HIGH, gearHandlePosition: 1 })
+    expect(run(IN_CRUISE, [...up, ...down], { nearestAirport: near(10) }).phases.at(-1)).toBe('approach')
+  })
+
   it('an unknown distance lets the box count, and not the airport signal', () => {
-    const r = run(IN_CRUISE, repeat(20, HIGH), { nearestAirport: near(null), boxEpisodeAtMs: T0 })
+    const r = run(IN_CRUISE, repeat(20, BOX_LEVEL), { nearestAirport: near(null), boxEpisodeAtMs: T0 })
     expect(r.phases.at(-1)).toBe('approach')
-    const lowOnly = run(IN_CRUISE, [...repeat(12, HIGH), ...repeat(12, LOW)], { nearestAirport: near(null) })
+    const lowOnly = run(IN_CRUISE, [...repeat(12, BOX_LEVEL), ...repeat(12, LOW)], {
+      nearestAirport: near(null)
+    })
     expect(lowOnly.phases).not.toContain('approach')
   })
 
   it('the earliest signal starts it, and the others change nothing after', () => {
     // The box is within range from the start; the near-and-low would come 12 samples later.
-    const r = run(IN_CRUISE, [...repeat(12, HIGH), ...repeat(12, LOW)], {
+    const r = run(IN_CRUISE, [...repeat(12, BOX_LEVEL), ...repeat(12, LOW)], {
       nearestAirport: near(10),
       boxEpisodeAtMs: T0
     })
@@ -184,12 +216,12 @@ describe('Approach starts on any one of three signals', () => {
   })
 
   it('starts from climb and descent too, never from the ground phases', () => {
-    const fromDescent = run({ ...INITIAL_PHASE_STATE, phase: 'descent' }, repeat(15, HIGH), {
+    const fromDescent = run({ ...INITIAL_PHASE_STATE, phase: 'descent' }, repeat(15, BOX_LEVEL), {
       nearestAirport: near(5),
       boxEpisodeAtMs: T0
     })
     expect(fromDescent.phases.at(-1)).toBe('approach')
-    const fromClimb = run({ ...INITIAL_PHASE_STATE, phase: 'climb' }, repeat(15, HIGH), {
+    const fromClimb = run({ ...INITIAL_PHASE_STATE, phase: 'climb' }, repeat(15, BOX_LEVEL), {
       nearestAirport: near(5),
       boxEpisodeAtMs: T0
     })

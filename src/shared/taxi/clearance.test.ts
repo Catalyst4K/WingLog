@@ -13,6 +13,7 @@ import VHHH_436_RAW from './__fixtures__/vhhh-taxi-436-c8-c-f-a-b-n32r.json'
 import { toLocalXy } from '@shared/geo'
 import { routeProblems, sharpestTurn } from './route-checks'
 import { traceTaxiRoute } from './route-trace'
+import { trimStandStub } from './route-stand-trim'
 import { namedRuns } from './route-repeats'
 import { TURN_WINDOW_MAX_DEG } from './route-turns'
 
@@ -372,10 +373,12 @@ describe('a stand clearance with a suffix (VHHH flight 436, 2026-11-13: "Taxi to
       return xy.slice(1).reduce((sum, p, k) => sum + Math.hypot(p[0] - xy[k][0], p[1] - xy[k][1]), 0)
     }
 
-    it('fails two checks: a sharp turn and a taxiway driven again; the app draws the pathfinder’s line instead, which fails only the first', () => {
+    it('the traced line as the scenery gives it fails two checks, a sharp turn and a taxiway driven again; with the stub at the stand cut it fails only the loop, and the app draws the pathfinder’s line, which passes every check', () => {
       expect(routeProblems(exact, request).sort()).toEqual(['sharp-turn', 'taxiway-driven-again'])
+      expect(routeProblems(trimStandStub(exact), request)).toEqual(['taxiway-driven-again'])
       expect(chosen.kind).toBe('pathfinder')
-      expect(routeProblems(chosen.route, request)).toEqual(['sharp-turn'])
+      expect(chosen.problems).toEqual([])
+      expect(chosen.exactProblems).toEqual(['taxiway-driven-again'])
     })
 
     it('drives taxiway A11 twice: on to A, A12 and B and back to A11, a loop of about 130 m that the pathfinder’s line does not make', () => {
@@ -398,21 +401,47 @@ describe('a stand clearance with a suffix (VHHH flight 436, 2026-11-13: "Taxi to
       expect(lengthM(exact) - lengthM(chosen.route)).toBeLessThan(160)
     })
 
-    it('has the 8 m hairpin where B7 ends and the stand’s lead-in begins, in both lines: 187 degrees in a 60 m window against the 135 allowed', () => {
-      for (const route of [exact, chosen.route]) {
-        const xy = flat(route)
-        const hairpin = Math.hypot(xy.at(-4)![0] - xy.at(-3)![0], xy.at(-4)![1] - xy.at(-3)![1])
-        expect(hairpin).toBeLessThan(10)
-        expect(sharpestTurn(xy)).toBeGreaterThan(TURN_WINDOW_MAX_DEG)
-        // Without those last few points every other turn along the 4 km is gentle.
-        expect(sharpestTurn(xy.slice(0, -3))).toBeLessThanOrEqual(TURN_WINDOW_MAX_DEG)
-      }
+    it('has the 8 m hairpin where B7 ends and the stand’s lead-in begins in the line as the scenery gives it: 187 degrees in a 60 m window against the 135 allowed', () => {
+      const xy = flat(exact)
+      const hairpin = Math.hypot(xy.at(-4)![0] - xy.at(-3)![0], xy.at(-4)![1] - xy.at(-3)![1])
+      expect(hairpin).toBeLessThan(10)
+      expect(sharpestTurn(xy)).toBeGreaterThan(TURN_WINDOW_MAX_DEG)
     })
 
-    // It fails today, which is the point: the exact trace is not a route the checks accept. It turns into an unexpected pass only when BOTH causes are
-    // gone (the loop and the hairpin), which is when the exact trace would be drawn instead of the pathfinder's line.
+    it('leaves B7 6 m short of its end, level with the lead-in’s first node, and turns 90 degrees onto the lead-in (the stub cut; option B)', () => {
+      const trimmed = trimStandStub(exact)
+      const xy = flat(trimmed)
+      const raw = flat(exact)
+      // Same line to the last stretch; one point fewer (the taxiway's end is no longer visited), the foot in its place.
+      expect(trimmed).toHaveLength(exact.length)
+      expect(trimmed.slice(0, -4)).toEqual(exact.slice(0, -4))
+      const foot = xy.at(-4)!
+      const end = raw.at(-4)!
+      expect(Math.hypot(foot[0] - end[0], foot[1] - end[1])).toBeGreaterThan(4)
+      expect(Math.hypot(foot[0] - end[0], foot[1] - end[1])).toBeLessThan(8)
+      // The turn at the foot: the taxiway's heading to the lead-in's, about 90 degrees.
+      const turn = (i: number): number => {
+        const [a, b, c] = [xy[i - 1], xy[i], xy[i + 1]]
+        const d = Math.abs(
+          ((Math.atan2(c[0] - b[0], c[1] - b[1]) - Math.atan2(b[0] - a[0], b[1] - a[1])) * 180) / Math.PI
+        )
+        return d > 180 ? 360 - d : d
+      }
+      expect(turn(xy.length - 4)).toBeGreaterThan(75)
+      expect(turn(xy.length - 4)).toBeLessThan(105)
+      expect(sharpestTurn(xy)).toBeLessThanOrEqual(TURN_WINDOW_MAX_DEG)
+    })
+
+    it('trims the pathfinder’s line the same way: it passes every check, and ends at the stand', () => {
+      expect(routeProblems(chosen.route, request)).toEqual([])
+      const [lon, lat] = chosen.route.at(-1)!
+      expect(distanceM({ lat, lon }, N32_R)).toBeLessThan(5)
+    })
+
+    // It fails today, which is the point: with the stub cut the traced line still loops round A, A12 and B and drives A11 twice, so the exact line is
+    // not drawn. It turns into an unexpected pass only if the loop goes too, which is when the traced line would be drawn instead of the pathfinder's.
     it.fails('is a route an aircraft could taxi', () => {
-      expect(routeProblems(exact, request)).toEqual([])
+      expect(routeProblems(trimStandStub(exact), request)).toEqual([])
     })
   })
 

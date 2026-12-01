@@ -14,6 +14,8 @@ import { LEVEL_VS_MS } from './flight-phase-step'
 const NEAR_AIRPORT_M = 15 * METRES_PER_NM
 /** Below this height above the ground, for the near-and-low signal. */
 const NEAR_LOW_AGL_M = 4000 * METRES_PER_FOOT
+/** The Cleared Approach box counts only below this height above the ground (Callum, 2026-12-01): ATC clears an approach from far out and high. */
+const BOX_MAX_AGL_M = 8000 * METRES_PER_FOOT
 /** "Not climbing": vertical speed at or below this (m/s, about +200 fpm) ... */
 const NOT_CLIMBING_VS_MS = 1
 /** ... for this many 1 Hz samples in a row. */
@@ -212,13 +214,24 @@ export function approachSignalHolds(m: ApproachMemory, t: SimTelemetry, ctx: App
   if (m.notClimbingSamples < NOT_CLIMBING_SAMPLES) return false
   const lowEnough = t.altitudeAglM <= NEAR_LOW_AGL_M
   const gearDown = m.gearUpSeen && t.gearHandlePosition === 1
-  const boxArmed = ctx.boxEpisodeAtMs !== null && ctx.boxEpisodeAtMs !== m.boxUsedMs
+  const boxArmed = boxIsReady(m, t, ctx)
   if (!lowEnough && !gearDown && !boxArmed) return false
   const near = ctx.nearest()
   // An unknown distance (no airport within the lookup's range, or a loading position) lets the gear and the box count, and not the airport.
   const withinRange = near === null || near.distanceM <= NEAR_AIRPORT_M
   const nearAndLow = near !== null && withinRange && lowEnough && m.highAltM - t.altitudeM >= DESCENT_DROP_M
   return nearAndLow || (gearDown && withinRange) || (boxArmed && withinRange)
+}
+
+/**
+ * @param m The memory.
+ * @param t This tick.
+ * @param ctx The box's latest episode.
+ * @returns True when an episode of the Cleared Approach box is waiting to be used and the aircraft is below the height it counts from.
+ */
+function boxIsReady(m: ApproachMemory, t: SimTelemetry, ctx: ApproachContext): boolean {
+  const armed = ctx.boxEpisodeAtMs !== null && ctx.boxEpisodeAtMs !== m.boxUsedMs
+  return armed && t.altitudeAglM <= BOX_MAX_AGL_M
 }
 
 /**
