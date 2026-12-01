@@ -17,6 +17,8 @@ const NEAR_LOW_AGL_M = 4000 * METRES_PER_FOOT
 const NOT_CLIMBING_VS_MS = 1
 /** ... for this many 1 Hz samples in a row. */
 const NOT_CLIMBING_SAMPLES = 10
+/** A flight picked up in the air counts as descending, for starting in Approach, below this vertical speed (m/s, about -100 fpm). */
+const SEED_DESCENT_VS_MS = 0.5
 /** Near-and-low counts only after the aircraft has come down this far in MSL altitude from its highest point since takeoff or the last go-around (metres). */
 const DESCENT_DROP_M = 150
 /** The gear lever must have been seen up this many airborne samples in a row before "down" counts (the Cessna's lever reads 0 while parked). */
@@ -131,6 +133,22 @@ export function approachContext(
     },
     boxEpisodeAtMs
   }
+}
+
+/**
+ * Whether a flight picked up in the air should start in Approach: within 15 nm of an airport, below 4,000 ft AGL and descending.
+ *
+ * @param t The sample the tracking starts on.
+ * @param nearest The nearest airport to it, or null when none is known.
+ * @returns True when it starts in Approach.
+ */
+export function seedsApproach(t: SimTelemetry, nearest: NearestAirport | null): boolean {
+  return (
+    nearest !== null &&
+    nearest.distanceM <= NEAR_AIRPORT_M &&
+    t.altitudeAglM <= NEAR_LOW_AGL_M &&
+    t.verticalSpeedMs < -SEED_DESCENT_VS_MS
+  )
 }
 
 /**

@@ -16,7 +16,10 @@ const sockets = FakeServiceSocket.opened
 describe('BeyondATC IPC handlers', () => {
   let db: WingLogDb
   let deps: BeyondAtcHandlerDeps
-  let tracking: EventEmitter & { getActive: () => undefined }
+  let tracking: EventEmitter & {
+    getActive: () => undefined
+    setClearedApproachEpisode: ReturnType<typeof vi.fn>
+  }
   let sim: EventEmitter
   const publish = vi.fn()
   const hubSnapshot: ReturnType<LiveHub['snapshot']> = {}
@@ -26,7 +29,10 @@ describe('BeyondATC IPC handlers', () => {
     migrate(db, { migrationsFolder: 'drizzle' })
     sockets.length = 0
     publish.mockClear()
-    tracking = Object.assign(new EventEmitter(), { getActive: () => undefined })
+    tracking = Object.assign(new EventEmitter(), {
+      getActive: () => undefined,
+      setClearedApproachEpisode: vi.fn()
+    })
     sim = new EventEmitter()
     deps = {
       db,
@@ -97,6 +103,38 @@ describe('BeyondATC IPC handlers', () => {
     invoke(IpcChannels.settingsSetBeyondAtc, { enabled: true, host: 'localhost' })
     beyondAtc.stop()
     expect(sockets[1].closed).toBe(true)
+  })
+
+  it("tells the tracked flight each new episode of BeyondATC's Cleared Approach box once, and not the box staying up", () => {
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(Date.UTC(2026, 10, 21, 12, 50, 0))
+      setBeyondAtcSettings(db, { enabled: true, host: 'localhost' })
+      registerBeyondAtcHandlers(fakeIpc().ipcMain, deps)
+      sockets[0].open()
+      const cleared =
+        'InfoBoxes: [{"title":"Descend To Altitude","info":"900m"},{"title":"Cleared Approach","info":"ILS-Z approach runway 08"}]'
+      sockets[0].receiveText('InfoBoxes: [{"title":"Tower Frequency","info":"118.150"}]')
+      expect(tracking.setClearedApproachEpisode).not.toHaveBeenCalled()
+      sockets[0].receiveText(cleared)
+      expect(tracking.setClearedApproachEpisode).toHaveBeenCalledWith(Date.UTC(2026, 10, 21, 12, 50, 0))
+      // The box staying up while the state changes again: the same episode.
+      vi.setSystemTime(Date.UTC(2026, 10, 21, 12, 51, 0))
+      sockets[0].receiveText(cleared)
+      sockets[0].receiveText('Progress: {"from":"VHHH","to":"ZJSY","pct":96}')
+      expect(tracking.setClearedApproachEpisode).toHaveBeenCalledTimes(1)
+      // Gone, and back 14 minutes later (after a go-around): a new episode.
+      vi.setSystemTime(Date.UTC(2026, 10, 21, 12, 56, 0))
+      sockets[0].receiveText(
+        'InfoBoxes: [{"title":"Go Around Instruction","info":"Fly Published Missed Approach"}]'
+      )
+      vi.setSystemTime(Date.UTC(2026, 10, 21, 13, 4, 57))
+      sockets[0].receiveText(cleared)
+      expect(tracking.setClearedApproachEpisode).toHaveBeenCalledTimes(2)
+      expect(tracking.setClearedApproachEpisode).toHaveBeenLastCalledWith(Date.UTC(2026, 10, 21, 13, 4, 57))
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('switches step climb on and off only for a real boolean, and feeds it telemetry', () => {

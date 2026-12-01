@@ -237,6 +237,7 @@ function makeFlight(overrides: Partial<Flight> = {}): Flight {
     selectedArrivalIcao: null,
     onlineNetwork: null,
     onlineCallsign: null,
+    goAroundsJson: null,
     ...overrides
   }
 }

@@ -10,6 +10,7 @@ import {
   approachSignalHolds,
   beginApproach,
   notePendingAfterTouchdown,
+  seedsApproach,
   settleAfterTouchdown,
   stepApproach,
   trackSignals,
@@ -202,7 +203,7 @@ function advancePhase(s: PhaseState, t: SimTelemetry, nowMs: number, settings: P
   const ctx = approachContext(settings.nearestAirport, t, settings.boxEpisodeAtMs)
   switch (s.phase) {
     case 'preflight':
-      fromPreflight(s, t)
+      fromPreflight(s, t, nowMs, ctx)
       break
     case 'pushback':
       if (t.groundSpeedMs > TAXI_SPEED_MS) s.phase = 'taxi'
@@ -241,8 +242,10 @@ function advancePhase(s: PhaseState, t: SimTelemetry, nowMs: number, settings: P
  *
  * @param s The draft state.
  * @param t This tick.
+ * @param nowMs When it was received.
+ * @param ctx The approach inputs.
  */
-function fromPreflight(s: PhaseState, t: SimTelemetry): void {
+function fromPreflight(s: PhaseState, t: SimTelemetry, nowMs: number, ctx: ApproachContext): void {
   if (t.onGround) {
     s.airborneStreak = 0
     if (t.groundSpeedMs > MOVING_MS || t.engineCombustion1) s.phase = 'pushback'
@@ -251,7 +254,10 @@ function fromPreflight(s: PhaseState, t: SimTelemetry): void {
   s.airborneStreak = t.altitudeAglM > AIRBORNE_START_AGL_M ? s.airborneStreak + 1 : 0
   if (s.airborneStreak < AIRBORNE_START_SAMPLES) return
   s.airborneStreak = 0
-  if (t.verticalSpeedMs >= LEVEL_VS_MS) s.phase = 'climb'
+  if (seedsApproach(t, ctx.nearest())) {
+    s.phase = 'approach'
+    beginApproach(s.approach, t, nowMs, ctx)
+  } else if (t.verticalSpeedMs >= LEVEL_VS_MS) s.phase = 'climb'
   else if (t.verticalSpeedMs < DESCENT_VS_MS) s.phase = 'descent'
   else s.phase = 'cruise'
 }

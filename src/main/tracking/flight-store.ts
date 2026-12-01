@@ -13,6 +13,7 @@ import type {
   PausedInterval,
   TrackPoint
 } from '@shared/ipc'
+import type { SavedGoAround } from '@shared/go-arounds'
 import type { TrackCleanupResult } from './resume-cleanup'
 
 /** The logbook operations TrackingController uses. Every id is a flight's. */
@@ -34,6 +35,8 @@ export interface FlightStore {
   completeFlight(flightId: number, fuelInKg: number, pausedIntervals: PausedInterval[]): void
   setArrIcao(flightId: number, icao: string): void
   setDepIcao(flightId: number, icao: string): void
+  /** Saves a go-around on the flight (once per time and kind). */
+  addGoAround(flightId: number, goAround: SavedGoAround): void
   /** The simplified flown route, as JSON. */
   setFlownRoute(flightId: number, flownRouteJson: string): void
   /** Stores one track point; returns it with its id. */

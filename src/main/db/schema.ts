@@ -203,7 +203,10 @@ export const flight = sqliteTable(
     // completes if the pilot was seen online while airborne (winglog-backend docs/plans/vatsim-build.md,
     // Step 2). Null for a flight flown offline, or before this existed.
     onlineNetwork: text('online_network', { enum: ['vatsim', 'ivao'] }),
-    onlineCallsign: text('online_callsign')
+    onlineCallsign: text('online_callsign'),
+    // The go-arounds flown on this flight, each with its time, kind and airport: a JSON array (shared/go-arounds.ts), null for none or for a
+    // flight before this existed. Written by the sim PC while it tracks the flight (winglog-backend docs/plans/approach-phase.md, step 3).
+    goAroundsJson: text('go_arounds_json')
   },
   (table) => [
     index('flight_aircraft_id_idx').on(table.aircraftId),

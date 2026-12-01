@@ -185,6 +185,8 @@ export interface Flight {
   onlineNetwork: 'vatsim' | 'ivao' | null
   /** The callsign used on that network, or null when flown offline. */
   onlineCallsign: string | null
+  /** The go-arounds flown, as the JSON array `shared/go-arounds.ts` reads (`parseGoArounds`); null for none. */
+  goAroundsJson: string | null
 }
 
 /**
