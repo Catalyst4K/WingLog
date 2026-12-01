@@ -59,10 +59,15 @@ describe('startFlightServices', () => {
     expect(() => services.stop()).not.toThrow()
   })
 
-  it('gives tracking the source of the fixes of the selected approach, on the sim PC and on a client', () => {
+  it('gives tracking the fixes source and the chosen-or-suggested answer of the procedure store, on the sim PC and on a client', () => {
     for (const isClient of [false, true]) {
-      const { setApproachFixesSource } = start(isClient)
+      const { setApproachFixesSource, services } = start(isClient)
       expect(setApproachFixesSource).toHaveBeenCalledWith(expect.any(Function), expect.any(Function))
+      const chosen = setApproachFixesSource.mock.calls[0][1] as (flightId: number) => boolean
+      // The second function asks the store: a suggested approach is not chosen.
+      const asked = vi.spyOn(services.selection, 'approachChosen').mockReturnValue(false)
+      expect(chosen(7)).toBe(false)
+      expect(asked).toHaveBeenCalledWith(7)
     }
   })
 

@@ -56,6 +56,8 @@ const OFP = JSON.stringify({
   }
 })
 
+const ZJSY = [proc('ILS X 08', 'SY400'), proc('ILS Z 08', 'SY498')]
+
 const chosen = (over: Partial<ProcedureSelection> = {}): ProcedureSelection => ({
   ...emptyProcedureSelection(),
   ...over
@@ -257,6 +259,81 @@ describe('ProcedureSelectionStore: whether the approach was chosen or only sugge
   })
 })
 
+describe('ProcedureSelectionStore: chosen or suggested, through the store other paths (D4)', () => {
+  it('stays suggested when the store swaps its own suggestion for the approach the STAR leads into', () => {
+    const { state, store, flight } = setup()
+    state.approaches.ZJSY = ZJSY
+    const f = flight()
+    state.shownId = f.id
+    store.refresh()
+    state.starLegs = [leg('SY498')]
+    store.set(chosen({ ...store.current(), starIdent: 'UPRS2C' }), 'phone')
+    expect(store.current()?.approachIdent).toBe('ILS Z 08')
+    expect(store.approachChosen(f.id)).toBe(false)
+  })
+
+  it("a pilot's pick followed by the suggested approach again is never swapped for the STAR's approach", () => {
+    const { state, store, flight } = setup()
+    state.approaches.ZJSY = ZJSY
+    const f = flight()
+    state.shownId = f.id
+    store.refresh()
+    const suggested = store.current()!.approachIdent!
+    store.set({ ...store.current()!, approachIdent: 'ILS Z 08', approachTransition: null }, 'window')
+    store.set({ ...store.current()!, approachIdent: suggested, approachTransition: null }, 'window')
+    state.starLegs = [leg('SY498')]
+    store.set(chosen({ ...store.current(), starIdent: 'UPRS2C' }), 'window')
+    expect(store.current()?.approachIdent).toBe(suggested)
+    expect(store.approachChosen(f.id)).toBe(true)
+  })
+
+  it('takes up a row written by another WingLog: the same approach stays suggested, a different one is chosen', () => {
+    const { db, state, store, flight } = setup()
+    state.approaches.ZJSY = ZJSY
+    const f = flight()
+    state.shownId = f.id
+    store.refresh()
+    const suggested = store.current()!.approachIdent!
+    setSelectedProcedures(db, f.id, chosen({ ...store.current(), sidIdent: 'BPK7F' }))
+    store.refresh()
+    expect(store.approachChosen(f.id)).toBe(false)
+    setSelectedProcedures(db, f.id, chosen({ ...store.current(), approachIdent: 'ILS Z 08' }))
+    expect(suggested).not.toBe('ILS Z 08')
+    store.refresh()
+    expect(store.approachChosen(f.id)).toBe(true)
+  })
+
+  it('a new arrival airport clears the approach, and the approach suggested for it is suggested again', () => {
+    const { db, state, store, flight } = setup()
+    state.approaches.ZJSY = ZJSY
+    state.approaches.ZGSZ = [proc('ILS 33')]
+    const f = flight()
+    state.shownId = f.id
+    store.refresh()
+    store.set({ ...store.current()!, approachIdent: 'ILS Z 08', approachTransition: null }, 'window')
+    expect(store.approachChosen(f.id)).toBe(true)
+    setArrIcao(db, f.id, 'ZGSZ')
+    store.refresh()
+    expect(store.current()?.approachIdent).toBe('ILS 33')
+    expect(store.approachChosen(f.id)).toBe(false)
+  })
+
+  it('a known limit: showing another flight and coming back loads the saved row with no memory of the suggestion, so it counts as chosen', () => {
+    const { state, store, flight } = setup()
+    state.approaches.ZJSY = ZJSY
+    const a = flight()
+    const b = flight()
+    state.shownId = a.id
+    store.refresh()
+    expect(store.approachChosen(a.id)).toBe(false)
+    state.shownId = b.id
+    store.refresh()
+    state.shownId = a.id
+    store.refresh()
+    expect(store.approachChosen(a.id)).toBe(true)
+  })
+})
+
 describe('ProcedureSelectionStore: a choice set by a screen', () => {
   it('replaces the choice, saves it on the flight, announces it and logs where it came from', () => {
     const { db, state, store, announced, flight } = setup()
@@ -344,8 +421,6 @@ describe('ProcedureSelectionStore: a choice set by a screen', () => {
 })
 
 describe('ProcedureSelectionStore: the suggested approach', () => {
-  const ZJSY = [proc('ILS X 08', 'SY400'), proc('ILS Z 08', 'SY498')]
-
   it("suggests one when the arrival's approaches arrive after the flight started (the 2026-10-22 case), saves and announces it", () => {
     const { db, state, store, announced, flight } = setup()
     const f = flight()
