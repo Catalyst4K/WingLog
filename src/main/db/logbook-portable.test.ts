@@ -91,6 +91,14 @@ describe('toLogbookRecord', () => {
     expect(toLogbookRecord(makeFlight(), AIRCRAFT, LANDING)).toEqual(record())
   })
 
+  it('leaves the go-arounds out of the portable export (approach-phase.md, D1)', () => {
+    const withGoArounds = makeFlight({
+      goAroundsJson: '[{"atUtc":"2026-09-01T16:55:00.000Z","kind":"approach","icao":"KJFK"}]'
+    })
+    expect(toLogbookRecord(withGoArounds, AIRCRAFT, LANDING)).toEqual(record())
+    expect(serializeLogbook([record()], 'json')).not.toMatch(/go.?around/i)
+  })
+
   it('has a null landing when none was recorded, and a null crosswind when unresolved', () => {
     expect(toLogbookRecord(makeFlight(), AIRCRAFT, undefined)?.landing).toBeNull()
     expect(

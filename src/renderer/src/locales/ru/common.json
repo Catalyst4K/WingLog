@@ -977,7 +977,7 @@
       "blockTime": "Блочное время",
       "airTime": "Полётное время",
       "goArounds": "Уходы на второй круг",
-      "goAroundApproach": "С захода",
+      "goAroundApproach": "На заходе",
       "goAroundAfterTouchdown": "После касания",
       "fuelBurn": "Расход топлива",
       "fuelPlanned": "Плановое топливо",

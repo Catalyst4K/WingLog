@@ -939,7 +939,7 @@
       "blockTime": "轮挡时间",
       "airTime": "空中时间",
       "goArounds": "复飞",
-      "goAroundApproach": "进近中复飞",
+      "goAroundApproach": "进近中",
       "goAroundAfterTouchdown": "接地后",
       "fuelBurn": "燃油消耗",
       "fuelPlanned": "计划燃油",
