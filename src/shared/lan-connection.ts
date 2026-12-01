@@ -129,7 +129,9 @@ export class LanConnection {
     private readonly url: string,
     private readonly store: TokenStore,
     private readonly createSocket: (url: string) => LinkSocket,
-    private readonly deviceName: string
+    private readonly deviceName: string,
+    /** Where the link says why it dropped (the sim PC's log on a twin); nothing on the second screen's page. */
+    private readonly log: (line: string) => void = () => undefined
   ) {}
 
   /** @returns Where the link stands. */
@@ -400,8 +402,9 @@ export class LanConnection {
     }
     socket.onmessage = (event: { data: unknown }) =>
       this.handle(typeof event.data === 'string' ? event.data : '')
-    socket.onclose = () => {
+    socket.onclose = (event: { code?: number }) => {
       if (this.socket !== socket) return
+      this.log(`socket closed (code ${event?.code ?? 'unknown'}) while ${this.current}`)
       this.socket = null
       this.holdLookups()
       if (this.stopped) return
@@ -431,6 +434,9 @@ export class LanConnection {
   private checkHeard(): void {
     this.failStaleLookups()
     if (this.current !== 'connected' || Date.now() - this.lastHeard < STALE_MS) return
+    this.log(
+      `heard nothing from the sim PC for ${Math.round((Date.now() - this.lastHeard) / 1000)} s: the link is taken as dead, and opened again`
+    )
     this.setState('offline')
     this.resume()
   }

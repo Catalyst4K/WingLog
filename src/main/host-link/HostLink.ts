@@ -267,7 +267,8 @@ export class HostLink {
       `wss://${address}/live`,
       tokens,
       (url) => this.deps.createSocket(url, this.socketPin()),
-      this.deps.deviceName
+      this.deps.deviceName,
+      (line) => logger.info(`[host-link] ${line}`)
     )
     this.connection = connection
     this.unsubscribers = [

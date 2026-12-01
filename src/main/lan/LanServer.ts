@@ -732,6 +732,11 @@ export class LanServer {
     const { socket } = client
     if (socket.readyState !== socket.OPEN) return
     if (socket.bufferedAmount > MAX_BUFFERED_BYTES) {
+      // A device that cannot take what is sent (a large flight snapshot over a slow link, or a stalled window) is dropped; it reconnects. Said in the
+      // log: this was silent, and showed only as "device N reports reconnected" (winglog-backend docs/plans/flight-test-findings-2026-11-13.md, step 6).
+      logger.warn(
+        `[lan] device ${client.deviceId ?? 'not yet paired'} dropped: ${socket.bufferedAmount} bytes waiting to be sent (limit ${MAX_BUFFERED_BYTES}), so the link was closed`
+      )
       socket.terminate()
       return
     }
