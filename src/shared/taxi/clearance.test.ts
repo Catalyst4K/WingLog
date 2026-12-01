@@ -375,7 +375,7 @@ describe('a stand clearance with a suffix (VHHH flight 436, 2026-11-13: "Taxi to
 
     it('the traced line as the scenery gives it fails two checks, a sharp turn and a taxiway driven again; with the stub at the stand cut it fails only the loop, and the app draws the pathfinder’s line, which passes every check', () => {
       expect(routeProblems(exact, request).sort()).toEqual(['sharp-turn', 'taxiway-driven-again'])
-      expect(routeProblems(trimStandStub(exact), request)).toEqual(['taxiway-driven-again'])
+      expect(routeProblems(trimStandStub(exact, segments), request)).toEqual(['taxiway-driven-again'])
       expect(chosen.kind).toBe('pathfinder')
       expect(chosen.problems).toEqual([])
       expect(chosen.exactProblems).toEqual(['taxiway-driven-again'])
@@ -409,10 +409,10 @@ describe('a stand clearance with a suffix (VHHH flight 436, 2026-11-13: "Taxi to
     })
 
     it('leaves B7 6 m short of its end, level with the lead-in’s first node, and turns 90 degrees onto the lead-in (the stub cut; option B)', () => {
-      const trimmed = trimStandStub(exact)
+      const trimmed = trimStandStub(exact, segments)
       const xy = flat(trimmed)
       const raw = flat(exact)
-      // Same line to the last stretch; one point fewer (the taxiway's end is no longer visited), the foot in its place.
+      // Same line to the last stretch; the same number of points: the taxiway's end is no longer visited, the foot is in its place.
       expect(trimmed).toHaveLength(exact.length)
       expect(trimmed.slice(0, -4)).toEqual(exact.slice(0, -4))
       const foot = xy.at(-4)!
@@ -441,7 +441,7 @@ describe('a stand clearance with a suffix (VHHH flight 436, 2026-11-13: "Taxi to
     // It fails today, which is the point: with the stub cut the traced line still loops round A, A12 and B and drives A11 twice, so the exact line is
     // not drawn. It turns into an unexpected pass only if the loop goes too, which is when the traced line would be drawn instead of the pathfinder's.
     it.fails('is a route an aircraft could taxi', () => {
-      expect(routeProblems(trimStandStub(exact), request)).toEqual([])
+      expect(routeProblems(trimStandStub(exact, segments), request)).toEqual([])
     })
   })
 

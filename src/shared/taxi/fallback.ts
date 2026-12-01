@@ -20,7 +20,7 @@ import {
   type TracedRoute
 } from './route-types'
 import { traceTaxiRoute } from './route-trace'
-import { trimStandStub } from './route-stand-trim'
+import { endsAtStand, trimStandStub } from './route-stand-trim'
 
 /** A named taxiway the clearance doesn't mention costs this many times its length, so cleared taxiways win without being required: the
  *  sim's names for a taxiway don't always match ATC's. */
@@ -222,9 +222,11 @@ function routeFrom(graph: Graph, nodes: number[], request: TaxiTraceRequest): Tr
 export function traceWithFallback(input: TaxiTraceRequest): TracedClearance | null {
   const request = { ...input, budget: input.budget ?? { left: MAX_TRACE_STATES } }
   // An aircraft already past the clearance's start (Track opened mid-taxi) joins it where it is: route-types.ts's SKIP_COST_M.
-  // A line to a stand has the stub at the stand's lead-in cut before it is checked: the scenery's join there doubles back (route-stand-trim.ts).
+  // A line that ends at its stand has the stub at the stand's lead-in cut before it is checked: the scenery's join there doubles back (route-stand-trim.ts).
   const atStand = (route: TracedRoute | null): TracedRoute | null =>
-    route && request.stand && !request.holdingPoint ? trimStandStub(route) : route
+    route && request.stand && !request.holdingPoint && endsAtStand(route, request.stand)
+      ? trimStandStub(route, request.segments)
+      : route
   const exact = atStand(traceTaxiRoute(request))
   const exactLine = exact && { route: exact, problems: routeProblems(exact, request) }
   // The shortest way is only looked for when the traced line is missing or has a problem.

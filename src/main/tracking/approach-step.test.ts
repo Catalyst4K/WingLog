@@ -76,9 +76,9 @@ function repeat(count: number, over: Partial<SimTelemetry> = {}): SimTelemetry[]
 const IN_CRUISE: PhaseState = { ...INITIAL_PHASE_STATE, phase: 'cruise' }
 /** High and level, far up: the highest point the drop is measured from. */
 const HIGH = { altitudeM: 3000, altitudeAglM: 2990, verticalSpeedMs: 0 }
-/** Low and level, near the field: below 4,000 ft AGL (1,219 m) and well below the high point. */
 /** Level at 6,860 ft above the ground: below the 8,000 ft the Cleared Approach box needs, above the 4,000 ft of near-and-low. */
 const BOX_LEVEL = { altitudeM: 2100, altitudeAglM: 2090, verticalSpeedMs: 0 }
+/** Low and level, near the field: below 4,000 ft AGL (1,219 m) and well below the high point. */
 const LOW = { altitudeM: 900, altitudeAglM: 890, verticalSpeedMs: -1 }
 
 describe('Approach starts on any one of three signals', () => {
@@ -173,13 +173,15 @@ describe('Approach starts on any one of three signals', () => {
     expect(
       run(IN_CRUISE, repeat(60, above), { nearestAirport: near(10), boxEpisodeAtMs: T0 }).phases
     ).not.toContain('approach')
-    // The episode stays armed: once the aircraft has come down below 8,000 ft (2,438 m) and held it 10 s, it counts, and is used up.
+    // The episode stays armed: on the first sample below 8,000 ft (2,438 m), with 10 s of not climbing behind it, it counts.
     const down = [
       ...repeat(30, above),
       ...repeat(30, { altitudeM: 2400, altitudeAglM: 2390, verticalSpeedMs: -1 })
     ]
     const r = run(IN_CRUISE, down, { nearestAirport: near(10), boxEpisodeAtMs: T0 })
     expect(r.phases.indexOf('approach')).toBe(30)
+    // ...and the episode is used up then, so a go-around cannot bring it back.
+    expect(r.state.approach.boxUsedMs).toBe(T0)
     // Just above the line does not count, just below does (the line is 2,438.4 m).
     const edge = (agl: number) =>
       run(IN_CRUISE, repeat(20, { altitudeM: agl + 10, altitudeAglM: agl, verticalSpeedMs: 0 }), {
@@ -370,13 +372,17 @@ describe('Staying in Approach, touching down, going around', () => {
   })
 
   it('the pause and a slew change nothing', () => {
-    const paused = run(IN_CRUISE, repeat(30, HIGH), {
+    const paused = run(IN_CRUISE, repeat(30, BOX_LEVEL), {
       nearestAirport: near(5),
       boxEpisodeAtMs: T0,
       paused: true
     })
     expect(paused.state.phase).toBe('cruise')
-    const slewing = run(IN_CRUISE, repeat(30, { ...HIGH, slewActive: true }), {
+    // The same ticks, not paused, do start it: the pause is what held it.
+    expect(
+      run(IN_CRUISE, repeat(30, BOX_LEVEL), { nearestAirport: near(5), boxEpisodeAtMs: T0 }).state.phase
+    ).toBe('approach')
+    const slewing = run(IN_CRUISE, repeat(30, { ...BOX_LEVEL, slewActive: true }), {
       nearestAirport: near(5),
       boxEpisodeAtMs: T0
     })
