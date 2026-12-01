@@ -12,6 +12,7 @@ import {
 import VHHH_436_RAW from './__fixtures__/vhhh-taxi-436-c8-c-f-a-b-n32r.json'
 import { toLocalXy } from '@shared/geo'
 import { routeProblems, sharpestTurn } from './route-checks'
+import { traceTaxiRoute } from './route-trace'
 import { namedRuns } from './route-repeats'
 import { TURN_WINDOW_MAX_DEG } from './route-turns'
 
@@ -351,54 +352,68 @@ describe('a stand clearance with a suffix (VHHH flight 436, 2026-11-13: "Taxi to
       from: { lat: 22.32803, lon: 113.90531, headingDeg: 100 }
     }
     const ends = clearanceEnds(clearance, [N32, N32_R], [])
-    const traced = traceClearanceDetailed(
+    const request = clearanceRequest(clearance, segments, ends.stand, ends.threshold, ends.holdShortRunway)!
+    // The exact trace itself, not the line the app draws (which is the pathfinder's when the exact one fails the checks).
+    const exact = traceTaxiRoute({ ...request, budget: { left: 1e9 } })!
+    const chosen = traceClearanceDetailed(
       clearance,
       segments,
       ends.stand,
       ends.threshold,
       ends.holdShortRunway
     )!
-    const request = {
-      segments,
-      taxiways: clearance.taxiways,
-      holdingPoint: clearance.holdingPoint,
-      from: clearance.from,
-      stand: ends.stand,
-      headingDeg: 100,
-      holdShortRunway: ends.holdShortRunway
-    }
     const flat = (route: [number, number][]): [number, number][] =>
       route.map(([lon, lat]) => {
         const { x, y } = toLocalXy({ lat, lon }, route[0][1])
         return [x, y]
       })
-
-    it('follows the cleared taxiways in order to the stand, and fails the checks only for one sharp turn: no taxiway is driven again', () => {
-      expect(namedRuns(traced.route, segments)).toEqual(['C8', 'C', 'F', 'F7', 'A10', 'A11', 'B8', 'B7'])
-      expect(routeProblems(traced.route, request as never)).toEqual(['sharp-turn'])
-    })
-
-    it('the sharp turn is the hairpin where taxiway B7 ends and the stand’s lead-in begins, 8 m back the way it came, not a wander round the A and B loop', () => {
-      const route = traced.route
+    const lengthM = (route: [number, number][]): number => {
       const xy = flat(route)
-      // The last stretch: along B7 to its end node, 8 m back to the lead-in's first node, then on to the stand.
-      const hairpin = Math.hypot(xy.at(-4)![0] - xy.at(-3)![0], xy.at(-4)![1] - xy.at(-3)![1])
-      expect(hairpin).toBeLessThan(10)
-      expect(sharpestTurn(xy)).toBeGreaterThan(TURN_WINDOW_MAX_DEG)
-      // Without those last few points (the corner cut, as a pilot would) there is nothing sharp: every other turn along the 4 km is gentle.
-      expect(sharpestTurn(xy.slice(0, -3))).toBeLessThanOrEqual(TURN_WINDOW_MAX_DEG)
-      expect(routeProblems(route.slice(0, -3), { ...request, stand: null } as never)).not.toContain(
-        'sharp-turn'
-      )
+      return xy.slice(1).reduce((sum, p, k) => sum + Math.hypot(p[0] - xy[k][0], p[1] - xy[k][1]), 0)
+    }
+
+    it('fails two checks: a sharp turn and a taxiway driven again; the app draws the pathfinder’s line instead, which fails only the first', () => {
+      expect(routeProblems(exact, request).sort()).toEqual(['sharp-turn', 'taxiway-driven-again'])
+      expect(chosen.kind).toBe('pathfinder')
+      expect(routeProblems(chosen.route, request)).toEqual(['sharp-turn'])
     })
 
-    // It fails today, which is the point: the check rejects a line a pilot taxis. Corrected, this passes (vitest then reports it as unexpectedly passing).
-    it.fails(
-      'is a route an aircraft could taxi (the check reads the 8 m hairpin at the stand as a 187 degree turn)',
-      () => {
-        expect(routeProblems(traced.route, request as never)).toEqual([])
+    it('drives taxiway A11 twice: on to A, A12 and B and back to A11, a loop of about 130 m that the pathfinder’s line does not make', () => {
+      expect(namedRuns(exact, segments)).toEqual([
+        'C8',
+        'C',
+        'F',
+        'F7',
+        'A10',
+        'A11',
+        'A',
+        'A12',
+        'B',
+        'A11',
+        'B8',
+        'B7'
+      ])
+      expect(namedRuns(chosen.route, segments)).toEqual(['C8', 'C', 'F', 'F7', 'A10', 'A11', 'B8', 'B7'])
+      expect(lengthM(exact) - lengthM(chosen.route)).toBeGreaterThan(100)
+      expect(lengthM(exact) - lengthM(chosen.route)).toBeLessThan(160)
+    })
+
+    it('has the 8 m hairpin where B7 ends and the stand’s lead-in begins, in both lines: 187 degrees in a 60 m window against the 135 allowed', () => {
+      for (const route of [exact, chosen.route]) {
+        const xy = flat(route)
+        const hairpin = Math.hypot(xy.at(-4)![0] - xy.at(-3)![0], xy.at(-4)![1] - xy.at(-3)![1])
+        expect(hairpin).toBeLessThan(10)
+        expect(sharpestTurn(xy)).toBeGreaterThan(TURN_WINDOW_MAX_DEG)
+        // Without those last few points every other turn along the 4 km is gentle.
+        expect(sharpestTurn(xy.slice(0, -3))).toBeLessThanOrEqual(TURN_WINDOW_MAX_DEG)
       }
-    )
+    })
+
+    // It fails today, which is the point: the exact trace is not a route the checks accept. It turns into an unexpected pass only when BOTH causes are
+    // gone (the loop and the hairpin), which is when the exact trace would be drawn instead of the pathfinder's line.
+    it.fails('is a route an aircraft could taxi', () => {
+      expect(routeProblems(exact, request)).toEqual([])
+    })
   })
 
   it('draws the line to the stand, not to the end of the last taxiway 400 m short of it', () => {

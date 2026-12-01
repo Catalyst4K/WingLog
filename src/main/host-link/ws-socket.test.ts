@@ -79,6 +79,18 @@ describe('openHostSocket', () => {
     expect(told).toEqual({ certificates: [], refusals: [] })
   })
 
+  it('hands the close code on to the link, so the log can say who ended the connection', async () => {
+    const host = await tlsHost()
+    const { pin } = listener(host.pin)
+    const code = await new Promise<number | undefined>((resolve) => {
+      const socket = openHostSocket(`wss://127.0.0.1:${host.port}/live`, pin)
+      socket.onopen = () => socket.close()
+      socket.onclose = (event: { code?: number }) => resolve(event.code)
+    })
+    // Closed from this side with no code of its own: "no status received", 1005.
+    expect(code).toBe(1005)
+  })
+
   it('refuses another certificate before anything is sent: no upgrade, no message, and says the certificate changed', async () => {
     const host = await tlsHost()
     const other = await tlsHost()

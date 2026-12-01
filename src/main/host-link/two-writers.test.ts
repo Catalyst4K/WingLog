@@ -6,6 +6,11 @@
  * into the same hub. While the sim PC is flying a flight the twin's store holds nothing (start-procedure-selection.ts), so there is one writer. While
  * the sim PC is NOT flying, the twin's store owns the choice for the flight it shows (a planned one), and so does the sim PC's store for the same
  * flight, so there are two. The taxi line has one writer only: a twin starts no taxi service (flight-services.test.ts).
+ *
+ * This shows that there are two writers and that the last one to publish is what the twin's hub holds. It does not show that this caused a symptom
+ * on flight 436: the sim PC's older value is put in by hand here. After a twin's push the sim PC's own store takes up the new row and publishes the new
+ * value (a few seconds later), so a stale value is shown only in the gap between the twin's pick and the push reaching the sim PC, or from a link snapshot taken
+ * in that gap.
  */
 import { EventEmitter } from 'node:events'
 import { describe, expect, it, vi } from 'vitest'
@@ -84,20 +89,12 @@ describe('a twin and the sim PC both write procedureSelection while the sim PC i
     expect(hub.snapshot().procedureSelection?.sidIdent).toBe('NEW1A')
   })
 
-  it('the sim PC’s older value for the same topic replaces the twin’s newer pick in the twin’s hub, and so in the box its window shows', () => {
+  it('the sim PC’s value for the same topic replaces the twin’s pick in the twin’s hub, whichever is newer, and so in the box its window shows', () => {
     const { hub, store, socket } = setup()
     // The sim PC's store still holds the choice from before the sync reached it, and publishes it (a reconnect snapshot, or its next change).
     socket.hear({ t: 'topic', name: 'procedureSelection', payload: { sidIdent: 'OLD1A' } })
     // The store still has the new pick; the hub, which the window reads, has the old one.
     expect(store.current()?.sidIdent).toBe('NEW1A')
     expect(hub.snapshot().procedureSelection?.sidIdent).toBe('OLD1A')
-  })
-
-  // The wanted behaviour, written as a test that fails today: the twin's box does not go back to a value its own store has moved on from. It
-  // passes once one of the two writers goes (see the plan's step 9: the options). Vitest then reports it as unexpectedly passing, to be changed to `it`.
-  it.fails('the twin’s box keeps the pick of its own store when the sim PC’s older value arrives', () => {
-    const { hub, socket } = setup()
-    socket.hear({ t: 'topic', name: 'procedureSelection', payload: { sidIdent: 'OLD1A' } })
-    expect(hub.snapshot().procedureSelection?.sidIdent).toBe('NEW1A')
   })
 })

@@ -405,7 +405,8 @@ export class LanConnection {
       this.handle(typeof event.data === 'string' ? event.data : '')
     socket.onclose = (event: { code?: number }) => {
       if (this.socket !== socket) return
-      this.log(`socket closed (code ${event?.code ?? 'unknown'}) while ${this.current}`)
+      // Only a link that was up: a failed attempt while the sim PC is off would write a line every retry, for as long as it stays off.
+      if (this.current === 'connected') this.log(`socket closed (code ${event?.code ?? 'unknown'})`)
       this.socket = null
       this.holdLookups()
       if (this.stopped) return

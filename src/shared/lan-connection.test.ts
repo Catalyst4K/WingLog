@@ -629,7 +629,31 @@ describe('LanConnection', () => {
       sockets[1].open()
       sockets[1].say({ t: 'snapshot', topics: {}, flight: null })
       ;(sockets[1] as unknown as { onclose: (event: { code: number }) => void }).onclose({ code: 1006 })
-      expect(lines.some((line) => line === 'socket closed (code 1006) while connected')).toBe(true)
+      expect(lines.some((line) => line === 'socket closed (code 1006)')).toBe(true)
+    })
+
+    it('writes nothing for each failed attempt while the sim PC is off: a Mac left on would fill its log', () => {
+      const lines: string[] = []
+      const sockets: FakeSocket[] = []
+      const link = new LanConnection(
+        'ws://pc/live',
+        { get: () => 'tok', set: () => undefined, clear: () => undefined },
+        () => {
+          const socket = new FakeSocket()
+          sockets.push(socket)
+          return socket
+        },
+        'Mac',
+        (line) => lines.push(line)
+      )
+      link.start()
+      // The PC never answers: every attempt closes at once, and the link tries again, for an hour.
+      for (let i = 0; i < 360; i++) {
+        ;(sockets.at(-1) as unknown as { onclose: (event: { code: number }) => void }).onclose({ code: 1006 })
+        vi.advanceTimersByTime(10_000)
+      }
+      expect(sockets.length).toBeGreaterThan(300)
+      expect(lines).toEqual([])
     })
 
     it('stops watching once stopped', () => {

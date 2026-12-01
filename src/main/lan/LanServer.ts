@@ -732,7 +732,7 @@ export class LanServer {
     const { socket } = client
     if (socket.readyState !== socket.OPEN) return
     if (socket.bufferedAmount > MAX_BUFFERED_BYTES) {
-      // Dropped, and said in the log: it used to be silent, and showed only as "device N reports reconnected" (flight 436 findings, step 6).
+      // Dropped, and said in the log: the device reconnects, and the log would otherwise show only that.
       logger.warn(droppedForBacklog(client.deviceId, socket.bufferedAmount, MAX_BUFFERED_BYTES))
       return socket.terminate()
     }

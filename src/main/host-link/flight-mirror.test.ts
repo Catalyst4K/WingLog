@@ -172,6 +172,18 @@ describe('mapFlightTopic', () => {
     expect(mirror.active()?.phase).toBe('approach')
   })
 
+  it('drops a point or a batch that is not one (a host on another version) instead of throwing in the link’s handler', () => {
+    for (const odd of [null, 'x', 7, {}]) {
+      expect(() => mapFlightTopic(mirror, 'trackingPointsUpdated', odd)).not.toThrow()
+      expect(mapFlightTopic(mirror, 'trackingPointsUpdated', odd)).toBe(HELD_BACK)
+    }
+    expect(mapFlightTopic(mirror, 'trackingPointsUpdated', [null, 'x', point(1, HOST_ID)])).toMatchObject([
+      { id: 1 }
+    ])
+    expect(mapFlightTopic(mirror, 'trackingPoint', null)).toBe(HELD_BACK)
+    expect(mapFlightTopic(mirror, 'trackingPoint', 'x')).toBe(HELD_BACK)
+  })
+
   it('passes every other topic on as it came', () => {
     const payload = { state: 'connected' }
     expect(mapFlightTopic(mirror, 'gsxRemoteStatus', payload)).toBe(payload)

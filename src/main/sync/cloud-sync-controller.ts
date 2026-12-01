@@ -7,6 +7,7 @@
  */
 import type { SyncStatus } from '@shared/ipc'
 import { t } from '../i18n'
+import { logger } from '../logging/logger'
 import {
   login as backendLogin,
   logout as backendLogout,
@@ -225,6 +226,7 @@ export class CloudSyncController {
   /** One pull-then-push cycle; a failure is the status's error, never thrown. */
   private async syncCycle(): Promise<void> {
     if (!this.session) return
+    let landed = false
     try {
       // A device's first sync with an account can overwrite local rows with newer ones from another
       // device, so snapshot the database first. If the snapshot fails, no sync runs.
@@ -248,7 +250,7 @@ export class CloudSyncController {
       setLastSyncCompletedAt(this.db, result.syncedAt)
       this.lastError = null
       this.holdUntil = 0
-      for (const listener of this.landedListeners) listener()
+      landed = true
     } catch (err) {
       this.lastError = err instanceof Error ? err.message : String(err)
       this.noteHold(err)
@@ -261,6 +263,16 @@ export class CloudSyncController {
         if (this.session) deleteSetting(this.db, firstSyncBackupKey(this.session.email))
         this.session = null
         clearSession(this.userDataPath)
+      }
+    }
+    // After the try, each in its own: a listener that throws must not turn a sync that worked into a failed one.
+    if (landed) {
+      for (const listener of this.landedListeners) {
+        try {
+          listener()
+        } catch (err) {
+          logger.warn(`[cloud-sync] a listener of the finished sync threw: ${String(err)}`)
+        }
       }
     }
   }

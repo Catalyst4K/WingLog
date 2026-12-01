@@ -63,6 +63,8 @@ export class FlightMirror {
    * @returns The point for this computer, or null when its flight is not known here yet.
    */
   mapPoint(point: TrackPoint): TrackPoint | null {
+    // The sim PC's word, not parsed: anything that is not a point is dropped rather than thrown on inside the link's message handler.
+    if (typeof point !== 'object' || point === null) return null
     const flightId = this.localIdOf(point.flightId)
     if (flightId === null) return null
     this.phase = point.phase
@@ -76,9 +78,11 @@ export class FlightMirror {
    * @returns The ones whose flight is known here, in order, each with this computer's flight id; the phase of the last is remembered.
    */
   mapPoints(points: TrackPoint[]): TrackPoint[] {
+    if (!Array.isArray(points)) return []
     const known = new Map<number, number | null>()
     const mapped: TrackPoint[] = []
     for (const point of points) {
+      if (typeof point !== 'object' || point === null) continue
       let flightId = known.get(point.flightId)
       if (flightId === undefined) {
         flightId = this.localIdOf(point.flightId)

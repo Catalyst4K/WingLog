@@ -133,7 +133,8 @@ export function openHostSocket(url: string, pin: SocketPin): LinkSocket {
   socket.on('message', (data, isBinary) => {
     if (!isBinary) link.onmessage?.({ data: data.toString() } as never)
   })
-  socket.on('close', () => link.onclose?.(undefined as never))
+  // The close code goes on to the link, which writes it in the log: it says who ended the connection.
+  socket.on('close', (code) => link.onclose?.({ code } as never))
   // A failed connection is followed by `close`, which is what the link reacts to.
   socket.on('error', () => undefined)
   return link
