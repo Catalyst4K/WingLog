@@ -571,7 +571,9 @@ describe('LanServer', () => {
           hub.publish('simTelemetry', { latitude: 1 } as never)
           await client.waitFor(() => client.closed)
           const lines = vi.mocked(logger.warn).mock.calls.map((call) => String(call[0]))
-          expect(lines.some((line) => /\[lan\] device \d+ dropped: 3000000 bytes waiting/.test(line))).toBe(true)
+          expect(lines.some((line) => /\[lan\] device \d+ dropped: 3000000 bytes waiting/.test(line))).toBe(
+            true
+          )
         }
       )
 

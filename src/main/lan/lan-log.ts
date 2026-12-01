@@ -18,3 +18,13 @@ export function dueForLog(
   loggedAt.set(key, now)
   return true
 }
+
+/**
+ * @param deviceId The device, or null before it has paired.
+ * @param waiting Bytes waiting to be sent to it.
+ * @param limit The most that may wait.
+ * @returns The line for main.log when a device that cannot take what is sent is dropped (a large flight snapshot over a slow link, or a stalled window).
+ */
+export function droppedForBacklog(deviceId: number | null, waiting: number, limit: number): string {
+  return `[lan] device ${deviceId ?? 'not yet paired'} dropped: ${waiting} bytes waiting to be sent (limit ${limit}), so the link was closed`
+}

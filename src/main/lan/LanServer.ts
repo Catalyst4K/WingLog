@@ -23,7 +23,7 @@ import type { HostIdentity } from './host-identity-store'
 import { logName, parseIncoming, type Incoming } from './lan-incoming'
 import { originMatches, pageSecurityPolicy } from './lan-http'
 import { createTlsServer, LanListener, loadHostIdentity } from './lan-listener'
-import { dueForLog } from './lan-log'
+import { droppedForBacklog, dueForLog } from './lan-log'
 import { LAN_TOPICS, lanTopicsOf } from './lan-topics'
 import { cleanDeviceName, hashToken, newDeviceToken, PAIRING_WINDOW_MS, PairingWindow } from './pairing'
 import { PhaseWatch } from './phase-watch'
@@ -732,13 +732,9 @@ export class LanServer {
     const { socket } = client
     if (socket.readyState !== socket.OPEN) return
     if (socket.bufferedAmount > MAX_BUFFERED_BYTES) {
-      // A device that cannot take what is sent (a large flight snapshot over a slow link, or a stalled window) is dropped; it reconnects. Said in the
-      // log: this was silent, and showed only as "device N reports reconnected" (winglog-backend docs/plans/flight-test-findings-2026-11-13.md, step 6).
-      logger.warn(
-        `[lan] device ${client.deviceId ?? 'not yet paired'} dropped: ${socket.bufferedAmount} bytes waiting to be sent (limit ${MAX_BUFFERED_BYTES}), so the link was closed`
-      )
-      socket.terminate()
-      return
+      // Dropped, and said in the log: it used to be silent, and showed only as "device N reports reconnected" (flight 436 findings, step 6).
+      logger.warn(droppedForBacklog(client.deviceId, socket.bufferedAmount, MAX_BUFFERED_BYTES))
+      return socket.terminate()
     }
     socket.send(JSON.stringify(message))
   }
