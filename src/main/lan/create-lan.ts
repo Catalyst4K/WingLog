@@ -62,7 +62,7 @@ export interface CreateLanDeps {
   liveHub: Pick<LiveHub, 'subscribe' | 'snapshot' | 'publish'>
   trackingController: Pick<TrackingController, 'getActive' | 'on'>
   /** The procedure choice for the flight shown: the one every screen follows. */
-  selection: Pick<ProcedureSelectionStore, 'current' | 'set' | 'on'>
+  selection: Pick<ProcedureSelectionStore, 'current' | 'set' | 'on' | 'refresh'>
   /** The cached taxi charts, stands and procedures a device's map and Procedures dialog show. */
   navdata: Pick<
     SimFacilitiesProvider,
@@ -287,6 +287,24 @@ export function chooseProcedures(
 }
 
 /**
+ * What runs when a twin's push or command may have changed the flight shown: the window is told, and the procedure store looks at the flight's row
+ * again (a Mac accepting a BeyondATC runway change writes its choice on the row), so the route follows its change.
+ *
+ * @param onTwinChange Tells the window its data changed.
+ * @param selection The procedure store.
+ * @returns The function to run.
+ */
+function afterTwinChange(
+  onTwinChange: (() => void) | undefined,
+  selection: Pick<ProcedureSelectionStore, 'refresh'>
+): () => void {
+  return () => {
+    onTwinChange?.()
+    selection.refresh()
+  }
+}
+
+/**
  * The second-screen controller, wired to the database, the live hub and the machine's network. A device may send only the commands in the
  * remote-safe tables (`live/commands.ts`): BeyondATC, GSX Remote and choosing procedures.
  *
@@ -327,6 +345,7 @@ export function createLan({
     trackingController.on(event, () => route.refresh())
   navdata.onAirportRefreshed(() => route.refresh())
   route.refresh()
+  const twinChanged = afterTwinChange(onTwinChange, selection)
   // The page is read from disk the first time a device asks for it, not at every launch.
   let files: ((path: string) => StaticFile | null) | undefined
   const server = new LanServer({
@@ -343,10 +362,10 @@ export function createLan({
       const settings = getLanSettings(db)
       return { screen: settings.enabled, twin: settings.twinEnabled }
     },
-    deviceQueries: twinSyncDeviceQueries(db, dbPath, onTwinChange),
+    deviceQueries: twinSyncDeviceQueries(db, dbPath, twinChanged),
     queries: {
       ...twinSyncQueries(db),
-      ...twinFlightQueries(flightControl, onTwinChange),
+      ...twinFlightQueries(flightControl, twinChanged),
       ...twinReadQueries({
         tracking: () => getTrackingSettings(db),
         onlineNetwork: () => getOnlineNetworkSettings(db).network,

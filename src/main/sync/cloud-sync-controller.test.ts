@@ -256,6 +256,22 @@ describe('CloudSyncController', () => {
     expect(getLastSyncCompletedAt(db)).toBe('2026-09-11T12:00:00.000Z')
   })
 
+  it('tells what reads the rows (the procedure store) after each sync that ends well, and not after one that fails', async () => {
+    loaded = SESSION
+    runCursorSync.mockResolvedValueOnce({
+      syncedAt: '2026-09-11T12:00:00.000Z',
+      tables: {} as SyncResult['tables']
+    })
+    const controller = new CloudSyncController(db, '/fake/db/path', '/fake/userdata', loaded)
+    const landed = vi.fn()
+    controller.onLanded(landed)
+    await controller.syncNow()
+    expect(landed).toHaveBeenCalledTimes(1)
+    runCursorSync.mockRejectedValueOnce(new Error('offline'))
+    await controller.syncNow({ manual: true })
+    expect(landed).toHaveBeenCalledTimes(1)
+  })
+
   describe('holding automatic syncs after the service asks to be left alone (audit A2)', () => {
     const okResult: SyncResult = { syncedAt: '2026-11-30T12:00:00.000Z', tables: {} as SyncResult['tables'] }
 

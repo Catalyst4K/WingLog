@@ -55,6 +55,8 @@ export class CloudSyncController {
   private lastError: string | null = null
   /** When the service asked to be left alone until (a 503, or a 429 with `Retry-After`), epoch milliseconds; automatic syncs skip until then. */
   private holdUntil = 0
+  /** Called after each sync that ended well: rows may have come in, so what reads them (the procedure store, the screens) can look again. */
+  private landedListeners: (() => void)[] = []
 
   constructor(
     private readonly db: WingLogDb,
@@ -65,6 +67,13 @@ export class CloudSyncController {
   ) {
     this.session = session
     this.lastSyncedAt = getLastSyncCompletedAt(db)
+  }
+
+  /**
+   * @param listener Called after each cloud sync that ends well, whatever it pulled.
+   */
+  onLanded(listener: () => void): void {
+    this.landedListeners.push(listener)
   }
 
   getStatus(): SyncStatus {
@@ -239,6 +248,7 @@ export class CloudSyncController {
       setLastSyncCompletedAt(this.db, result.syncedAt)
       this.lastError = null
       this.holdUntil = 0
+      for (const listener of this.landedListeners) listener()
     } catch (err) {
       this.lastError = err instanceof Error ? err.message : String(err)
       this.noteHold(err)

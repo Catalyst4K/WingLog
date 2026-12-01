@@ -425,6 +425,8 @@ function startApp(cloudSession: StoredSession | null): void {
     traceWorker: isClient ? undefined : createTraceWorkerRunner()
   })
   onQuit(app, 'flight services stop', flightServices.stop)
+  // Rows the cloud brings in may carry another computer's procedure choice for the flight shown: the store looks at its row again.
+  cloudSync.onLanded(() => flightServices.selection.refresh())
 
   const flightControl = registerTrackingAreas({
     db,
@@ -457,11 +459,7 @@ function startApp(cloudSession: StoredSession | null): void {
       db,
       dbPath,
       flightControl,
-      onTwinChange: () => {
-        tellWindow()
-        // A twin's push may have changed the shown flight's procedure choice on its row (a Mac accepting a BeyondATC runway change).
-        flightServices.selection.refresh()
-      },
+      onTwinChange: tellWindow,
       liveHub,
       devDiagnostics,
       sim,
