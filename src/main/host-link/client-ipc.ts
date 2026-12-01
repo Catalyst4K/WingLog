@@ -188,6 +188,68 @@ async function chooseOnSimPc(
   )
 }
 
+/** What a client's procedure channels need of this computer's own store. */
+interface OwnSelection {
+  store: Pick<ProcedureSelectionStore, 'set' | 'current'>
+  hostFlying: () => boolean
+  /** The uuid of the flight the sim PC is tracking, or null. */
+  hostFlightUuid: () => string | null
+  /** The uuid of the flight this computer's own store shows, or null. */
+  shownFlightUuid: () => string | null
+}
+
+/**
+ * Answers the window's procedure choice and its read of it.
+ *
+ * @param answer Registers an answer for a channel.
+ * @param link The link to the sim PC.
+ * @param hub This computer's hub.
+ * @param ownSelection This computer's own store, and what it knows of the flights.
+ */
+function answerProcedureChoices(
+  answer: (channel: string, reply: (...args: unknown[]) => unknown) => void,
+  link: Pick<HostLink, 'query' | 'getStatus'>,
+  hub: LiveHub,
+  ownSelection: OwnSelection
+): void {
+  // One pick is sent to the sim PC after the one before it, so a lookup retried after "busy" cannot land after a newer pick.
+  let sending: Promise<unknown> = Promise.resolve()
+  const sendInOrder = (
+    chosen: ProcedureSelection,
+    flightUuid: string | null,
+    pilotChose: boolean
+  ): Promise<void> => {
+    const turn = sending
+      .catch(() => undefined)
+      .then(() => chooseOnSimPc(link, chosen, flightUuid, pilotChose))
+    sending = turn
+    return turn
+  }
+  // Not in FORWARDED_COMMANDS: a flight planned here and not yet flying keeps its choice on this computer's own row.
+  answer(IpcChannels.trackingSetProcedureSelection, async (selection) => {
+    const chosen = parseProcedureSelection(selection)
+    if (ownSelection.hostFlying()) {
+      // The sim PC owns the choice of the flight it flies. It is named to that flight, and the sim PC refuses it for any other (a flight that
+      // finished a moment ago), which the pilot is told in their language.
+      await sendInOrder(chosen, ownSelection.hostFlightUuid(), true)
+      return
+    }
+    ownSelection.store.set(chosen, 'window')
+    // A flight planned here keeps its choice on this computer's row, and the sim PC is told too while the link is up: its write of the flight's
+    // row when tracking starts cannot then undo it. Best effort: the choice is already kept here, and a refusal is only logged.
+    const uuid = ownSelection.shownFlightUuid()
+    if (uuid && link.getStatus().state === 'connected') {
+      sendInOrder(chosen, uuid, false).catch((error: unknown) =>
+        logger.info(`[selection] the sim PC was not told of this choice: ${String(error)}`)
+      )
+    }
+  })
+  answer(
+    IpcChannels.trackingGetProcedureSelection,
+    () => ownSelection.store.current() ?? hub.snapshot().procedureSelection ?? null
+  )
+}
+
 /**
  * Registers the channels a client answers itself.
  *
@@ -211,14 +273,7 @@ export function registerHostLinkHandlers(
     link: HostLink
     hub: LiveHub
     handled: HandledChannels
-    ownSelection?: {
-      store: Pick<ProcedureSelectionStore, 'set' | 'current'>
-      hostFlying: () => boolean
-      /** The uuid of the flight the sim PC is tracking, or null. */
-      hostFlightUuid: () => string | null
-      /** The uuid of the flight this computer's own store shows, or null. */
-      shownFlightUuid: () => string | null
-    }
+    ownSelection?: OwnSelection
   }
 ): void {
   ipcMain.handle(IpcChannels.hostLinkGetStatus, (): HostLinkStatus => link.getStatus())
@@ -269,31 +324,7 @@ export function registerHostLinkHandlers(
   }
   // The routines are rows that sync, so a routine made or edited here a moment ago may not have reached the sim PC: start it after a sync.
   answer(IpcChannels.gsxRoutineStart, (...args) => link.commandAfterSync('gsx.startRoutine', args))
-  if (ownSelection) {
-    // Not in FORWARDED_COMMANDS: a flight planned here and not yet flying keeps its choice on this computer's own row.
-    answer(IpcChannels.trackingSetProcedureSelection, async (selection) => {
-      const chosen = parseProcedureSelection(selection)
-      if (ownSelection.hostFlying()) {
-        // The sim PC owns the choice of the flight it flies. It is named to that flight, and the sim PC refuses it for any other (a flight that
-        // finished a moment ago), which the pilot is told in their language.
-        await chooseOnSimPc(link, chosen, ownSelection.hostFlightUuid(), true)
-        return
-      }
-      ownSelection.store.set(chosen, 'window')
-      // A flight planned here keeps its choice on this computer's row, and the sim PC is told too while the link is up: its write of the flight's
-      // row when tracking starts cannot then undo it. Best effort: the choice is already kept here, and a refusal is only logged.
-      const uuid = ownSelection.shownFlightUuid()
-      if (uuid && link.getStatus().state === 'connected') {
-        chooseOnSimPc(link, chosen, uuid, false).catch((error: unknown) =>
-          logger.info(`[selection] the sim PC was not told of this choice: ${String(error)}`)
-        )
-      }
-    })
-    answer(
-      IpcChannels.trackingGetProcedureSelection,
-      () => ownSelection.store.current() ?? hub.snapshot().procedureSelection ?? null
-    )
-  }
+  if (ownSelection) answerProcedureChoices(answer, link, hub, ownSelection)
   for (const [topic, channel] of Object.entries(TOPIC_GETTERS)) {
     answer(channel, () => hub.snapshot()[topic as LiveTopic] ?? TOPIC_DEFAULTS[topic as LiveTopic])
   }

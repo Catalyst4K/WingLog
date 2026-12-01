@@ -43,7 +43,7 @@ import { getOnlineNetworkSettings } from '../online/online-settings'
 import { twinOrigin, twinSyncDeviceQueries, twinSyncQueries } from './twin-sync'
 import { twinFlightQueries, type FlightControl } from './twin-flight'
 import { twinProcedureQueries } from './twin-procedures'
-import { getFlightUuidById } from '../db/flight-repo'
+import { shownFlightUuid as shownUuidOf } from '../procedures/shown-flight-uuid'
 import { onLocalWrite } from '../sync/local-write-hints'
 import { lanFlightKey, lanFlightSnapshot } from './lan-flight'
 import { LanServer, type LanServerDeps, type StaticFile } from './LanServer'
@@ -338,10 +338,7 @@ function deviceChoices(
   /** The twin-only lookup that takes a choice named to a flight. */
   queries: ReturnType<typeof twinProcedureQueries>
 } {
-  const shownFlightUuid = (): string | null => {
-    const id = selection.shownFlightId()
-    return id === null ? null : (getFlightUuidById(db, id) ?? null)
-  }
+  const shownFlightUuid = (): string | null => shownUuidOf(db, selection)
   const twin = chooseProcedures(route, selection, 'twin', shownFlightUuid)
   return {
     phone: chooseProcedures(route, selection, 'phone', shownFlightUuid),

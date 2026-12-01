@@ -173,8 +173,7 @@ export function flightMirrorFor(db: WingLogDb): FlightMirror {
  * @returns The value for this computer: a point or a planned route with this computer's flight id (while that flight has not synced here yet, a point is HELD_BACK and a route null). Other topics as they are, null included.
  */
 export function mapFlightTopic(mirror: FlightMirror, topic: string, payload: unknown): unknown {
-  // The sim PC's procedure choice is shown only while it flies a flight: it owns that flight's choice. Otherwise this computer's own store is the
-  // one writer of the topic (flight-test-findings step 9, option 1, Callum 2026-12-01).
+  // The sim PC's procedure choice is shown only while it flies a flight, which it owns the choice of; otherwise this computer's own store is the one writer.
   if (topic === 'procedureSelection' && !mirror.hostTracking()) return HELD_BACK
   if (topic === 'trackingPoint') return mirror.mapPoint(payload as TrackPoint) ?? HELD_BACK
   if (topic === 'trackingPointsUpdated') {

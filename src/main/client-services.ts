@@ -7,7 +7,7 @@ import { hostname } from 'node:os'
 import { app, ipcMain, shell, type BrowserWindow } from 'electron'
 import { IpcChannels } from '@shared/ipc'
 import type { WingLogDb } from './db/client'
-import { getFlightUuidById } from './db/flight-repo'
+import { shownFlightUuid } from './procedures/shown-flight-uuid'
 import { ownEpoch } from './db/sync-change-repo'
 import { runLogged } from './logging/run-logged'
 import { onQuit } from './logging/on-quit'
@@ -87,10 +87,7 @@ export function startClientServices(deps: {
       store: selection,
       hostFlying: () => mirror.hostTracking(),
       hostFlightUuid: () => mirror.hostFlightUuid(),
-      shownFlightUuid: () => {
-        const id = selection.shownFlightId()
-        return id === null ? null : (getFlightUuidById(db, id) ?? null)
-      }
+      shownFlightUuid: () => shownFlightUuid(db, selection)
     }
   })
   // Answered from this computer: the GSX routines (its own rows, synced) and filing on VATSIM or IVAO (its own browser).

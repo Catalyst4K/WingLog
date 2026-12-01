@@ -8,13 +8,11 @@
  */
 
 import type { ProcedureSelection } from '@shared/ipc'
+import { MAX_FLIGHT_UUID_CHARS } from '@shared/live'
 import { parseProcedureSelection } from '../live/commands'
 
 /** What the sim PC answers: it took the choice, or why not. */
 export type ProcedureChoiceReply = { taken: true } | { taken: false; reason: 'no-flight' | 'other-flight' }
-
-/** Longest uuid taken from a twin. */
-const MAX_UUID_CHARS = 64
 
 /**
  * @param value A flight's uuid from a twin.
@@ -22,7 +20,7 @@ const MAX_UUID_CHARS = 64
  * @throws When it is not a short text.
  */
 function uuidArg(value: unknown): string {
-  if (typeof value !== 'string' || value.length === 0 || value.length > MAX_UUID_CHARS) {
+  if (typeof value !== 'string' || value.length === 0 || value.length > MAX_FLIGHT_UUID_CHARS) {
     throw new Error('Invalid flight')
   }
   return value

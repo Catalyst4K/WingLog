@@ -8,7 +8,7 @@
  * Commands that only make sense on this machine (settings, file dialogs, the database) are not
  * here: this table is the remote-safe surface, so a security review of it is a review of one file.
  */
-import type { LiveCommand } from '@shared/live'
+import { MAX_FLIGHT_UUID_CHARS, type LiveCommand } from '@shared/live'
 import type { ProcedureSelection } from '@shared/ipc'
 import type { BeyondAtcService } from '../beyondatc/BeyondAtcService'
 import type { GsxRemoteService } from '../gsx-remote/GsxRemoteService'
@@ -148,7 +148,7 @@ export function trackCommands(selection: {
     'track.setProcedureSelection': (value, flightUuid) =>
       selection.setProcedureSelection(
         parseProcedureSelection(value),
-        typeof flightUuid === 'string' && flightUuid.length > 0 && flightUuid.length <= 64
+        typeof flightUuid === 'string' && flightUuid.length > 0 && flightUuid.length <= MAX_FLIGHT_UUID_CHARS
           ? flightUuid
           : undefined
       )

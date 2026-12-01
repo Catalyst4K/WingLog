@@ -644,6 +644,18 @@ describe('HostLink', () => {
       expect(hub.snapshot().procedureSelection).toEqual({ sidIdent: 'NEW2B' })
     })
 
+    it('shows the sim PC’s last choice when it starts flying a flight whose choice it has not changed since (no new topic comes)', () => {
+      followingLink()
+      sockets[0]?.hear({ t: 'snapshot', topics: {}, flight: FLYING })
+      sockets[0]?.hear({ t: 'topic', name: 'procedureSelection', payload: OLD })
+      expect(hub.snapshot().procedureSelection).toEqual(OLD)
+      // The flight ends; the box goes back to this computer's own store (nothing here), and the sim PC's next planned flight has the same choice.
+      sockets[0]?.hear({ t: 'flight', flight: null })
+      hub.publish('procedureSelection', { sidIdent: 'OWN1A' } as never)
+      sockets[0]?.hear({ t: 'flight', flight: FLYING })
+      expect(hub.snapshot().procedureSelection).toEqual(OLD)
+    })
+
     it('shows the choice of a flight already flying when the link comes up', () => {
       followingLink()
       sockets[0]?.hear({ t: 'snapshot', topics: { procedureSelection: OLD }, flight: FLYING })

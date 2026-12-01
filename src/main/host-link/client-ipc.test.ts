@@ -162,7 +162,45 @@ describe('a client IPC handlers', () => {
       link.query.mockResolvedValue({ taken: true })
       await invoke(IpcChannels.trackingSetProcedureSelection, choice)
       expect(store.set).toHaveBeenCalledWith(choice, 'window')
-      expect(link.query).toHaveBeenCalledWith('track.chooseProcedures', choice, 'planned-flight')
+      // Sent in its turn, behind any pick still going, without the pilot waiting for it.
+      await vi.waitFor(() =>
+        expect(link.query).toHaveBeenCalledWith('track.chooseProcedures', choice, 'planned-flight')
+      )
+    })
+
+    it('sends two picks to the sim PC in the order made: the second waits until the first has been answered', async () => {
+      const { invoke, link } = setup({ hostFlying: true, hostUuid: 'host-flight' })
+      let answerFirst: (reply: unknown) => void = () => undefined
+      link.query
+        .mockImplementationOnce(() => new Promise((resolve) => (answerFirst = resolve)))
+        .mockResolvedValue({ taken: true })
+      const first = invoke(IpcChannels.trackingSetProcedureSelection, choice) as Promise<void>
+      const second = invoke(IpcChannels.trackingSetProcedureSelection, {
+        ...choice,
+        sidIdent: 'LATER1B'
+      }) as Promise<void>
+      await vi.waitFor(() => expect(link.query).toHaveBeenCalledTimes(1))
+      // Give the second every chance to overtake: it must still be waiting.
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      expect(link.query).toHaveBeenCalledTimes(1)
+      answerFirst({ taken: true })
+      await Promise.all([first, second])
+      expect(link.query).toHaveBeenCalledTimes(2)
+      expect(link.query.mock.calls[1]).toEqual([
+        'track.chooseProcedures',
+        expect.objectContaining({ sidIdent: 'LATER1B' }),
+        'host-flight'
+      ])
+    })
+
+    it('still sends the next pick when the one before it was refused', async () => {
+      const { invoke, link } = setup({ hostFlying: true, hostUuid: 'host-flight' })
+      link.query
+        .mockResolvedValueOnce({ taken: false, reason: 'other-flight' })
+        .mockResolvedValue({ taken: true })
+      await expect(invoke(IpcChannels.trackingSetProcedureSelection, choice)).rejects.toThrow()
+      await expect(invoke(IpcChannels.trackingSetProcedureSelection, choice)).resolves.toBeUndefined()
+      expect(link.query).toHaveBeenCalledTimes(2)
     })
 
     it('keeps the choice here, and says nothing to the pilot, when the sim PC refuses or cannot be asked about a planned flight', async () => {

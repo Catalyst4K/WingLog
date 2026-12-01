@@ -75,7 +75,7 @@ export class HostLink {
   /** The state last written to the log. */
   private loggedState: HostLinkState | null = null
   private unsubscribers: (() => void)[] = []
-  /** The sim PC's procedure choice held back while it flies nothing; shown if it starts flying (its flight message can come after the topic). */
+  /** The sim PC's last word on its procedure choice, shown or not: shown when a flight message says the sim PC is flying. */
   private heldSelection: { payload: unknown } | null = null
 
   /** @param deps The hub to follow into, where the link is kept, how to open a socket, and who to tell of changes. */
@@ -331,7 +331,7 @@ export class HostLink {
     // A value that cannot be re-labelled yet (its flight has not synced) is held back, not shown against the wrong flight.
     // A null is the host clearing the topic (a finished routine, a cleared route) and must reach the hub like any other value, but only for a topic
     // that can be cleared: a host on another version could send null for one a panel reads without checking (the live telemetry, a transcript).
-    if (topic === 'procedureSelection') this.heldSelection = mapped === HELD_BACK ? { payload } : null
+    if (topic === 'procedureSelection') this.heldSelection = { payload }
     const publishable = mapped !== HELD_BACK && (mapped !== null || CLEARABLE_TOPICS.has(topic))
     if (publishable) this.deps.hub.publish(topic, mapped as LiveTopics[T])
     // The sim PC's own word, not parsed: a status that is not an object is ignored.
@@ -340,7 +340,7 @@ export class HostLink {
     }
   }
 
-  /** The sim PC began flying a flight after its procedure choice arrived: the choice is shown now. */
+  /** A flight message came: if the sim PC is flying, its last procedure choice is shown (it may have arrived before the flight message, or not since). */
   private releaseHeldSelection(): void {
     const held = this.heldSelection
     if (held) this.republish('procedureSelection', held.payload)

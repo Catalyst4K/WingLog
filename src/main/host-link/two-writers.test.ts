@@ -6,7 +6,6 @@
  *   PC's value.
  * - Otherwise the twin's own store owns the choice for the flight it shows, and the sim PC's value for the same topic is not shown.
  *
- * Before, the link republished the sim PC's value in both states, so in the second the sim PC's older value replaced the twin's newer pick.
  * The taxi line has one writer only: a twin starts no taxi service (flight-services.test.ts).
  */
 import { EventEmitter } from 'node:events'

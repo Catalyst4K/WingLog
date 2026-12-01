@@ -375,8 +375,9 @@ test('a client pairs with the host by address and code, follows its sim and keep
         await expect(host.window.getByRole('button', { name: 'Finish & save' })).toBeVisible({
           timeout: 15_000
         })
-        // The choice made for the planned flight is still the one the sim PC holds now that it flies it (its whole-row write at start cannot lose
-        // it: twin-gaps step 8, edge 2), and a choice made on the client while the sim PC flies is named to that flight and taken (edge 1).
+        // The choice made for the planned flight is still the one the sim PC holds now that it flies it (it reached the sim PC by the lookup and by
+        // sync; that the pick is sent there and taken for a planned flight is proved in client-ipc.test.ts and create-lan.test.ts), and a choice
+        // made on the client while the sim PC flies is named to that flight and taken (edge 1).
         expect(
           await host.window.evaluate(
             async () => (await window.winglog.trackingGetProcedureSelection())?.sidIdent
