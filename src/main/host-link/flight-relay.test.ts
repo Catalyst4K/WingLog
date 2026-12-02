@@ -122,11 +122,11 @@ describe('FlightRelay', () => {
     expect(run).not.toHaveBeenCalled()
   })
 
-  it('refuses a flight it does not know, and everything before it is bound to a link', async () => {
+  it('refuses a flight it does not know, and everything before it is bound to a link (a bug, with a plain message that is not translated)', async () => {
     await expect(bound().fly(9999)).rejects.toThrow('Unknown flight')
     const unbound = new FlightRelay(db)
-    await expect(unbound.fly(flightId)).rejects.toThrow(NOT_CONNECTED)
-    await expect(unbound.finish()).rejects.toThrow(NOT_CONNECTED)
+    await expect(unbound.fly(flightId)).rejects.toThrow('before it was bound')
+    await expect(unbound.finish()).rejects.toThrow('before it was bound')
     expect(vi.isMockFunction(unbound.stop)).toBe(false)
   })
 })

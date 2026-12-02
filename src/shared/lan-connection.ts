@@ -15,6 +15,7 @@ import {
   type LanQueryLane
 } from '@shared/lan-queries'
 import { queryFailedReport } from '@shared/lan-report'
+import { isDeviceToken } from '@shared/device-token'
 
 /** Where the link stands. */
 export type LanLinkState =
@@ -48,8 +49,19 @@ export const LINK_FAILURE = {
   /** The last of the four tries was answered with an error (a refusal, a failure, or busy): the earlier ones may have timed out. */
   couldNotAnswer: 'The PC could not answer',
   /** The last of the four tries had no answer in time: the earlier ones may have been answered with an error. */
-  didNotAnswer: 'The PC did not answer'
+  didNotAnswer: 'The PC did not answer',
+  /** The PC turned the lookup down (a refusal with a reason, see `LookupRefused`); not tried again. */
+  refused: 'The PC refused'
 } as const
+
+/** What a lookup the PC refused is rejected with: its reason is whatever the PC said, not trusted, so a reader checks it against the ones it knows. */
+export class LookupRefused extends Error {
+  /** @param reason The PC's reason code, unchecked. */
+  constructor(readonly reason: string) {
+    super(LINK_FAILURE.refused)
+    this.name = 'LookupRefused'
+  }
+}
 
 /** Where the token is kept: the browser's local storage, or a stand-in in tests. */
 export interface TokenStore {
@@ -106,6 +118,11 @@ export class LanConnection {
   /** What this device says it is when it pairs: a twin (another WingLog) says so; a second screen says nothing. */
   private pairingKind: 'twin' | null = null
   private stopped = false
+  /**
+   * The PC said `paired` and the snapshot has not come yet. A twin's pairing socket is closed by the PC as soon as it has paired (a socket with no
+   * token may only pair), so its close is not the link dropping: the link opens again at once with the new token, with no wait and no "offline".
+   */
+  private pairedAwaitingSnapshot = false
   private flightSnapshot: LanFlightSnapshot | null = null
   private trackPoints: TrackPoint[] = []
   private readonly trackListeners = new Set<() => void>()
@@ -138,6 +155,7 @@ export class LanConnection {
    * @param createSocket Opens a socket (the browser's WebSocket in the page).
    * @param deviceName The label the PC shows for this device when it pairs.
    * @param log Where the link says why it dropped (the sim PC's log on a twin); nothing on the second screen's page.
+   * @param syncVersion The sync protocol version a twin speaks, said in its hello so the sim PC can show which computer needs updating; the phone says none.
    */
   constructor(
     private readonly url: string,
@@ -145,7 +163,9 @@ export class LanConnection {
     private readonly createSocket: (url: string) => LinkSocket,
     private readonly deviceName: string,
     /** Where the link says why it dropped (the sim PC's log on a twin); nothing on the second screen's page. */
-    private readonly log: (line: string) => void = () => undefined
+    private readonly log: (line: string) => void = () => undefined,
+    /** The sync protocol version a twin speaks, said in its hello so the sim PC can show which computer needs updating; the phone says none. */
+    private readonly syncVersion: number | null = null
   ) {}
 
   /** @returns Where the link stands. */
@@ -399,6 +419,10 @@ export class LanConnection {
     const old = this.socket
     this.socket = null
     old?.close()
+    // Its close then does nothing (it is no longer this.socket), so what was out on it is taken in hand here, as a clean close does: the lookups go
+    // back to waiting without using up a try, and are sent on the new link. Without this a lookup out at a silent drop (the link taken as dead after
+    // 35 s, or a phone coming back) waited out its own limit, 3 minutes for a sync step, holding one of the two slow slots the whole time.
+    if (old) this.holdLookups()
     const socket = this.createSocket(this.url)
     this.socket = socket
     socket.onopen = () => {
@@ -412,7 +436,13 @@ export class LanConnection {
           })
         )
       } else {
-        socket.send(JSON.stringify({ t: 'hello', token: this.store.get() }))
+        socket.send(
+          JSON.stringify({
+            t: 'hello',
+            token: this.store.get(),
+            ...(this.syncVersion === null ? {} : { syncVersion: this.syncVersion })
+          })
+        )
       }
     }
     socket.onmessage = (event: { data: unknown }) =>
@@ -424,6 +454,11 @@ export class LanConnection {
       this.socket = null
       this.holdLookups()
       if (this.stopped) return
+      if (this.pairedAwaitingSnapshot) {
+        this.pairedAwaitingSnapshot = false
+        this.connect()
+        return
+      }
       if (this.pairingCode !== null) {
         // The PC never answered the code (it was unreachable): back to asking for it, as there is no token to retry with.
         this.pairingCode = null
@@ -464,6 +499,7 @@ export class LanConnection {
     if (message.t === 'paired') {
       this.store.set(message.token)
       this.pairingCode = null
+      this.pairedAwaitingSnapshot = true
     } else if (message.t === 'denied') {
       this.handleDenied()
     } else if (message.t === 'snapshot') {
@@ -490,9 +526,18 @@ export class LanConnection {
     error?: true
     busy?: true
     retryAfterMs?: number
+    refused?: true
+    reason?: string
   }): void {
     const lookup = this.inFlight.get(message.id)
     if (!lookup) return
+    if (message.error && message.refused) {
+      // Turned down, not failed: no more tries, and no report of a failure.
+      this.letGo(lookup)
+      this.settle(lookup, new LookupRefused(message.reason ?? ''))
+      this.sendWaiting()
+      return
+    }
     if (message.error) {
       this.failed(lookup, LINK_FAILURE.couldNotAnswer, message.busy ? message.retryAfterMs : undefined)
       return
@@ -554,6 +599,8 @@ export class LanConnection {
       this.setState('wrong-code')
     } else {
       this.store.clear()
+      // A token refused on the reconnect straight after pairing (revoked in that moment) is not followed by another reconnect with none.
+      this.pairedAwaitingSnapshot = false
       this.setState('needs-pairing')
     }
   }
@@ -566,6 +613,7 @@ export class LanConnection {
    */
   private handleSnapshot(topics: LiveSnapshot, flight: LanFlightSnapshot | null): void {
     this.backoff = 1000
+    this.pairedAwaitingSnapshot = false
     // The PC may have refreshed its data, or restarted, while the link was down.
     this.kept.clear()
     this.downSince = null
@@ -617,7 +665,8 @@ export class LanConnection {
 
 /** Reads each kind of message from its raw fields, or null when they are not what that kind carries. */
 const READERS: Record<string, (r: Record<string, unknown>) => LanServerMessage | null> = {
-  paired: (r) => (typeof r.token === 'string' ? { t: 'paired', token: r.token } : null),
+  // A token goes into an HTTP header on a twin's next connection: one that is not a token's shape is ignored like any malformed message (audit S5).
+  paired: (r) => (isDeviceToken(r.token) ? { t: 'paired', token: r.token } : null),
   denied: () => ({ t: 'denied' }),
   hb: () => ({ t: 'hb' }),
   sync: () => ({ t: 'sync' }),
@@ -643,7 +692,9 @@ const READERS: Record<string, (r: Record<string, unknown>) => LanServerMessage |
           data: r.data,
           ...(r.error === true ? { error: true as const } : {}),
           ...(r.busy === true ? { busy: true as const } : {}),
-          ...(typeof r.retryAfterMs === 'number' ? { retryAfterMs: r.retryAfterMs } : {})
+          ...(typeof r.retryAfterMs === 'number' ? { retryAfterMs: r.retryAfterMs } : {}),
+          ...(r.refused === true ? { refused: true as const } : {}),
+          ...(typeof r.reason === 'string' && r.reason.length <= 40 ? { reason: r.reason } : {})
         }
       : null,
   topic: (r) =>

@@ -3,7 +3,7 @@
 /** What a device may send. Anything else is dropped. */
 export type Incoming =
   | { t: 'pair'; code: unknown; name?: unknown; kind?: unknown }
-  | { t: 'hello'; token: unknown }
+  | { t: 'hello'; token: unknown; syncVersion?: unknown }
   | { t: 'cmd'; name: unknown; args: unknown }
   | { t: 'query'; id: unknown; name: unknown; args: unknown }
   | { t: 'report'; code: unknown; detail?: unknown }
@@ -30,7 +30,7 @@ export function parseIncoming(text: string): Incoming | null {
   if (typeof value !== 'object' || value === null) return null
   const record = value as Record<string, unknown>
   if (record.t === 'pair') return { t: 'pair', code: record.code, name: record.name, kind: record.kind }
-  if (record.t === 'hello') return { t: 'hello', token: record.token }
+  if (record.t === 'hello') return { t: 'hello', token: record.token, syncVersion: record.syncVersion }
   if (record.t === 'cmd') return { t: 'cmd', name: record.name, args: record.args }
   if (record.t === 'query') return { t: 'query', id: record.id, name: record.name, args: record.args }
   if (record.t === 'report') return { t: 'report', code: record.code, detail: record.detail }

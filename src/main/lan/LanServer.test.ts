@@ -5,6 +5,7 @@ import { createConnection, type AddressInfo } from 'node:net'
 import type { TLSSocket } from 'node:tls'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { WebSocket } from 'ws'
+import { LookupRefusal } from '@shared/lan-refusal'
 import { logger } from '../logging/logger'
 import { LiveHub } from '../live/LiveHub'
 import { hashToken } from './pairing'
@@ -188,7 +189,23 @@ describe('LanServer', () => {
       const paired = await client.message('paired')
       return { client, token: paired.token as string }
     }
-    return { server: server!, hub, store, ran, port, url, secureUrl, connect, connectTwin, pair }
+    /**
+     * Pairs another WingLog the way it does now: a socket with no token takes the code, is told `paired` and is closed; the twin then opens a socket
+     * with its token in the upgrade request and says hello.
+     *
+     * @returns The socket it ends on, after the snapshot, its token, and the pairing socket.
+     */
+    const pairTwin = async (name = 'Mac') => {
+      const first = await connectTwin()
+      first.send({ t: 'pair', code: server!.openPairing('twin').code, name, kind: 'twin' })
+      const token = (await first.message('paired')).token as string
+      await first.waitFor(() => first.closed)
+      const client = await connectTwin({ authorization: `Bearer ${token}` })
+      client.send({ t: 'hello', token })
+      await client.message('snapshot')
+      return { client, token, first }
+    }
+    return { server: server!, hub, store, ran, port, url, secureUrl, connect, connectTwin, pair, pairTwin }
   }
 
   describe('the page', () => {
@@ -323,19 +340,17 @@ describe('LanServer', () => {
       expect(client.received.some((m) => m.t === 'result')).toBe(false)
     })
 
-    it('still closes a phone that sends over 16 KB over TLS, where the larger limit applies', async () => {
+    it('closes a socket with no token over TLS at 16 KB, by the limit of the server that takes pairings (close code 1009), before the frame is buffered whole', async () => {
       const { connectTwin } = await setup()
       const client = await connectTwin()
       client.send('x'.repeat(OVER))
       await client.waitFor(() => client.closed)
-      expect(client.closeCode).toBe(1005)
+      expect(client.closeCode).toBe(1009)
     })
 
     it('accepts a frame of 3 MB from a paired twin over wss://', async () => {
-      const { server, connectTwin } = await setup()
-      const twin = await connectTwin()
-      twin.send({ t: 'pair', code: server.openPairing('twin').code, name: 'Mac', kind: 'twin' })
-      await twin.message('paired')
+      const { pairTwin } = await setup()
+      const { client: twin } = await pairTwin()
       const big = 'x'.repeat(3 * 1024 * 1024)
       twin.send({ t: 'query', id: 7, name: 'echo', args: [big] })
       const result = await twin.message('result')
@@ -343,17 +358,20 @@ describe('LanServer', () => {
       expect(twin.closed).toBe(false)
     })
 
-    it('still buffers up to 4 MB from an unpaired socket over TLS before refusing it (accepted in L12), and no more', async () => {
-      const { connectTwin } = await setup()
-      const under = await connectTwin()
-      under.send('x'.repeat(TWIN_MAX_MESSAGE_BYTES - 16))
-      await under.waitFor(() => under.closed)
-      // Taken whole and then refused by the size check (a plain close), not cut off by the socket's own limit.
-      expect(under.closeCode).toBe(1005)
-      const over = await connectTwin()
-      over.send('x'.repeat(TWIN_MAX_MESSAGE_BYTES + 1))
-      await over.waitFor(() => over.closed)
-      expect(over.closeCode).toBe(1009)
+    it('does not buffer 4 MB from a stranger over TLS any more (audit L12): a socket with no token is cut off at 16 KB, and a twin that is paired is not', async () => {
+      const { connectTwin, pairTwin } = await setup()
+      const stranger = await connectTwin()
+      stranger.send('x'.repeat(TWIN_MAX_MESSAGE_BYTES - 16))
+      await stranger.waitFor(() => stranger.closed)
+      expect(stranger.closeCode).toBe(1009)
+      // A token that is not a paired twin's is refused at the upgrade, so it never gets to send a frame.
+      const guess = connectTwin({ authorization: 'Bearer ' + 'a'.repeat(43) })
+      await expect(guess).rejects.toThrow(/401/)
+      // A paired twin's socket takes the large limit, but still not more than 4 MB.
+      const { client: twin } = await pairTwin()
+      twin.send('x'.repeat(TWIN_MAX_MESSAGE_BYTES + 1))
+      await twin.waitFor(() => twin.closed)
+      expect(twin.closeCode).toBe(1009)
     })
   })
 
@@ -427,6 +445,10 @@ describe('LanServer', () => {
         const right = await connectTwin()
         right.send({ t: 'pair', code: twin.code, name: 'WingLog on MAC', kind: 'twin' })
         await right.message('paired')
+        // The pairing socket is closed once it has paired: the twin reconnects with its token.
+        await right.waitFor(() => right.closed)
+        expect(right.closeCode).toBe(1000)
+        expect(right.received.map((m) => m.t)).toEqual(['paired'])
         expect([...store.rows.values()].map((row) => row.kind)).toEqual(['twin'])
         // The twin's window is spent; the second screen's is still open for a phone.
         expect(server.pairingOpen('twin')).toBe(false)
@@ -440,7 +462,10 @@ describe('LanServer', () => {
       it('refuses to pair a kind whose switch is off, and refuses its token when the switch is turned off later', async () => {
         const store = deviceStore()
         let kinds = { screen: true, twin: true }
-        const { server, connectTwin } = await setup({ devices: store.devices, enabledKinds: () => kinds })
+        const { server, connectTwin, pairTwin } = await setup({
+          devices: store.devices,
+          enabledKinds: () => kinds
+        })
         const twin = server.openPairing('twin')
         kinds = { screen: true, twin: false }
         const refused = await connectTwin()
@@ -449,35 +474,29 @@ describe('LanServer', () => {
         expect(store.rows.size).toBe(0)
 
         kinds = { screen: true, twin: true }
-        const paired = await connectTwin()
-        const again = server.openPairing('twin')
-        paired.send({ t: 'pair', code: again.code, name: 'Mac', kind: 'twin' })
-        const { token } = await paired.message('paired')
+        const { token } = await pairTwin()
         kinds = { screen: true, twin: false }
-        const later = await connectTwin()
+        // A paired twin whose switch is off is let past the upgrade (never a 401), and closed after its hello without a word: it keeps its token.
+        const later = await connectTwin({ authorization: `Bearer ${token}` })
         later.send({ t: 'hello', token })
         await later.waitFor(() => later.closed)
-        // The token is known, so it is not told it was revoked: it keeps the token and tries again.
         expect(later.received).toEqual([])
         kinds = { screen: true, twin: true }
-        const back = await connectTwin()
+        const back = await connectTwin({ authorization: `Bearer ${token}` })
         back.send({ t: 'hello', token })
         await back.message('snapshot')
       })
 
       it('drops the open connections of a kind when asked', async () => {
         const store = deviceStore()
-        const { server, connectTwin } = await setup({ devices: store.devices })
-        const twin = server.openPairing('twin')
-        const device = await connectTwin()
-        device.send({ t: 'pair', code: twin.code, name: 'Mac', kind: 'twin' })
-        await device.message('paired')
+        const { server, pairTwin } = await setup({ devices: store.devices })
+        const { client: device } = await pairTwin()
         server.disconnectKind('screen')
         expect(device.closed).toBe(false)
         server.disconnectKind('twin')
         await device.waitFor(() => device.closed)
         // Closed without a message: 'denied' would make the device forget its token.
-        expect(device.received.map((m) => m.t)).toEqual(['paired', 'snapshot'])
+        expect(device.received.map((m) => m.t)).toEqual(['snapshot'])
       })
 
       it('says denied to an unknown token even while its kind is switched off, so a stranger learns nothing', async () => {
@@ -707,14 +726,16 @@ describe('LanServer', () => {
       const results = client.received.filter((m) => m.t === 'result')
       expect(results).toContainEqual({ t: 'result', id: 1, data: [{ icao: 'WSSS' }, 'x'] })
       expect(results).toContainEqual({ t: 'result', id: 2, data: 'later x' })
-      for (const id of [3, 4, 5, 7, 8]) expect(results).toContainEqual({ t: 'result', id, error: true })
+      for (const id of [3, 4, 5]) expect(results).toContainEqual({ t: 'result', id, error: true })
+      // Arguments that cannot be right are refused, not failed (step 3).
+      for (const id of [7, 8]) {
+        expect(results).toContainEqual({ t: 'result', id, error: true, refused: true, reason: 'invalid' })
+      }
     })
 
     it('tells a twin, once for a burst of changes, that the PC’s database changed, and tells a second screen nothing', async () => {
-      const { server, connect, connectTwin } = await setup()
-      const twin = await connectTwin()
-      twin.send({ t: 'pair', code: server.openPairing('twin').code, name: 'Mac', kind: 'twin' })
-      await twin.message('paired')
+      const { server, connect, pairTwin } = await setup()
+      const { client: twin } = await pairTwin()
       const screen = await connect()
       screen.send({ t: 'pair', code: server.openPairing('screen').code, name: 'Phone' })
       await screen.message('paired')
@@ -727,6 +748,60 @@ describe('LanServer', () => {
 
       expect(twin.received.filter((m) => m.t === 'sync')).toHaveLength(1)
       expect(screen.received.filter((m) => m.t === 'sync')).toHaveLength(0)
+    })
+
+    describe('a lookup the PC turns down (pre-release clean-up, step 3)', () => {
+      it('answers a refusal as a refusal with its reason, a failure as a failure, and logs each once', async () => {
+        vi.mocked(logger.warn).mockClear()
+        const warnings = (): string[] => vi.mocked(logger.warn).mock.calls.map((call) => String(call[0]))
+        const { pair } = await setup({
+          queries: {
+            refuses: () => {
+              throw new LookupRefusal('not-planned', 'The flight is not planned')
+            },
+            refusesLater: () => Promise.reject(new LookupRefusal('no-flight')),
+            fails: () => {
+              throw new Error('disk full')
+            }
+          }
+        })
+        const { client } = await pair()
+        client.send({ t: 'query', id: 1, name: 'refuses' })
+        client.send({ t: 'query', id: 2, name: 'refusesLater' })
+        client.send({ t: 'query', id: 3, name: 'fails' })
+        await client.waitFor(() => client.received.filter((m) => m.t === 'result').length === 3)
+        const results = client.received.filter((m) => m.t === 'result')
+        expect(results).toContainEqual({
+          t: 'result',
+          id: 1,
+          error: true,
+          refused: true,
+          reason: 'not-planned'
+        })
+        expect(results).toContainEqual({
+          t: 'result',
+          id: 2,
+          error: true,
+          refused: true,
+          reason: 'no-flight'
+        })
+        expect(results).toContainEqual({ t: 'result', id: 3, error: true })
+        expect(warnings().filter((line) => line.includes('lookup "refuses" failed'))).toHaveLength(1)
+        expect(warnings().filter((line) => line.includes('lookup "fails" failed'))).toHaveLength(1)
+      })
+
+      it('refuses a lookup whose arguments cannot be right as invalid, and answers an unknown lookup as a plain failure', async () => {
+        const { pair } = await setup()
+        const { client } = await pair()
+        client.send({ t: 'query', id: 1, name: 'echo', args: [1, 2, 3, 4, 5, 6, 7] })
+        client.send({ t: 'query', id: 2, name: 'echo', args: 'not a list' })
+        client.send({ t: 'query', id: 3, name: 'no.such.lookup', args: [] })
+        await client.waitFor(() => client.received.filter((m) => m.t === 'result').length === 3)
+        const results = client.received.filter((m) => m.t === 'result')
+        expect(results).toContainEqual({ t: 'result', id: 1, error: true, refused: true, reason: 'invalid' })
+        expect(results).toContainEqual({ t: 'result', id: 2, error: true, refused: true, reason: 'invalid' })
+        expect(results).toContainEqual({ t: 'result', id: 3, error: true })
+      })
     })
 
     describe('a lookup that needs to know which device is asking', () => {
@@ -745,10 +820,8 @@ describe('LanServer', () => {
       }
 
       it('gives a twin its own device id first, and a plain lookup nothing extra', async () => {
-        const { server, connectTwin, calls } = await withDeviceLookup()
-        const device = await connectTwin()
-        device.send({ t: 'pair', code: server.openPairing('twin').code, name: 'Mac', kind: 'twin' })
-        await device.message('paired')
+        const { pairTwin, calls } = await withDeviceLookup()
+        const { client: device } = await pairTwin()
         device.send({ t: 'query', id: 1, name: 'sync.pull', args: ['aircraft', null] })
         device.send({ t: 'query', id: 2, name: 'echo', args: ['aircraft', null] })
         await device.waitFor(() => device.received.filter((m) => m.t === 'result').length === 2)
@@ -810,21 +883,24 @@ describe('LanServer', () => {
       expect(ran).toEqual([])
     })
 
-    it("runs a twin's own version of a command where there is one, and a phone's the shared one", async () => {
+    it('runs track.setProcedureSelection for a phone, and refuses it to a twin, which asks track.chooseProcedures instead', async () => {
       const calls: string[] = []
-      const { server, pair, connectTwin } = await setup({
-        commands: { 'track.setProcedureSelection': () => void calls.push('shared') },
-        twinCommands: { 'track.setProcedureSelection': () => void calls.push('twin') }
+      const { pair, pairTwin } = await setup({
+        commands: {
+          'track.setProcedureSelection': () => void calls.push('phone'),
+          'gsx.toggleMenu': () => void calls.push('shared')
+        }
       })
       const { client: phone } = await pair()
       phone.send({ t: 'cmd', name: 'track.setProcedureSelection', args: [{}] })
       await phone.waitFor(() => calls.length === 1)
-      const twin = await connectTwin()
-      twin.send({ t: 'pair', code: server.openPairing('twin').code, name: 'Mac', kind: 'twin' })
-      await twin.message('paired')
+      const { client: twin } = await pairTwin()
       twin.send({ t: 'cmd', name: 'track.setProcedureSelection', args: [{}] })
+      expect((await twin.message('error')).message).toBe('Not allowed')
+      // A command a twin may send still runs for it.
+      twin.send({ t: 'cmd', name: 'gsx.toggleMenu', args: [] })
       await twin.waitFor(() => calls.length === 2)
-      expect(calls).toEqual(['shared', 'twin'])
+      expect(calls).toEqual(['phone', 'shared'])
     })
 
     it('drops garbage without closing or throwing', async () => {
@@ -922,23 +998,18 @@ describe('LanServer', () => {
     }
 
     it('serves the page over HTTP, a phone over ws:// and a twin over wss://, all on the one port', async () => {
-      const { server, port, pair, connectTwin } = await setup()
+      const { server, port, pair, pairTwin } = await setup()
       expect(await get(port, false)).toBe(200)
       const { client } = await pair()
       await client.message('snapshot')
-      const twin = await connectTwin()
-      twin.send({ t: 'pair', code: server.openPairing('twin').code, name: 'Mac', kind: 'twin' })
-      await twin.message('paired')
-      await twin.message('snapshot')
+      await pairTwin()
       expect(server.connectionCount).toBe(2)
     })
 
     it('lets a twin say hello with its token over wss://', async () => {
-      const { server, connectTwin } = await setup()
-      const first = await connectTwin()
-      first.send({ t: 'pair', code: server.openPairing('twin').code, name: 'Mac', kind: 'twin' })
-      const { token } = await first.message('paired')
-      const again = await connectTwin()
+      const { pairTwin, connectTwin } = await setup()
+      const { token } = await pairTwin()
+      const again = await connectTwin({ authorization: `Bearer ${token}` })
       again.send({ t: 'hello', token })
       await again.message('snapshot')
     })
@@ -998,29 +1069,23 @@ describe('LanServer', () => {
       await secure.message('paired')
     })
 
-    it('revokes a twin token presented over ws://: it was sent in the clear, so it fails over wss:// too, and is logged once without the token', async () => {
+    it('refuses a twin token presented over ws:// with denied and no snapshot, logs it once without the token, and leaves the twin paired (the older-build revocation is gone)', async () => {
       vi.mocked(logger.warn).mockClear()
       const store = deviceStore()
-      const { server, connect, connectTwin } = await setup({ devices: store.devices })
-      const secure = await connectTwin()
-      secure.send({ t: 'pair', code: server.openPairing('twin').code, name: 'Mac', kind: 'twin' })
-      const { token } = await secure.message('paired')
-      await secure.message('snapshot')
-      const plain = await connect()
-      plain.send({ t: 'hello', token })
-      await plain.message('denied')
-      expect(plain.received.some((m) => m.t === 'snapshot')).toBe(false)
-      expect(store.revoked).toEqual([1])
-      // Its open TLS socket is told it is denied and dropped.
-      await secure.message('denied')
-      await secure.waitFor(() => secure.closed)
-      // The token no longer works anywhere, and asking again does not log again.
-      for (const open of [connectTwin, connect]) {
-        const again = await open()
-        again.send({ t: 'hello', token })
-        await again.message('denied')
-        expect(again.received.some((m) => m.t === 'snapshot')).toBe(false)
+      const { connect, connectTwin, pairTwin } = await setup({ devices: store.devices })
+      const { client: secure, token } = await pairTwin()
+      for (let i = 0; i < 2; i += 1) {
+        const plain = await connect()
+        plain.send({ t: 'hello', token })
+        await plain.message('denied')
+        expect(plain.received.some((m) => m.t === 'snapshot')).toBe(false)
       }
+      expect(store.revoked).toEqual([])
+      // Its own TLS socket is untouched, and the token still works over wss://.
+      expect(secure.closed).toBe(false)
+      const again = await connectTwin({ authorization: `Bearer ${token}` })
+      again.send({ t: 'hello', token })
+      await again.message('snapshot')
       const logged = warnings().filter((line) => line.includes('without encryption'))
       expect(logged).toHaveLength(1)
       expect(logged[0]).not.toContain(token)
@@ -1028,17 +1093,12 @@ describe('LanServer', () => {
 
     it('does not revoke a phone for a token presented over wss://, nor a twin for one over wss://', async () => {
       const store = deviceStore()
-      const { server, pair, connectTwin } = await setup({ devices: store.devices })
+      const { pair, connectTwin, pairTwin } = await setup({ devices: store.devices })
       const { token } = await pair()
-      const wrongSide = await connectTwin()
-      wrongSide.send({ t: 'hello', token })
-      await wrongSide.message('denied')
-      const twin = await connectTwin()
-      twin.send({ t: 'pair', code: server.openPairing('twin').code, name: 'Mac', kind: 'twin' })
-      const paired = await twin.message('paired')
-      const again = await connectTwin()
-      again.send({ t: 'hello', token: paired.token })
-      await again.message('snapshot')
+      // A phone's token over wss:// is refused at the upgrade, and nothing is revoked.
+      await expect(connectTwin({ authorization: `Bearer ${token}` })).rejects.toThrow(/401/)
+      const { client: twin } = await pairTwin()
+      expect(twin.closed).toBe(false)
       expect(store.revoked).toEqual([])
     })
 
@@ -1052,10 +1112,142 @@ describe('LanServer', () => {
       expect(store.rows.size).toBe(0)
       expect(server.pairingOpen('screen')).toBe(true)
       const { token } = await pair()
+      // A phone's hello on the pairing-only side is closed without a snapshot (and without a word: it is not a twin to tell).
       const again = await connectTwin()
       again.send({ t: 'hello', token })
-      await again.message('denied')
+      await again.waitFor(() => again.closed)
       expect(again.received.some((m) => m.t === 'snapshot')).toBe(false)
+    })
+
+    describe('the token of a twin in the upgrade request (audit L12), and the side that only pairs', () => {
+      it('takes pair and nothing else on a socket with no token: a command, a lookup and a report are ignored', async () => {
+        const { connectTwin, ran } = await setup()
+        const stranger = await connectTwin()
+        stranger.send({ t: 'cmd', name: 'gsx.toggleMenu', args: [] })
+        stranger.send({ t: 'query', id: 1, name: 'echo', args: ['x'] })
+        stranger.send({ t: 'report', code: 'x' })
+        await new Promise((resolve) => setTimeout(resolve, 60))
+        expect(stranger.received).toEqual([])
+        expect(ran).toEqual([])
+        expect(stranger.closed).toBe(false)
+      })
+
+      it('refuses a token that matches no twin at the upgrade with 401, before any frame, and logs it once a minute without the token', async () => {
+        vi.mocked(logger.warn).mockClear()
+        const { connectTwin } = await setup()
+        const guess = 'b'.repeat(43)
+        for (let i = 0; i < 3; i += 1) {
+          await expect(connectTwin({ authorization: `Bearer ${guess}` })).rejects.toThrow(/401/)
+        }
+        const logged = warnings().filter((line) => line.includes('no twin has'))
+        expect(logged).toHaveLength(1)
+        expect(logged[0]).not.toContain(guess)
+      })
+
+      it('refuses a header that is not a bearer token, an empty one and an over-long one, with 401', async () => {
+        const { connectTwin } = await setup()
+        for (const header of [
+          'Basic abc',
+          'Bearer',
+          'Bearer ',
+          'Bearer a b',
+          `Bearer ${'c'.repeat(65)}`,
+          'abc'
+        ]) {
+          await expect(connectTwin({ authorization: header })).rejects.toThrow(/401/)
+        }
+      })
+
+      it('refuses the token of a twin that was revoked at its next upgrade', async () => {
+        const store = deviceStore()
+        const { pairTwin, connectTwin } = await setup({ devices: store.devices })
+        const { token } = await pairTwin()
+        store.devices.revoke(1)
+        await expect(connectTwin({ authorization: `Bearer ${token}` })).rejects.toThrow(/401/)
+      })
+
+      it('closes a twin whose hello carries another token than its upgrade request did, and one that says hello with none', async () => {
+        const { pairTwin, connectTwin } = await setup()
+        const { token } = await pairTwin()
+        const other = await pairTwin('Other Mac')
+        const mixed = await connectTwin({ authorization: `Bearer ${token}` })
+        mixed.send({ t: 'hello', token: other.token })
+        await mixed.waitFor(() => mixed.closed)
+        expect(mixed.received.some((m) => m.t === 'snapshot')).toBe(false)
+        const missing = await connectTwin({ authorization: `Bearer ${token}` })
+        missing.send({ t: 'hello' })
+        await missing.waitFor(() => missing.closed)
+        expect(missing.received.some((m) => m.t === 'snapshot')).toBe(false)
+      })
+
+      it('does not let a twin that has not said hello do anything: its commands and lookups are ignored until then', async () => {
+        const { pairTwin, connectTwin } = await setup()
+        const { token } = await pairTwin()
+        const early = await connectTwin({ authorization: `Bearer ${token}` })
+        early.send({ t: 'query', id: 1, name: 'echo', args: ['x'] })
+        await new Promise((resolve) => setTimeout(resolve, 60))
+        expect(early.received).toEqual([])
+      })
+    })
+
+    describe('a twin on another sync version, or on a build from before the token travelled in the upgrade request', () => {
+      const withVersion = (syncVersion = 3) => ({ syncVersion })
+
+      it('lets a twin in at another version and says which computer to update; it is cleared once the twin connects at the same version', async () => {
+        const { server, pairTwin, connectTwin } = await setup(withVersion(3))
+        const { token } = await pairTwin()
+        expect(server.updateNeeded.size).toBe(0)
+        const older = await connectTwin({ authorization: `Bearer ${token}` })
+        older.send({ t: 'hello', token, syncVersion: 2 })
+        await older.message('snapshot')
+        expect([...server.updateNeeded.values()]).toEqual(['device'])
+        const newer = await connectTwin({ authorization: `Bearer ${token}` })
+        newer.send({ t: 'hello', token, syncVersion: 4 })
+        await newer.message('snapshot')
+        expect([...server.updateNeeded.values()]).toEqual(['sim-pc'])
+        const same = await connectTwin({ authorization: `Bearer ${token}` })
+        same.send({ t: 'hello', token, syncVersion: 3 })
+        await same.message('snapshot')
+        expect(server.updateNeeded.size).toBe(0)
+      })
+
+      it('ignores a version that is not a whole number, and a hello that says none', async () => {
+        const { server, pairTwin, connectTwin } = await setup(withVersion(3))
+        const { token } = await pairTwin()
+        for (const syncVersion of ['2', 2.5, null, undefined, {}]) {
+          const twin = await connectTwin({ authorization: `Bearer ${token}` })
+          twin.send({ t: 'hello', token, syncVersion })
+          await twin.message('snapshot')
+        }
+        expect(server.updateNeeded.size).toBe(0)
+      })
+
+      it('answers the hello of a paired twin that sent no token in its upgrade request by closing it without denied, marking its row, and logging once a minute', async () => {
+        vi.mocked(logger.warn).mockClear()
+        const store = deviceStore()
+        const { server, pairTwin, connectTwin } = await setup({ devices: store.devices, ...withVersion(3) })
+        const { token } = await pairTwin()
+        for (let i = 0; i < 2; i += 1) {
+          const old = await connectTwin()
+          old.send({ t: 'hello', token })
+          await old.waitFor(() => old.closed)
+          expect(old.received).toEqual([])
+        }
+        expect([...server.updateNeeded.entries()]).toEqual([[1, 'device']])
+        expect(store.revoked).toEqual([])
+        const logged = warnings().filter((line) => line.includes('older WingLog'))
+        expect(logged).toHaveLength(1)
+        expect(logged[0]).not.toContain(token)
+      })
+
+      it('closes an unknown token the same way, with no row', async () => {
+        const { server, connectTwin } = await setup(withVersion(3))
+        const stranger = await connectTwin()
+        stranger.send({ t: 'hello', token: 'not-a-token' })
+        await stranger.waitFor(() => stranger.closed)
+        expect(stranger.received).toEqual([])
+        expect(server.updateNeeded.size).toBe(0)
+      })
     })
 
     it('closes a socket that sends nothing at all, and one that starts a TLS handshake and stops', async () => {
@@ -1085,11 +1277,9 @@ describe('LanServer', () => {
     })
 
     it('leaves no socket open when it stops, whatever it was doing', async () => {
-      const { server, port, pair, connectTwin } = await setup()
+      const { server, port, pair, pairTwin } = await setup()
       await pair()
-      const twin = await connectTwin()
-      twin.send({ t: 'pair', code: server.openPairing('twin').code, name: 'Mac', kind: 'twin' })
-      await twin.message('paired')
+      const { client: twin } = await pairTwin()
       const waiting = createConnection({ host: HOST, port })
       const halfway = createConnection({ host: HOST, port })
       for (const socket of [waiting, halfway]) socket.on('error', () => undefined)

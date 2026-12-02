@@ -11,6 +11,7 @@ import type { FlightRelayPort } from '../host-link/flight-relay'
 import {
   IpcChannels,
   type ActiveTracking,
+  type Flight,
   type NewFlight,
   type SimTelemetry,
   type StartFreeFlightInput
@@ -195,6 +196,47 @@ function flightTrackedOnSimPc(deps: Pick<TrackingHandlerDeps, 'mirroredActive'>)
 }
 
 /**
+ * Fly on a client: the flight is planned here and flown on the sim PC, which abandons its own other planned flights when it takes this one and
+ * syncs that back. So this computer abandons none of its others itself: if the sim PC cannot take the flight (it refuses it, or cannot be reached),
+ * the planned list here is as it was, and the new row is deleted (a delete syncs like any other change, so the sim PC, if it ever had the row, gets
+ * it as deleted). Pre-release clean-up, step 5.
+ *
+ * @param deps What the flight channels need.
+ * @param relay Sends the flight to the sim PC.
+ * @param input The flight to plan.
+ * @returns The flight, once the sim PC has it.
+ * @throws What the sim PC's refusal, or the link's failure, said, after the new flight is taken away again.
+ */
+async function planOnClientAndFly(
+  deps: TrackingHandlerDeps,
+  relay: FlightRelayPort,
+  input: NewFlight
+): Promise<Flight> {
+  const {
+    db,
+    trackingController,
+    autoStartDetector,
+    getLastTelemetry,
+    scheduleBackgroundSync,
+    onFlightsChanged
+  } = deps
+  trackingController.stop()
+  const flight = createFlight(db, input)
+  try {
+    await relay.fly(flight.id)
+  } catch (error) {
+    abandonFlight(db, flight.id)
+    scheduleBackgroundSync()
+    onFlightsChanged?.()
+    throw error
+  }
+  autoStartDetector.arm(flight.id, getLastTelemetry(), flight.depIcao)
+  scheduleBackgroundSync()
+  onFlightsChanged?.()
+  return flight
+}
+
+/**
  * Registers the flight channels: create, cancel, delete, and link an aircraft.
  *
  * @param ipcMain Electron's IPC.
@@ -218,14 +260,15 @@ export function registerFlightHandlers(ipcMain: IpcMain, deps: TrackingHandlerDe
     if (!plannedAircraft || isRetired(plannedAircraft)) {
       throw new Error(t('errors.aircraftNotFoundOrRetired', { id: input.aircraftId }))
     }
+    const { relay } = deps
+    if (relay) return planOnClientAndFly(deps, relay, input)
     trackingController.stop()
     abandonAllPlanned(db)
     const flight = createFlight(db, input)
     autoStartDetector.arm(flight.id, getLastTelemetry(), flight.depIcao)
     scheduleBackgroundSync()
     onFlightsChanged?.()
-    // On a client the flight is planned here and flown there: the sim PC is told once it has the flight.
-    return deps.relay ? deps.relay.fly(flight.id).then(() => flight) : flight
+    return flight
   })
   ipcMain.handle(IpcChannels.flightCancel, (_event, id: number) => {
     const cancelHere = (): void => {

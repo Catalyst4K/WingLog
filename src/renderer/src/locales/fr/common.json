@@ -289,15 +289,11 @@
         "connecting": "Connexion…",
         "offline": "Injoignable, nouvel essai",
         "wrong-code": "Code incorrect",
-        "pair-again": "Appairer à nouveau",
         "certificate-changed": "Certificat modifié",
-        "not-secure": "Non chiffré",
         "unpaired": "Non appairé"
       },
       "refused": {
-        "pair-again": "La liaison avec le PC du simulateur est désormais chiffrée. Appairez de nouveau cet ordinateur.",
-        "certificate-changed": "Le certificat de sécurité du PC du simulateur a changé depuis l’appairage de cet ordinateur. Si WingLog a été réinstallé sur le PC du simulateur, ou si ses données ont été réinitialisées, appairez de nouveau. Sinon, quelque chose sur votre réseau se fait peut-être passer pour le PC du simulateur.",
-        "not-secure": "Le PC du simulateur n’a pas répondu par une connexion chiffrée. Mettez WingLog à jour sur le PC du simulateur."
+        "certificate-changed": "Le certificat de sécurité du PC du simulateur a changé depuis l’appairage de cet ordinateur. Si WingLog a été réinstallé sur le PC du simulateur, ou si ses données ont été réinitialisées, appairez de nouveau. Sinon, quelque chose sur votre réseau se fait peut-être passer pour le PC du simulateur."
       },
       "badAddress": "Saisissez l’adresse du PC du simulateur avec son port, une adresse de votre réseau domestique, par exemple 192.168.1.20:5051.",
       "versionProblem": {
@@ -345,7 +341,9 @@
       "forget": "Oublier",
       "forgetTitle": "Oublier le PC du simulateur ?",
       "forgetBody": "Il faudra appairer à nouveau cet ordinateur.",
-      "phonesPairWithSimPc": "Les téléphones et tablettes s’appairent au PC du simulateur, pas à cet ordinateur : sur le PC du simulateur, ouvrez Paramètres → Appareils → Ajouter un appareil."
+      "phonesPairWithSimPc": "Les téléphones et tablettes s’appairent au PC du simulateur, pas à cet ordinateur : sur le PC du simulateur, ouvrez Paramètres → Appareils → Ajouter un appareil.",
+      "updateDevice": "Mettez WingLog à jour sur cet ordinateur-là",
+      "updateSimPc": "Mettez WingLog à jour sur ce PC (le PC du simulateur)"
     },
     "addDevice": {
       "title": "Ajouter un appareil",
@@ -413,9 +411,7 @@
         "offline": "injoignable",
         "unpaired": "non appairé",
         "wrong-code": "non appairé",
-        "pair-again": "appairer à nouveau",
-        "certificate-changed": "certificat modifié",
-        "not-secure": "non chiffré"
+        "certificate-changed": "certificat modifié"
       },
       "simPcUnpaired": "Aucun PC du simulateur appairé",
       "simPcNoSim": "Connecté au PC du simulateur ; son simulateur n’est pas lancé",

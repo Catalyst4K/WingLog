@@ -5,11 +5,18 @@
  * a time, and a twin's own pushes are left out of what it is given.
  */
 
+import { LookupRefusal } from '@shared/lan-refusal'
 import type { WingLogDb } from '../db/client'
 import { SYNC_TABLES, type SyncRow, type SyncTable } from '../backend/sync-client'
 import { getFlightIdByUuid } from '../db/flight-repo'
 import { getSetting, setSetting } from '../db/settings-repo'
-import { clearPeerOrigin, highestChangeSeq, listChangesAfter, servedEpoch } from '../db/sync-change-repo'
+import {
+  clearPeerOrigin,
+  epochWouldChange,
+  highestChangeSeq,
+  listChangesAfter,
+  servedEpoch
+} from '../db/sync-change-repo'
 import { countTrackPoints, listFlightUuidsWithTrack, listTrackPointRows } from '../db/track-point-repo'
 import { applyPushedRows, MAX_PUSH_ROWS, MAX_ROW_DATA_BYTES, serializeChange } from '../sync/sync-engine'
 import { localSyncVersion } from '../sync/sync-version'
@@ -33,12 +40,12 @@ export interface PullPage {
   epoch: string
 }
 
-/** What a twin knows of this database's counter, as it sent it with a pull; an older twin sends nothing. */
+/** What a twin knows of this database's counter, as it sent it with a pull. */
 interface KnownByTwin {
   seen: number | null
   epoch: string | null
-  /** The twin's own database epoch, or null from an older twin. */
-  selfEpoch: string | null
+  /** The twin's own database epoch. */
+  selfEpoch: string
 }
 
 /** Longest text taken for a uuid or a time. */
@@ -59,7 +66,7 @@ export function twinOrigin(deviceId: number): string {
  */
 function tableArg(value: unknown): SyncTable {
   const table = SYNC_TABLES.find((name) => name === value)
-  if (!table) throw new Error('Unknown table')
+  if (!table) throw new LookupRefusal('invalid', 'Unknown table')
   return table
 }
 
@@ -69,39 +76,39 @@ function tableArg(value: unknown): SyncTable {
  * @throws When it is neither.
  */
 function cursorArg(value: unknown): number | null {
-  if (value === null || value === undefined) return null
+  if (value === null) return null
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0)
-    throw new Error('Invalid cursor')
+    throw new LookupRefusal('invalid', 'Invalid cursor')
   return value
 }
 
 /**
- * @param value An epoch from a twin, or nothing from an older one.
+ * @param value An epoch a twin sent: its own, which it always sends, or the one it holds of this database, which is null before it has synced.
+ * @param nullable Whether null is a valid answer (a twin that has never synced).
  * @returns The epoch, or null for none.
- * @throws When it is there but not a short text.
+ * @throws When it is missing, or not a short text.
  */
-function epochArg(value: unknown): string | null {
-  if (value === undefined || value === null) return null
+function epochArg(value: unknown, nullable = false): string | null {
+  if (value === null && nullable) return null
   if (typeof value !== 'string' || value.length === 0 || value.length > MAX_KEY_CHARS) {
-    throw new Error('Invalid counter')
+    throw new LookupRefusal('invalid', 'Invalid counter')
   }
   return value
 }
 
 /**
- * @param value What a twin knows of this database's counter: `{ seen, epoch, selfEpoch }`, or nothing from an older twin (which leaves
- *   `selfEpoch` out too).
+ * @param value What a twin knows of this database's counter: `{ seen, epoch, selfEpoch }`. `seen` and `epoch` are null for a twin that has never
+ *   synced; `selfEpoch` is the twin's own database epoch.
  * @returns It, checked.
- * @throws When it is there but not that shape.
+ * @throws When it is not that shape.
  */
 function knownArg(value: unknown): KnownByTwin {
-  if (value === undefined || value === null) return { seen: null, epoch: null, selfEpoch: null }
-  const record = typeof value === 'object' ? (value as Record<string, unknown>) : null
-  if (!record) throw new Error('Invalid counter')
+  const record = typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : null
+  if (!record || record.seen === undefined) throw new LookupRefusal('invalid', 'Invalid counter')
   return {
     seen: cursorArg(record.seen),
-    epoch: epochArg(record.epoch),
-    selfEpoch: epochArg(record.selfEpoch)
+    epoch: epochArg(record.epoch, true),
+    selfEpoch: epochArg(record.selfEpoch) as string
   }
 }
 
@@ -109,14 +116,13 @@ function knownArg(value: unknown): KnownByTwin {
  * Notes the epoch a twin says its own database has. When it is not the one noted last, the twin's database was restored (a restored database
  * gets a new epoch at launch), so the rows it made after its backup, which this database holds marked as coming from it and so never sends
  * back, are marked as made here: its next pull is given them. The first epoch noted for a twin is only kept: nothing is known to have gone
- * wrong, and sending a twin all its own rows again would cost for no reason. A twin that sends none (an older one) changes nothing.
+ * wrong, and sending a twin all its own rows again would cost for no reason.
  *
  * @param db The database.
  * @param deviceId The twin.
- * @param selfEpoch The epoch it sent, or null for none.
+ * @param selfEpoch The epoch it sent.
  */
-function noteTwinSelfEpoch(db: WingLogDb, deviceId: number, selfEpoch: string | null): void {
-  if (selfEpoch === null) return
+function noteTwinSelfEpoch(db: WingLogDb, deviceId: number, selfEpoch: string): void {
   const key = `twinSelfEpoch:${deviceId}`
   const noted = getSetting(db, key)
   if (noted === selfEpoch) return
@@ -130,7 +136,8 @@ function noteTwinSelfEpoch(db: WingLogDb, deviceId: number, selfEpoch: string | 
  * @throws When there are too many, or one is malformed or too large.
  */
 function rowsArg(value: unknown): SyncRow[] {
-  if (!Array.isArray(value) || value.length > MAX_PUSH_ROWS) throw new Error('Invalid rows')
+  if (!Array.isArray(value) || value.length > MAX_PUSH_ROWS)
+    throw new LookupRefusal('invalid', 'Invalid rows')
   return value.map((row: unknown) => {
     const record = typeof row === 'object' && row !== null ? (row as Record<string, unknown>) : null
     if (
@@ -143,7 +150,7 @@ function rowsArg(value: unknown): SyncRow[] {
       record.updatedAt.length > MAX_KEY_CHARS ||
       Buffer.byteLength(record.data) > MAX_ROW_DATA_BYTES
     ) {
-      throw new Error('Invalid row')
+      throw new LookupRefusal('invalid', 'Invalid row')
     }
     return { uuid: record.uuid, updatedAt: record.updatedAt, data: record.data }
   })
@@ -159,6 +166,7 @@ function rowsArg(value: unknown): SyncRow[] {
  * @param deviceId The asking twin.
  * @param known What the twin knows of this database's counter: a number it has seen past the head here, while it holds this database's epoch,
  *   means the counter went back, and the epoch is changed so every twin finds out.
+ * @param mayRotateEpoch False when this twin has already changed the epoch in this run, so it cannot change it again.
  * @returns The page, the cursor to ask from next, whether there is more, this database's highest change number (`head`) and its epoch.
  */
 export function pullChanges(
@@ -166,10 +174,11 @@ export function pullChanges(
   table: SyncTable,
   cursor: number | null,
   deviceId: number,
-  known: KnownByTwin = { seen: null, epoch: null, selfEpoch: null }
+  known: Pick<KnownByTwin, 'seen' | 'epoch'> = { seen: null, epoch: null },
+  mayRotateEpoch = true
 ): PullPage {
   const head = highestChangeSeq(db)
-  const epoch = servedEpoch(db, Math.max(cursor ?? 0, known.seen ?? 0), known.epoch)
+  const epoch = servedEpoch(db, Math.max(cursor ?? 0, known.seen ?? 0), known.epoch, mayRotateEpoch)
   const from = cursor ?? 0
   const found = listChangesAfter(db, table, from, PULL_PAGE_ROWS + 1)
   const looked = found.slice(0, PULL_PAGE_ROWS)
@@ -231,7 +240,7 @@ export function trackPointsPage(db: WingLogDb, uuid: string, offset: number): Tr
  */
 function uuidArg(value: unknown): string {
   if (typeof value !== 'string' || value.length === 0 || value.length > MAX_KEY_CHARS)
-    throw new Error('Invalid flight')
+    throw new LookupRefusal('invalid', 'Invalid flight')
   return value
 }
 
@@ -242,7 +251,7 @@ function uuidArg(value: unknown): string {
  */
 function offsetArg(value: unknown): number {
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0)
-    throw new Error('Invalid offset')
+    throw new LookupRefusal('invalid', 'Invalid offset')
   return value
 }
 
@@ -269,13 +278,25 @@ export function twinSyncDeviceQueries(
   dbPath: string,
   onApplied: () => void = () => {}
 ): Record<string, (deviceId: number, ...args: unknown[]) => unknown> {
+  /** The twins that have changed this database's epoch since the app started: each may do it once, however often it says it has seen past the counter. */
+  const rotatedBy = new Set<number>()
   return {
     'sync.pull': (deviceId, table, cursor, known) => {
       const checkedTable = tableArg(table)
       const checkedKnown = knownArg(known)
+      const checkedCursor = cursorArg(cursor)
       // Before the page is built, so the rows a restored twin lost are in it.
       noteTwinSelfEpoch(db, deviceId, checkedKnown.selfEpoch)
-      const page = pullChanges(db, checkedTable, cursorArg(cursor), deviceId, checkedKnown)
+      // A twin that says it has seen past this counter changes the epoch, and every other twin starts again: once per twin and run is enough for a
+      // restored database, and a twin that keeps saying it (a bug, or a lost cursor) must not keep every other twin starting again.
+      const rotates = epochWouldChange(
+        db,
+        Math.max(checkedCursor ?? 0, checkedKnown.seen ?? 0),
+        checkedKnown.epoch
+      )
+      const mayRotate = !rotates || !rotatedBy.has(deviceId)
+      if (rotates && mayRotate) rotatedBy.add(deviceId)
+      const page = pullChanges(db, checkedTable, checkedCursor, deviceId, checkedKnown, mayRotate)
       // The twin now knows this counter: a later restore of this database to before it must show (review of 2026-11-17).
       raiseCounterMark(db, dbPath)
       // A twin with nothing to push in a table still pulls it: at its last page, its rows kept for a time ahead of this computer's clock are tried too.
@@ -288,7 +309,7 @@ export function twinSyncDeviceQueries(
       // Checked now, so a bad request is refused at once; the rows are then applied a few at a time.
       const checkedTable = tableArg(table)
       const checkedRows = rowsArg(rows)
-      noteTwinSelfEpoch(db, deviceId, epochArg(selfEpoch))
+      noteTwinSelfEpoch(db, deviceId, epochArg(selfEpoch) as string)
       // Rows this twin sent earlier that were kept for a time ahead of this computer's clock, which may have caught up now (step 23).
       if (retryDeferredRows(db, dbPath, twinOrigin(deviceId), checkedTable) > 0) onApplied()
       return applyPushedRows(db, checkedTable, checkedRows, dbPath, twinOrigin(deviceId)).then((result) => {

@@ -289,15 +289,11 @@
         "connecting": "Conectando…",
         "offline": "Inaccesible, reintentando",
         "wrong-code": "Código incorrecto",
-        "pair-again": "Vincular de nuevo",
         "certificate-changed": "Certificado cambiado",
-        "not-secure": "Sin cifrar",
         "unpaired": "Sin vincular"
       },
       "refused": {
-        "pair-again": "La conexión con el PC del simulador ahora está cifrada. Vincula este ordenador de nuevo.",
-        "certificate-changed": "El certificado de seguridad del PC del simulador ha cambiado desde que este ordenador se vinculó. Si WingLog se reinstaló en el PC del simulador o se restablecieron sus datos, vincula de nuevo. Si no, algo en tu red podría estar haciéndose pasar por el PC del simulador.",
-        "not-secure": "El PC del simulador no respondió con una conexión cifrada. Actualiza WingLog en el PC del simulador."
+        "certificate-changed": "El certificado de seguridad del PC del simulador ha cambiado desde que este ordenador se vinculó. Si WingLog se reinstaló en el PC del simulador o se restablecieron sus datos, vincula de nuevo. Si no, algo en tu red podría estar haciéndose pasar por el PC del simulador."
       },
       "badAddress": "Introduce la dirección del PC del simulador con su puerto, una dirección de tu red doméstica, como 192.168.1.20:5051.",
       "versionProblem": {
@@ -345,7 +341,9 @@
       "forget": "Olvidar",
       "forgetTitle": "¿Olvidar el PC del simulador?",
       "forgetBody": "Este ordenador tendrá que vincularse de nuevo.",
-      "phonesPairWithSimPc": "Los móviles y tabletas se vinculan con el PC del simulador, no con este ordenador: en el PC del simulador, abre Ajustes → Dispositivos → Añadir un dispositivo."
+      "phonesPairWithSimPc": "Los móviles y tabletas se vinculan con el PC del simulador, no con este ordenador: en el PC del simulador, abre Ajustes → Dispositivos → Añadir un dispositivo.",
+      "updateDevice": "Actualiza WingLog en ese equipo",
+      "updateSimPc": "Actualiza WingLog en este PC (el PC del simulador)"
     },
     "addDevice": {
       "title": "Añadir un dispositivo",
@@ -413,9 +411,7 @@
         "offline": "inaccesible",
         "unpaired": "sin vincular",
         "wrong-code": "sin vincular",
-        "pair-again": "vincular de nuevo",
-        "certificate-changed": "certificado cambiado",
-        "not-secure": "sin cifrar"
+        "certificate-changed": "certificado cambiado"
       },
       "simPcUnpaired": "Ningún PC del simulador vinculado",
       "simPcNoSim": "Conectado con el PC del simulador; su simulador no está en marcha",

@@ -23,6 +23,11 @@ export interface LanDevice {
   lastSeenAt: string | null
   /** Whether the device has an open connection to this PC right now. */
   connected: boolean
+  /**
+   * For a twin on another sync version (or on a build from before the token travelled in the upgrade request): which WingLog needs updating,
+   * 'device' for the twin and 'sim-pc' for this one. Null when none does, or when it is not known.
+   */
+  needsUpdate: 'device' | 'sim-pc' | null
 }
 
 /** An open pairing window: the code to type on the device. */
@@ -105,7 +110,17 @@ export type LanServerMessage =
    * The answer to a device's query: the data, or `error` when it could not be answered. `busy` means it was not tried because the
    * device has too many waiting or sent too fast: asking again after `retryAfterMs` may work, and is worth doing.
    */
-  | { t: 'result'; id: number; data?: unknown; error?: true; busy?: true; retryAfterMs?: number }
+  | {
+      t: 'result'
+      id: number
+      data?: unknown
+      error?: true
+      busy?: true
+      retryAfterMs?: number
+      /** The lookup was turned down (not failed): asking again cannot help. `reason` says why, as one of REFUSAL_REASONS. */
+      refused?: true
+      reason?: string
+    }
 
 /** Where a client's link to the sim PC's WingLog stands (winglog-backend's docs/plans/multi-device.md, Part 2). */
 export type HostLinkState =
@@ -117,12 +132,8 @@ export type HostLinkState =
   | 'offline'
   /** The code was wrong, or the host's pairing window had closed. */
   | 'wrong-code'
-  /** Paired before the link was encrypted: pair again, so this computer learns which certificate is the sim PC's. */
-  | 'pair-again'
   /** The sim PC showed another certificate than the one this computer paired with: it was reinstalled or reset, or something is pretending to be it. The token is kept and never sent. */
   | 'certificate-changed'
-  /** The sim PC did not answer with an encrypted connection (an older WingLog there). The token is kept and never sent. */
-  | 'not-secure'
 
 /** What Settings and the header show of a client's link. */
 export interface HostLinkStatus {

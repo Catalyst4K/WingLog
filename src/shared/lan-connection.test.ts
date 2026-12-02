@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { LanConnection, parseServerMessage, type LinkSocket, type TokenStore } from './lan-connection'
+import {
+  LanConnection,
+  LookupRefused,
+  parseServerMessage,
+  type LinkSocket,
+  type TokenStore
+} from './lan-connection'
 
 class FakeSocket implements LinkSocket {
   readyState = 0
@@ -27,7 +33,7 @@ class FakeSocket implements LinkSocket {
   }
 }
 
-function setup(token: string | null = null) {
+function setup(token: string | null = null, syncVersion: number | null = null) {
   let stored = token
   const store: TokenStore = {
     get: () => stored,
@@ -43,7 +49,9 @@ function setup(token: string | null = null) {
       sockets.push(socket)
       return socket
     },
-    "Callum's iPad"
+    "Callum's iPad",
+    undefined,
+    syncVersion
   )
   const states: string[] = []
   link.onState((s) => states.push(s))
@@ -141,6 +149,72 @@ describe('LanConnection', () => {
     link.start()
     sockets[0].open()
     expect(sockets[0].sent).toEqual([{ t: 'hello', token: 'tok' }])
+  })
+
+  it('says its sync version in the hello when it has one (a twin does, a phone does not), so the sim PC can show which computer to update', () => {
+    const twin = setup('tok', 3)
+    twin.link.start()
+    twin.sockets[0].open()
+    expect(twin.sockets[0].sent).toEqual([{ t: 'hello', token: 'tok', syncVersion: 3 }])
+  })
+
+  it('opens again at once with the new token when the PC closes a twin pairing socket after paired: no wait, no offline, the hello says the token', () => {
+    const { link, sockets, states, token } = setup(null, 3)
+    link.start()
+    link.pair('123456', 'twin')
+    sockets[0].open()
+    sockets[0].say({ t: 'paired', token: 'new-token' })
+    sockets[0].drop()
+    // Not after a backoff: the next socket is already there.
+    expect(sockets).toHaveLength(2)
+    expect(states).toEqual(['needs-pairing', 'starting'])
+    expect(token()).toBe('new-token')
+    sockets[1].open()
+    expect(sockets[1].sent).toEqual([{ t: 'hello', token: 'new-token', syncVersion: 3 }])
+    sockets[1].say({ t: 'snapshot', topics: {}, flight: null })
+    expect(states).toEqual(['needs-pairing', 'starting', 'connected'])
+    // From here a close is a dropped link, as always: offline and a retry.
+    sockets[1].drop()
+    expect(states.at(-1)).toBe('offline')
+  })
+
+  it('ignores a paired whose token does not have the shape of a token (it would go in a header), and keeps no token (audit S5)', () => {
+    for (const bad of ['a\r\nb', 'x'.repeat(65), 'has space', '']) {
+      const { link, sockets, token } = setup()
+      link.start()
+      link.pair('123456', 'twin')
+      sockets[0].open()
+      sockets[0].say({ t: 'paired', token: bad })
+      expect(token()).toBeNull()
+    }
+  })
+
+  it('does not open a third socket when the token is refused on the reconnect straight after pairing (audit S6)', () => {
+    const { link, sockets, states, token } = setup(null, 3)
+    link.start()
+    link.pair('123456', 'twin')
+    sockets[0].open()
+    sockets[0].say({ t: 'paired', token: 'new-token' })
+    sockets[0].drop()
+    sockets[1].say({ t: 'denied' })
+    sockets[1].drop()
+    expect(sockets).toHaveLength(2)
+    expect(token()).toBeNull()
+    expect(states.at(-1)).toBe('needs-pairing')
+  })
+
+  it('does not reconnect again after a phone pairing that was followed by its snapshot', () => {
+    const { link, sockets } = setup()
+    link.start()
+    link.pair('123456')
+    sockets[0].open()
+    sockets[0].say({ t: 'paired', token: 'tok' })
+    sockets[0].say({ t: 'snapshot', topics: {}, flight: null })
+    sockets[0].drop()
+    // Offline, retrying after the usual wait, not at once.
+    expect(sockets).toHaveLength(1)
+    vi.advanceTimersByTime(1000)
+    expect(sockets).toHaveLength(2)
   })
 
   it('forgets a token the PC no longer knows (revoked) and asks for a code again', () => {
@@ -379,6 +453,98 @@ describe('LanConnection', () => {
       // A slow one answered frees a slow slot.
       sockets[0].say({ t: 'result', id: 1, data: null })
       expect(sentQueries(sockets).map((m) => m.args[0])).toEqual(['EGLL', 'WSSS', 'quick', 'VHHH'])
+    })
+
+    describe('a lookup the PC refuses (pre-release clean-up, step 3)', () => {
+      it('is given up on at once with the reason, not asked again after 1, 2 and 4 seconds, and not reported as a failure', async () => {
+        const { link, sockets } = liveLink()
+        const asked = link.query('flight.cancel', 'uuid-1')
+        const outcome = asked.then(
+          () => null,
+          (error: unknown) => error
+        )
+        sockets[0].say({
+          t: 'result',
+          id: sentQueries(sockets)[0].id,
+          error: true,
+          refused: true,
+          reason: 'not-planned'
+        })
+        const error = await outcome
+        expect(error).toBeInstanceOf(LookupRefused)
+        expect((error as LookupRefused).reason).toBe('not-planned')
+        vi.advanceTimersByTime(30_000)
+        expect(sentQueries(sockets)).toHaveLength(1)
+        expect(sockets[0].sent.filter((m) => (m as { t?: string }).t === 'report')).toEqual([])
+      })
+
+      it('keeps the other lookups going, and still asks again after a failure that is not a refusal', async () => {
+        const { link, sockets } = liveLink()
+        const refused = link.query('flight.cancel', 'u').catch((error: unknown) => error)
+        const failed = link.query('echo', 'x')
+        const [first, second] = sentQueries(sockets)
+        sockets[0].say({ t: 'result', id: first.id, error: true, refused: true, reason: 'invalid' })
+        sockets[0].say({ t: 'result', id: second.id, error: true })
+        expect(await refused).toBeInstanceOf(LookupRefused)
+        vi.advanceTimersByTime(1000)
+        expect(sentQueries(sockets)).toHaveLength(3)
+        sockets[0].say({ t: 'result', id: sentQueries(sockets)[2].id, data: 'y' })
+        await expect(failed).resolves.toBe('y')
+      })
+    })
+
+    describe('when the link goes silent (pre-release clean-up, step 6)', () => {
+      /** The queries a socket was sent, with their ids. */
+      const queriesOn = (socket: { sent: unknown[] }) =>
+        socket.sent.filter((m) => (m as { t?: string }).t === 'query') as { id: number; name: string }[]
+
+      it('sends a sync step that was out when the link was taken as dead again on the new link, at once, without waiting out its own 3 minutes', async () => {
+        const { link, sockets } = liveLink()
+        const pulled = link.query('sync.pull', 'aircraft', null, { seen: null, epoch: null })
+        const outcome = pulled.then(
+          (data) => ({ data }),
+          (error: Error) => ({ error: error.message })
+        )
+        expect(queriesOn(sockets[0])).toHaveLength(1)
+        // Nothing is heard for 35 seconds: the watchdog takes the link as dead and opens it again.
+        vi.advanceTimersByTime(40_000)
+        expect(sockets).toHaveLength(2)
+        sockets[1].open()
+        sockets[1].say({ t: 'snapshot', topics: {}, flight: null })
+        // The step is asked again on the new link, which has not used up one of its four tries.
+        expect(queriesOn(sockets[1]).map((q) => q.name)).toEqual(['sync.pull'])
+        sockets[1].say({ t: 'result', id: queriesOn(sockets[1])[0].id, data: 'a page' })
+        await expect(outcome).resolves.toEqual({ data: 'a page' })
+      })
+
+      it('does not hold one of the two slow slots for the old link’s lookups: a second sync step goes out on the new link at once', async () => {
+        const { link, sockets } = liveLink()
+        link.query('sync.pull', 'aircraft', null, {}).catch(() => undefined)
+        link.query('sync.pull', 'flight', null, {}).catch(() => undefined)
+        const third = link.query('sync.push', 'aircraft', []).then(
+          (data) => ({ data }),
+          () => null
+        )
+        expect(queriesOn(sockets[0])).toHaveLength(2)
+        vi.advanceTimersByTime(40_000)
+        sockets[1].open()
+        sockets[1].say({ t: 'snapshot', topics: {}, flight: null })
+        expect(queriesOn(sockets[1]).map((q) => q.name)).toEqual(['sync.pull', 'sync.pull'])
+        sockets[1].say({ t: 'result', id: queriesOn(sockets[1])[0].id, data: 1 })
+        expect(queriesOn(sockets[1]).map((q) => q.name)).toEqual(['sync.pull', 'sync.pull', 'sync.push'])
+        sockets[1].say({ t: 'result', id: queriesOn(sockets[1])[2].id, data: 'x' })
+        await expect(third).resolves.toEqual({ data: 'x' })
+      })
+
+      it('treats a reconnect the page asks for (a phone coming back) the same way', async () => {
+        const { link, sockets } = liveLink()
+        link.query('sync.pull', 'aircraft', null, {}).catch(() => undefined)
+        link.resume()
+        expect(sockets).toHaveLength(2)
+        sockets[1].open()
+        sockets[1].say({ t: 'snapshot', topics: {}, flight: null })
+        expect(queriesOn(sockets[1]).map((q) => q.name)).toEqual(['sync.pull'])
+      })
     })
 
     describe('when the link drops', () => {

@@ -4,6 +4,7 @@ import {
   dispatchCommand,
   gsxCommands,
   parseProcedureSelection,
+  commandsFor,
   trackCommands,
   trafficCommands
 } from './commands'
@@ -202,6 +203,32 @@ describe('trackCommands', () => {
     expect(Object.keys(trackCommands({ setProcedureSelection: vi.fn() }))).toEqual([
       'track.setProcedureSelection'
     ])
+  })
+})
+
+describe('commandsFor', () => {
+  const commands = {
+    'track.setProcedureSelection': vi.fn(),
+    'gsx.toggleMenu': vi.fn()
+  }
+
+  it('gives a phone every command, and a twin all but the phone-only ones (it asks track.chooseProcedures instead)', () => {
+    expect(Object.keys(commandsFor({ commands }, 'screen'))).toEqual([
+      'track.setProcedureSelection',
+      'gsx.toggleMenu'
+    ])
+    expect(Object.keys(commandsFor({ commands }, null))).toEqual([
+      'track.setProcedureSelection',
+      'gsx.toggleMenu'
+    ])
+    expect(Object.keys(commandsFor({ commands }, 'twin'))).toEqual(['gsx.toggleMenu'])
+  })
+
+  it("refuses a twin's track.setProcedureSelection when dispatched", () => {
+    expect(() =>
+      dispatchCommand(commandsFor({ commands }, 'twin'), 'track.setProcedureSelection', [{}])
+    ).toThrow('Unknown command')
+    expect(commands['track.setProcedureSelection']).not.toHaveBeenCalled()
   })
 })
 

@@ -282,15 +282,11 @@
         "connecting": "連線中…",
         "offline": "無法連線，正在重試",
         "wrong-code": "配對碼錯誤",
-        "pair-again": "需重新配對",
         "certificate-changed": "憑證已變更",
-        "not-secure": "未加密",
         "unpaired": "未配對"
       },
       "refused": {
-        "pair-again": "與模擬器電腦的連線現已加密。請重新配對這台電腦。",
-        "certificate-changed": "自這台電腦配對以來，模擬器電腦的安全憑證已變更。若模擬器電腦上的 WingLog 已重新安裝或資料已重設，請重新配對。否則，你網路中的某個裝置可能正在冒充模擬器電腦。",
-        "not-secure": "模擬器電腦未以加密連線回應。請更新模擬器電腦上的 WingLog。"
+        "certificate-changed": "自這台電腦配對以來，模擬器電腦的安全憑證已變更。若模擬器電腦上的 WingLog 已重新安裝或資料已重設，請重新配對。否則，你網路中的某個裝置可能正在冒充模擬器電腦。"
       },
       "badAddress": "請輸入模擬器電腦的位址與連接埠，需為家用網路中的位址，例如 192.168.1.20:5051。",
       "versionProblem": {
@@ -338,7 +334,9 @@
       "forget": "忘記",
       "forgetTitle": "忘記模擬器電腦？",
       "forgetBody": "之後這台電腦需要重新配對。",
-      "phonesPairWithSimPc": "手機和平板是與模擬器電腦配對，而不是與這台電腦配對：請在模擬器電腦上開啟「設定 → 裝置 → 新增裝置」。"
+      "phonesPairWithSimPc": "手機和平板是與模擬器電腦配對，而不是與這台電腦配對：請在模擬器電腦上開啟「設定 → 裝置 → 新增裝置」。",
+      "updateDevice": "請更新那台電腦上的 WingLog",
+      "updateSimPc": "請更新此電腦（模擬器電腦）上的 WingLog"
     },
     "addDevice": {
       "title": "新增裝置",
@@ -406,9 +404,7 @@
         "offline": "無法連線",
         "unpaired": "未配對",
         "wrong-code": "未配對",
-        "pair-again": "需重新配對",
-        "certificate-changed": "憑證已變更",
-        "not-secure": "未加密"
+        "certificate-changed": "憑證已變更"
       },
       "simPcUnpaired": "未配對模擬器電腦",
       "simPcNoSim": "已連線至模擬器電腦，但其模擬器未執行",

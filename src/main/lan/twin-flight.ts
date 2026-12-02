@@ -14,6 +14,7 @@ import {
   getLiveFlight,
   listFlightSummaries
 } from '../db/flight-repo'
+import { LookupRefusal } from '@shared/lan-refusal'
 import type { AutoStartDetector } from '../tracking/AutoStartDetector'
 import type { TrackingController } from '../tracking/TrackingController'
 
@@ -48,7 +49,7 @@ const MAX_ICAO_CHARS = 8
  */
 function uuidArg(value: unknown): string {
   if (typeof value !== 'string' || value.length === 0 || value.length > MAX_UUID_CHARS) {
-    throw new Error('Invalid flight')
+    throw new LookupRefusal('invalid', 'Invalid flight')
   }
   return value
 }
@@ -60,7 +61,8 @@ function uuidArg(value: unknown): string {
  */
 function icaoArg(value: unknown): string | null {
   if (value === null) return null
-  if (typeof value !== 'string' || value.length > MAX_ICAO_CHARS) throw new Error('Invalid airport')
+  if (typeof value !== 'string' || value.length > MAX_ICAO_CHARS)
+    throw new LookupRefusal('invalid', 'Invalid airport')
   return value
 }
 
@@ -99,8 +101,8 @@ export function flightControl(deps: {
   function plannedFlight(uuid: string): { id: number; depIcao: string } {
     const id = getFlightIdByUuid(db, uuid)
     const flight = id === undefined ? undefined : getLiveFlight(db, id)
-    if (!flight) throw new Error('Unknown flight: it has not reached this computer yet')
-    if (flight.status !== 'planned') throw new Error('The flight is not planned')
+    if (!flight) throw new LookupRefusal('no-flight', 'Unknown flight: it has not reached this computer yet')
+    if (flight.status !== 'planned') throw new LookupRefusal('not-planned', 'The flight is not planned')
     return { id: flight.id, depIcao: flight.depIcao }
   }
   /**
@@ -110,7 +112,7 @@ export function flightControl(deps: {
   function requireTracked(uuid: string): void {
     const flightId = trackingController.getActive()?.flightId
     if (flightId === undefined || getFlightUuidById(db, flightId) !== uuid) {
-      throw new Error('The flight is not the one being tracked')
+      throw new LookupRefusal('not-tracked', 'The flight is not the one being tracked')
     }
   }
   return {
@@ -128,7 +130,16 @@ export function flightControl(deps: {
     start(uuid) {
       const flight = plannedFlight(uuid)
       autoStartDetector.disarm()
-      trackingController.start(flight.id)
+      try {
+        trackingController.start(flight.id)
+      } catch (error) {
+        // TrackingController.start retires a stale flight with no progress itself, as the sim PC's own Start does, and throws "Already tracking"
+        // only for one with progress: that is a refusal, not a failure, since asking again changes nothing until that flight ends.
+        if (error instanceof Error && error.message.startsWith('Already tracking')) {
+          throw new LookupRefusal('other-flight-tracking', error.message)
+        }
+        throw error
+      }
       deps.releaseReplay()
     },
     finish: () => trackingController.finish(),

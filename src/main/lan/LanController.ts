@@ -19,6 +19,8 @@ export interface LanServerPort {
   readonly connectionCount: number
   /** The ids of the paired devices connected right now. */
   readonly connectedDeviceIds: Set<number>
+  /** The twins whose WingLog (or this one) needs updating, by device id. */
+  readonly updateNeeded: ReadonlyMap<number, 'device' | 'sim-pc'>
   /** The pin of the certificate shown to twins, or null while running without one. */
   readonly certificatePin: string | null
   /** Whether a kind's pairing window is still open (a used code is not). */
@@ -41,7 +43,7 @@ export interface LanControllerDeps {
   /** The local address of the default route (`defaultRouteAddress`), or null when the PC has no route. */
   routeAddress(): Promise<string | null>
   devices: {
-    list(): Omit<LanDevice, 'connected'>[]
+    list(): Omit<LanDevice, 'connected' | 'needsUpdate'>[]
     revoke(id: number): boolean
     /** Renames a paired device; false when there is no such paired device. */
     rename(id: number, name: string): boolean
@@ -134,7 +136,12 @@ export class LanController {
   /** @returns The paired devices, each marked with whether it is connected now. */
   private listDevices(): LanDevice[] {
     const connected = this.deps.server.connectedDeviceIds
-    return this.deps.devices.list().map((device) => ({ ...device, connected: connected.has(device.id) }))
+    const needsUpdate = this.deps.server.updateNeeded
+    return this.deps.devices.list().map((device) => ({
+      ...device,
+      connected: connected.has(device.id),
+      needsUpdate: needsUpdate.get(device.id) ?? null
+    }))
   }
 
   /**

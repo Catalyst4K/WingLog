@@ -7,9 +7,11 @@
  */
 
 import { CLEARABLE_TOPICS, type LiveTopic, type LiveTopics } from '@shared/live'
+import { isRefusalReason, type RefusalReason } from '@shared/lan-refusal'
 import {
   LanConnection,
   LINK_FAILURE,
+  LookupRefused,
   type LanLinkState,
   type LinkSocket,
   type TokenStore
@@ -18,6 +20,7 @@ import { parseHostAddress } from '@shared/host-address'
 import type { HostLinkState, HostLinkStatus, LanFlightSnapshot, TrackPoint } from '@shared/ipc'
 import { t } from '../i18n'
 import { logger } from '../logging/logger'
+import { SYNC_PROTOCOL_VERSION } from '../sync/sync-version'
 import { LAN_TOPICS } from '../lan/LanServer'
 import type { LiveHub } from '../live/LiveHub'
 import { HELD_BACK } from './flight-mirror'
@@ -43,7 +46,7 @@ export interface HostLinkDeps {
   hub: LiveHub
   store: HostLinkStore
   /** Opens a socket to the host (the `ws` client; a test double in tests), checking its certificate against the pin given. */
-  createSocket: (url: string, pin: SocketPin) => LinkSocket
+  createSocket: (url: string, pin: SocketPin, token: string | null) => LinkSocket
   /** The name the host lists this computer by. */
   deviceName: string
   /** Called whenever the status changes. */
@@ -67,7 +70,7 @@ export class HostLink {
   private connection: LanConnection | null = null
   private address: string | null = null
   private token: string | null = null
-  /** The pin of the sim PC's certificate: from the pairing, and kept with the token. Null until paired, or for a link from before it was encrypted. */
+  /** The pin of the sim PC's certificate: from the pairing, and kept with the token. Null until paired. */
   private pin: string | null = null
   /** Whether the connection being made is a pairing one, which is the only kind that may take a certificate it has not been told. */
   private pairing = false
@@ -75,8 +78,6 @@ export class HostLink {
   private seenPin: string | null = null
   /** Why the last connection was refused, until a connection succeeds or the pilot pairs again or forgets the sim PC. */
   private refusal: SocketRefusal | null = null
-  /** A pairing from before the link was encrypted: it has a token but no pin, so nothing is opened until the pilot pairs again. */
-  private pairAgain = false
   private hostSim: HostLinkStatus['hostSim'] = null
   /** The state last written to the log. */
   private loggedState: HostLinkState | null = null
@@ -102,13 +103,12 @@ export class HostLink {
 
   /** @returns The state of the connection, before a refusal is taken into account. */
   private baseState(): HostLinkState {
-    if (this.pairAgain) return 'pair-again'
     return this.connection ? STATE_OF[this.connection.state] : 'unpaired'
   }
 
   /**
    * Connects to the sim PC this computer was paired with, if there was one, and if its stored address is still a home-network one. A link
-   * stored without a pin is not opened: the pilot pairs again.
+   * stored without a pin (from a build before the encrypted link) is treated as not paired: nothing is opened and the pilot pairs.
    */
   async start(): Promise<void> {
     const stored = await this.deps.store.load()
@@ -121,14 +121,15 @@ export class HostLink {
       )
       return
     }
+    if (stored.pin === null) {
+      logger.warn(
+        '[host-link] the stored link has no certificate pin, so this computer is treated as not paired'
+      )
+      return
+    }
     this.address = address
     this.token = stored.token
     this.pin = stored.pin
-    if (stored.pin === null) {
-      this.pairAgain = true
-      this.emit()
-      return
-    }
     this.open()?.start()
   }
 
@@ -150,7 +151,6 @@ export class HostLink {
     this.seenPin = null
     this.pairing = true
     this.refusal = null
-    this.pairAgain = false
     // The sim PC may have a new or restored database whose counter starts low: what was sent to and taken from the one before means nothing now.
     this.deps.sync?.forgetCursors()
     // Another WingLog pairs as a twin, with the code of the host's Pair another WingLog, not the second screen's.
@@ -167,7 +167,6 @@ export class HostLink {
     this.seenPin = null
     this.pairing = false
     this.refusal = null
-    this.pairAgain = false
     this.hostSim = null
     this.deps.sync?.forgetCursors()
     this.deps.store.clear()
@@ -222,13 +221,12 @@ export class HostLink {
 
   /**
    * @returns What to tell the pilot when the link cannot do what was asked, in their language, from where the link stands: connecting,
-   *   offline (and connected, for a lookup that failed anyway) read "may be reconnecting, try again"; a refused certificate or a sim PC
-   *   that is not secure read "the connection was refused, see Settings", since this computer is paired and pairing again does not help
-   *   the second; no sim PC, a pairing to redo, a wrong code or a denied token read "pair this computer with the sim PC in Settings".
+   *   offline (and connected, for a lookup that failed anyway) read "may be reconnecting, try again"; a refused certificate
+   *   reads "the connection was refused, see Settings", since this computer is paired and pairing again does not help; no sim PC, a wrong code or a denied token read "pair this computer with the sim PC in Settings".
    */
   refusalText(): string {
     const state = this.getStatus().state
-    if (state === 'certificate-changed' || state === 'not-secure') return t('errors.simPcRefused')
+    if (state === 'certificate-changed') return t('errors.simPcRefused')
     const waiting = state === 'connecting' || state === 'offline' || state === 'connected'
     return t(waiting ? 'errors.simPcNotConnected' : 'errors.simPcNotPaired')
   }
@@ -236,15 +234,26 @@ export class HostLink {
   /**
    * @param error What a connection threw or rejected with.
    * @returns The connection's own English in the pilot's language: "Not connected" (a command sent while it is down, a lookup it gave up
-   *   on after being down too long) as the refusal; a lookup given up on because the sim PC answered its last try with an error (most
-   *   often a refusal), or did not answer it in time, as its own text. Any other error as it came.
+   *   on after being down too long) as the refusal; a lookup the sim PC refused as the text for its reason when this build knows the reason,
+   *   and otherwise as the generic refusal text (the reason came across the trust boundary and is not shown as it came); a lookup the sim PC
+   *   failed on in every try, or did not answer in time, as its own text. Any other error as it came.
    */
   private translated(error: unknown): unknown {
     if (!(error instanceof Error)) return error
+    if (error instanceof LookupRefused) return new Error(this.refusalReasonText(error.reason))
     if (error.message === LINK_FAILURE.notConnected) return new Error(this.refusalText())
-    if (error.message === LINK_FAILURE.couldNotAnswer) return new Error(t('errors.simPcTurnedDown'))
+    if (error.message === LINK_FAILURE.couldNotAnswer) return new Error(t('errors.simPcCouldNotAnswer'))
     if (error.message === LINK_FAILURE.didNotAnswer) return new Error(t('errors.simPcDidNotAnswer'))
     return error
+  }
+
+  /**
+   * @param reason What the sim PC said when it refused a lookup, unchecked.
+   * @returns The text for a reason this build knows, in the pilot's language; the generic refusal text for any other.
+   */
+  private refusalReasonText(reason: string): string {
+    if (!isRefusalReason(reason)) return t('errors.simPcTurnedDown')
+    return t(`errors.refusal.${reason satisfies RefusalReason}`)
   }
 
   /** Closes the link for good (the app is quitting). */
@@ -279,9 +288,10 @@ export class HostLink {
     const connection = new LanConnection(
       `wss://${address}/live`,
       tokens,
-      (url) => this.deps.createSocket(url, this.socketPin()),
+      (url) => this.deps.createSocket(url, this.socketPin(), this.pairing ? null : this.token),
       this.deps.deviceName,
-      (line) => logger.info(`[host-link] ${line}`)
+      (line) => logger.info(`[host-link] ${line}`),
+      SYNC_PROTOCOL_VERSION
     )
     this.connection = connection
     this.unsubscribers = [

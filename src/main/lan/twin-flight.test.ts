@@ -5,7 +5,21 @@ import { createDb, type WingLogDb } from '../db/client'
 import { createAircraft } from '../db/aircraft-repo'
 import { createFlight, getFlightUuidById, getLiveFlight } from '../db/flight-repo'
 import { createTrackPoint, listTrackPoints } from '../db/track-point-repo'
+import { LookupRefusal } from '@shared/lan-refusal'
 import { flightControl, twinFlightQueries, type FlightControl } from './twin-flight'
+
+/**
+ * @param run Something that should be refused.
+ * @returns The reason it was refused with, or null when it threw something that is not a refusal (a failure) or nothing.
+ */
+function refusedWith(run: () => unknown): string | null {
+  try {
+    run()
+  } catch (error) {
+    return error instanceof LookupRefusal ? error.reason : null
+  }
+  return null
+}
 
 /** One recorded point of a flight's track. */
 function trackPoint(flightId: number, i: number): Record<string, unknown> {
@@ -117,6 +131,59 @@ describe('what a twin may make the sim PC do with a flight', () => {
     expect(() => control().start(getFlightUuidById(db, flight.id) as string)).toThrow('not planned')
     expect(tracking.start).not.toHaveBeenCalled()
     expect(autoStart.arm).not.toHaveBeenCalled()
+  })
+
+  describe('what is a refusal, with its reason (pre-release clean-up, step 3)', () => {
+    it('a flight that has not reached this computer, one that is not planned, and a start while another flight is tracked', () => {
+      expect(refusedWith(() => control().fly('no-such-uuid'))).toBe('no-flight')
+      expect(refusedWith(() => control().start('no-such-uuid'))).toBe('no-flight')
+      expect(refusedWith(() => control().cancel('no-such-uuid'))).toBe('no-flight')
+      const started = createFlight(db, { aircraftId, depIcao: 'EGLL', arrIcao: 'EGCC', status: 'active' })
+      expect(refusedWith(() => control().start(getFlightUuidById(db, started.id) as string))).toBe(
+        'not-planned'
+      )
+      expect(refusedWith(() => control().cancel(getFlightUuidById(db, started.id) as string))).toBe(
+        'not-planned'
+      )
+      const flight = planned()
+      // The tracking controller refuses only a flight with progress; one with none it retires itself, as the sim PC's own Start does.
+      tracking.start.mockImplementationOnce(() => {
+        throw new Error('Already tracking flight 99')
+      })
+      expect(refusedWith(() => control().start(flight.uuid))).toBe('other-flight-tracking')
+      expect(releaseReplay).not.toHaveBeenCalled()
+    })
+
+    it('starts over a stale active flight with no progress, as the Start button on the sim PC does: only a refusal by the tracking controller is a refusal', () => {
+      const flight = planned()
+      tracking.getActive.mockReturnValue({ flightId: 99, phase: 'preflight' })
+      control().start(flight.uuid)
+      expect(tracking.start).toHaveBeenCalledWith(flight.id)
+      expect(releaseReplay).toHaveBeenCalled()
+      tracking.getActive.mockReturnValue(undefined)
+    })
+
+    it('setting an airport on a flight that is not the one being tracked, and arguments that fail their checks', () => {
+      expect(refusedWith(() => control().setDestination('no-such-uuid', 'EGCC'))).toBe('not-tracked')
+      const queries = twinFlightQueries(fakeControl())
+      expect(refusedWith(() => queries['flight.fly'](5))).toBe('invalid')
+      expect(refusedWith(() => queries['flight.cancel']('x'.repeat(65)))).toBe('invalid')
+      expect(refusedWith(() => queries['flight.setDestination']('u', 5))).toBe('invalid')
+    })
+
+    it('a failure of something else is not a refusal: the tracking controller throwing is asked again', () => {
+      const flight = planned()
+      tracking.start.mockImplementationOnce(() => {
+        throw new Error('disk full')
+      })
+      expect(refusedWith(() => control().start(flight.uuid))).toBeNull()
+      expect(() => {
+        tracking.start.mockImplementationOnce(() => {
+          throw new Error('disk full')
+        })
+        control().start(flight.uuid)
+      }).toThrow('disk full')
+    })
   })
 
   it('finishes and stops what is being tracked', () => {

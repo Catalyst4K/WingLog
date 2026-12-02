@@ -55,7 +55,15 @@
     "photoInvalid": "「{{field}}」不是 WingLog 可以儲存的圖片或連結",
     "photoUnreadable": "WingLog 無法將該檔案當作圖片讀取。請選擇 JPEG 或 PNG。",
     "photoTooDetailed": "這張圖片過於精細，無法儲存。請換一張較小的。",
-    "photoFileTooLarge": "該檔案太大，不能作為照片（上限 25 MB）"
+    "photoFileTooLarge": "該檔案太大，不能作為照片（上限 25 MB）",
+    "simPcCouldNotAnswer": "模擬器電腦無法回應。請稍後再試。",
+    "refusal": {
+      "no-flight": "模擬器電腦上還沒有該航班。請稍後再試。",
+      "not-planned": "該航班在模擬器電腦上已經開始或已被取消。",
+      "other-flight-tracking": "模擬器電腦正在追蹤另一個航班。",
+      "not-tracked": "這不是模擬器電腦目前正在追蹤的航班。",
+      "invalid": "模擬器電腦未接受該請求。請查看模擬器電腦上的 WingLog。"
+    }
   },
   "labels": {
     "unknownRegistration": "（未知）",

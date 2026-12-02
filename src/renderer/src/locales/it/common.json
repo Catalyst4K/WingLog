@@ -289,15 +289,11 @@
         "connecting": "Connessione…",
         "offline": "Non raggiungibile, riprovo",
         "wrong-code": "Codice errato",
-        "pair-again": "Associa di nuovo",
         "certificate-changed": "Certificato cambiato",
-        "not-secure": "Non cifrato",
         "unpaired": "Non associato"
       },
       "refused": {
-        "pair-again": "Il collegamento al PC del simulatore ora è cifrato. Associa di nuovo questo computer.",
-        "certificate-changed": "Il certificato di sicurezza del PC del simulatore è cambiato da quando questo computer è stato associato. Se WingLog sul PC del simulatore è stato reinstallato o se i suoi dati sono stati azzerati, associa di nuovo. Altrimenti, qualcosa sulla tua rete potrebbe spacciarsi per il PC del simulatore.",
-        "not-secure": "Il PC del simulatore non ha risposto con una connessione cifrata. Aggiorna WingLog sul PC del simulatore."
+        "certificate-changed": "Il certificato di sicurezza del PC del simulatore è cambiato da quando questo computer è stato associato. Se WingLog sul PC del simulatore è stato reinstallato o se i suoi dati sono stati azzerati, associa di nuovo. Altrimenti, qualcosa sulla tua rete potrebbe spacciarsi per il PC del simulatore."
       },
       "badAddress": "Inserisci l’indirizzo del PC del simulatore con la porta, un indirizzo della tua rete domestica, ad esempio 192.168.1.20:5051.",
       "versionProblem": {
@@ -345,7 +341,9 @@
       "forget": "Dimentica",
       "forgetTitle": "Dimenticare il PC del simulatore?",
       "forgetBody": "Questo computer dovrà essere associato di nuovo.",
-      "phonesPairWithSimPc": "Telefoni e tablet si associano al PC del simulatore, non a questo computer: sul PC del simulatore apri Impostazioni → Dispositivi → Aggiungi un dispositivo."
+      "phonesPairWithSimPc": "Telefoni e tablet si associano al PC del simulatore, non a questo computer: sul PC del simulatore apri Impostazioni → Dispositivi → Aggiungi un dispositivo.",
+      "updateDevice": "Aggiorna WingLog su quel computer",
+      "updateSimPc": "Aggiorna WingLog su questo PC (il PC del simulatore)"
     },
     "addDevice": {
       "title": "Aggiungi un dispositivo",
@@ -413,9 +411,7 @@
         "offline": "non raggiungibile",
         "unpaired": "non associato",
         "wrong-code": "non associato",
-        "pair-again": "associa di nuovo",
-        "certificate-changed": "certificato cambiato",
-        "not-secure": "non cifrato"
+        "certificate-changed": "certificato cambiato"
       },
       "simPcUnpaired": "Nessun PC del simulatore associato",
       "simPcNoSim": "Connesso al PC del simulatore; il suo simulatore non è in esecuzione",

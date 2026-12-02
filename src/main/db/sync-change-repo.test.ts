@@ -18,6 +18,7 @@ import {
   localUpdatedAt,
   markOrigin,
   noteSeenFromPeer,
+  epochWouldChange,
   servedEpoch,
   setPeerEpoch,
   setPullCursor,
@@ -97,6 +98,19 @@ describe('sync-change-repo', () => {
     expect(second).not.toBe(first)
     // A peer still on the old epoch will start again anyway: no third.
     expect(servedEpoch(db, head + 1, first)).toBe(second)
+  })
+
+  it('says whether serving a peer would change the epoch, and does not change it when it may not (step 8)', () => {
+    const first = servedEpoch(db, 0, null)
+    createAircraft(db, { registration: 'G-AAAA', icaoType: 'A320' })
+    const head = highestChangeSeq(db)
+    expect(epochWouldChange(db, head, null)).toBe(false)
+    expect(epochWouldChange(db, head + 1, null)).toBe(true)
+    expect(epochWouldChange(db, head + 1, first)).toBe(true)
+    // A peer holding another epoch starts again anyway.
+    expect(epochWouldChange(db, head + 1, 'some-older-epoch')).toBe(false)
+    expect(servedEpoch(db, head + 1, null, false)).toBe(first)
+    expect(servedEpoch(db, head + 1, null)).not.toBe(first)
   })
 
   it('forgets which rows came from one peer, and no other (review of M8)', () => {

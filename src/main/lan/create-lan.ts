@@ -51,6 +51,7 @@ import { PlannedRoutePublisher } from './PlannedRoutePublisher'
 import { staticFilesFrom } from './static-files'
 import type { HostIdentity, HostIdentityStore } from './host-identity-store'
 import { logger } from '../logging/logger'
+import { SYNC_PROTOCOL_VERSION } from '../sync/sync-version'
 
 /** What the second screen needs from the rest of the app. */
 export interface CreateLanDeps {
@@ -326,7 +327,7 @@ function followRoute(
  * @param db The database.
  * @param route The planned route publisher.
  * @param selection The procedure choice.
- * @returns The two ways a choice is taken, and the twin's lookup for a choice named to a flight.
+ * @returns The phone's command, and the twin's lookup for a choice named to a flight.
  */
 function deviceChoices(
   db: WingLogDb,
@@ -334,7 +335,6 @@ function deviceChoices(
   selection: Pick<ProcedureSelectionStore, 'set' | 'shownFlightId'>
 ): {
   phone: ReturnType<typeof chooseProcedures>
-  twin: ReturnType<typeof chooseProcedures>
   /** The twin-only lookup that takes a choice named to a flight. */
   queries: ReturnType<typeof twinProcedureQueries>
 } {
@@ -342,7 +342,6 @@ function deviceChoices(
   const twin = chooseProcedures(route, selection, 'twin', shownFlightUuid)
   return {
     phone: chooseProcedures(route, selection, 'phone', shownFlightUuid),
-    twin,
     queries: twinProcedureQueries({
       shownFlightUuid,
       choose: (chosen) => twin.setProcedureSelection(chosen)
@@ -415,8 +414,6 @@ export function createLan({
       ...addOnCommands,
       ...trackCommands(choices.phone)
     },
-    // The same command from a Mac or other twin: the same checks, logged as the twin's.
-    twinCommands: trackCommands(choices.twin),
     devices: serverDevices(db),
     // Each kind of device has its own switch; the server runs while either is on, and refuses a token of a kind that is off.
     enabledKinds: () => {
@@ -458,6 +455,7 @@ export function createLan({
     flight: () => lanFlightSnapshot(db, trackingController.getActive()?.flightId, selection.current()),
     staticFile: (path) => (files ??= staticFilesFrom(pageFolder))(path),
     identity: identityStore ? () => loadIdentityRevokingTwins(db, identityStore) : undefined,
+    syncVersion: SYNC_PROTOCOL_VERSION,
     now: () => Date.now()
   })
   // A write to this PC's database is a hint to the twins that they can sync.

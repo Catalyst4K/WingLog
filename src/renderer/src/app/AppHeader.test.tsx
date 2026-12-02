@@ -120,9 +120,7 @@ describe('AppHeader on a client', () => {
     ['connecting', 'connecting'],
     ['offline', 'not reachable'],
     ['wrong-code', 'not paired'],
-    ['pair-again', 'pair again'],
-    ['certificate-changed', 'certificate changed'],
-    ['not-secure', 'not encrypted']
+    ['certificate-changed', 'certificate changed']
   ] as const)(
     'is red while the link is %s, and its tooltip and screen-reader text keep the reason',
     async (state, word) => {

@@ -10,7 +10,7 @@ import { createFlight } from '../db/flight-repo'
 import { aircraft, flight } from '../db/schema'
 import type { SyncRow } from '../backend/sync-client'
 import { readCounterMark } from '../sync/counter-mark'
-import { localSyncVersion } from '../sync/sync-version'
+import { localSyncVersion, SYNC_PROTOCOL_VERSION } from '../sync/sync-version'
 import { highestChangeSeq } from '../db/sync-change-repo'
 import { countDeferredRows } from '../db/sync-deferred-repo'
 import {
@@ -48,9 +48,17 @@ describe('a twin’s sync lookups on the host', () => {
     return createAircraft(db, { registration, icaoType: 'A320' })
   }
 
-  const pull = (table: string, cursor: unknown = null, deviceId = TWIN, known?: unknown) =>
-    device['sync.pull'](deviceId, table, cursor, known) as PullPage
-  const push = (table: string, rows: unknown, deviceId = TWIN, selfEpoch?: unknown) =>
+  /** A pull as a twin sends it: the counter it knows, always with its own epoch; `known` changes what it says. */
+  const pull = (table: string, cursor: unknown = null, deviceId = TWIN, known: unknown = {}) =>
+    device['sync.pull'](
+      deviceId,
+      table,
+      cursor,
+      typeof known === 'object' && known !== null
+        ? { seen: null, epoch: null, selfEpoch: 'twin-epoch', ...known }
+        : known
+    ) as PullPage
+  const push = (table: string, rows: unknown, deviceId = TWIN, selfEpoch: unknown = 'twin-epoch') =>
     device['sync.push'](deviceId, table, rows, selfEpoch) as Promise<{
       upserted: string[]
       rejected: string[]
@@ -211,8 +219,54 @@ describe('a twin’s sync lookups on the host', () => {
     const fresh = pull('aircraft', null, TWIN, { seen: head + 10, epoch }).epoch
     expect(fresh).not.toBe(epoch)
     expect(pull('aircraft', null, OTHER_TWIN, { seen: head + 10, epoch }).epoch).toBe(fresh)
-    // An older twin sends nothing, and is taken at its cursor.
+    // A twin that has never synced knows nothing of the counter, and is taken at its cursor.
     expect(pull('aircraft', null, OTHER_TWIN).epoch).toBe(fresh)
+  })
+
+  describe('the epoch guard (pre-release clean-up, step 8)', () => {
+    it('lets a paired twin that keeps saying it has seen past the counter, with no epoch, change the epoch once, and not on every pull', () => {
+      const first = pull('aircraft').epoch
+      addAircraft('G-AAAA')
+      const head = pull('aircraft').head
+      const claim = { seen: head + 10, epoch: null }
+      const rotated = pull('aircraft', null, TWIN, claim).epoch
+      expect(rotated).not.toBe(first)
+      for (let i = 0; i < 3; i += 1) expect(pull('aircraft', null, TWIN, claim).epoch).toBe(rotated)
+      expect(pull('aircraft', head, TWIN, claim).epoch).toBe(rotated)
+    })
+
+    it('does not restart another twin’s sync with the second pull: its epoch stays the one it was given', () => {
+      pull('aircraft')
+      addAircraft('G-AAAA')
+      const head = pull('aircraft').head
+      const claim = { seen: head + 10, epoch: null }
+      const rotated = pull('aircraft', null, TWIN, claim).epoch
+      // The other twin takes the new epoch and syncs on it.
+      expect(pull('aircraft', null, OTHER_TWIN, { seen: head, epoch: rotated }).epoch).toBe(rotated)
+      // The first twin pulls again with the same claim: nothing changes, so the other twin finds the epoch it holds.
+      expect(pull('aircraft', null, TWIN, claim).epoch).toBe(rotated)
+      expect(pull('aircraft', null, OTHER_TWIN, { seen: head, epoch: rotated }).epoch).toBe(rotated)
+    })
+
+    it('gives each twin its own one change: a second twin that has also seen past the counter may change the epoch once', () => {
+      pull('aircraft')
+      addAircraft('G-AAAA')
+      const head = pull('aircraft').head
+      const afterFirst = pull('aircraft', null, TWIN, { seen: head + 10, epoch: null }).epoch
+      const afterSecond = pull('aircraft', null, OTHER_TWIN, { seen: head + 10, epoch: null }).epoch
+      expect(afterSecond).not.toBe(afterFirst)
+      expect(pull('aircraft', null, OTHER_TWIN, { seen: head + 10, epoch: null }).epoch).toBe(afterSecond)
+    })
+
+    it('still changes the epoch for a twin that holds the present one and has seen past the counter (a restored database), once', () => {
+      const epoch = pull('aircraft').epoch
+      addAircraft('G-AAAA')
+      const head = pull('aircraft').head
+      const fresh = pull('aircraft', null, TWIN, { seen: head + 10, epoch }).epoch
+      expect(fresh).not.toBe(epoch)
+      // The twin takes it up and then holds it: no more changes.
+      expect(pull('aircraft', null, TWIN, { seen: head, epoch: fresh }).epoch).toBe(fresh)
+    })
   })
 
   it('notes the counter it has told a twin in the mark kept beside the database, after a pull and after a push (review of 2026-11-17, finding 2)', async () => {
@@ -271,8 +325,8 @@ describe('a twin’s sync lookups on the host', () => {
         uuid: '99999999-2222-3333-4444-555555555555',
         data: JSON.stringify({ registration: 'G-OTHR', icaoType: 'B738' })
       }
-      await push('aircraft', [fromTwin], TWIN)
-      await push('aircraft', [other], OTHER_TWIN)
+      await push('aircraft', [fromTwin], TWIN, 'twin-epoch-1')
+      await push('aircraft', [other], OTHER_TWIN, 'other-epoch-1')
 
       // No epoch noted before: the first one says nothing was restored, so neither twin is given what it made.
       expect(registrationsOf(pull('aircraft', null, TWIN, asTwin('twin-epoch-1')).rows)).toEqual(['G-OTHR'])
@@ -289,13 +343,17 @@ describe('a twin’s sync lookups on the host', () => {
       ])
     })
 
-    it('changes nothing for an older twin, which says no epoch', async () => {
-      await push('aircraft', [fromTwin], TWIN, 'twin-epoch-1')
-
-      expect(registrationsOf(pull('aircraft', null, TWIN).rows)).toEqual([])
-      expect(registrationsOf(pull('aircraft', null, TWIN, { seen: null, epoch: null }).rows)).toEqual([])
-      await push('aircraft', [], TWIN)
-      expect(registrationsOf(pull('aircraft', null, TWIN, asTwin('twin-epoch-1')).rows)).toEqual([])
+    it('refuses a pull with no counter record or no epoch of its own, and a push with none: the twin runs the same sync version, so a missing field is a bug', () => {
+      expect(() => device['sync.pull'](TWIN, 'aircraft', null, undefined)).toThrow('Invalid counter')
+      expect(() => device['sync.pull'](TWIN, 'aircraft', null, null)).toThrow('Invalid counter')
+      expect(() => device['sync.pull'](TWIN, 'aircraft', null, { seen: null, epoch: null })).toThrow(
+        'Invalid counter'
+      )
+      expect(() => device['sync.pull'](TWIN, 'aircraft', null, { epoch: null, selfEpoch: 'e' })).toThrow(
+        'Invalid counter'
+      )
+      expect(() => device['sync.push'](TWIN, 'aircraft', [])).toThrow('Invalid counter')
+      expect(() => device['sync.push'](TWIN, 'aircraft', [], null)).toThrow('Invalid counter')
     })
 
     it('refuses an epoch that is not a short text', async () => {
@@ -318,7 +376,7 @@ describe('a twin’s sync lookups on the host', () => {
 
   it('answers the host’s protocol and database version', () => {
     expect(queries['sync.version']()).toEqual(localSyncVersion(db))
-    expect(localSyncVersion(db)).toMatchObject({ protocol: 2 })
+    expect(localSyncVersion(db)).toMatchObject({ protocol: SYNC_PROTOCOL_VERSION })
     expect(localSyncVersion(db).schema).toBeGreaterThan(1_790_000_000_000)
   })
 
@@ -330,12 +388,12 @@ describe('a twin’s sync lookups on the host', () => {
       updatedAt: '2026-11-09T10:00:00.000Z',
       data: JSON.stringify({ registration: 'G-PUSH', icaoType: 'A320' })
     }
-    await watching['sync.push'](TWIN, 'aircraft', [row])
+    await watching['sync.push'](TWIN, 'aircraft', [row], 'twin-epoch')
     expect(applied).toHaveBeenCalledTimes(1)
     // The same row again changes nothing here.
-    await watching['sync.push'](TWIN, 'aircraft', [row])
+    await watching['sync.push'](TWIN, 'aircraft', [row], 'twin-epoch')
     expect(applied).toHaveBeenCalledTimes(1)
-    await watching['sync.push'](TWIN, 'aircraft', [])
+    await watching['sync.push'](TWIN, 'aircraft', [], 'twin-epoch')
     expect(applied).toHaveBeenCalledTimes(1)
   })
 
