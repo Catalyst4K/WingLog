@@ -146,9 +146,21 @@ describe('what a twin may make the sim PC do with a flight', () => {
         'not-planned'
       )
       const flight = planned()
-      tracking.getActive.mockReturnValueOnce({ flightId: 99, phase: 'cruise' })
+      // The tracking controller refuses only a flight with progress; one with none it retires itself, as the sim PC's own Start does.
+      tracking.start.mockImplementationOnce(() => {
+        throw new Error('Already tracking flight 99')
+      })
       expect(refusedWith(() => control().start(flight.uuid))).toBe('other-flight-tracking')
-      expect(tracking.start).not.toHaveBeenCalled()
+      expect(releaseReplay).not.toHaveBeenCalled()
+    })
+
+    it('starts over a stale active flight with no progress, as the Start button on the sim PC does: only a refusal by the tracking controller is a refusal', () => {
+      const flight = planned()
+      tracking.getActive.mockReturnValue({ flightId: 99, phase: 'preflight' })
+      control().start(flight.uuid)
+      expect(tracking.start).toHaveBeenCalledWith(flight.id)
+      expect(releaseReplay).toHaveBeenCalled()
+      tracking.getActive.mockReturnValue(undefined)
     })
 
     it('setting an airport on a flight that is not the one being tracked, and arguments that fail their checks', () => {

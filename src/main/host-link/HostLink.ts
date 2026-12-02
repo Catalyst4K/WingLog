@@ -221,8 +221,8 @@ export class HostLink {
 
   /**
    * @returns What to tell the pilot when the link cannot do what was asked, in their language, from where the link stands: connecting,
-   *   offline (and connected, for a lookup that failed anyway) read "may be reconnecting, try again"; a refused certificate or a sim PC
-   *   read "the connection was refused, see Settings", since this computer is paired and pairing again does not help; no sim PC, a wrong code or a denied token read "pair this computer with the sim PC in Settings".
+   *   offline (and connected, for a lookup that failed anyway) read "may be reconnecting, try again"; a refused certificate
+   *   reads "the connection was refused, see Settings", since this computer is paired and pairing again does not help; no sim PC, a wrong code or a denied token read "pair this computer with the sim PC in Settings".
    */
   refusalText(): string {
     const state = this.getStatus().state

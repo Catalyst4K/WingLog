@@ -47,12 +47,7 @@ function pageFrom(value: unknown): PulledPage {
   ) {
     throw new Error('The sim PC sent a page that is not rows')
   }
-  if (
-    page.head === undefined ||
-    !isOptionalCounter(page.head) ||
-    page.epoch === undefined ||
-    !isOptionalEpoch(page.epoch)
-  ) {
+  if (!isCounter(page.head) || page.epoch === undefined || !isOptionalEpoch(page.epoch)) {
     throw new Error('The sim PC sent a page that is not rows')
   }
   const rows = page.rows.map(rowFrom)
@@ -67,11 +62,11 @@ function pageFrom(value: unknown): PulledPage {
 }
 
 /**
- * @param value A counter the sim PC may leave out.
- * @returns True when it is left out or a whole number from zero.
+ * @param value A counter from the sim PC.
+ * @returns True when it is a whole number from zero.
  */
-function isOptionalCounter(value: unknown): boolean {
-  return value === undefined || (Number.isSafeInteger(value) && (value as number) >= 0)
+function isCounter(value: unknown): boolean {
+  return Number.isSafeInteger(value) && (value as number) >= 0
 }
 
 /**
@@ -148,8 +143,7 @@ export class LanSyncClient implements PagedSyncClient {
         !answer ||
         !Array.isArray(answer.upserted) ||
         !Array.isArray(answer.rejected) ||
-        answer.head === undefined ||
-        !isOptionalCounter(answer.head)
+        !isCounter(answer.head)
       ) {
         throw new Error('The sim PC sent an answer that is not a result')
       }

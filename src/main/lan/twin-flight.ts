@@ -129,12 +129,17 @@ export function flightControl(deps: {
     },
     start(uuid) {
       const flight = plannedFlight(uuid)
-      // Another flight being tracked is a refusal, not a failure: asking again changes nothing until that flight ends.
-      if (trackingController.getActive() !== undefined) {
-        throw new LookupRefusal('other-flight-tracking', 'Another flight is being tracked')
-      }
       autoStartDetector.disarm()
-      trackingController.start(flight.id)
+      try {
+        trackingController.start(flight.id)
+      } catch (error) {
+        // TrackingController.start retires a stale flight with no progress itself, as the sim PC's own Start does, and throws "Already tracking"
+        // only for one with progress: that is a refusal, not a failure, since asking again changes nothing until that flight ends.
+        if (error instanceof Error && error.message.startsWith('Already tracking')) {
+          throw new LookupRefusal('other-flight-tracking', error.message)
+        }
+        throw error
+      }
       deps.releaseReplay()
     },
     finish: () => trackingController.finish(),
