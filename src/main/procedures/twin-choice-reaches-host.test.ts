@@ -49,7 +49,11 @@ describe("a twin's procedure choice reaching the sim PC", () => {
 
     // The host's twin queries wired as index.ts wires them: the refresh runs when pushed rows were applied.
     const device = twinSyncDeviceQueries(db, join(dir, 'winglog.db'), () => store.refresh())
-    const page = device['sync.pull'](7, 'flight', null, undefined) as PullPage
+    const page = device['sync.pull'](7, 'flight', null, {
+      seen: null,
+      epoch: null,
+      selfEpoch: 'twin-epoch'
+    }) as PullPage
     expect(page.rows).toHaveLength(1)
     const row = page.rows[0]
     const pushed = {
@@ -61,7 +65,7 @@ describe("a twin's procedure choice reaching the sim PC", () => {
       7,
       'flight',
       [{ ...row, updatedAt: new Date(Date.now() + 1000).toISOString(), data: JSON.stringify(pushed) }],
-      undefined
+      'twin-epoch'
     )) as { upserted: string[] }
 
     expect(result.upserted).toHaveLength(1)
