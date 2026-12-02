@@ -277,6 +277,35 @@ describe('HostLink', () => {
     return link
   }
 
+  it('opens the pairing connection with no token and the pin to be learnt, and the reconnect after paired with the token and the pin it saw (audit S1)', () => {
+    const link = make(memoryStore())
+    link.pair('192.168.1.20:5051', '123456')
+    expect(tokensGiven[0]).toBeNull()
+    expect(pins[0]?.expected).toBeNull()
+    pins[0]?.onCertificate('seen-pin')
+    sockets[0]?.open()
+    sockets[0]?.hear({ t: 'paired', token: 'the-token' })
+    // The sim PC closes the pairing socket; the link opens again at once.
+    sockets[0]?.drop()
+    expect(sockets).toHaveLength(2)
+    expect(tokensGiven[1]).toBe('the-token')
+    expect(pins[1]?.expected).toBe('seen-pin')
+    expect(link.getStatus().state).toBe('connecting')
+  })
+
+  it('shows Not paired, not a changed certificate, when the token is refused on the reconnect straight after pairing (audit S6)', () => {
+    const link = make(memoryStore())
+    link.pair('192.168.1.20:5051', '123456')
+    pins[0]?.onCertificate('seen-pin')
+    sockets[0]?.open()
+    sockets[0]?.hear({ t: 'paired', token: 'the-token' })
+    sockets[0]?.drop()
+    sockets[1]?.hear({ t: 'denied' })
+    sockets[1]?.drop()
+    expect(sockets).toHaveLength(2)
+    expect(link.getStatus().state).toBe('unpaired')
+  })
+
   it('still answers a lookup it kept while the link is down, as the procedure picker and the taxi chart need', async () => {
     const link = pairedAndUp()
     const asked = link.query('navdata.listSids', 'ZUCK', '03L')

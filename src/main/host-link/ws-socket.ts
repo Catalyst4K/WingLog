@@ -62,9 +62,10 @@ function refusedSocket(address: string): LinkSocket {
 
 /**
  * @param pin What to check the certificate against, and who to tell.
+ * @param onPassed Called when the certificate passed the check, so the upgrade request may be sent.
  * @returns A `createConnection` for `ws`: a TLS 1.3 connection whose certificate is checked by its pin when the handshake ends.
  */
-function pinnedConnection(pin: SocketPin): (options: ConnectionOptions) => TLSSocket {
+function pinnedConnection(pin: SocketPin, onPassed: () => void): (options: ConnectionOptions) => TLSSocket {
   return (options) => {
     // The certificate is self-signed, so there is no chain to check and Node's own check is switched off. This is safe because the leaf
     // certificate is pinned by its SHA-256 just below, before anything is sent over the connection. `checkServerIdentity` is not an option:
@@ -82,7 +83,10 @@ function pinnedConnection(pin: SocketPin): (options: ConnectionOptions) => TLSSo
       if (seen === null || (pin.expected !== null && seen !== pin.expected)) {
         socket.destroy()
         pin.onRefused('certificate-changed')
-      } else if (pin.expected === null) pin.onCertificate(seen)
+        return
+      }
+      if (pin.expected === null) pin.onCertificate(seen)
+      onPassed()
     })
     return socket
   }
@@ -92,20 +96,32 @@ function pinnedConnection(pin: SocketPin): (options: ConnectionOptions) => TLSSo
  * @param url The host's WebSocket address (`wss://host:port/live`).
  * @param pin What the certificate is checked against, and who is told what the connection found.
  * @param token This computer's device token, sent as `Authorization: Bearer` in the upgrade request (inside TLS), or null on a pairing connection.
- *   It is written only once the connection is open to the request, which happens after the pinned certificate has been checked: a connection
- *   that fails the pin is destroyed on `secureConnect`, before the request leaves (a test holds this to a server with the wrong certificate).
+ *   The upgrade request is not ended (handed to the TLS socket to send) until the pinned certificate has passed its check (`finishRequest`), and a
+ *   connection that fails the pin is destroyed on `secureConnect`, so the token never reaches a server with another certificate (security audit of
+ *   the pre-release clean-up, S1; a test holds this to such a server).
  * @returns The socket, opening now. Its handlers are set by the caller before the connection completes. An address typed as a number that is
  *   not on the home network is never connected to: the socket comes back closed (audit L8; Node does not call `lookup` for such an address).
  */
 export function openHostSocket(url: string, pin: SocketPin, token: string | null = null): LinkSocket {
   const literal = literalAddress(url)
   if (literal !== null && !isHomeNetworkAddress(literal)) return refusedSocket(literal)
+  // The request is held until the pin has passed: ended then, never if it fails (the socket is destroyed and the request with it).
+  let passed = false
+  let endRequest: (() => void) | null = null
+  const pinPassed = (): void => {
+    passed = true
+    endRequest?.()
+  }
   // No Origin header is sent, which the host's upgrade check allows (it only refuses an Origin that names another server).
   const socket = new WebSocket(url, {
     handshakeTimeout: HANDSHAKE_TIMEOUT_MS,
     maxPayload: 8 * 1024 * 1024,
     ...(token === null ? {} : { headers: { Authorization: `Bearer ${token}` } }),
-    createConnection: pinnedConnection(pin) as never,
+    createConnection: pinnedConnection(pin, pinPassed) as never,
+    finishRequest: (request) => {
+      if (passed) request.end()
+      else endRequest = () => request.end()
+    },
     // The name is looked up here, and the connection goes to an address that was checked as being on the home network (audit L8).
     lookup: homeNetworkLookup() as never
   })

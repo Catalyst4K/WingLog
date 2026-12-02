@@ -6,6 +6,7 @@
  */
 
 import type { LanDeviceKind } from '@shared/ipc'
+import { isDeviceToken } from '@shared/device-token'
 import { hashToken } from './pairing'
 
 /** Where an upgrade goes. */
@@ -21,8 +22,8 @@ export type UpgradeRoute =
  * @returns The device token in `Bearer <token>`, or null when it is anything else (a token is URL-safe base64, at most 64 characters).
  */
 export function bearerToken(header: string): string | null {
-  const match = /^Bearer ([A-Za-z0-9_-]{1,64})$/.exec(header)
-  return match ? match[1] : null
+  const token = header.startsWith('Bearer ') ? header.slice('Bearer '.length) : null
+  return isDeviceToken(token) ? token : null
 }
 
 /**

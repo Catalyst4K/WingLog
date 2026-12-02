@@ -178,6 +178,31 @@ describe('LanConnection', () => {
     expect(states.at(-1)).toBe('offline')
   })
 
+  it('ignores a paired whose token does not have the shape of a token (it would go in a header), and keeps no token (audit S5)', () => {
+    for (const bad of ['a\r\nb', 'x'.repeat(65), 'has space', '']) {
+      const { link, sockets, token } = setup()
+      link.start()
+      link.pair('123456', 'twin')
+      sockets[0].open()
+      sockets[0].say({ t: 'paired', token: bad })
+      expect(token()).toBeNull()
+    }
+  })
+
+  it('does not open a third socket when the token is refused on the reconnect straight after pairing (audit S6)', () => {
+    const { link, sockets, states, token } = setup(null, 3)
+    link.start()
+    link.pair('123456', 'twin')
+    sockets[0].open()
+    sockets[0].say({ t: 'paired', token: 'new-token' })
+    sockets[0].drop()
+    sockets[1].say({ t: 'denied' })
+    sockets[1].drop()
+    expect(sockets).toHaveLength(2)
+    expect(token()).toBeNull()
+    expect(states.at(-1)).toBe('needs-pairing')
+  })
+
   it('does not reconnect again after a phone pairing that was followed by its snapshot', () => {
     const { link, sockets } = setup()
     link.start()

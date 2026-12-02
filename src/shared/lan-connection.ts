@@ -15,6 +15,7 @@ import {
   type LanQueryLane
 } from '@shared/lan-queries'
 import { queryFailedReport } from '@shared/lan-report'
+import { isDeviceToken } from '@shared/device-token'
 
 /** Where the link stands. */
 export type LanLinkState =
@@ -598,6 +599,8 @@ export class LanConnection {
       this.setState('wrong-code')
     } else {
       this.store.clear()
+      // A token refused on the reconnect straight after pairing (revoked in that moment) is not followed by another reconnect with none.
+      this.pairedAwaitingSnapshot = false
       this.setState('needs-pairing')
     }
   }
@@ -662,7 +665,8 @@ export class LanConnection {
 
 /** Reads each kind of message from its raw fields, or null when they are not what that kind carries. */
 const READERS: Record<string, (r: Record<string, unknown>) => LanServerMessage | null> = {
-  paired: (r) => (typeof r.token === 'string' ? { t: 'paired', token: r.token } : null),
+  // A token goes into an HTTP header on a twin's next connection: one that is not a token's shape is ignored like any malformed message (audit S5).
+  paired: (r) => (isDeviceToken(r.token) ? { t: 'paired', token: r.token } : null),
   denied: () => ({ t: 'denied' }),
   hb: () => ({ t: 'hb' }),
   sync: () => ({ t: 'sync' }),
