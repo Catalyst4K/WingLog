@@ -340,7 +340,7 @@
       "forgetTitle": "Forget the sim PC?",
       "forgetBody": "This computer will need to pair again.",
       "phonesPairWithSimPc": "Phones and tablets pair with the sim PC, not with this computer: on the sim PC, open Settings → Devices → Add a device.",
-      "updateDevice": "Update WingLog on this device",
+      "updateDevice": "Update WingLog on that computer",
       "updateSimPc": "Update WingLog on this PC (the sim PC)"
     },
     "addDevice": {

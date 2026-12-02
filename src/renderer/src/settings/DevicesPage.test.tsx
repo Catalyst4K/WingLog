@@ -146,7 +146,7 @@ describe('DevicesPage on the sim PC', () => {
     })
     renderPage()
     await screen.findByText('MacBook Air')
-    expect(within(rowOf('MacBook Air')).getByText('Update WingLog on this device')).toBeInTheDocument()
+    expect(within(rowOf('MacBook Air')).getByText('Update WingLog on that computer')).toBeInTheDocument()
     expect(
       within(rowOf('MacBook Pro')).getByText('Update WingLog on this PC (the sim PC)')
     ).toBeInTheDocument()

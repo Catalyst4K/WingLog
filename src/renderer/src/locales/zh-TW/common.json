@@ -335,7 +335,7 @@
       "forgetTitle": "忘記模擬器電腦？",
       "forgetBody": "之後這台電腦需要重新配對。",
       "phonesPairWithSimPc": "手機和平板是與模擬器電腦配對，而不是與這台電腦配對：請在模擬器電腦上開啟「設定 → 裝置 → 新增裝置」。",
-      "updateDevice": "請更新此裝置上的 WingLog",
+      "updateDevice": "請更新那台電腦上的 WingLog",
       "updateSimPc": "請更新此電腦（模擬器電腦）上的 WingLog"
     },
     "addDevice": {

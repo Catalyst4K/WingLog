@@ -62,7 +62,7 @@
       "not-planned": "该航班在模拟器电脑上已经开始或已被取消。",
       "other-flight-tracking": "模拟器电脑正在跟踪另一个航班。",
       "not-tracked": "这不是模拟器电脑当前正在跟踪的航班。",
-      "invalid": "模拟器电脑未接受该请求。"
+      "invalid": "模拟器电脑未接受该请求。请查看模拟器电脑上的 WingLog。"
     }
   },
   "labels": {

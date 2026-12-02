@@ -345,7 +345,7 @@ describe('HostLink', () => {
       ['not-planned', 'That flight has already started, or was cancelled, on the sim PC.'],
       ['other-flight-tracking', 'The sim PC is already tracking another flight.'],
       ['not-tracked', 'That is not the flight the sim PC is tracking now.'],
-      ['invalid', "The sim PC didn't accept that request."]
+      ['invalid', "The sim PC didn't accept that request. Look at WingLog on the sim PC."]
     ])(
       'gives up at once on a refusal (%s), asks the sim PC once, and says why in the pilot’s language',
       async (reason, words) => {

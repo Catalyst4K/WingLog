@@ -62,7 +62,7 @@
       "not-planned": "Ce vol a déjà commencé ou a été annulé sur le PC du simulateur.",
       "other-flight-tracking": "Le PC du simulateur suit déjà un autre vol.",
       "not-tracked": "Ce n'est pas le vol que le PC du simulateur suit actuellement.",
-      "invalid": "Le PC du simulateur n'a pas accepté cette demande."
+      "invalid": "Le PC du simulateur n'a pas accepté cette demande. Consultez WingLog sur le PC du simulateur."
     }
   },
   "labels": {

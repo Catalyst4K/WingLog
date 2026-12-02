@@ -342,7 +342,7 @@
       "forgetTitle": "Oublier le PC du simulateur ?",
       "forgetBody": "Il faudra appairer à nouveau cet ordinateur.",
       "phonesPairWithSimPc": "Les téléphones et tablettes s’appairent au PC du simulateur, pas à cet ordinateur : sur le PC du simulateur, ouvrez Paramètres → Appareils → Ajouter un appareil.",
-      "updateDevice": "Mettez WingLog à jour sur cet appareil",
+      "updateDevice": "Mettez WingLog à jour sur cet ordinateur-là",
       "updateSimPc": "Mettez WingLog à jour sur ce PC (le PC du simulateur)"
     },
     "addDevice": {

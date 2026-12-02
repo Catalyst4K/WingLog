@@ -62,7 +62,7 @@
       "not-planned": "Dieser Flug hat auf dem Sim-PC schon begonnen oder wurde abgebrochen.",
       "other-flight-tracking": "Der Sim-PC verfolgt bereits einen anderen Flug.",
       "not-tracked": "Das ist nicht der Flug, den der Sim-PC gerade verfolgt.",
-      "invalid": "Der Sim-PC hat diese Anfrage nicht angenommen."
+      "invalid": "Der Sim-PC hat diese Anfrage nicht angenommen. Sieh in WingLog auf dem Sim-PC nach."
     }
   },
   "labels": {
