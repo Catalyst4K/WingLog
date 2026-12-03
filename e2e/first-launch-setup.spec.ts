@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, expect } from '@playwright/test'
@@ -45,5 +45,36 @@ test('a new install gets the setup once, its choices stick, and About reopens it
     }
   } finally {
     rmSync(userDataDir, { recursive: true, force: true })
+  }
+})
+
+/**
+ * The launch path no longer copies a pre-rename `Flightdeck` userData folder (removed in v2,
+ * winglog-backend's docs/plans/winglog-name-everywhere.md, D2). The leftover database here is
+ * not SQLite at all: the old copy opened it before the window, so this launch would fail with
+ * it still in place. Now the app starts as a new install and leaves the folder as it was.
+ */
+test('a leftover Flightdeck folder beside userData is left alone at launch', async () => {
+  const parent = mkdtempSync(join(tmpdir(), 'winglog-e2e-legacy-'))
+  try {
+    const legacyDir = join(parent, 'Flightdeck')
+    mkdirSync(legacyDir)
+    writeFileSync(join(legacyDir, 'flightdeck.db'), 'not a database')
+    writeFileSync(join(legacyDir, 'cloud-session.enc'), 'encrypted-bytes')
+    const userDataDir = join(parent, 'WingLog')
+    mkdirSync(userDataDir)
+
+    const app = await launchApp({ userDataDir, keepSetup: true })
+    try {
+      await expect(app.window.getByRole('dialog', { name: 'Welcome to WingLog' })).toBeVisible()
+    } finally {
+      await app.cleanup()
+    }
+
+    expect(readdirSync(userDataDir)).not.toContain('cloud-session.enc')
+    expect(readdirSync(legacyDir).sort()).toEqual(['cloud-session.enc', 'flightdeck.db'])
+    expect(readFileSync(join(legacyDir, 'flightdeck.db'), 'utf8')).toBe('not a database')
+  } finally {
+    rmSync(parent, { recursive: true, force: true })
   }
 })

@@ -25,7 +25,7 @@
 
 set -euo pipefail
 
-REPO="${1:-Catalyst4K/flightdeck}"
+REPO="${1:-Catalyst4K/WingLog}"
 
 echo "Applying security settings to $REPO"
 echo

@@ -4,10 +4,10 @@
  * per launch, before migrateDb() applies whatever new migrations shipped in this version,
  * so "the last thing written before the schema changed" is always recoverable by hand.
  *
- * Snapshots via `VACUUM INTO`, the same technique legacy-userdata.ts uses: the DB runs in
- * WAL mode (client.ts), so a plain file copy of winglog.db alone can miss committed
- * transactions still sitting in winglog.db-wal. Opening the live database and vacuuming
- * into the backup path replays the WAL first, producing one consistent file.
+ * Snapshots via `VACUUM INTO`: the DB runs in WAL mode (client.ts), so a plain file copy
+ * of winglog.db alone can miss committed transactions still sitting in winglog.db-wal.
+ * Opening the live database and vacuuming into the backup path replays the WAL first,
+ * producing one consistent file.
  */
 import { existsSync, mkdirSync, readdirSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
@@ -37,14 +37,12 @@ export function backupDatabaseOnLaunch(dbPath: string, backupsDir: string, keep 
   const timestamp = new Date().toISOString().replace(/[-:.]/g, '')
   const target = join(backupsDir, `${BACKUP_FILENAME_PREFIX}${timestamp}${BACKUP_FILENAME_SUFFIX}`)
 
-  // Opened read-write, not readonly — matches legacy-userdata.ts's copyDatabaseConsistently,
-  // which opens read-write specifically so any content still sitting in the WAL is replayed
+  // Opened read-write, not readonly, so any content still sitting in the WAL is replayed
   // before the snapshot is taken rather than relying on VACUUM INTO's read-only WAL support.
   const sqlite = new Database(dbPath)
   try {
     // Bound rather than interpolated: userData paths can legitimately contain a quote, and
-    // VACUUM INTO takes an expression, so a parameter is valid here (matches
-    // legacy-userdata.ts's copyDatabaseConsistently).
+    // VACUUM INTO takes an expression, so a parameter is valid here.
     sqlite.prepare('VACUUM INTO ?').run(target)
   } finally {
     sqlite.close()

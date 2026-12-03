@@ -44,7 +44,6 @@ import { migrateDb } from './db/migrate'
 import { reconcileCounterMark } from './sync/counter-mark'
 import { backfillOperatorIcao } from './db/operator-icao-backfill'
 import { findAirlineForOperator } from './airlines/airline-search'
-import { migrateLegacyUserData } from './db/legacy-userdata'
 import { isFlightInProgress } from './db/flight-repo'
 import {
   getAppLanguage,
@@ -87,8 +86,8 @@ import { loadSession, type StoredSession } from './backend/session-store'
 import { CloudSyncController } from './sync/cloud-sync-controller'
 
 /**
- * Opens the database, first carrying a pre-rename install's data across, backing up what's
- * there, and migrating it to this version's schema.
+ * Opens the database, first backing up what's there, then migrating it to this version's
+ * schema.
  *
  * @param userDataPath Electron's userData directory.
  * @returns The database, and its file's path.
@@ -100,17 +99,6 @@ function openDatabase(userDataPath: string): {
   backedUp: boolean
 } {
   const dbPath = join(userDataPath, 'winglog.db')
-
-  // Before anything opens the database: the Flightdeck -> WingLog rename moved userData,
-  // so an existing install's logbook is sitting in the old directory. Runs before
-  // migrateDb so the copied database then gets brought up to the current schema.
-  const legacy = migrateLegacyUserData(userDataPath, dbPath)
-  if (legacy.migrated) {
-    logger.log(
-      `Carried pre-rename data across from ${legacy.from}` +
-        (legacy.sidecars.length > 0 ? ` (plus ${legacy.sidecars.join(', ')})` : '')
-    )
-  }
 
   // Safety net against a bad migration or a corrupted database (PLAN.md §M7) — snapshot
   // whatever's there now, before migrateDb below applies this version's migrations to it.
