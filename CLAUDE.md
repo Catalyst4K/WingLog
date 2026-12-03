@@ -32,6 +32,7 @@ Where things go:
 | A decision of any kind (what, why, the date, who agreed) | `winglog-backend` `docs/decisions.md` |
 | A process rule: how the project is worked on (plan-doc workflow, branching, two-machine sync, Dependabot, releases) | `winglog-backend` `CLAUDE.md`, in full |
 | A design or plan for a piece of work | `winglog-backend` `docs/plans/<name>.md` |
+| A plan specific to the iPhone app | the private `Winglog-iOS` repo's `docs/plans/`, still listed in `winglog-backend`'s plans index (2026-12-03; its `CLAUDE.md`, "The iPhone app's repo", binding here) |
 | Findings about an external system (SimConnect, SimBrief, GSX, BeyondATC…) | `winglog-backend` `docs/*-notes.md` |
 | Dependency assessments | `winglog-backend` `docs/dependency-log.md` |
 | A rule about this codebase's code (layout, units, IPC, security specifics, tests) | this file |
