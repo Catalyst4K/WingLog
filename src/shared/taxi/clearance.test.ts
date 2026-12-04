@@ -506,7 +506,9 @@ describe('a holding point taxiway with no hold short at a large airport (WSSS fl
     expect(traced!.kind).toBe('exact')
     expect(traced!.problems).toEqual([])
     const runs = namedRuns(traced!.route, segments)
-    // V13 is where the aircraft stood: the line moves on to V by the first link, as ATC's next taxiway is taken at the first chance.
+    // Not yet right: Callum drove V13 to where it meets V, but the line steps on to V by the link beside the stand (FIRST_CHANCE_BIAS
+    // takes the next taxiway at the first chance), and one re-route puts it back on V13. A known gap, reported in flight-447-notes step 1;
+    // when it is fixed this should expect V13 first.
     expect(runs.filter((name) => ['V', 'R', 'T'].includes(name))).toEqual(['V', 'R', 'T'])
     // The hold short on the link off T's end, 173 m from the threshold, where the aircraft turned on to 02C.
     const [lon, lat] = traced!.route.at(-1)!

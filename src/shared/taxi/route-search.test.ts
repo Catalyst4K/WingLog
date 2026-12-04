@@ -60,9 +60,16 @@ describe('newSearch: a strict holding-point search with nowhere to end is not se
     expect(searchOn(LOOP, false)).not.toBeNull()
   })
 
-  it('is searched when the runway picks the end: a hold short near its threshold, or a forced one', () => {
-    expect(searchOn(LOOP, true, { runwayThreshold: { lat: P2[0], lon: P2[1] } })).not.toBeNull()
+  it('is searched when the runway picks the end: a flagged hold short near its threshold, or a forced one', () => {
+    const link = seg(P2, [1.35, 103.99], null, true)
+    expect(searchOn([...LOOP, link], true, { runwayThreshold: { lat: 1.35, lon: 103.991 } })).not.toBeNull()
     expect(searchOn(LOOP, true, { holdAt: { lat: P2[0], lon: P2[1] } })).not.toBeNull()
+  })
+
+  it('is null when the runway picks the end but no hold short is near its threshold', () => {
+    expect(searchOn(LOOP, true, { runwayThreshold: { lat: P2[0], lon: P2[1] } })).toBeNull()
+    const farLink = seg(P2, [1.35, 103.99], null, true)
+    expect(searchOn([...LOOP, farLink], true, { runwayThreshold: { lat: 1.35, lon: 104.0 } })).toBeNull()
   })
 
   it('is searched for a stand clearance, with no holding point', () => {

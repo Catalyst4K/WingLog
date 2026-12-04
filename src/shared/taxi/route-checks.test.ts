@@ -12,6 +12,7 @@ import {
 import { traceTaxiRoute } from './route-trace'
 import { type TracedRoute } from './route-types'
 import ZJSY_RAW from './__fixtures__/zjsy-taxi-d-b7-a.json'
+import EGLL_RAW from './__fixtures__/egll-taxi-s3-a1-hold-27r.json'
 
 // ZJSY, the whole airport (MSFS facility data from WingLog's cache). Rows: [startLat, startLon, endLat, endLon, name,
 // startHoldShort, endHoldShort].
@@ -93,6 +94,32 @@ describe('routeProblems', () => {
       expect(
         routeProblems(real, { ...request, runwayThreshold: destinationPoint(RUNWAY_08_HOLD, 270, 400) })
       ).toContain('misses-end')
+    })
+
+    it("still when the holding point's taxiway has its own hold short by the threshold and the line ends at another (EGLL's A1, not A2)", () => {
+      // EGLL, fetched live (flight 239): A1 has a hold short 149 m from the 27R threshold, A2 one 200 m from it.
+      const egll = (EGLL_RAW as Row[]).map(
+        ([startLat, startLon, endLat, endLon, name, startHoldShort, endHoldShort]) => ({
+          startLat,
+          startLon,
+          endLat,
+          endLon,
+          name,
+          startHoldShort: startHoldShort === 1,
+          endHoldShort: endHoldShort === 1
+        })
+      )
+      const A1_HOLD = { lat: 51.47642948558508, lon: -0.432492775652614 }
+      const A2_HOLD = { lat: 51.47599414090137, lon: -0.43416969242444287 }
+      const request: RouteCheckRequest = {
+        segments: egll,
+        taxiways: ['A'],
+        holdingPoint: 'A1',
+        from: destinationPoint(A2_HOLD, 180, 300),
+        runwayThreshold: { lat: 51.477688154927705, lon: -0.4332168419824973 }
+      }
+      expect(routeProblems(walk(A2_HOLD, [[180, 300]]).reverse(), request)).toContain('misses-end')
+      expect(routeProblems(walk(A1_HOLD, [[180, 300]]).reverse(), request)).not.toContain('misses-end')
     })
 
     it('when a hold short of a runway clearance ends away from every hold short', () => {

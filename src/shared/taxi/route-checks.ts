@@ -10,7 +10,12 @@ import type { NavdataTaxiSegment } from '@shared/ipc'
 import { drivesTaxiwayAgain } from './route-repeats'
 import { TURN_WINDOW_M, TURN_WINDOW_MAX_DEG } from './route-turns'
 import { angleBetweenDeg } from './route-graph'
-import { MAX_ROUTE_LENGTH_M, type TaxiTraceRequest, type TracedRoute } from './route-types'
+import {
+  MAX_HOLD_FROM_THRESHOLD_M,
+  MAX_ROUTE_LENGTH_M,
+  type TaxiTraceRequest,
+  type TracedRoute
+} from './route-types'
 import { HOLD_NEAR_THRESHOLD_M } from './runway-hold'
 
 /** A point in metres on a flat plane. */
@@ -186,15 +191,21 @@ function missesEnd(route: TracedRoute, request: RouteCheckRequest): boolean {
   if (request.holdingPoint) {
     const name = request.holdingPoint
     if (request.segments.some((s) => s.name === name && (near(startOf(s)) || near(endOf(s))))) return false
-    // Where the trace ends a holding point whose taxiway has no hold short near the runway (route-search.ts's endsAtRunwayHold): a flagged
-    // one this near the threshold, on whichever taxiway (WSSS's T for 02C, flight 447: the hold short on the link off T's end).
+    // Where the trace ends a holding point whose taxiway has no hold short near the runway (route-search.ts's endsAtRunwayHold, when
+    // holdNodeByRunway finds none): a flagged one this near the threshold, on whichever taxiway (WSSS's T for 02C, flight 447: the hold
+    // short on the link off T's end). Not when the taxiway has its own: then the line must end on it (EGLL's A1, not A2 beside it).
     const threshold = request.runwayThreshold
-    return !(
-      threshold &&
-      endpoints(request.segments).some(
-        (p) => p.holdShort && near(p) && greatCircleM(p, threshold) <= HOLD_NEAR_THRESHOLD_M
-      )
+    if (!threshold) return true
+    const flagged = endpoints(request.segments).filter((p) => p.holdShort)
+    const flaggedAt = new Set(flagged.map((p) => `${p.lat},${p.lon}`))
+    const ownHold = request.segments.some(
+      (s) =>
+        s.name === name &&
+        [startOf(s), endOf(s)].some(
+          (p) => flaggedAt.has(`${p.lat},${p.lon}`) && greatCircleM(p, threshold) <= MAX_HOLD_FROM_THRESHOLD_M
+        )
     )
+    return ownHold || !flagged.some((p) => near(p) && greatCircleM(p, threshold) <= HOLD_NEAR_THRESHOLD_M)
   }
   if (request.stand) {
     const stand = request.stand

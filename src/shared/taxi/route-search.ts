@@ -154,23 +154,18 @@ export function newSearch(request: TaxiTraceRequest, graph: Graph, strictEnd: bo
 }
 
 /**
- * Whether a strict holding-point search has anywhere to end (isRouteEnd): a hold short on the holding point's taxiway, or a real far end of
- * it. A search the runway or a forced end decides, a hold-short clearance and a stand clearance always may.
+ * Whether a strict holding-point search has anywhere to end (isRouteEnd): a hold short on the holding point's taxiway, a real far end of
+ * it, or, when the runway chooses, a flagged hold short near its threshold. A forced end, a hold short the runway picked on the taxiway, a
+ * hold-short clearance and a stand clearance always may.
  *
  * @param search The search, empty.
  * @returns False only when no point of the network could end it.
  */
 function canEndStrictly(search: TraceSearch): boolean {
-  const { graph, holdingPoint } = search
-  if (
-    !holdingPoint ||
-    search.holdNode >= 0 ||
-    search.forcedEnd >= 0 ||
-    search.threshold ||
-    search.holdShortRunway
-  )
-    return true
+  const { graph, holdingPoint, threshold } = search
+  if (!holdingPoint || search.holdNode >= 0 || search.forcedEnd >= 0 || search.holdShortRunway) return true
   return graph.nodes.some((node, i) => {
+    if (threshold && isHoldShortNear(graph, i, threshold)) return true
     const edges = edgesOf(graph, i)
     if (!edges.some((e) => e.name === holdingPoint)) return false
     // Edges go both ways (buildGraph), so a far end is a point whose every edge leads back to the one point it was reached from.
