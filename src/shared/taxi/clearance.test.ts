@@ -1,4 +1,4 @@
-import type { NavdataStand, NavdataTaxiSegment } from '@shared/ipc'
+import type { NavdataRunway, NavdataStand, NavdataTaxiSegment } from '@shared/ipc'
 import { describe, expect, it } from 'vitest'
 import {
   boxTaxiClearance,
@@ -10,6 +10,7 @@ import {
   traceClearanceDetailed
 } from './clearance'
 import VHHH_436_RAW from './__fixtures__/vhhh-taxi-436-c8-c-f-a-b-n32r.json'
+import WSSS_447_RAW from './__fixtures__/wsss-taxi-447-v13-v-r-t-02c.json'
 import { toLocalXy } from '@shared/geo'
 import { routeProblems, sharpestTurn } from './route-checks'
 import { traceTaxiRoute } from './route-trace'
@@ -456,5 +457,59 @@ describe('a stand clearance with a suffix (VHHH flight 436, 2026-11-13: "Taxi to
     const traced = traceClearanceDetailed(clearance, segments, stand, threshold, holdShortRunway)
     const [lon, lat] = traced!.route.at(-1)!
     expect(distanceM({ lat, lon }, N32_R)).toBeLessThan(30)
+  })
+})
+
+describe('a holding point taxiway with no hold short at a large airport (WSSS flight 447, 2026-12-03: "Taxi to Runway 02C via V13, V, R, T")', () => {
+  // WSSS's whole drivable taxi network as the sim gave it (6,073 segments); rows [startLat, startLon, endLat, endLon, name, startHoldShort,
+  // endHoldShort]. T has no hold short and no dead end, so the first search, for the first hold short of T, could only end by
+  // running out: it spent the whole 60,000-state budget, and the search by the runway and the pathfinder had none left. Nothing was drawn.
+  const segments: NavdataTaxiSegment[] = (
+    WSSS_447_RAW as [number, number, number, number, string | null, number, number][]
+  ).map(([startLat, startLon, endLat, endLon, name, startHoldShort, endHoldShort]) => ({
+    startLat,
+    startLon,
+    endLat,
+    endLon,
+    name,
+    startHoldShort: startHoldShort === 1,
+    endHoldShort: endHoldShort === 1
+  }))
+  const RUNWAY_02C: NavdataRunway = {
+    ident: '02C',
+    headingTrueDeg: 23,
+    lengthM: 4000,
+    widthM: 60,
+    surface: 4,
+    thresholdLat: 1.3289066609787161,
+    thresholdLon: 103.98500127127546,
+    displacedThresholdM: 0
+  }
+  const clearance = {
+    ...boxTaxiClearance([
+      { title: 'Taxi to Runway', info: '02C' },
+      { title: 'Taxi Via 1', info: 'V13' },
+      { title: 'Taxi Via 2', info: 'V' },
+      { title: 'Taxi Via 3', info: 'R' },
+      { title: 'Taxi Via 4', info: 'T' }
+    ])!,
+    // Where the A380 stood when the boxes came (the flight's capture), after the pushback, nose south.
+    from: { lat: 1.3665514437329986, lon: 103.98795441996258, headingDeg: 173.18077919284457 }
+  }
+  const distanceM = (a: { lat: number; lon: number }, b: { lat: number; lon: number }): number =>
+    Math.hypot((a.lat - b.lat) * 111_320, (a.lon - b.lon) * 111_320 * Math.cos((a.lat * Math.PI) / 180))
+
+  it('traces the line along V, R and T to the hold short off T by the 02C threshold', () => {
+    const { stand, threshold, holdShortRunway, runways } = clearanceEnds(clearance, [], [RUNWAY_02C])
+    const traced = traceClearanceDetailed(clearance, segments, stand, threshold, holdShortRunway, runways)
+    expect(traced).not.toBeNull()
+    expect(traced!.kind).toBe('exact')
+    expect(traced!.problems).toEqual([])
+    const runs = namedRuns(traced!.route, segments)
+    // V13 is where the aircraft stood: the line moves on to V by the first link, as ATC's next taxiway is taken at the first chance.
+    expect(runs.filter((name) => ['V', 'R', 'T'].includes(name))).toEqual(['V', 'R', 'T'])
+    // The hold short on the link off T's end, 173 m from the threshold, where the aircraft turned on to 02C.
+    const [lon, lat] = traced!.route.at(-1)!
+    expect(distanceM({ lat, lon }, { lat: 1.3285435362954257, lon: 103.98348742208938 })).toBeLessThan(5)
   })
 })

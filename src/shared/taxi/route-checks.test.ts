@@ -85,6 +85,16 @@ describe('routeProblems', () => {
       expect(routeProblems(real, { ...ZJSY_REQUEST, holdingPoint: 'B7' })).toContain('misses-end')
     })
 
+    it("not when a holding-point clearance ends at a hold short near the cleared runway's threshold, where the trace ends one whose taxiway has none (WSSS's T, flight 447)", () => {
+      const request = { ...ZJSY_REQUEST, holdingPoint: 'B7' }
+      expect(
+        routeProblems(real, { ...request, runwayThreshold: destinationPoint(RUNWAY_08_HOLD, 270, 200) })
+      ).toEqual([])
+      expect(
+        routeProblems(real, { ...request, runwayThreshold: destinationPoint(RUNWAY_08_HOLD, 270, 400) })
+      ).toContain('misses-end')
+    })
+
     it('when a hold short of a runway clearance ends away from every hold short', () => {
       const midway = real.slice(0, Math.floor(real.length / 2))
       const request = { ...ZJSY_REQUEST, holdingPoint: null, holdShortRunway: { lengthM: 1 } as never }

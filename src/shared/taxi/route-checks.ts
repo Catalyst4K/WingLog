@@ -11,6 +11,7 @@ import { drivesTaxiwayAgain } from './route-repeats'
 import { TURN_WINDOW_M, TURN_WINDOW_MAX_DEG } from './route-turns'
 import { angleBetweenDeg } from './route-graph'
 import { MAX_ROUTE_LENGTH_M, type TaxiTraceRequest, type TracedRoute } from './route-types'
+import { HOLD_NEAR_THRESHOLD_M } from './runway-hold'
 
 /** A point in metres on a flat plane. */
 export type Xy = [number, number]
@@ -40,7 +41,14 @@ export type RouteProblem =
 /** What the checks need to know about the clearance. */
 export type RouteCheckRequest = Pick<
   TaxiTraceRequest,
-  'segments' | 'taxiways' | 'holdingPoint' | 'from' | 'stand' | 'headingDeg' | 'holdShortRunway'
+  | 'segments'
+  | 'taxiways'
+  | 'holdingPoint'
+  | 'from'
+  | 'stand'
+  | 'headingDeg'
+  | 'holdShortRunway'
+  | 'runwayThreshold'
 > & {
   /** Where the clearance ends, when the caller knows it (the generated suite does). Otherwise it is worked out from the clearance. */
   end?: { lat: number; lon: number } | null
@@ -161,8 +169,8 @@ function endpoints(segments: NavdataTaxiSegment[]): { lat: number; lon: number; 
 
 /**
  * Whether the route stops where the clearance ends: at the end the caller gave; else, for a hold short of a runway, at a hold short;
- * for a holding point, at the end of a segment of that taxiway; for a stand, at the stand or the network point nearest it; otherwise
- * on the last cleared taxiway. A clearance with none of those has nothing to check.
+ * for a holding point, at the end of a segment of that taxiway, or at a hold short near the cleared runway's threshold; for a stand, at
+ * the stand or the network point nearest it; otherwise on the last cleared taxiway. A clearance with none of those has nothing to check.
  *
  * @param route The route.
  * @param request The clearance and network.
@@ -177,7 +185,16 @@ function missesEnd(route: TracedRoute, request: RouteCheckRequest): boolean {
   if (request.holdShortRunway) return !endpoints(request.segments).some((p) => p.holdShort && near(p))
   if (request.holdingPoint) {
     const name = request.holdingPoint
-    return !request.segments.some((s) => s.name === name && (near(startOf(s)) || near(endOf(s))))
+    if (request.segments.some((s) => s.name === name && (near(startOf(s)) || near(endOf(s))))) return false
+    // Where the trace ends a holding point whose taxiway has no hold short near the runway (route-search.ts's endsAtRunwayHold): a flagged
+    // one this near the threshold, on whichever taxiway (WSSS's T for 02C, flight 447: the hold short on the link off T's end).
+    const threshold = request.runwayThreshold
+    return !(
+      threshold &&
+      endpoints(request.segments).some(
+        (p) => p.holdShort && near(p) && greatCircleM(p, threshold) <= HOLD_NEAR_THRESHOLD_M
+      )
+    )
   }
   if (request.stand) {
     const stand = request.stand
