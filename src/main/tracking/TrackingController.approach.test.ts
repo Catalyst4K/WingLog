@@ -208,6 +208,29 @@ describe('TrackingController: the approach phase', () => {
     }
   })
 
+  it('a go-around is not the liftoff: no OFF time for a flight with none (flight-447-notes D1, OFF only from the ground)', () => {
+    const { controller, sim } = resumedIn('approach')
+    for (let i = 0; i < 3; i++)
+      sim.emit('telemetry', sample({ altitudeAglM: 80, altitudeM: 90, verticalSpeedMs: -2 }))
+    for (let i = 0; i < 12; i++)
+      sim.emit('telemetry', sample({ altitudeAglM: 200, altitudeM: 210, verticalSpeedMs: 4 }))
+    expect(controller.getActive()?.phase).toBe('climb')
+    expect(getFlight(db, flightId)?.actualOffUtc).toBeNull()
+  })
+
+  it('a touch-and-go is not the liftoff either', () => {
+    const { controller, sim } = resumedIn('landing', true)
+    for (let i = 0; i < 3; i++)
+      sim.emit('telemetry', sample({ onGround: true, altitudeAglM: 0, altitudeM: 25, groundSpeedMs: 60 }))
+    for (let i = 0; i < 14; i++)
+      sim.emit(
+        'telemetry',
+        sample({ altitudeAglM: 30, altitudeM: 55, verticalSpeedMs: 4, groundSpeedMs: 70 })
+      )
+    expect(controller.getActive()?.phase).toBe('climb')
+    expect(getFlight(db, flightId)?.actualOffUtc).toBeNull()
+  })
+
   it('a failure saving a go-around is logged and does not stop the tracking', () => {
     const { controller, sim } = resumedIn('approach')
     const store = dbFlightStore(db)
