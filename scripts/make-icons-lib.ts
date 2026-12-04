@@ -17,10 +17,7 @@ export const LOGO_DARK_SVG = `<svg viewBox="0 0 100 100" xmlns="http://www.w3.or
 /**
  * The mark for the iPhone's Home Screen: iOS rounds the corners itself and fills transparent pixels with black, so the
  * background fills the whole square, with no tile and no border. The bar and the W sit where they do in the tile.
- *
- * The background is the second screen's dark ink (`#141413`, its manifest's theme colour) with a paper W and the plan-magenta
- * bar: in dark mode iOS turned the old paper background black, and its ink W with it, leaving only the bar (winglog-backend's
- * docs/plans/flight-447-notes.md, D2). On ink there is nothing for iOS to darken, so it reads the same in light and dark mode.
+ * Dark ink (`#141413`, the second screen's theme colour) with a paper W, so iOS dark mode has nothing to darken (flight-447-notes D2).
  */
 export const LOGO_FULL_BLEED_SVG = `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg"><rect x="0" y="0" width="100" height="100" fill="#141413"/><rect x="16" y="20" width="68" height="9" rx="4.5" fill="#B3146F"/><text x="50" y="81" text-anchor="middle" font-family="'Golos Text', sans-serif" font-weight="700" font-size="58" letter-spacing="-2" fill="#EBE8DE">W</text></svg>`
 

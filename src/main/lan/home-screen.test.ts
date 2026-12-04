@@ -46,8 +46,7 @@ describe('Home Screen web app', () => {
     }
     const touch = decodePng(readFileSync(join(folder, 'public', 'apple-touch-icon.png')))
     expect(touch.pixel(touch.width / 2, Math.floor(touch.height * 0.245)).hex).toBe('#B3146F')
-    // iOS fills transparent pixels black and rounds the corners itself, so every corner must be opaque. In dark mode it also
-    // turned a paper background black, and the ink W with it (flight-447-notes D2), so the background is the page's dark ink.
+    // iOS fills transparent pixels black, so every corner is opaque; dark ink, so dark mode has nothing to darken (flight-447-notes D2).
     const last = touch.width - 1
     for (const [x, y] of [
       [0, 0],
