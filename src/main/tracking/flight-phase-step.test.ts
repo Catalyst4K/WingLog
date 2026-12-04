@@ -105,6 +105,95 @@ describe('stepPhase', () => {
     expect(run(cruise, dip).every((r) => r.phase === 'cruise')).toBe(true)
   })
 
+  describe('back to climb from cruise on a sustained climb (flight-447-notes D1; flight 447, A380, WSSS-EGLL, 2026-12-03)', () => {
+    // Flight 447's own vertical speeds (m/s), one a second, from its capture.
+    const airborne = (vs: number[]): Partial<SimTelemetry>[] =>
+      vs.map((v) => ({ onGround: false, verticalSpeedMs: v }))
+    const phasesOf = (states: PhaseState[]): string[] =>
+      states.map((r) => r.phase).filter((p, i, all) => i === 0 || p !== all[i - 1])
+    // Levelling at 16,989 ft for 20 s (cleared to 17,000), then the climb on to 34,000 ft.
+    const LEVEL_OFF_AT_17000 = [
+      2.02, 1.84, 1.73, 1.66, 1.54, 1.39, 1.24, 1.08, 0.93, 0.82, 0.69, 0.44, 0.14, -0.06, -0.15, -0.16,
+      -0.18, -0.21, -0.22, -0.22, -0.13, 0.07, 0.24, 0.26, 0.06, -0.16, -0.26, -0.21, -0.04
+    ]
+    const CLIMB_ON_TO_34000 = [
+      0.2, 0.48, 0.79, 1.11, 1.41, 1.64, 1.85, 2.03, 2.21, 2.36, 2.52, 2.68, 2.86, 3.07, 3.34, 3.61, 3.88,
+      4.14, 4.42, 4.77, 5.18, 5.54, 5.86, 6.14, 6.4, 6.64, 6.87, 7.07, 7.24, 7.4, 7.57, 7.72, 7.85, 7.97,
+      8.08, 8.18, 8.27, 8.31, 8.34, 8.38, 8.42, 8.4, 8.36
+    ]
+    // The step climb from 34,000 to 36,000 ft at BIGVA, the whole of it, and the level-off at 36,000.
+    const STEP_TO_36000 = [
+      0.07, 0.15, 0.3, 0.5, 0.79, 1.1, 1.45, 1.76, 2.03, 2.33, 2.62, 2.92, 3.2, 3.47, 3.72, 3.96, 4.2, 4.49,
+      4.78, 5.09, 5.37, 5.65, 5.89, 6.12, 6.35, 6.55, 6.73, 6.88, 7.04, 7.18, 7.31, 7.42, 7.49, 7.51, 7.53,
+      7.55, 7.56, 7.56, 7.55, 7.5, 7.45, 7.41, 7.4, 7.38, 7.34, 7.3, 7.26, 7.21, 7.15, 7.09, 7.02, 6.95, 6.88,
+      6.85, 6.82, 6.77, 6.73, 6.69, 6.66, 6.64, 6.64, 6.64, 6.63, 6.61, 6.6, 6.6, 6.6, 6.59, 6.58, 6.63, 6.78,
+      7.06, 7.42, 7.84, 8.29, 8.73, 9.15, 9.52, 9.82, 10.08, 10.28, 10.41, 10.28, 9.91, 9.52, 9.13, 8.86,
+      8.55, 8.21, 7.85, 7.47, 7.07, 6.67, 6.3, 5.9, 5.5, 5.11, 4.76, 4.42, 4.06, 3.62, 3.13, 2.66, 2.24, 1.91,
+      1.76, 1.67, 1.53, 1.32, 1.11, 0.92, 0.77, 0.62, 0.47, 0.3, 0.17, 0.08, 0.04, 0.01, -0.03, -0.06, -0.08,
+      -0.1, -0.11, -0.09, -0.08
+    ]
+    // The first 38 s of the steps to 38,000 (VELDT) and 40,000 ft (EVGEG), and the last 17 s of each, level at the new level.
+    const STEP_TO_38000 = [
+      0.3, 0.58, 0.86, 1.26, 1.82, 2.38, 2.78, 3.12, 3.41, 3.54, 3.52, 3.44, 3.39, 3.44, 3.6, 3.82, 4.1, 4.45,
+      4.83, 5.23, 5.61, 5.96, 6.27, 6.52, 6.77, 6.97, 7.1, 7.18, 7.23, 7.28, 7.31, 7.34, 7.37, 7.39, 7.39,
+      7.37, 7.33, 7.31
+    ]
+    const LEVEL_AT_38000 = [
+      1.71, 1.44, 1.12, 0.81, 0.58, 0.43, 0.35, 0.28, 0.22, 0.21, 0.16, 0.11, 0.07, 0.04, 0.06, 0.08, 0.07
+    ]
+    const STEP_TO_40000 = [
+      0.43, 0.6, 0.84, 1.14, 1.47, 1.75, 1.97, 2.19, 2.43, 2.65, 2.89, 3.14, 3.4, 3.66, 3.93, 4.2, 4.45, 4.69,
+      4.93, 5.15, 5.36, 5.55, 5.74, 5.91, 6.06, 6.2, 6.29, 6.37, 6.45, 6.52, 6.57, 6.61, 6.63, 6.64, 6.64,
+      6.65, 6.63, 6.59
+    ]
+    const LEVEL_AT_40000 = [
+      1.44, 1.28, 1.12, 0.99, 0.87, 0.7, 0.48, 0.27, 0.1, 0.0, -0.05, -0.07, -0.08, -0.1, -0.13, -0.14, -0.14
+    ]
+    // The autopilot holding FL380: the longest it stayed above +200 fpm on flight 447 (7 s).
+    const HUNTING_AT_38000 = [
+      -2.81, -1.87, -0.9, 0.02, 0.89, 1.7, 2.41, 2.73, 2.6, 2.19, 1.72, 1.27, 0.79, 0.29, -0.1, -0.27, -0.42
+    ]
+    const CRUISE: PhaseState = { ...INITIAL_PHASE_STATE, phase: 'cruise' }
+
+    it('reads the 20 s level-off at 17,000 ft as cruise, then the climb on to 34,000 ft as climb again after 30 s above 200 fpm', () => {
+      const states = run(
+        { ...INITIAL_PHASE_STATE, phase: 'climb' },
+        airborne([...LEVEL_OFF_AT_17000, ...CLIMB_ON_TO_34000])
+      )
+      expect(phasesOf(states)).toEqual(['climb', 'cruise', 'climb'])
+      // 1.11 m/s is the first sample over 1.0 (index 3 of the climb on); the 30th in a row is 29 s later.
+      const climbAt = LEVEL_OFF_AT_17000.length + 3 + 29
+      expect(states[climbAt - 1]?.phase).toBe('cruise')
+      expect(states[climbAt]?.phase).toBe('climb')
+    })
+
+    it('shows each step climb (to 36,000, 38,000 and 40,000 ft) as climb, and cruise once level again', () => {
+      expect(phasesOf(run(CRUISE, airborne(STEP_TO_36000)))).toEqual(['cruise', 'climb', 'cruise'])
+      expect(phasesOf(run(CRUISE, airborne([...STEP_TO_38000, ...LEVEL_AT_38000])))).toEqual([
+        'cruise',
+        'climb',
+        'cruise'
+      ])
+      expect(phasesOf(run(CRUISE, airborne([...STEP_TO_40000, ...LEVEL_AT_40000])))).toEqual([
+        'cruise',
+        'climb',
+        'cruise'
+      ])
+    })
+
+    it('does not read the autopilot hunting around its level as a climb', () => {
+      expect(run(CRUISE, airborne(HUNTING_AT_38000)).every((r) => r.phase === 'cruise')).toBe(true)
+    })
+
+    it('needs thirty samples in a row over 200 fpm: twenty-nine, a dip, and twenty-nine again stay cruise', () => {
+      const climbing = Array.from({ length: 29 }, () => 1.5)
+      expect(run(CRUISE, airborne([...climbing, 0.9, ...climbing])).every((r) => r.phase === 'cruise')).toBe(
+        true
+      )
+      expect(run(CRUISE, airborne([...climbing, 1.5])).at(-1)?.phase).toBe('climb')
+    })
+  })
+
   describe('tracking that starts in the air', () => {
     const air = (verticalSpeedMs: number, altitudeAglM = 3000): Partial<SimTelemetry> => ({
       onGround: false,

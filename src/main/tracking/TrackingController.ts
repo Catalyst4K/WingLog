@@ -253,6 +253,19 @@ export class TrackingController extends EventEmitter<TrackingControllerEvents> {
     )
   }
 
+  /**
+   * Records the OFF time on the flight's first climb. Not on a climb from cruise: a flight first seen level in the air has no liftoff to
+   * record, and its first step climb is not one (flight-447-notes D1, cruise back to climb).
+   *
+   * @param before The phase before this tick.
+   * @param after The phase after it.
+   */
+  private recordOffAtLiftoff(before: FlightPhase, after: FlightPhase): void {
+    if (!this.recorder || this.offRecorded || after !== 'climb' || before === 'cruise') return
+    this.offRecorded = true
+    this.store.recordOff(this.recorder.getFlightId())
+  }
+
   private handleTelemetry(telemetry: SimTelemetry): void {
     if (!this.recorder) return
     const previousTelemetry = this.previousTelemetry
@@ -274,10 +287,7 @@ export class TrackingController extends EventEmitter<TrackingControllerEvents> {
       this.store.finalizeFuelOut(this.recorder.getFlightId(), telemetry.fuelTotalKg)
     }
 
-    if (result.phase === 'climb' && !this.offRecorded) {
-      this.offRecorded = true
-      this.store.recordOff(this.recorder.getFlightId())
-    }
+    this.recordOffAtLiftoff(phaseBefore, result.phase)
 
     // Independent of the phase machine's own descent -> landing edge — keyed off the raw
     // telemetry directly so a circuit that never reaches 'descent' still gets its

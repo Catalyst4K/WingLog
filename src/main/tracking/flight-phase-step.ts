@@ -35,6 +35,14 @@ const LEVEL_SUSTAIN_SAMPLES = 10 // consecutive 1 Hz samples of level flight to 
 // consecutive samples of descent to confirm leaving cruise. Long enough that an autopilot hunting around its level isn't read as a
 // descent: flight 236 (A380) dipped below -200 fpm for 5 to 20 s six times in cruise, each a 17-33 s false descent.
 const DESCENT_SUSTAIN_SAMPLES = 30
+// A sustained climb from cruise is climb again (step climbs included), and cruise once level (flight-447-notes D1, 2026-12-04: flight
+// 447 levelled 9 minutes at 17,000 ft, read as cruise, then climbed to 34,000 still shown as cruise). The mirror of the descent rule,
+// measured on 20 captures with cruise (A380, A350, 777, A320): while cruising, the autopilot holding its level never stayed above
+// +200 fpm longer than 11 s (flight 236: 5 s; 447: 7 s); the only longer runs that gained little (446: 44 s, +318 ft to FL410; 254:
+// 31 s, +353 ft to FL330) were real climbs back to a level. The shortest real step climb held it 54 s, and 447's to 36, 38 and
+// 40,000 ft held it 104 to 128 s.
+const CLIMB_VS_MS = 1.0 // ~200 fpm
+const CLIMB_SUSTAIN_SAMPLES = 30
 // Consecutive airborne samples before a rollout or taxi counts as a go-around (and, the other way round, ground samples before
 // 'climb'/'cruise' counts as a missed landing). One wasn't enough: a single airborne tick on a bouncy rollout sent the phase
 // 'landing' -> 'climb' -> 'cruise' and recorded the whole taxi-in as cruise. Same count as touchdown-step.ts's
@@ -66,6 +74,8 @@ export interface PhaseState {
   phase: FlightPhase
   levelStreak: number
   descentStreak: number
+  /** Consecutive samples climbing in cruise (CLIMB_VS_MS). */
+  climbStreak: number
   airborneStreak: number
   groundStreak: number
   /** When the last track point was recorded, epoch ms; null before the first. */
@@ -110,6 +120,7 @@ export const INITIAL_PHASE_STATE: PhaseState = {
   phase: 'preflight',
   levelStreak: 0,
   descentStreak: 0,
+  climbStreak: 0,
   airborneStreak: 0,
   groundStreak: 0,
   lastPointAtMs: null,
@@ -350,7 +361,8 @@ function fromClimb(s: PhaseState, t: SimTelemetry, nowMs: number, ctx: ApproachC
 }
 
 /**
- * From 'cruise': descending for long enough is descent; an approach signal is approach.
+ * From 'cruise': descending for long enough is descent; climbing for long enough is climb again (a step climb, or the rest of a climb
+ * after a long level-off); an approach signal is approach.
  *
  * @param s The draft state.
  * @param t This tick.
@@ -361,9 +373,15 @@ function fromCruise(s: PhaseState, t: SimTelemetry, nowMs: number, ctx: Approach
   if (backOnGround(s, t)) return
   if (startApproachIfSignalled(s, t, nowMs, ctx)) return
   s.descentStreak = t.verticalSpeedMs < DESCENT_VS_MS ? s.descentStreak + 1 : 0
+  s.climbStreak = t.verticalSpeedMs > CLIMB_VS_MS ? s.climbStreak + 1 : 0
   if (s.descentStreak >= DESCENT_SUSTAIN_SAMPLES) {
     s.phase = 'descent'
     s.descentStreak = 0
+    s.levelStreak = 0
+  } else if (s.climbStreak >= CLIMB_SUSTAIN_SAMPLES) {
+    // fromClimb's level rule brings it back to cruise.
+    s.phase = 'climb'
+    s.climbStreak = 0
     s.levelStreak = 0
   }
 }
@@ -412,6 +430,7 @@ function fromApproach(s: PhaseState, t: SimTelemetry, nowMs: number, ctx: Approa
     s.phase = 'climb'
     s.levelStreak = 0
     s.descentStreak = 0
+    s.climbStreak = 0
     s.goAroundNow = step.goAround
   }
 }
@@ -435,6 +454,7 @@ function startApproachIfSignalled(
   s.phase = 'approach'
   s.levelStreak = 0
   s.descentStreak = 0
+  s.climbStreak = 0
   beginApproach(s.approach, t, nowMs, ctx)
   return true
 }
@@ -520,6 +540,7 @@ function backOnGround(s: PhaseState, t: SimTelemetry): boolean {
   s.groundStreak = 0
   s.levelStreak = 0
   s.descentStreak = 0
+  s.climbStreak = 0
   return true
 }
 
