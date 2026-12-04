@@ -130,6 +130,17 @@ describe('useFlightPlan: sending a change to the main process', () => {
     expect(result.current.procedureSelection.sidIdent).toBe('DRAFT1A')
   })
 
+  it('keeps the procedure choice when Fly matches the same plan to the aircraft flying it (flight-447-notes step 3)', async () => {
+    withWinglog()
+    const { result } = renderHook(() => useFlightPlan())
+    await act(async () => undefined)
+    act(() => result.current.onDispatchOfpChange({ ...OFP, matchedAircraftId: null }))
+    act(() => result.current.setProcedureSelection({ ...emptyProcedureSelection(), sidIdent: 'DRAFT1A' }))
+    act(() => result.current.onDispatchOfpChange({ ...OFP, matchedAircraftId: 2 }))
+    expect(result.current.procedureSelection.sidIdent).toBe('DRAFT1A')
+    expect(result.current.dispatchOfp?.matchedAircraftId).toBe(2)
+  })
+
   it('sends changes once the plan has been turned into a flight, and follows the flight shown again', async () => {
     const pc = withWinglog()
     const { result } = renderHook(() => useFlightPlan())

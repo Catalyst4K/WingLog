@@ -911,7 +911,7 @@ describe('DispatchView', () => {
       expect(screen.getByRole('button', { name: 'Fly' })).toBeDisabled()
     })
 
-    // Flight 447 (2026-12-03): the logo beside the flight number went once the flight was saved, and on every later visit to the page.
+    // The logo beside the flight number once the plan is a flight (flight-447-notes step 3).
     const logoBeside = (heading: string): HTMLImageElement | null | undefined =>
       screen.getByRole('heading', { name: heading }).parentElement?.querySelector('img')
 
@@ -969,6 +969,40 @@ describe('DispatchView', () => {
           'https://images.kiwi.com/airlines/32/TA.png'
         )
       )
+    })
+
+    it("keeps the flying plan's logo while the next plan's aircraft is chosen above it", async () => {
+      const next = makeAircraft({ id: 2, registration: 'G-EFGH', operatorIata: 'KL' })
+      window.winglog = createWinglog({ aircraftList: vi.fn().mockResolvedValue([makeAircraft(), next]) })
+      const ofp = makeOfp({ matchedAircraftId: 1 })
+      const user = userEvent.setup()
+      render(<Harness initialOfp={ofp} initialDispatchedOfpId={ofp.ofpId} />)
+      await user.click(selectTriggerNear('Aircraft'))
+      await user.click(await screen.findByRole('option', { name: /G-EFGH/ }))
+
+      expect(logoBeside('TA100 · EGLL → EDDF')).toHaveAttribute(
+        'src',
+        'https://images.kiwi.com/airlines/32/TA.png'
+      )
+    })
+
+    it('offers no other plan while Fly is saving the one shown', async () => {
+      let saved: (flight: unknown) => void = () => undefined
+      window.winglog = createWinglog({
+        aircraftList: vi.fn().mockResolvedValue([makeAircraft()]),
+        dispatchFetchOfp: vi.fn().mockResolvedValue(makeOfp({ matchedAircraftId: 1 })),
+        flightCreate: vi.fn().mockReturnValue(new Promise((resolve) => (saved = resolve)))
+      })
+      const user = userEvent.setup()
+      render(<Harness />)
+      await loadOfpAndPickAircraft()
+      await user.click(screen.getByRole('button', { name: 'Fly' }))
+
+      expect(screen.getByRole('button', { name: 'Fetch latest OFP' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Generate…' })).toBeDisabled()
+      saved(makeFlight())
+      expect(await screen.findByText('Flying')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Fetch latest OFP' })).toBeEnabled()
     })
 
     it('confirms before abandoning the flight currently being tracked', async () => {

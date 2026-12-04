@@ -265,6 +265,7 @@ export function DispatchView(props: {
               generationAvailable={generationAvailable}
               fetching={fetching}
               generating={generating}
+              saving={saving}
               onChooseAircraft={handlePlanAircraftChange}
               onFetch={handleFetch}
               onGenerate={handleGenerate}
