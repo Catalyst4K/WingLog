@@ -230,6 +230,9 @@ export function DispatchView(props: {
       // whatever's currently dispatched until it's overwritten by the next fetch (see
       // alreadyFlown below) or the app closes. Only the "start a new plan" side resets.
       props.onDispatchedOfpIdChange(ofp.ofpId)
+      // The plan shown is now the flight's: matched to the aircraft flying it, for the logo beside its flight number once the choice
+      // below is cleared (flight-447-notes step 3), as a restored flight's plan is.
+      props.onOfpChange({ ...ofp, matchedAircraftId: selectedAircraftId })
       setSelectedAircraftId(null)
       form.reset()
       props.onPlanned?.()

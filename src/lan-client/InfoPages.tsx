@@ -72,7 +72,7 @@ function DispatchPage({
       {ofp ? (
         <Card className="rounded-b-md [--card-spacing:--spacing(5)]">
           <CardContent className="flex flex-col gap-4">
-            <OfpHeading ofp={ofp} />
+            <OfpHeading ofp={ofp} iata={flight?.operatorIata ?? null} />
             <OfpDetails ofp={ofp} weightUnit={settings.weightUnit} altitudeUnit={settings.altitudeUnit} />
           </CardContent>
         </Card>

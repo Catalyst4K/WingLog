@@ -445,7 +445,10 @@ export function OfpCard(props: {
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
           <OfpHeading
             ofp={ofp}
-            iata={props.aircraft.find((a) => a.id === props.selectedAircraftId)?.operatorIata ?? null}
+            iata={
+              props.aircraft.find((a) => a.id === (props.selectedAircraftId ?? ofp.matchedAircraftId))
+                ?.operatorIata ?? null
+            }
           />
           <div className="flex items-center gap-2">
             {alreadyFlown && <Badge variant="secondary">{t('dispatchView.flying')}</Badge>}

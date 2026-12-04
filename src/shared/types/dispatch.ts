@@ -15,7 +15,7 @@ export type DispatchStepClimb = SimBriefStepClimb
  */
 export interface DispatchOfp extends Omit<SimBriefOfp, 'rawJson'> {
   ofpJson: string
-  /** Fleet aircraft whose registration matches `aircraftRegistration`, if any. */
+  /** Fleet aircraft whose registration matches `aircraftRegistration`, if any; for a plan already saved as a flight, the aircraft flying it. */
   matchedAircraftId: number | null
 }
 

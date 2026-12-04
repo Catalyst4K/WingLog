@@ -257,6 +257,17 @@ describe('the Dispatch page', () => {
     expect(screen.getByText('328 / 8,200 kg'.replace('8,200 kg', '18,078 lb'))).toBeInTheDocument()
   })
 
+  it("shows the airline's logo beside the flight number, from the flight's aircraft (flight-447-notes step 3)", async () => {
+    stubWinglog()
+    open({ flight: { ...FLIGHT, flight: { ...FLIGHT.flight, operatorIata: 'BA' } } })
+    await userEvent.click(screen.getByRole('button', { name: 'Dispatch' }))
+    const heading = (await screen.findAllByRole('heading', { name: /BAW31 · EGLL → VHHH/ }))[0]
+    expect(heading.parentElement?.querySelector('img')).toHaveAttribute(
+      'src',
+      'https://images.kiwi.com/airlines/32/BA.png'
+    )
+  })
+
   it('says there is no plan when the PC has none, or its OFP cannot be read', async () => {
     stubWinglog()
     open({ flight: null })
