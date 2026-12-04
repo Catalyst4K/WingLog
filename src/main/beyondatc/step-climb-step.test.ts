@@ -135,6 +135,21 @@ describe('tickStepClimb', () => {
     expect(asked.fire).toEqual({ altitudeFt: 34000, reason: 'fcu' })
   })
 
+  it('still asks for a dialled level when the phase has gone back to climb first (a slow start to a step climb, flight-447-notes D1)', () => {
+    // FCU on FL340; the climb starts slowly, so the phase machine shows climb (30 s over 200 fpm) before 10 s over 500 fpm.
+    const base = { t: telemetry({ longitude: 20, apSelectedAltitudeM: 34000 * FT }) }
+    let state = tickStepClimb(enabled, tick(base)).state
+    state = tickStepClimb(state, tick({ ...base, now: 1_011_000 })).state
+    const stepClimb = { flightId: 7, phase: 'climb' as const }
+    const climbing = { t: telemetry({ ...base.t, verticalSpeedMs: 3 }), active: stepClimb }
+    state = tickStepClimb(state, tick({ ...climbing, now: 1_031_000 })).state
+    const asked = tickStepClimb(state, tick({ ...climbing, now: 1_042_000 }))
+    expect(asked.fire).toEqual({ altitudeFt: 34000, reason: 'fcu' })
+    // A climb not entered from cruise (after the takeoff, or a go-around) asks for nothing, as before.
+    const afterTakeoff = tickStepClimb(enabled, tick({ ...climbing, now: 1_031_000 })).state
+    expect(tickStepClimb(afterTakeoff, tick({ ...climbing, now: 1_042_000 })).fire).toBeNull()
+  })
+
   it('asks again for a step that was refused even once the aircraft has passed its fix (flight 262)', () => {
     const fired = tickStepClimb(enabled, tick({ t: telemetry({ longitude: 29.9 }) })).state
     const refused = settleRequest(fired, {

@@ -185,6 +185,19 @@ describe('stepPhase', () => {
       expect(run(CRUISE, airborne(HUNTING_AT_38000)).every((r) => r.phase === 'cruise')).toBe(true)
     })
 
+    it('goes to descent from a step climb that turns into a descent, as from cruise; an initial climb keeps its own ways out', () => {
+      const cancelled = airborne([
+        ...Array.from({ length: 30 }, () => 1.5),
+        ...Array.from({ length: 30 }, () => -5)
+      ])
+      const fromCruise = run(CRUISE, cancelled)
+      expect(phasesOf(fromCruise)).toEqual(['cruise', 'climb', 'descent'])
+      expect(fromCruise.at(-2)?.phase).toBe('climb')
+      const afterTakeoff = run({ ...INITIAL_PHASE_STATE, phase: 'climb' }, cancelled)
+      expect(afterTakeoff.every((r) => r.phase === 'climb')).toBe(true)
+      expect(afterTakeoff.at(-1)?.climbFromCruise).toBe(false)
+    })
+
     it('needs thirty samples in a row over 200 fpm: twenty-nine, a dip, and twenty-nine again stay cruise', () => {
       const climbing = Array.from({ length: 29 }, () => 1.5)
       expect(run(CRUISE, airborne([...climbing, 0.9, ...climbing])).every((r) => r.phase === 'cruise')).toBe(
