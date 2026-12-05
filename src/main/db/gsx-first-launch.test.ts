@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve, sep, win32 } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -29,13 +29,14 @@ describe('checkGsxFirstLaunch', () => {
     const created = createDb(':memory:')
     migrate(created.db, { migrationsFolder: 'drizzle' })
     db = created.db
-    tempDir = mkdtempSync(join(tmpdir(), 'winglog-gsx-first-launch-'))
+    // The real path: on a Mac /var is a link to /private/var, and the working folder after chdir is the real one.
+    tempDir = realpathSync(mkdtempSync(join(tmpdir(), 'winglog-gsx-first-launch-')))
     originalAppData = process.env.APPDATA
     process.env.APPDATA = tempDir
     originalPlatform = process.platform
     Object.defineProperty(process, 'platform', { value: 'win32' })
     workingFolder = process.cwd()
-    process.chdir(tempDir)
+    process.chdir(tempDir) // needs vitest's forks pool (the default): a worker thread can't chdir
   })
 
   afterEach(() => {
