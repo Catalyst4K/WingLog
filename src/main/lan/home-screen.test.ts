@@ -37,7 +37,7 @@ describe('Home Screen web app', () => {
     }
   })
 
-  it('shows the v2 logo: the plan-magenta bar and an opaque paper touch icon, which the old icons fail', () => {
+  it('shows the v2 logo: the plan-magenta bar, and a touch icon of opaque ink with a paper W', () => {
     // The bar sits at 24.5% down the middle of the mark, drawn the same way at every size.
     for (const name of ['icon-192.png', 'icon-512.png']) {
       const icon = decodePng(readFileSync(join(folder, 'public', name)))
@@ -46,8 +46,26 @@ describe('Home Screen web app', () => {
     }
     const touch = decodePng(readFileSync(join(folder, 'public', 'apple-touch-icon.png')))
     expect(touch.pixel(touch.width / 2, Math.floor(touch.height * 0.245)).hex).toBe('#B3146F')
-    // iOS fills transparent pixels black and rounds the corners itself, so the corner must be opaque paper.
-    expect(touch.pixel(0, 0)).toEqual({ hex: '#EBE8DE', alpha: 255 })
+    // iOS fills transparent pixels black, so every corner is opaque; dark ink, so dark mode has nothing to darken (flight-447-notes D2).
+    const last = touch.width - 1
+    for (const [x, y] of [
+      [0, 0],
+      [last, 0],
+      [0, last],
+      [last, last]
+    ]) {
+      expect(touch.pixel(x, y), `corner ${x},${y}`).toEqual({ hex: '#141413', alpha: 255 })
+    }
+    // The W (the lower part of the mark, below the bar) is drawn in paper: a dark W on the ink would have none of it.
+    let paper = 0
+    for (let y = Math.floor(touch.height * 0.4); y < Math.floor(touch.height * 0.8); y++) {
+      for (let x = Math.floor(touch.width * 0.2); x < Math.floor(touch.width * 0.8); x++) {
+        const { hex, alpha } = touch.pixel(x, y)
+        expect(alpha, `pixel ${x},${y}`).toBe(255)
+        if (hex === '#EBE8DE') paper++
+      }
+    }
+    expect(paper).toBeGreaterThan(1000)
   })
 
   it('lets the page extend under the status bar, and pads for it with extra room below the blurred band iOS draws there', () => {
