@@ -94,6 +94,8 @@ export function PlanFlightCard(props: {
   generationAvailable: boolean
   fetching: boolean
   generating: boolean
+  /** Fly is saving the plan shown: no other plan may replace it until that is done. */
+  saving: boolean
   onChooseAircraft: (id: number) => void
   onFetch: () => Promise<void>
   onGenerate: () => Promise<void>
@@ -115,7 +117,7 @@ export function PlanFlightCard(props: {
             type="button"
             variant="outline"
             onClick={asyncHandler('DispatchView handleFetch', props.onFetch)}
-            disabled={props.fetching || props.generating}
+            disabled={props.fetching || props.generating || props.saving}
           >
             {props.fetching ? t('dispatchView.fetching') : t('dispatchView.fetchLatestOfp')}
           </Button>
@@ -188,7 +190,7 @@ export function PlanFlightCard(props: {
               type="button"
               className="flex-1 font-semibold"
               onClick={asyncHandler('DispatchView handleGenerate', props.onGenerate)}
-              disabled={planIncomplete || props.generating}
+              disabled={planIncomplete || props.generating || props.saving}
             >
               {props.generating ? t('dispatchView.generating') : t('dispatchView.generate')}
             </Button>
@@ -439,13 +441,17 @@ export function OfpCard(props: {
 }): React.JSX.Element {
   const { t } = useTranslation()
   const { ofp, airframeCapture, alreadyFlown } = props
+  // A flying plan's is the aircraft flying it (the choice on the page is then for the next plan); otherwise the one chosen, or the match.
+  const headingAircraftId = alreadyFlown
+    ? ofp.matchedAircraftId
+    : (props.selectedAircraftId ?? ofp.matchedAircraftId)
   return (
     <Card className={PANEL_CLASS}>
       <CardContent className="flex flex-col gap-3">
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
           <OfpHeading
             ofp={ofp}
-            iata={props.aircraft.find((a) => a.id === props.selectedAircraftId)?.operatorIata ?? null}
+            iata={props.aircraft.find((a) => a.id === headingAircraftId)?.operatorIata ?? null}
           />
           <div className="flex items-center gap-2">
             {alreadyFlown && <Badge variant="secondary">{t('dispatchView.flying')}</Badge>}

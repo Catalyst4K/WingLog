@@ -911,6 +911,100 @@ describe('DispatchView', () => {
       expect(screen.getByRole('button', { name: 'Fly' })).toBeDisabled()
     })
 
+    // The logo beside the flight number once the plan is a flight (flight-447-notes step 3).
+    const logoBeside = (heading: string): HTMLImageElement | null | undefined =>
+      screen.getByRole('heading', { name: heading }).parentElement?.querySelector('img')
+
+    it("keeps the airline's logo beside the flight number once the plan is flying (flight-447-notes step 3)", async () => {
+      window.winglog = createWinglog({
+        aircraftList: vi.fn().mockResolvedValue([makeAircraft()]),
+        dispatchFetchOfp: vi.fn().mockResolvedValue(makeOfp({ matchedAircraftId: 1 })),
+        flightCreate: vi.fn().mockResolvedValue(makeFlight())
+      })
+      const user = userEvent.setup()
+      render(<Harness />)
+      await loadOfpAndPickAircraft()
+      expect(logoBeside('TA100 · EGLL → EDDF')).toHaveAttribute(
+        'src',
+        'https://images.kiwi.com/airlines/32/TA.png'
+      )
+      await user.click(screen.getByRole('button', { name: 'Fly' }))
+
+      expect(await screen.findByText('Flying')).toBeInTheDocument()
+      expect(logoBeside('TA100 · EGLL → EDDF')).toHaveAttribute(
+        'src',
+        'https://images.kiwi.com/airlines/32/TA.png'
+      )
+    })
+
+    it("keeps the logo of the aircraft chosen, not the OFP's registration match, once flying", async () => {
+      const chosen = makeAircraft({ id: 2, registration: 'G-EFGH', operatorIata: 'BA' })
+      window.winglog = createWinglog({
+        aircraftList: vi.fn().mockResolvedValue([makeAircraft(), chosen]),
+        dispatchFetchOfp: vi.fn().mockResolvedValue(makeOfp({ matchedAircraftId: 1 })),
+        flightCreate: vi.fn().mockResolvedValue(makeFlight({ aircraftId: 2 }))
+      })
+      const user = userEvent.setup()
+      render(<Harness />)
+      await loadOfpAndPickAircraft()
+      await user.click(selectTriggerNear('Fleet aircraft'))
+      await user.click(await screen.findByRole('option', { name: /G-EFGH/ }))
+      await user.click(screen.getByRole('button', { name: 'Fly' }))
+
+      expect(await screen.findByText('Flying')).toBeInTheDocument()
+      expect(logoBeside('TA100 · EGLL → EDDF')).toHaveAttribute(
+        'src',
+        'https://images.kiwi.com/airlines/32/BA.png'
+      )
+    })
+
+    it('shows the logo for a flying plan the page opens on (another tab and back, a restart, the twin)', async () => {
+      window.winglog = createWinglog({ aircraftList: vi.fn().mockResolvedValue([makeAircraft()]) })
+      const ofp = makeOfp({ matchedAircraftId: 1 })
+      render(<Harness initialOfp={ofp} initialDispatchedOfpId={ofp.ofpId} />)
+
+      await waitFor(() =>
+        expect(logoBeside('TA100 · EGLL → EDDF')).toHaveAttribute(
+          'src',
+          'https://images.kiwi.com/airlines/32/TA.png'
+        )
+      )
+    })
+
+    it("keeps the flying plan's logo while the next plan's aircraft is chosen above it", async () => {
+      const next = makeAircraft({ id: 2, registration: 'G-EFGH', operatorIata: 'KL' })
+      window.winglog = createWinglog({ aircraftList: vi.fn().mockResolvedValue([makeAircraft(), next]) })
+      const ofp = makeOfp({ matchedAircraftId: 1 })
+      const user = userEvent.setup()
+      render(<Harness initialOfp={ofp} initialDispatchedOfpId={ofp.ofpId} />)
+      await user.click(selectTriggerNear('Aircraft'))
+      await user.click(await screen.findByRole('option', { name: /G-EFGH/ }))
+
+      expect(logoBeside('TA100 · EGLL → EDDF')).toHaveAttribute(
+        'src',
+        'https://images.kiwi.com/airlines/32/TA.png'
+      )
+    })
+
+    it('offers no other plan while Fly is saving the one shown', async () => {
+      let saved: (flight: unknown) => void = () => undefined
+      window.winglog = createWinglog({
+        aircraftList: vi.fn().mockResolvedValue([makeAircraft()]),
+        dispatchFetchOfp: vi.fn().mockResolvedValue(makeOfp({ matchedAircraftId: 1 })),
+        flightCreate: vi.fn().mockReturnValue(new Promise((resolve) => (saved = resolve)))
+      })
+      const user = userEvent.setup()
+      render(<Harness />)
+      await loadOfpAndPickAircraft()
+      await user.click(screen.getByRole('button', { name: 'Fly' }))
+
+      expect(screen.getByRole('button', { name: 'Fetch latest OFP' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Generate…' })).toBeDisabled()
+      saved(makeFlight())
+      expect(await screen.findByText('Flying')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Fetch latest OFP' })).toBeEnabled()
+    })
+
     it('confirms before abandoning the flight currently being tracked', async () => {
       window.winglog = createWinglog({
         aircraftList: vi.fn().mockResolvedValue([makeAircraft()]),
