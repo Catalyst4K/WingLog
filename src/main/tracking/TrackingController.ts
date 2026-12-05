@@ -44,6 +44,15 @@ const TOUCHDOWN_SEVERITY_FRESHNESS_MS = 3_000
 // generous enough to cover a long runway's far end or a touchdown just short of the
 // threshold, tight enough not to pick up a different nearby field.
 const LANDING_ICAO_SEARCH_RADIUS_NM = 5
+// The phases a climb that is the liftoff comes from (OFF time): from the takeoff roll, or a liftoff the roll wasn't seen for (no
+// runway known, or a flight first seen in the air and climbing). A climb from cruise (a step climb), the approach (a go-around)
+// or a landing (a touch-and-go) is not one (flight-447-notes D1, 2026-12-04).
+const LIFTOFF_FROM: ReadonlySet<FlightPhase> = new Set<FlightPhase>([
+  'preflight',
+  'pushback',
+  'taxi',
+  'takeoff'
+])
 
 interface TrackingControllerEvents {
   point: [TrackPoint]
@@ -253,6 +262,19 @@ export class TrackingController extends EventEmitter<TrackingControllerEvents> {
     )
   }
 
+  /**
+   * Records the OFF time on the flight's first climb from the ground (LIFTOFF_FROM). A flight first seen in the air, level or on
+   * approach, has no liftoff to record: its first step climb, go-around or touch-and-go is not one (flight-447-notes D1).
+   *
+   * @param before The phase before this tick.
+   * @param after The phase after it.
+   */
+  private recordOffAtLiftoff(before: FlightPhase, after: FlightPhase): void {
+    if (!this.recorder || this.offRecorded || after !== 'climb' || !LIFTOFF_FROM.has(before)) return
+    this.offRecorded = true
+    this.store.recordOff(this.recorder.getFlightId())
+  }
+
   private handleTelemetry(telemetry: SimTelemetry): void {
     if (!this.recorder) return
     const previousTelemetry = this.previousTelemetry
@@ -274,10 +296,7 @@ export class TrackingController extends EventEmitter<TrackingControllerEvents> {
       this.store.finalizeFuelOut(this.recorder.getFlightId(), telemetry.fuelTotalKg)
     }
 
-    if (result.phase === 'climb' && !this.offRecorded) {
-      this.offRecorded = true
-      this.store.recordOff(this.recorder.getFlightId())
-    }
+    this.recordOffAtLiftoff(phaseBefore, result.phase)
 
     // Independent of the phase machine's own descent -> landing edge — keyed off the raw
     // telemetry directly so a circuit that never reaches 'descent' still gets its

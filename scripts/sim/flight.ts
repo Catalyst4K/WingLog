@@ -243,21 +243,58 @@ export function trackOf(
   )
 }
 
+/** A climb between two spans of cruise that gained this much is a real one, not a blip (flight-447-notes D1, 2026-12-04). */
+export const REAL_CLIMB_FT = 300
+/**
+ * How far back before a climb span its gain is measured from: the phase goes back to climb only after 30 s of climbing, so the
+ * level it left is before the span starts.
+ */
+const CLIMB_FROM_MS = 60_000
+
+/**
+ * How much height a climb span between two cruise spans gained: from the lowest point in the minute before it to where cruise
+ * starts again. On 20 captures with cruise, the real ones gained 500 ft or more (the least, flight 254's last 350 ft of its initial
+ * climb after a pause); the autopilot hunting at its level moves under 100 ft.
+ *
+ * @param span The climb span.
+ * @param next The cruise span after it.
+ * @param heights The aircraft's altitude along the capture's clock.
+ * @returns The gain, in feet; 0 when the heights don't cover it.
+ */
+function climbGainFt(span: PhaseSpan, next: PhaseSpan, heights: Height[]): number {
+  const before = heights.filter(
+    (h) => h.tOffsetMs >= span.fromMs - CLIMB_FROM_MS && h.tOffsetMs <= span.fromMs
+  )
+  const after = heights.find((h) => h.tOffsetMs >= next.fromMs)
+  if (before.length === 0 || after === undefined) return 0
+  return after.altitudeFt - Math.min(...before.map((h) => h.altitudeFt))
+}
+
+/** The aircraft's altitude at a moment of the capture. */
+export interface Height {
+  tOffsetMs: number
+  altitudeFt: number
+}
+
 /**
  * A climb or descent that lasts a moment between two spans of cruise: the phase flickering on a
- * small altitude wobble, not a real change of flight (flight 236, after the top of climb).
+ * small altitude wobble, not a real change of flight (flight 236, after the top of climb). A short
+ * climb that gained REAL_CLIMB_FT is real: a step climb in two stages, or the end of a climb after
+ * a pause (cruise goes back to climb on a sustained climb, flight-447-notes D1).
  *
  * @param spans The phase spans.
  * @param maxMs The longest blip to report.
+ * @param heights The aircraft's altitude along the capture's clock; without it, every short climb is reported.
  * @returns One line per blip.
  */
-export function phaseFlicker(spans: PhaseSpan[], maxMs: number): string[] {
+export function phaseFlicker(spans: PhaseSpan[], maxMs: number, heights: Height[] = []): string[] {
   const out: string[] = []
   for (let i = 1; i < spans.length - 1; i++) {
     const s = spans[i]
     if (s.phase !== 'climb' && s.phase !== 'descent') continue
     if (spans[i - 1].phase !== 'cruise' || spans[i + 1].phase !== 'cruise') continue
     if (s.toMs - s.fromMs > maxMs) continue
+    if (s.phase === 'climb' && climbGainFt(s, spans[i + 1], heights) >= REAL_CLIMB_FT) continue
     out.push(
       `${s.phase} for ${Math.round((s.toMs - s.fromMs) / 1000)} s between cruise at ${(s.fromMs / 60000).toFixed(1)} min`
     )

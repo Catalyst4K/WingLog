@@ -30,6 +30,7 @@ import {
 import { touchdownOffsetMs } from '../scenarios/bases'
 import {
   LONG_ATC_SILENCE_MS,
+  REAL_CLIMB_FT,
   atcSilences,
   databaseRunwayLine,
   findCapture,
@@ -107,8 +108,12 @@ it('simulates a recorded flight', async () => {
       { name: 'Takeoff starts only on a runway', broken: takeoffOnlyOnRunway(samples, depRunways) },
       { name: 'No climb or cruise phase on the ground', broken: neverAirbornePhaseOnGround(samples) },
       {
-        name: 'No climb or descent blip between cruise spans (under 60 s)',
-        broken: phaseFlicker(phaseSpans(samples), 60_000)
+        name: `No climb or descent blip between cruise spans (under 60 s; a climb of ${REAL_CLIMB_FT} ft or more is real)`,
+        broken: phaseFlicker(
+          phaseSpans(samples),
+          60_000,
+          samples.map((s) => ({ tOffsetMs: s.tOffsetMs, altitudeFt: s.telemetry.altitudeM / 0.3048 }))
+        )
       },
       { name: 'Back to taxi after landing', broken: taxiAfterLanding(samples) },
       {

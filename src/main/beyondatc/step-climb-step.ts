@@ -47,6 +47,9 @@ export interface StepClimbState {
   inFlight: number | null
   fcu: { valueFt: number; since: number } | null
   climbingSince: number | null
+  /** In cruise, or in a climb entered from it (a step climb: the phase machine shows climb again, flight-447-notes D1), where a level
+   *  is still asked for as it was in cruise. */
+  cruising: boolean
   waitingForClimb: number | null
   pastTopOfDescent: boolean
   last: BeyondAtcStepClimbStatus['last']
@@ -69,6 +72,7 @@ export const INITIAL_STEP_CLIMB_STATE: StepClimbState = {
   inFlight: null,
   fcu: null,
   climbingSince: null,
+  cruising: false,
   waitingForClimb: null,
   pastTopOfDescent: false,
   last: null,
@@ -151,13 +155,16 @@ export function tickStepClimb(state: StepClimbState, tick: StepClimbTick): StepC
   if (!state.enabled) return { state, logs: [], fire: null }
   const logs: string[] = []
   const { t, now, active } = tick
-  if (!active) return { state: { ...state, flightId: null, nextStep: null }, logs, fire: null }
+  if (!active)
+    return { state: { ...state, flightId: null, nextStep: null, cruising: false }, logs, fire: null }
 
   // A draft: this copy is changed in place below, so `state` itself is never touched.
   const s: StepClimbState = { ...state, attempts: { ...state.attempts }, dropped: [...state.dropped] }
   if (active.flightId !== s.flightId) followFlight(s, active.flightId, tick.getOfpJson, logs)
   trackFcu(s, t, now, active.phase, logs)
   s.climbingSince = t.verticalSpeedMs > CLIMB_VS_MS ? (s.climbingSince ?? now) : null
+  // A step climb's request can come due after the phase has gone back to climb (a slow start: 30 s over 200 fpm before 10 s over 500).
+  s.cruising = active.phase === 'cruise' || (active.phase === 'climb' && s.cruising)
 
   const clearedFt = clearedLevelFt(s, t, tick.boxLevelFt, logs)
   updateProgress(s, t, logs)
@@ -165,7 +172,7 @@ export function tickStepClimb(state: StepClimbState, tick: StepClimbTick): StepC
 
   s.waitingForClimb = null
   let fire: StepClimbTarget | null = null
-  if (s.inFlight === null && !s.pastTopOfDescent && active.phase === 'cruise' && tick.isConnected()) {
+  if (s.inFlight === null && !s.pastTopOfDescent && s.cruising && tick.isConnected()) {
     fire = pickTarget(s, t, now, clearedFt, upcoming, upcomingDistance)
     if (fire) recordAttempt(s, fire, now, logs)
   }

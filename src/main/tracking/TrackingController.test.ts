@@ -380,6 +380,51 @@ describe('TrackingController', () => {
     expect(controller.getActive()?.phase).toBe('pushback')
   })
 
+  describe('the OFF time and a climb from cruise (flight-447-notes D1: cruise goes back to climb on a step climb)', () => {
+    const air = (verticalSpeedMs: number): SimTelemetry =>
+      telemetry({
+        engineCombustion1: true,
+        onGround: false,
+        altitudeAglM: 10_000,
+        groundSpeedMs: 230,
+        verticalSpeedMs
+      })
+    const ticks = (count: number, verticalSpeedMs: number): void => {
+      for (let i = 0; i < count; i++) sim.emit('telemetry', air(verticalSpeedMs))
+    }
+
+    it('does not stamp OFF on the first step climb of a flight started while already level in the air', () => {
+      sim.setLastTelemetry(air(0))
+      const controller = new TrackingController(dbFlightStore(db), sim)
+      controller.start(flightId)
+      ticks(10, 0)
+      expect(controller.getActive()?.phase).toBe('cruise')
+      ticks(30, 7)
+      expect(controller.getActive()?.phase).toBe('climb')
+      expect(getFlight(db, flightId)?.actualOffUtc).toBeNull()
+    })
+
+    it('still records OFF at the takeoff, and keeps it through a step climb hours later', () => {
+      vi.useFakeTimers()
+      vi.setSystemTime(new Date('2026-09-01T12:00:00.000Z'))
+      sim.setLastTelemetry(telemetry({}))
+      const controller = new TrackingController(dbFlightStore(db), sim)
+      controller.start(flightId)
+      sim.emit('telemetry', telemetry({ engineCombustion1: true }))
+      sim.emit('telemetry', telemetry({ engineCombustion1: true, groundSpeedMs: 5 }))
+      sim.emit('telemetry', telemetry({ engineCombustion1: true, groundSpeedMs: 40 }))
+      vi.setSystemTime(new Date('2026-09-01T12:10:00.000Z'))
+      sim.emit('telemetry', air(12))
+      expect(getFlight(db, flightId)?.actualOffUtc).toBe('2026-09-01T12:10:00.000Z')
+      ticks(10, 0)
+      expect(controller.getActive()?.phase).toBe('cruise')
+      vi.setSystemTime(new Date('2026-09-01T15:00:00.000Z'))
+      ticks(30, 7)
+      expect(controller.getActive()?.phase).toBe('climb')
+      expect(getFlight(db, flightId)?.actualOffUtc).toBe('2026-09-01T12:10:00.000Z')
+    })
+  })
+
   it(
     "excludes a real in-session pause from the completed flight's block/air minutes " +
       '(real case: pausing mid-cruise to test this exact thing inflated the logged time)',
