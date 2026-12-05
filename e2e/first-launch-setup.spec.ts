@@ -50,7 +50,7 @@ test('a new install gets the setup once, its choices stick, and About reopens it
 
 /**
  * The launch path no longer copies a pre-rename `Flightdeck` userData folder (removed in v2,
- * winglog-backend's docs/plans/winglog-name-everywhere.md, D2). The leftover database here is
+ * winglog-backend's docs/plans/done/winglog-name-everywhere.md, D2). The leftover database here is
  * not SQLite at all: the old copy opened it before the window, so this launch would fail with
  * it still in place. Now the app starts as a new install and leaves the folder as it was.
  */
