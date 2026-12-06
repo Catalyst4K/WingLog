@@ -14,7 +14,7 @@ import {
   completeFlight,
   createFreeFlight,
   finalizeFuelOut,
-  getFlight,
+  getLiveFlight,
   recordOff,
   recordOn,
   setArrIcao,
@@ -49,7 +49,8 @@ export function dbFlightStore(db: WingLogDb, onWrite: () => void = () => {}): Fl
     return result
   }
   return {
-    getFlight: (flightId) => getFlight(db, flightId),
+    // Never a deleted flight: one deleted on another computer (the delete arrives by sync) is not found, so it cannot be started or auto-started.
+    getFlight: (flightId) => getLiveFlight(db, flightId),
     startFlight: (flightId, fuelOutKg) => written(() => void startFlight(db, flightId, fuelOutKg)),
     createFreeFlight: (input) => written(() => createFreeFlight(db, input)),
     abandonFlight: (flightId) => written(() => abandonFlight(db, flightId)),

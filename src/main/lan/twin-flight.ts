@@ -12,6 +12,7 @@ import {
   getFlightIdByUuid,
   getFlightUuidById,
   getLiveFlight,
+  getLiveFlightIdByUuid,
   listFlightSummaries
 } from '../db/flight-repo'
 import { LookupRefusal } from '@shared/lan-refusal'
@@ -100,8 +101,11 @@ export function flightControl(deps: {
    */
   function plannedFlight(uuid: string): { id: number; depIcao: string } {
     const id = getFlightIdByUuid(db, uuid)
-    const flight = id === undefined ? undefined : getLiveFlight(db, id)
-    if (!flight) throw new LookupRefusal('no-flight', 'Unknown flight: it has not reached this computer yet')
+    if (id === undefined)
+      throw new LookupRefusal('no-flight', 'Unknown flight: it has not reached this computer yet')
+    // A flight this computer has but deleted (cancelled here) did not fail to arrive: it was cancelled.
+    const flight = getLiveFlight(db, id)
+    if (!flight) throw new LookupRefusal('not-planned', 'The flight was cancelled')
     if (flight.status !== 'planned') throw new LookupRefusal('not-planned', 'The flight is not planned')
     return { id: flight.id, depIcao: flight.depIcao }
   }
@@ -128,6 +132,10 @@ export function flightControl(deps: {
       deps.onFlightsChanged?.()
     },
     start(uuid) {
+      // A Start the Mac sent again because the first answer was lost: that flight is the one tracked now, so it is started and the answer is
+      // "done", not "not planned". Any other active flight is still refused by `plannedFlight`.
+      const startedId = getLiveFlightIdByUuid(db, uuid)
+      if (startedId !== undefined && trackingController.getActive()?.flightId === startedId) return
       const flight = plannedFlight(uuid)
       autoStartDetector.disarm()
       try {

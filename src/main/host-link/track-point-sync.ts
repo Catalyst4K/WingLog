@@ -40,7 +40,7 @@ function pageFrom(value: unknown): { points: Record<string, unknown>[]; next: nu
 
 /**
  * @param ask Asks the sim PC a lookup.
- * @returns The uuids of the flights the sim PC has a track for; null when it cannot say (an older sim PC, or an answer that is not a list), and
+ * @returns The uuids of the flights the sim PC has a track for; null when it cannot say (the lookup failed, or the answer is not a list), and
  *   then every flight is asked for, as before. Asking for a track the sim PC does not have costs a round trip each, so with 150 imported
  *   flights that never had one the pass took longer than the sync it followed.
  */

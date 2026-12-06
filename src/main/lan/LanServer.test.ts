@@ -21,6 +21,7 @@ import {
   RATE_BURST,
   RATE_PER_SECOND,
   MAX_SOCKETS,
+  TWIN_RESERVE_SOCKETS,
   MAX_BUFFERED_BYTES,
   MAX_MESSAGE_BYTES,
   TWIN_MAX_MESSAGE_BYTES,
@@ -283,6 +284,38 @@ describe('LanServer', () => {
       }
       const ninth = new TestClient(url, { host: new URL(url).host })
       await expect(ninth.opened()).rejects.toThrow(/503/)
+    })
+
+    it('lets a paired twin in with its token when every slot is taken, and still refuses a phone (audit S2)', async () => {
+      const { connect, connectTwin, pair, pairTwin, url } = await setup()
+      const { token: phoneToken } = await pair()
+      const twin = await pairTwin()
+      while (server!.connectionCount < MAX_SOCKETS) {
+        const device = await connect()
+        device.send({ t: 'hello', token: phoneToken })
+        await device.message('snapshot')
+      }
+      const phone = new TestClient(url, { host: new URL(url).host })
+      await expect(phone.opened()).rejects.toThrow(/503/)
+      // The twin's token is proved in the upgrade request, so it is let through the full house.
+      const again = await connectTwin({ authorization: `Bearer ${twin.token}` })
+      again.send({ t: 'hello', token: twin.token })
+      await again.message('snapshot')
+      expect(server!.connectionCount).toBe(MAX_SOCKETS + 1)
+    })
+
+    it('keeps the twin reserve bounded: past it even a twin with its token gets 503', async () => {
+      const { connect, connectTwin, pair, pairTwin } = await setup()
+      const { token: phoneToken } = await pair()
+      const twin = await pairTwin()
+      while (server!.connectionCount < MAX_SOCKETS) {
+        const device = await connect()
+        device.send({ t: 'hello', token: phoneToken })
+        await device.message('snapshot')
+      }
+      for (let i = 0; i < TWIN_RESERVE_SOCKETS; i++)
+        await connectTwin({ authorization: `Bearer ${twin.token}` })
+      await expect(connectTwin({ authorization: `Bearer ${twin.token}` })).rejects.toThrow(/503/)
     })
 
     it('refuses a fifth socket from one address that has not paired, but not a paired device from the same address', async () => {
@@ -1492,6 +1525,25 @@ describe('LanServer', () => {
           client.send({ t: 'cmd', name: 'gsx.toggleMenu', args: [] })
         await client.waitFor(() => client.closed)
         expect(logged('warn').some((l) => l.includes('closed for sending far more'))).toBe(true)
+      })
+
+      it('counts frames that are not JSON against the rate limit, and closes a socket that keeps sending them (audit S3)', async () => {
+        const { pair } = await setup({ now: () => 1_000_000 })
+        const { client } = await pair()
+        for (let i = 0; i < RATE_BURST + ABUSE_FACTOR * RATE_PER_SECOND + 5; i++)
+          client.send('this is not json')
+        await client.waitFor(() => client.closed)
+      })
+
+      it('counts a stranger that has not even said hello, and writes the closing line once a minute across sockets (audit S4)', async () => {
+        vi.mocked(logger.warn).mockClear()
+        const { connect } = await setup({ now: () => 1_000_000 })
+        for (let socket = 0; socket < 3; socket++) {
+          const stranger = await connect()
+          for (let i = 0; i < RATE_BURST + ABUSE_FACTOR * RATE_PER_SECOND + 5; i++) stranger.send('{')
+          await stranger.waitFor(() => stranger.closed)
+        }
+        expect(logged('warn').filter((l) => l.includes('closed for sending far more'))).toHaveLength(1)
       })
 
       it('writes the name of a lookup it refused, made safe, and never its arguments', async () => {

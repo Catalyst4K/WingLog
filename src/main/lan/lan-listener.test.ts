@@ -1,7 +1,7 @@
 import { EventEmitter } from 'node:events'
 import { createConnection, createServer, type AddressInfo, type Socket } from 'node:net'
 import { afterEach, describe, expect, it } from 'vitest'
-import { LanListener } from './lan-listener'
+import { LanListener, MAX_CONNECTIONS_PER_ADDRESS } from './lan-listener'
 
 const HOST = '127.0.0.1'
 
@@ -99,6 +99,26 @@ describe('LanListener', () => {
     const silent = await connect()
     await new Promise<void>((resolve) => silent.once('close', () => resolve()))
     expect(plain.sockets).toHaveLength(0)
+  })
+
+  it('closes a connection past the most one address may hold open, before it is read, and lets one in again when another closes (audit S3)', async () => {
+    const { plain, connect } = await start(new Target())
+    const held: Socket[] = []
+    for (let i = 0; i < MAX_CONNECTIONS_PER_ADDRESS; i++) held.push(await connect())
+    const extra = await connect()
+    await new Promise<void>((resolve) => extra.once('close', () => resolve()))
+    extra.write('GET / HTTP/1.1\r\n\r\n')
+    expect(plain.sockets).toHaveLength(0)
+
+    held[0].destroy()
+    await expect
+      .poll(async () => {
+        const next = await connect()
+        next.write('GET / HTTP/1.1\r\n\r\n')
+        await new Promise((resolve) => setTimeout(resolve, 20))
+        return plain.sockets.length
+      })
+      .toBe(1)
   })
 
   it('does not close a connection after its first byte because of the silence timer', async () => {

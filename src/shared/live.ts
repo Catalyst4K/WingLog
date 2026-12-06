@@ -35,7 +35,7 @@ import type {
 export interface PlannedRoute {
   /** The flight's id in the database of the computer that built the route; another computer finds its own id through `flightUuid`. */
   flightId: number
-  /** The flight's uuid, which is the same on every computer: a twin names its own id for the flight by it. Missing from a route built by an older sim PC. */
+  /** The flight's uuid, which is the same on every computer: a twin names its own id for the flight by it. Missing when the flight row has no uuid (the column is nullable), and a twin then cannot match it. */
   flightUuid?: string
   /** Goes up by one each time the PC publishes a different route or choice for this flight, and starts again at 1 for another flight. */
   revision: number

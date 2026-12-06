@@ -35,6 +35,7 @@
     "invalidDestination": "Invalid destination",
     "invalidDeparture": "Invalid departure",
     "flightAlreadyHasLinkedAircraft": "Flight {{flightId}} already has a linked aircraft",
+    "flightNoLongerPlanned": "That flight is no longer planned: it has already started or was cancelled.",
     "aircraftNotFoundOrRetired": "Aircraft {{id}} not found or retired",
     "notConnectedToSim": "Not connected to the sim",
     "plannedFlightDestinationFromPlan": "A planned flight's destination comes from its flight plan",

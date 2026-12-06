@@ -35,6 +35,7 @@
     "invalidDestination": "无效的目的地",
     "invalidDeparture": "无效的出发地",
     "flightAlreadyHasLinkedAircraft": "航班 {{flightId}} 已关联了一架飞机",
+    "flightNoLongerPlanned": "该航班已不再是计划状态：它已开始或已被取消。",
     "aircraftNotFoundOrRetired": "未找到飞机 {{id}}，或该飞机已退役",
     "notConnectedToSim": "尚未连接到模拟器",
     "plannedFlightDestinationFromPlan": "已计划航班的目的地来自其飞行计划",

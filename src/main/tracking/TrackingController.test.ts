@@ -4,7 +4,7 @@ import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import type { SimTelemetry } from '@shared/ipc'
 import { createDb, type WingLogDb } from '../db/client'
 import { createAircraft } from '../db/aircraft-repo'
-import { createFlight, getFlight, getInProgressFlight, listFlights } from '../db/flight-repo'
+import { abandonFlight, createFlight, getFlight, getInProgressFlight, listFlights } from '../db/flight-repo'
 import { getLandingByFlight, listLandingsByFlight } from '../db/landing-repo'
 import { getAircraftIdForTitle } from '../db/settings-repo'
 import { createTrackPoint, listTrackPoints } from '../db/track-point-repo'
@@ -138,6 +138,16 @@ describe('TrackingController', () => {
     sim.setLastTelemetry(telemetry({}))
     const controller = new TrackingController(dbFlightStore(db), sim)
     expect(() => controller.start(99999)).toThrow('not found')
+  })
+
+  it('refuses to start a flight that was deleted (a delete that reached this computer by sync), and leaves it deleted', () => {
+    sim.setLastTelemetry(telemetry({}))
+    abandonFlight(db, flightId)
+    const controller = new TrackingController(dbFlightStore(db), sim)
+
+    expect(() => controller.start(flightId)).toThrow('not found')
+    expect(getFlight(db, flightId)?.status).toBe('planned')
+    expect(controller.getActive()).toBeUndefined()
   })
 
   it('marks the flight active and snapshots fuel on start', () => {
