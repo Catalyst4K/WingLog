@@ -119,7 +119,10 @@ export function flightControl(deps: {
       throw new LookupRefusal('not-tracked', 'The flight is not the one being tracked')
     }
   }
-  /** @returns True when the flight with this uuid is the one being tracked now. */
+  /**
+   * @param uuid A flight's uuid.
+   * @returns True when it is the flight being tracked now.
+   */
   function isTracked(uuid: string): boolean {
     const id = getLiveFlightIdByUuid(db, uuid)
     return id !== undefined && trackingController.getActive()?.flightId === id
