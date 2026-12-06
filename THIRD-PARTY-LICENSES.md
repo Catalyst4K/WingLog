@@ -389,7 +389,7 @@ Library.
 | [use-sidecar](https://github.com/theKashey/use-sidecar) | 1.1.3 | MIT |
 | [use-sync-external-store](https://github.com/facebook/react) | 1.6.0 | MIT |
 | [victory-vendor](https://github.com/FormidableLabs/victory) | 37.3.6 | MIT AND ISC |
-| [ws](https://github.com/websockets/ws) | 8.22.0 | MIT |
+| [ws](https://github.com/websockets/ws) | 8.23.0 | MIT |
 
 ### @babel/runtime 7.29.7 — MIT
 
@@ -6055,7 +6055,7 @@ ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 ```
 
-### ws 8.22.0 — MIT
+### ws 8.23.0 — MIT
 
 ```
 Copyright (c) 2011 Einar Otto Stangvik <einaros@gmail.com>

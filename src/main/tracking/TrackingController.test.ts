@@ -155,7 +155,7 @@ describe('TrackingController', () => {
     const controller = new TrackingController(dbFlightStore(db), sim)
     controller.start(flightId)
     const other = createFlight(db, {
-      aircraftId: getFlight(db, flightId)?.aircraftId,
+      aircraftId: getFlight(db, flightId)?.aircraftId as number,
       depIcao: 'EGLL',
       arrIcao: 'EGCC'
     })
