@@ -35,7 +35,7 @@
     "invalidDestination": "Ungültiges Ziel",
     "invalidDeparture": "Ungültiger Abflugort",
     "flightAlreadyHasLinkedAircraft": "Flug {{flightId}} hat bereits ein verknüpftes Flugzeug",
-    "flightNoLongerPlanned": "Dieser Flug ist nicht mehr geplant: Er hat bereits begonnen oder wurde storniert.",
+    "flightNoLongerPlanned": "Dieser Flug ist nicht mehr geplant: Er hat bereits begonnen oder wurde abgebrochen.",
     "aircraftNotFoundOrRetired": "Flugzeug {{id}} nicht gefunden oder ausgemustert",
     "notConnectedToSim": "Nicht mit dem Simulator verbunden",
     "plannedFlightDestinationFromPlan": "Das Ziel eines geplanten Flugs stammt aus seinem Flugplan",

@@ -35,7 +35,7 @@
     "invalidDestination": "無效的目的地",
     "invalidDeparture": "無效的起飛地",
     "flightAlreadyHasLinkedAircraft": "航班 {{flightId}} 已關聯了一架飛機",
-    "flightNoLongerPlanned": "該航班已不再是計畫狀態：它已開始或已被取消。",
+    "flightNoLongerPlanned": "該航班已不再處於規劃狀態：已開始或已被取消。",
     "aircraftNotFoundOrRetired": "找不到飛機 {{id}}，或該飛機已除役",
     "notConnectedToSim": "尚未連線到模擬器",
     "plannedFlightDestinationFromPlan": "已規劃航班的目的地來自其飛行計畫",
