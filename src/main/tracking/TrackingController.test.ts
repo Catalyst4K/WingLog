@@ -150,6 +150,22 @@ describe('TrackingController', () => {
     expect(controller.getActive()).toBeUndefined()
   })
 
+  it('starting a deleted flight does not first retire the stale flight being tracked', () => {
+    sim.setLastTelemetry(telemetry({}))
+    const controller = new TrackingController(dbFlightStore(db), sim)
+    controller.start(flightId)
+    const other = createFlight(db, {
+      aircraftId: getFlight(db, flightId)?.aircraftId,
+      depIcao: 'EGLL',
+      arrIcao: 'EGCC'
+    })
+    abandonFlight(db, other.id)
+
+    expect(() => controller.start(other.id)).toThrow('not found')
+    expect(controller.getActive()?.flightId).toBe(flightId)
+    expect(getFlight(db, flightId)?.status).toBe('active')
+  })
+
   it('marks the flight active and snapshots fuel on start', () => {
     sim.setLastTelemetry(telemetry({ fuelTotalKg: 12345 }))
     const controller = new TrackingController(dbFlightStore(db), sim)

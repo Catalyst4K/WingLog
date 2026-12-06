@@ -136,11 +136,27 @@ describe('what a twin may make the sim PC do with a flight', () => {
     tracking.getActive.mockReturnValue(undefined)
   })
 
+  it('answers a Fly sent again for the flight it is tracking as done, and a Cancel sent again for one it already cancelled as done (the first answer was lost)', () => {
+    const active = createFlight(db, { aircraftId, depIcao: 'EGLL', arrIcao: 'EGCC', status: 'active' })
+    tracking.getActive.mockReturnValue({ flightId: active.id, phase: 'preflight' })
+    expect(refusedWith(() => control().fly(getFlightUuidById(db, active.id) as string))).toBeNull()
+    expect(tracking.stop).not.toHaveBeenCalled()
+    expect(autoStart.arm).not.toHaveBeenCalled()
+    tracking.getActive.mockReturnValue(undefined)
+
+    const flight = planned()
+    control().cancel(flight.uuid)
+    syncTold.mockClear()
+    expect(refusedWith(() => control().cancel(flight.uuid))).toBeNull()
+    expect(syncTold).not.toHaveBeenCalled()
+    // Start and Fly of a cancelled flight stay refused.
+    expect(refusedWith(() => control().start(flight.uuid))).toBe('not-planned')
+  })
+
   it('says a flight this computer already cancelled was cancelled (not-planned), not that it has not arrived', () => {
     const flight = planned()
     const uuid = flight.uuid
     abandonFlight(db, flight.id)
-    expect(refusedWith(() => control().cancel(uuid))).toBe('not-planned')
     expect(refusedWith(() => control().start(uuid))).toBe('not-planned')
     expect(refusedWith(() => control().fly(uuid))).toBe('not-planned')
     expect(refusedWith(() => control().cancel('no-such-uuid'))).toBe('no-flight')

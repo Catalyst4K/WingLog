@@ -119,8 +119,15 @@ export function flightControl(deps: {
       throw new LookupRefusal('not-tracked', 'The flight is not the one being tracked')
     }
   }
+  /** @returns True when the flight with this uuid is the one being tracked now. */
+  function isTracked(uuid: string): boolean {
+    const id = getLiveFlightIdByUuid(db, uuid)
+    return id !== undefined && trackingController.getActive()?.flightId === id
+  }
   return {
     fly(uuid) {
+      // A Fly the Mac sent again because the first answer was lost, after auto-start already began tracking it: done, not refused.
+      if (isTracked(uuid)) return
       const flight = plannedFlight(uuid)
       trackingController.stop()
       // Only one flight is in progress at once: this one replaces whatever else was planned.
@@ -132,10 +139,8 @@ export function flightControl(deps: {
       deps.onFlightsChanged?.()
     },
     start(uuid) {
-      // A Start the Mac sent again because the first answer was lost: that flight is the one tracked now, so it is started and the answer is
-      // "done", not "not planned". Any other active flight is still refused by `plannedFlight`.
-      const startedId = getLiveFlightIdByUuid(db, uuid)
-      if (startedId !== undefined && trackingController.getActive()?.flightId === startedId) return
+      // A Start the Mac sent again because the first answer was lost: that flight is the one tracked now, so the answer is "done", not "not planned".
+      if (isTracked(uuid)) return
       const flight = plannedFlight(uuid)
       autoStartDetector.disarm()
       try {
@@ -161,6 +166,9 @@ export function flightControl(deps: {
       trackingController.setDeparture(icao)
     },
     cancel(uuid) {
+      // A Cancel the Mac sent again because the first answer was lost: the flight is already deleted here, which is what was asked.
+      const id = getFlightIdByUuid(db, uuid)
+      if (id !== undefined && getLiveFlight(db, id) === undefined) return
       // Only a planned flight: abandoning deletes a flight's track points for good and the deletion syncs to every computer (audit M9).
       abandonFlight(db, plannedFlight(uuid).id)
       deps.scheduleBackgroundSync?.()

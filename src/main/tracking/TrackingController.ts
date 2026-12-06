@@ -552,6 +552,8 @@ export class TrackingController extends EventEmitter<TrackingControllerEvents> {
    * @param flightId The flight to track.
    */
   start(flightId: number): void {
+    // Before anything is retired: starting a flight that is not there must change nothing.
+    if (!this.store.getFlight(flightId)) throw new Error(`Flight ${flightId} not found`)
     if (this.recorder) {
       const stale = this.recorder.getFlightId()
       // A *different* flight is still 'active' in memory. With zero real progress (no track points, never off the ground) it is
@@ -564,8 +566,6 @@ export class TrackingController extends EventEmitter<TrackingControllerEvents> {
       if (stale === flightId || hasProgress) throw new Error(`Already tracking flight ${stale}`)
       this.stop()
     }
-    if (!this.store.getFlight(flightId)) throw new Error(`Flight ${flightId} not found`)
-
     const telemetry = this.simConnectService.getLastTelemetry()
     if (!telemetry) throw new Error(t('errors.notConnectedToSim'))
 
