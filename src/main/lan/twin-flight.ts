@@ -12,6 +12,7 @@ import {
   getFlightIdByUuid,
   getFlightUuidById,
   getLiveFlight,
+  getLiveFlightIdByUuid,
   listFlightSummaries
 } from '../db/flight-repo'
 import { LookupRefusal } from '@shared/lan-refusal'
@@ -100,8 +101,11 @@ export function flightControl(deps: {
    */
   function plannedFlight(uuid: string): { id: number; depIcao: string } {
     const id = getFlightIdByUuid(db, uuid)
-    const flight = id === undefined ? undefined : getLiveFlight(db, id)
-    if (!flight) throw new LookupRefusal('no-flight', 'Unknown flight: it has not reached this computer yet')
+    if (id === undefined)
+      throw new LookupRefusal('no-flight', 'Unknown flight: it has not reached this computer yet')
+    // A flight this computer has but deleted (cancelled here) did not fail to arrive: it was cancelled.
+    const flight = getLiveFlight(db, id)
+    if (!flight) throw new LookupRefusal('not-planned', 'The flight was cancelled')
     if (flight.status !== 'planned') throw new LookupRefusal('not-planned', 'The flight is not planned')
     return { id: flight.id, depIcao: flight.depIcao }
   }
@@ -115,8 +119,18 @@ export function flightControl(deps: {
       throw new LookupRefusal('not-tracked', 'The flight is not the one being tracked')
     }
   }
+  /**
+   * @param uuid A flight's uuid.
+   * @returns True when it is the flight being tracked now.
+   */
+  function isTracked(uuid: string): boolean {
+    const id = getLiveFlightIdByUuid(db, uuid)
+    return id !== undefined && trackingController.getActive()?.flightId === id
+  }
   return {
     fly(uuid) {
+      // A Fly the Mac sent again because the first answer was lost, after auto-start already began tracking it: done, not refused.
+      if (isTracked(uuid)) return
       const flight = plannedFlight(uuid)
       trackingController.stop()
       // Only one flight is in progress at once: this one replaces whatever else was planned.
@@ -128,6 +142,8 @@ export function flightControl(deps: {
       deps.onFlightsChanged?.()
     },
     start(uuid) {
+      // A Start the Mac sent again because the first answer was lost: that flight is the one tracked now, so the answer is "done", not "not planned".
+      if (isTracked(uuid)) return
       const flight = plannedFlight(uuid)
       autoStartDetector.disarm()
       try {
@@ -153,6 +169,9 @@ export function flightControl(deps: {
       trackingController.setDeparture(icao)
     },
     cancel(uuid) {
+      // A Cancel the Mac sent again because the first answer was lost: the flight is already deleted here, which is what was asked.
+      const id = getFlightIdByUuid(db, uuid)
+      if (id !== undefined && getLiveFlight(db, id) === undefined) return
       // Only a planned flight: abandoning deletes a flight's track points for good and the deletion syncs to every computer (audit M9).
       abandonFlight(db, plannedFlight(uuid).id)
       deps.scheduleBackgroundSync?.()

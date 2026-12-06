@@ -34,10 +34,11 @@ import { LAN_TOPICS, lanTopicsOf } from './lan-topics'
 import { cleanDeviceName, hashToken, newDeviceToken, PAIRING_WINDOW_MS, PairingWindow } from './pairing'
 import { PhaseWatch } from './phase-watch'
 import { ABUSE_FACTOR, newClient, RATE_PER_SECOND, takeToken, type Client } from './lan-client'
-import { routeUpgrade } from './lan-upgrade'
+import { routeUpgrade, slotsRefusal } from './lan-upgrade'
 import { TwinUpdateNotes } from './twin-update-notes'
 
 export { LAN_TOPICS } from './lan-topics'
+export { MAX_SOCKETS, MAX_UNAUTHENTICATED_PER_ADDRESS, TWIN_RESERVE_SOCKETS } from './lan-upgrade'
 export { ABUSE_FACTOR, RATE_BURST, RATE_PER_SECOND } from './lan-client'
 
 /** How often a silent socket is pinged; one that has not answered by the next round is dropped. */
@@ -54,17 +55,12 @@ const SYNC_HINT_DELAY_MS = 1000
 export const MAX_MESSAGE_BYTES = 16 * 1024
 /** Largest message a twin may send: it pushes rows of its logbook, which are larger than a phone's commands. A phone, or a socket not yet let in, keeps the small limit. */
 export const TWIN_MAX_MESSAGE_BYTES = 4 * 1024 * 1024
-/** Most open sockets at once. */
-export const MAX_SOCKETS = 8
-/** Most sockets one address may have open without having paired or said hello, so one device on the network can't fill every slot. */
-export const MAX_UNAUTHENTICATED_PER_ADDRESS = 4
 /** How long a socket may stay unauthenticated, in milliseconds. */
 export const AUTH_TIMEOUT_MS = 10_000
 /** What a device is told to wait before asking again when it has too many lookups waiting, in milliseconds. */
 const BUSY_RETRY_MS = 250
 /** A lookup that takes longer than this is written to the log, in milliseconds. */
 export const SLOW_QUERY_LOG_MS = 2000
-/** The most often one device's report of the same thing is written to the log, in milliseconds. */
 /** A socket with more than this waiting to be sent is too slow to keep. */
 export const MAX_BUFFERED_BYTES = 1024 * 1024
 
@@ -391,12 +387,7 @@ export class LanServer {
     if (req.headers.host !== this.hostHeader) return refuse('403 Forbidden')
     const origin = req.headers.origin
     if (origin !== undefined && !originMatches(origin, this.hostHeader)) return refuse('403 Forbidden')
-    if (this.clients.size >= MAX_SOCKETS) return refuse('503 Service Unavailable')
-    const address = req.socket.remoteAddress
-    let waiting = 0
-    for (const client of this.clients)
-      if (client.deviceId === null && client.address === address) waiting += 1
-    if (waiting >= MAX_UNAUTHENTICATED_PER_ADDRESS) return refuse('429 Too Many Requests')
+    // Routed first, so a twin that proves itself with its token is let through even when strangers hold every slot (security audit S2).
     const route = routeUpgrade(secure, req.headers.authorization, (hash) => this.deps.devices.find(hash))
     if (route.side === 'refused') {
       // Anything on the network can cause this, so one line a minute, with no token in it.
@@ -406,6 +397,9 @@ export class LanServer {
       )
       return refuse('401 Unauthorized')
     }
+    const address = req.socket.remoteAddress
+    const full = slotsRefusal(this.clients, route.side === 'twin', address)
+    if (full) return refuse(full)
     wss[route.side === 'twin' ? 'secure' : route.side].handleUpgrade(req, socket, head, (ws) =>
       this.accept(
         ws,
@@ -450,9 +444,10 @@ export class LanServer {
 
   private handleMessage(client: Client, text: string): void {
     const now = this.deps.now()
+    // Spent before the text is read, so a frame that is not JSON costs the same as any other (security audit S3).
+    if (!takeToken(client, now)) return this.refuse(client, parseIncoming(text), now)
     const message = parseIncoming(text)
     if (!message) return
-    if (!takeToken(client, now)) return this.refuse(client, message, now)
     // A socket that came with no token may pair, or (a twin on an older WingLog) say hello, and nothing else.
     if (client.pairingOnly && message.t !== 'pair' && message.t !== 'hello') return
     if (message.t === 'pair') return this.handlePair(client, message, now)
@@ -480,10 +475,10 @@ export class LanServer {
    * keeps sending long after it is told is closed.
    *
    * @param client The socket.
-   * @param message The message that was refused.
+   * @param message The message that was refused, or null when it was not one a device may send.
    * @param now The time, in milliseconds.
    */
-  private refuse(client: Client, message: Incoming, now: number): void {
+  private refuse(client: Client, message: Incoming | null, now: number): void {
     if (now - client.refusedSince >= 1000) {
       client.refusedSince = now
       client.refused = 0
@@ -491,16 +486,18 @@ export class LanServer {
     client.refused += 1
     client.busyRefusals += 1
     if (client.refused > ABUSE_FACTOR * RATE_PER_SECOND) {
-      logger.warn(
-        `[lan] device ${client.deviceId ?? 'not paired'}: closed for sending far more than it was told to wait for`
+      // Once a minute across all sockets (audit S4): a stranger reconnecting in a loop could otherwise fill the log.
+      this.logAtMostOncePerMinute(
+        'closed-for-flooding',
+        '[lan] a socket was closed for sending far more than it was told to wait for'
       )
       client.socket.close()
       return
     }
     const retryAfterMs = Math.max(50, Math.ceil(((1 - client.tokens) * 1000) / RATE_PER_SECOND))
-    if (message.t === 'query' && typeof message.id === 'number' && Number.isSafeInteger(message.id)) {
+    if (message?.t === 'query' && typeof message.id === 'number' && Number.isSafeInteger(message.id)) {
       this.send(client, { t: 'result', id: message.id, error: true, busy: true, retryAfterMs })
-    } else if (message.t === 'cmd') {
+    } else if (message?.t === 'cmd') {
       this.send(client, { t: 'error', message: 'busy', retryAfterMs })
     }
     // Pairing and hello from a socket not yet let in are dropped: there is nobody to tell.

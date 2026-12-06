@@ -35,6 +35,7 @@
     "invalidDestination": "Недопустимый пункт назначения",
     "invalidDeparture": "Недопустимый пункт вылета",
     "flightAlreadyHasLinkedAircraft": "К рейсу {{flightId}} уже привязано воздушное судно",
+    "flightNoLongerPlanned": "Этот рейс больше не запланирован: он уже начался или был отменён.",
     "aircraftNotFoundOrRetired": "Воздушное судно {{id}} не найдено или выведено из эксплуатации",
     "notConnectedToSim": "Нет подключения к симулятору",
     "plannedFlightDestinationFromPlan": "Пункт назначения запланированного рейса определяется его планом полёта",

@@ -35,6 +35,7 @@
     "invalidDestination": "Destinazione non valida",
     "invalidDeparture": "Partenza non valida",
     "flightAlreadyHasLinkedAircraft": "Il volo {{flightId}} ha già un aeromobile collegato",
+    "flightNoLongerPlanned": "Quel volo non è più pianificato: è già iniziato o è stato annullato.",
     "aircraftNotFoundOrRetired": "Aeromobile {{id}} non trovato o ritirato",
     "notConnectedToSim": "Non connesso al simulatore",
     "plannedFlightDestinationFromPlan": "La destinazione di un volo pianificato proviene dal suo piano di volo",

@@ -423,6 +423,23 @@ describe('tracking and flight IPC handlers', () => {
     expect(sync).toHaveBeenCalledTimes(3)
   })
 
+  it('refuses to cancel a flight that is no longer planned (the dialog was open while auto-start made it active), and a bad id, and deletes nothing (audit M9)', () => {
+    const invoke = register()
+    const aircraft = createAircraft(db, { registration: 'B-HSN', icaoType: 'A320' })
+    const flight = createFlight(db, {
+      aircraftId: aircraft.id,
+      depIcao: 'VHHH',
+      arrIcao: 'ZJSY',
+      status: 'active'
+    })
+
+    expect(() => invoke(IpcChannels.flightCancel, flight.id)).toThrow('no longer planned')
+    expect(() => invoke(IpcChannels.flightCancel, 99999)).toThrow('no longer planned')
+    for (const bad of [0, -1, 1.5, '1', null]) expect(() => invoke(IpcChannels.flightCancel, bad)).toThrow()
+    expect(getLiveFlight(db, flight.id)?.status).toBe('active')
+    expect(sync).not.toHaveBeenCalled()
+  })
+
   it('says the flight shown may have changed when one is planned, cancelled or deleted, once the new flight exists', () => {
     const invoke = register()
     const aircraft = createAircraft(db, { registration: 'B-HSL', icaoType: 'A320' })

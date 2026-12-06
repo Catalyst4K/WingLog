@@ -3,7 +3,7 @@ import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import type { ActiveTracking } from '@shared/ipc'
 import { createDb, type WingLogDb } from '../db/client'
 import { createAircraft } from '../db/aircraft-repo'
-import { createFlight, getFlightUuidById, getLiveFlight } from '../db/flight-repo'
+import { abandonFlight, createFlight, getFlightUuidById, getLiveFlight } from '../db/flight-repo'
 import { createTrackPoint, listTrackPoints } from '../db/track-point-repo'
 import { LookupRefusal } from '@shared/lan-refusal'
 import { flightControl, twinFlightQueries, type FlightControl } from './twin-flight'
@@ -122,6 +122,44 @@ describe('what a twin may make the sim PC do with a flight', () => {
     expect(autoStart.disarm).toHaveBeenCalled()
     expect(tracking.start).toHaveBeenCalledWith(flight.id)
     expect(releaseReplay).toHaveBeenCalled()
+  })
+
+  it('answers a Start again for the flight it is tracking as done, not refused (the first answer was lost and the Mac sent it again)', () => {
+    // The first Start worked: the flight is active and is the one tracked now.
+    const flight = createFlight(db, { aircraftId, depIcao: 'EGLL', arrIcao: 'EGCC', status: 'active' })
+    const uuid = getFlightUuidById(db, flight.id) as string
+    tracking.getActive.mockReturnValue({ flightId: flight.id, phase: 'preflight' })
+
+    expect(refusedWith(() => control().start(uuid))).toBeNull()
+    expect(tracking.start).not.toHaveBeenCalled()
+    expect(autoStart.disarm).not.toHaveBeenCalled()
+    tracking.getActive.mockReturnValue(undefined)
+  })
+
+  it('answers a Fly sent again for the flight it is tracking as done, and a Cancel sent again for one it already cancelled as done (the first answer was lost)', () => {
+    const active = createFlight(db, { aircraftId, depIcao: 'EGLL', arrIcao: 'EGCC', status: 'active' })
+    tracking.getActive.mockReturnValue({ flightId: active.id, phase: 'preflight' })
+    expect(refusedWith(() => control().fly(getFlightUuidById(db, active.id) as string))).toBeNull()
+    expect(tracking.stop).not.toHaveBeenCalled()
+    expect(autoStart.arm).not.toHaveBeenCalled()
+    tracking.getActive.mockReturnValue(undefined)
+
+    const flight = planned()
+    control().cancel(flight.uuid)
+    syncTold.mockClear()
+    expect(refusedWith(() => control().cancel(flight.uuid))).toBeNull()
+    expect(syncTold).not.toHaveBeenCalled()
+    // Start and Fly of a cancelled flight stay refused.
+    expect(refusedWith(() => control().start(flight.uuid))).toBe('not-planned')
+  })
+
+  it('says a flight this computer already cancelled was cancelled (not-planned), not that it has not arrived', () => {
+    const flight = planned()
+    const uuid = flight.uuid
+    abandonFlight(db, flight.id)
+    expect(refusedWith(() => control().start(uuid))).toBe('not-planned')
+    expect(refusedWith(() => control().fly(uuid))).toBe('not-planned')
+    expect(refusedWith(() => control().cancel('no-such-uuid'))).toBe('no-flight')
   })
 
   it('refuses a flight it does not have, or that is not planned, and does nothing', () => {

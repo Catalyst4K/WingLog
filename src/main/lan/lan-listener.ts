@@ -19,6 +19,13 @@ import type { HostIdentity } from './host-identity-store'
 /** The first byte of a TLS handshake (a "handshake" record). */
 const TLS_HANDSHAKE_BYTE = 0x16
 
+/**
+ * Most connections one address may have open at once, of any kind and at any stage (waiting for a first byte, in a TLS handshake, upgraded).
+ * It stops one device on the network from holding every handshake open; the sockets that are let in have their own, smaller limits
+ * (`LanServer`), and a phone's page, a twin and a few pages loading come to far fewer than this.
+ */
+export const MAX_CONNECTIONS_PER_ADDRESS = 16
+
 /** What a connection can be handed to: an `http.Server` or `https.Server` that is not listening itself. */
 export type ConnectionTarget = Pick<EventEmitter, 'emit'> & { close?: () => unknown }
 
@@ -35,6 +42,8 @@ export class LanListener {
   private readonly server: Server
   /** Every connection until it closes, so `close` can end the ones still waiting for a first byte or in a handshake. */
   private readonly sockets = new Set<Socket>()
+  /** How many open connections each address has. */
+  private readonly perAddress = new Map<string, number>()
 
   /**
    * @param targets Where connections go.
@@ -94,6 +103,7 @@ export class LanListener {
   private destroyAll(): void {
     for (const socket of this.sockets) socket.destroy()
     this.sockets.clear()
+    this.perAddress.clear()
   }
 
   /**
@@ -103,6 +113,14 @@ export class LanListener {
    * @param socket The new connection.
    */
   private route(socket: Socket): void {
+    const address = socket.remoteAddress ?? ''
+    const open = this.perAddress.get(address) ?? 0
+    if (open >= MAX_CONNECTIONS_PER_ADDRESS) {
+      socket.on('error', () => undefined)
+      socket.destroy()
+      return
+    }
+    this.perAddress.set(address, open + 1)
     this.sockets.add(socket)
     const silence = setTimeout(() => socket.destroy(), this.waitMs)
     const onError = (): void => undefined
@@ -122,6 +140,9 @@ export class LanListener {
     socket.once('close', () => {
       clearTimeout(silence)
       this.sockets.delete(socket)
+      const left = (this.perAddress.get(address) ?? 1) - 1
+      if (left <= 0) this.perAddress.delete(address)
+      else this.perAddress.set(address, left)
     })
   }
 }

@@ -18,6 +18,7 @@ import type { TrackPoint } from '@shared/types/flight'
 import { createAircraft } from './db/aircraft-repo'
 import { createDb, type WingLogDb } from './db/client'
 import {
+  abandonFlight,
   completeFlight,
   createFlight,
   getFlight,
@@ -503,6 +504,28 @@ describe('startTracking', () => {
 
       expect(started).not.toHaveBeenCalled()
       expect(getFlight(db, flightId)?.status).toBe('active')
+    })
+  })
+
+  describe('auto-start of a flight that was deleted after it was armed', () => {
+    it('does not track it: a delete that reached this computer by sync leaves the flight planned and untracked', () => {
+      const { autoStartDetector, trackingController } = startTracking(
+        db,
+        asLiveSim(sim),
+        hub,
+        scheduleBackgroundSync
+      )
+      const flightId = plannedFlight(db)
+      autoStartDetector.arm(flightId, telemetry(), 'ZZZZ')
+      // The Mac deleted its new row when the answer never came back, and the delete reached this computer by sync.
+      abandonFlight(db, flightId)
+      const started = vi.fn()
+      trackingController.on('started', started)
+
+      settle()
+
+      expect(started).not.toHaveBeenCalled()
+      expect(trackingController.getActive()).toBeUndefined()
     })
   })
 

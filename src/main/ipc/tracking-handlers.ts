@@ -27,6 +27,7 @@ import {
   getDeleteLocationImpact,
   getFlight,
   getInProgressFlight,
+  getLiveFlight,
   linkAircraftToFlight
 } from '../db/flight-repo'
 import { getAircraftIdForTitle } from '../db/settings-repo'
@@ -271,6 +272,14 @@ export function registerFlightHandlers(ipcMain: IpcMain, deps: TrackingHandlerDe
     return flight
   })
   ipcMain.handle(IpcChannels.flightCancel, (_event, id: number) => {
+    // Only a flight that is still planned, checked when the pilot confirms: the dialog can be open while auto-start makes it active, and
+    // deleting an active flight deletes its track for good and syncs everywhere (audit M9). The sim PC checks its own copy for a client.
+    if (
+      !deps.relay &&
+      (!Number.isSafeInteger(id) || id <= 0 || getLiveFlight(db, id)?.status !== 'planned')
+    ) {
+      throw new Error(t('errors.flightNoLongerPlanned'))
+    }
     const cancelHere = (): void => {
       abandonFlight(db, id)
       autoStartDetector.disarm()
