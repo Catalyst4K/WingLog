@@ -4,68 +4,33 @@ Electron + React + TypeScript desktop app for tracking flights in Microsoft Flig
 Simulator 2024: fleet management, SimBrief dispatch, live SimConnect tracking, and a
 logbook with landing analysis. Runs locally against a local SQLite database.
 
-**All development documentation for this project — architecture, data model, milestone
-history, the decision log, and design docs for ongoing work — lives in the private
-`winglog-backend` repo, not here.** Read its `PLAN.md` and `docs/decisions.md` in full
-before doing any non-trivial work; this file only carries what's needed to make routine
-code changes in *this* repo day to day. `winglog-backend` needs to be cloned (or
-otherwise readable) alongside this repo to follow that instruction — if it isn't
-available, ask before assuming a default rather than guessing at unrecorded context.
+**The development documentation for this project (architecture, data model, milestone
+history, the decision log, and the design docs for ongoing work) is not in this repo.** This
+file only carries what's needed to make routine code changes in *this* repo day to day. Read
+`PLAN.md` and `decisions.md` (below) in full before doing any non-trivial work; if they aren't
+readable, ask before assuming a default rather than guessing at unrecorded context.
 
-This repo's own `docs/` folder holds nothing but user-facing content (or is currently
-empty) — no development history, decisions, or plans belong here. If you're about to
-write a design doc or record a decision, it goes in `winglog-backend`'s `docs/plans/`
-or `docs/decisions.md`, never here — see `winglog-backend`'s `CLAUDE.md` ("WingLog's
-plan-doc workflow") for the full workflow.
+Plans, decisions and notes: DevVault `Projects/WingLog/` (clone DevVault beside the repos:
+`~/source/DevVault` on the PC, `~/Developer/DevVault` on the Mac). The plans index is
+`Projects/WingLog/plans/README.md` there. Pull it before reading a plan. On a PC, push claims and plan status at once, only the files that change. In a cloud
+session, don't claim or change a plan's status: report back.
 
-## Cross-repo process: `winglog-backend` is primary
+If you haven't read the private rules (DevVault `Projects/WingLog/CLAUDE.private.md`), read
+them now, or stop and ask.
 
-**`winglog-backend` is the primary home for every decision, rule and process. This file
-is secondary.** It holds only rules about this codebase itself (Commands, Layout, Rules,
-Spike-first, Security, Testing below), plus short pointers. Two full copies of a rule drift,
-and then nobody knows which one is current.
+## Binding rules from `winglog-backend`
 
-Where things go:
+**`winglog-backend`'s `CLAUDE.md` is binding here** (the private repo, cloned beside this
+one: `../winglog-backend`). Read it alongside this file. It holds the process rules for the
+whole project. Where this file names `winglog-backend`'s `docs/X`, read DevVault
+`Projects/WingLog/X`, except `docs/coding-standards.md`, which stays in `winglog-backend`.
 
-| What | Where |
-|---|---|
-| A decision of any kind (what, why, the date, who agreed) | `winglog-backend` `docs/decisions.md` |
-| A process rule: how the project is worked on (plan-doc workflow, branching, two-machine sync, Dependabot, releases) | `winglog-backend` `CLAUDE.md`, in full |
-| A design or plan for a piece of work | `winglog-backend` `docs/plans/<name>.md` |
-| A plan specific to the phone app (iPhone and Android) | the private `winglog-mobile` repo's `docs/plans/`, still listed in `winglog-backend`'s plans index (2026-12-03; its `CLAUDE.md`, "The phone app's repo", binding here) |
-| Findings about an external system (SimConnect, SimBrief, GSX, BeyondATC…) | `winglog-backend` `docs/*-notes.md` |
-| Dependency assessments | `winglog-backend` `docs/dependency-log.md` |
-| A rule about this codebase's code (layout, units, IPC, security specifics, tests) | this file |
-| User-facing documentation | this repo's `docs/` |
+**Every `plan/<name>` and `fix/<name>` branch goes into `develop`**, never straight into
+`main` (`fix/<name>` off `fixes` goes back into `fixes` for a hotfix). `main` takes only
+`develop` or `fixes`, through a pull request, as a release.
 
-**When adding or changing a rule, always in this order:**
-1. Write it in full in `winglog-backend`. That's its `CLAUDE.md` for process, or this file
-   only if it's genuinely about this codebase's code.
-2. Record the decision in `winglog-backend`'s `docs/decisions.md`.
-3. In this file, add at most a short pointer: one or two sentences naming the rule, where it
-   lives, and that it's binding here. Never a second copy.
-4. Commit and push `winglog-backend` first, then this repo.
-
-If unsure which side something belongs on, it goes in `winglog-backend`.
-
-**Rules in `winglog-backend`'s `CLAUDE.md` are binding here.** Read it alongside this file.
-It currently holds:
-- the plan-doc workflow;
-- the branching model (`main`/`develop`/`fixes`/`fix/<name>`);
-- working across two machines;
-- dependency updates (Dependabot);
-- release notes (what goes in them, including which fixes are listed);
-- keeping "how it works" docs current: a change to the taxi line, the procedure choice or the second screen updates
-  `winglog-backend`'s `docs/taxi-and-second-screen-how-it-works.md` in the same branch (2026-10-23).
-- the model usage rules: which model and effort each kind of work runs on, the review by `winglog-reviewer` before a branch
-  merges into `develop`, and the agents and hooks that go with them (2026-11-10).
-- no unexpected Cloudflare costs: check the price before creating, changing or testing anything on Cloudflare (spikes
-  included), nothing new that bills without Callum's word, throwaways deleted the same session (2026-12-03).
-
-The plan-doc workflow, branching model and two-machine sync moved there 2026-09-13
-(`docs/decisions.md` has why). In the other direction, that file treats this file's code
-rules (including Security and Testing) and the coding standards as binding on the backend's
-code too (2026-10-07).
+This repo's own `docs/` folder holds nothing but user-facing content (or is empty). A design
+doc or a decision never goes here.
 
 ## Commands (once scaffolded)
 
@@ -126,12 +91,6 @@ docs/           User-facing content only, or empty — see the note at the top o
   hypothetical the rule is guarding against anymore.
 - Convert units at the IPC boundary (SI internally, aviation units only at the UI layer)
   — don't let sim-native and SI units mix inside the same layer.
-- **Don't hand work off to a session on the other machine unless you've been asked to, for
-  that specific piece of work.** Work sometimes runs in parallel across two machines (see
-  `winglog-backend`'s `CLAUDE.md`, "Working across two machines"), and delegating is
-  genuinely useful — but "hand this batch off" is authorisation for that batch, not a
-  standing arrangement to keep doing it. Finish the plan or the investigation, report back,
-  and let the delegation be an explicit choice each time.
 
 ## Spike-first discipline
 
