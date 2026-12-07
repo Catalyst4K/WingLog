@@ -32,6 +32,7 @@ Where things go:
 | A decision of any kind (what, why, the date, who agreed) | `winglog-backend` `docs/decisions.md` |
 | A process rule: how the project is worked on (plan-doc workflow, branching, two-machine sync, Dependabot, releases) | `winglog-backend` `CLAUDE.md`, in full |
 | A design or plan for a piece of work | `winglog-backend` `docs/plans/<name>.md` |
+| A plan specific to the phone app (iPhone and Android) | the private `winglog-mobile` repo's `docs/plans/`, still listed in `winglog-backend`'s plans index (2026-12-03; its `CLAUDE.md`, "The phone app's repo", binding here) |
 | Findings about an external system (SimConnect, SimBrief, GSX, BeyondATC…) | `winglog-backend` `docs/*-notes.md` |
 | Dependency assessments | `winglog-backend` `docs/dependency-log.md` |
 | A rule about this codebase's code (layout, units, IPC, security specifics, tests) | this file |
@@ -61,6 +62,8 @@ It currently holds:
   merges into `develop`, and the agents and hooks that go with them (2026-11-10).
 - check the time: run `date` before saying when something happened or whether a limit has reset; don't carry on from the last
   time seen in the conversation (2026-11-22).
+- no unexpected Cloudflare costs: check the price before creating, changing or testing anything on Cloudflare (spikes
+  included), nothing new that bills without Callum's word, throwaways deleted the same session (2026-12-03).
 
 The plan-doc workflow, branching model and two-machine sync moved there 2026-09-13
 (`docs/decisions.md` has why). In the other direction, that file treats this file's code
@@ -252,7 +255,7 @@ that reintroduces an ABI mismatch and the native module fails to load.
 business logic is the target; see that plan for the current real number and the exclusion
 list — Electron bootstrap, preload, vendored `components/ui/**`):
 
-- **Unit** (`vitest.config.ts`'s `'unit'` project, `node` environment, `*.test.ts`) — the
+- **Unit** (`config/vitest.config.ts`'s `'unit'` project, `node` environment, `*.test.ts`) — the
   original main-process/shared/pure-logic suite described above.
 - **Renderer integration** (the `'renderer'` project, `jsdom`, `*.test.tsx`) — real React
   components rendered with `@testing-library/react`, mocking only `window.winglog` (the one
@@ -269,7 +272,7 @@ list — Electron bootstrap, preload, vendored `components/ui/**`):
   both, so use it rather than calling `_electron.launch()` directly.
 
 `npm run test:coverage` runs the unit + renderer suites with coverage and checks the
-threshold in `vitest.config.ts` — a ratchet, raised as real coverage improves, not the
+threshold in `config/vitest.config.ts` — a ratchet, raised as real coverage improves, not the
 100% target itself; never lower it to make a red build green.
 
 **Going forward (rule as of 2026-09-12 — see `winglog-backend`'s `docs/decisions.md`):
@@ -290,7 +293,7 @@ changes need only one:
 A change spanning more than one layer (e.g. a new IPC channel backing a new UI control)
 needs a test in each layer it touches. This applies equally to a `plan/<name>` branch and a
 `fix/<name>` branch — a fix with no regression test is exactly the kind of gap this rule
-exists to prevent. The coverage ratchet in `vitest.config.ts` is the backstop, not the
+exists to prevent. The coverage ratchet in `config/vitest.config.ts` is the backstop, not the
 target: it only proves nothing dropped, not that the right things were tested, so use the
 judgement above rather than writing tests to satisfy the number.
 
