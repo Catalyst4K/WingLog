@@ -27,7 +27,7 @@ extraResources:
   - LICENSE
   - COPYRIGHT
   - THIRD-PARTY-LICENSES.md
-  # The user manual, built by `npm run manual:build` (package:win runs it first).
+  # The user manual, built by `npm run manual:build` (the package:win and package:mac scripts run it first).
   - from: release/manual/WingLog Manual.pdf
     to: WingLog Manual.pdf
   # The tray, taskbar and Dock icons' pictures (src/main/window/app-icon-path.ts).
@@ -42,8 +42,8 @@ extraResources:
   - from: build/icon-dark.ico
     to: app-icon-dark.ico
 
-# Windows is the primary target — MSFS (and therefore this app's real usage) is
-# Windows-only. macOS is built for development convenience; there is no plan to
+# Windows is the primary target — MSFS (and therefore the sim PC's WingLog) is
+# Windows-only. The Mac build is a client of a sim PC (v2); there is no plan to
 # support Linux.
 win:
   target:
@@ -65,10 +65,14 @@ publish:
   repo: WingLog
 
 mac:
-  # Unsigned is fine for personal use (see PLAN.md M7) — without this,
-  # electron-builder auto-discovers any local dev signing identity and signs
-  # with it, which isn't notarized anyway and just adds failure modes.
-  identity: null
+  # Signed with the Developer ID so macOS asks for the Keychain once at most, not on every new build
+  # (multi-device.md step 9, O4). The name and team id show in every signed app; the private key stays
+  # in the builder's login Keychain. A machine without it passes -c.mac.identity=null, as CI does.
+  # Not notarised: electron-builder skips that while no Apple credentials are in the environment.
+  identity: Callum Jones (D8YV473Z78)
+  hardenedRuntime: true
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
   target:
     - target: dmg
       arch:
