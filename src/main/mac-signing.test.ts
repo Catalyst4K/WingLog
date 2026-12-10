@@ -36,6 +36,15 @@ describe('Mac signing', () => {
     )
   })
 
+  it('fails a package script, rather than building unsigned, when the certificate is missing', () => {
+    const { scripts } = JSON.parse(read('package.json')) as { scripts: Record<string, string> }
+    for (const name of ['package:mac', 'package:mac:dev']) {
+      expect(scripts[name]).toContain(' -c.mac.forceCodeSigning=true')
+    }
+    // In the config it would break CI, which sets the identity to null.
+    expect(mac).not.toMatch(/^ {2}forceCodeSigning:/m)
+  })
+
   it('builds the manual the package needs, and keeps the dev build name from the shell', () => {
     const { scripts } = JSON.parse(read('package.json')) as { scripts: Record<string, string> }
     expect(scripts['package:mac']).toMatch(/^npm run manual:build && /)

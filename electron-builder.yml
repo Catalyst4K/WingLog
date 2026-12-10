@@ -67,7 +67,8 @@ publish:
 mac:
   # Signed with the Developer ID so macOS asks for the Keychain once at most, not on every new build
   # (multi-device.md step 9, O4). The name and team id show in every signed app; the private key stays
-  # in the builder's login Keychain. A machine without it passes -c.mac.identity=null, as CI does.
+  # in the builder's login Keychain. Without it electron-builder only warns and builds unsigned, so the
+  # package:mac scripts set forceCodeSigning to fail instead (not here: CI turns signing off).
   # Not notarised: electron-builder skips that while no Apple credentials are in the environment.
   identity: Callum Jones (D8YV473Z78)
   hardenedRuntime: true
