@@ -61,7 +61,8 @@
     "manual:build": "esbuild scripts/manual/build.ts --bundle --platform=node --format=cjs --external:electron --outfile=out-manual/build.cjs --log-level=warning && electron out-manual/build.cjs",
     "package:win": "npm run manual:build && electron-vite build && npm run build:lan && electron-builder --win --publish=never",
     "package:win:dev": "npm run manual:build && cross-env WINGLOG_DEV_BUILD=1 electron-vite build && npm run build:lan && electron-builder --win --publish=never \"-c.win.artifactName=${productName}-Dev-${version}-win-${arch}.${ext}\"",
-    "package:mac": "electron-vite build && npm run build:lan && electron-builder --mac --publish=never",
+    "package:mac": "npm run manual:build && electron-vite build && npm run build:lan && electron-builder --mac --publish=never -c.mac.forceCodeSigning=true",
+    "package:mac:dev": "npm run manual:build && cross-env WINGLOG_DEV_BUILD=1 electron-vite build && npm run build:lan && electron-builder --mac --publish=never -c.mac.forceCodeSigning=true '-c.mac.artifactName=${productName}-Dev-${version}-mac-${arch}.${ext}'",
     "postinstall": "electron-rebuild -f -w better-sqlite3"
   },
   "prettier": {
