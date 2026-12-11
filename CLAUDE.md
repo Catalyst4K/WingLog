@@ -18,11 +18,12 @@ session, don't claim or change a plan's status: report back.
 If you haven't read the private rules (DevVault `Projects/WingLog/CLAUDE.private.md`), read
 them now, or stop and ask.
 
-## Binding rules from `winglog-backend`
+## Binding rules from the private rules and `winglog-backend`
 
-**`winglog-backend`'s `CLAUDE.md` is binding here** (the private repo, cloned beside this
-one: `../winglog-backend`). Read it alongside this file. It holds the process rules for the
-whole project. Where this file names `winglog-backend`'s `docs/X`, read DevVault
+**The private rules (DevVault `Projects/WingLog/CLAUDE.private.md`) are binding here.** They hold
+the process rules for the whole project. **`winglog-backend`'s `CLAUDE.md`** (the private repo,
+cloned beside this one: `../winglog-backend`) binds here for "Cloudflare: no unexpected costs".
+Where this file names `winglog-backend`'s `docs/X`, read DevVault
 `Projects/WingLog/X`, except `docs/coding-standards.md`, which stays in `winglog-backend`.
 
 **Every `plan/<name>` and `fix/<name>` branch goes into `develop`**, never straight into
@@ -32,13 +33,13 @@ whole project. Where this file names `winglog-backend`'s `docs/X`, read DevVault
 This repo's own `docs/` folder holds nothing but user-facing content (or is empty). A design
 doc or a decision never goes here.
 
-## Commands (once scaffolded)
+## Commands
 
 ```
 npm run dev          # electron-vite dev
 npm run build         # production build
 npm run test           # vitest
-npm run lint            # eslint
+npm run lint            # eslint + prettier --check
 npm run typecheck        # tsc --noEmit
 npm run db:generate       # drizzle-kit generate, from src/main/db/schema.ts
 npm run db:migrate         # apply migrations
@@ -158,9 +159,8 @@ rather than assuming there isn't one:
   `npm audit` when adding one, and keep `package-lock.json` committed. A dependency that
   wants postinstall scripts or network access at build time deserves scrutiny.
 - **Stay on top of Dependabot.** Assess each Dependabot PR and alert as it appears, and act
-  on them in one batch at the start of each minor version's work (next: v1.5). The full rule
-  lives in `winglog-backend`'s `CLAUDE.md` ("WingLog's dependency updates") and is
-  binding here; assessments go in its `docs/dependency-log.md`.
+  on them in one batch at the start of each minor version's work. The full rule lives in
+  the private rules (DevVault `Projects/WingLog/CLAUDE.private.md`), "Dependency updates", and is binding here; assessments go in DevVault `Projects/WingLog/dependency-log.md`.
 
 **A second trust boundary exists: the backend-service WingLog talks to over HTTPS**
 (a credential broker for SimBrief and Navigraph, living in its own private repo,
@@ -179,7 +179,7 @@ alerts, secret scanning with push protection, and branch protection on `main`, `
 and `fixes` blocking force-push and branch deletion. `main` also requires a pull request
 to merge into it (0 required approvals — still solo, just a forced PR+diff step instead
 of a plain push) and CI's `build` and `e2e` checks to pass, admins included, so a release
-can't be cut red ("CI gates every release" in `winglog-backend`'s `CLAUDE.md`, binding
+can't be cut red ("CI gates every release" in the private rules (DevVault `Projects/WingLog/CLAUDE.private.md`), binding
 here; CI runs only on PRs into `main` and by hand, so the local battery, e2e included, is the check before merging into `develop`), matching the branching model there;
 `develop`/`fixes` deliberately don't require a PR, since that's where day-to-day
 `plan/<name>`/`fix/<name>` branches merge and this is developed solo, pushing directly from
@@ -256,7 +256,7 @@ judgement above rather than writing tests to satisfy the number.
 every change still needs its own real, relevant tests, every time. This rule is about how
 often the *whole* suite gets *re-run*: during day-to-day iteration on a change, run only the
 test file(s) actually relevant to what changed, not a full `npm test` / `npm run
-test:coverage` across all 80+ files each time. Run the complete battery —
+test:coverage` across every test file each time. Run the complete battery —
 `typecheck` + `lint` + `test` + `test:coverage` + `build`, plus `test:e2e` before merging
 into `develop` (CI runs only on release PRs) — at a real checkpoint instead:
 opening or updating a PR, merging a branch, running `npm run package:win`, or cutting a
