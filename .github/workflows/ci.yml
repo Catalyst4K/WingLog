@@ -3,7 +3,7 @@ name: CI
 # Only before a release: PRs into main (a release from develop, or a hotfix from fixes), plus
 # manual runs. build and e2e are required checks on main (scripts/github-repo-security.sh), so a
 # release PR can't merge until they pass. Between releases the local battery, e2e included, is
-# the check (winglog-backend CLAUDE.md, "CI gates every release").
+# the check (WingLog's private rules, "CI gates every release").
 on:
   pull_request:
     branches: [main]
