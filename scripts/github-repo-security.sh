@@ -15,10 +15,11 @@
 # ever receive a release-cut merge from develop or fixes, and a required PR is what
 # actually makes that a technical gate instead of just a habit to remember. Still solo:
 # required_approving_review_count is 0, so no one else's sign-off is needed, just a PR to
-# merge through rather than a plain push. develop and fixes stay on the old model (direct
-# pushes/merges allowed, no required PR) — that's where day-to-day plan/<name> and
-# fix/<name> branches land, and forcing a PR for every one of those would add exactly the
-# friction the original rationale here was written to avoid. If the project ever takes
+# merge through rather than a plain push. develop and fixes require no PR in these settings:
+# fix/<name> branches and small commits are pushed or merged there directly, and forcing a
+# PR for every one would add exactly the friction the original rationale here was written
+# to avoid. A plan/<name> branch still goes into develop by a PR, but by rule (CLAUDE.md),
+# not by a setting. If the project ever takes
 # outside contributions, revisit develop/fixes too: at that point requiring reviewed PRs
 # there is the right call, not least because CONTRIBUTING.md's inbound licence terms need
 # a place to be agreed to.
@@ -92,8 +93,9 @@ gh api -X PUT "repos/$REPO/branches/main/protection" --silent --input - <<'JSON'
 JSON
 
 # --- Branch protection on develop and fixes ----------------------------------------------
-# Same force-push/deletion protection as main, but no required PR — these are where
-# plan/<name> and fix/<name> branches merge day to day, still via direct push/merge.
+# Same force-push/deletion protection as main, but no required PR — fix/<name> branches
+# and small commits go in directly; a plan/<name> branch's PR into develop is a rule, not
+# a setting.
 for branch in develop fixes; do
   echo "· Branch protection on $branch (block force-push and deletion)"
   gh api -X PUT "repos/$REPO/branches/$branch/protection" --silent --input - <<'JSON'

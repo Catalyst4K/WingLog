@@ -7,7 +7,7 @@ logbook with landing analysis. Runs locally against a local SQLite database.
 **The development documentation for this project (architecture, data model, milestone
 history, the decision log, and the design docs for ongoing work) is not in this repo.** This
 file only carries what's needed to make routine code changes in *this* repo day to day. Read
-`PLAN.md` and `decisions.md` (below) in full before doing any non-trivial work; if they aren't
+`PLAN.md` and `decisions.md` (DevVault, next paragraph) in full before doing any non-trivial work; if they aren't
 readable, ask before assuming a default rather than guessing at unrecorded context.
 
 Plans, decisions and notes: DevVault `Projects/WingLog/` (clone DevVault beside the repos:
@@ -23,11 +23,10 @@ them now, or stop and ask.
 **The private rules (DevVault `Projects/WingLog/CLAUDE.private.md`) are binding here.** They hold
 the process rules for the whole project. **`winglog-backend`'s `CLAUDE.md`** (the private repo,
 cloned beside this one: `../winglog-backend`) binds here for "Cloudflare: no unexpected costs".
-Where this file names `winglog-backend`'s `docs/X`, read DevVault
-`Projects/WingLog/X`, except `docs/coding-standards.md`, which stays in `winglog-backend`.
 
 **Every `plan/<name>` and `fix/<name>` branch goes into `develop`**, never straight into
-`main` (`fix/<name>` off `fixes` goes back into `fixes` for a hotfix). `main` takes only
+`main` (`fix/<name>` off `fixes` goes back into `fixes` for a hotfix). A `plan/<name>` branch
+goes in by a pull request. `main` takes only
 `develop` or `fixes`, through a pull request, as a release.
 
 This repo's own `docs/` folder holds nothing but user-facing content (or is empty). A design
@@ -87,7 +86,7 @@ docs/           User-facing content only, or empty — see the note at the top o
   *pre-migration* table, which would have failed on its own.
 - Anything that sends data off the machine, stores credentials, or introduces an account
   or a server is a **decision, not an implementation detail**. Propose it, get agreement,
-  and record it in `winglog-backend`'s `docs/decisions.md` before building it. Nothing
+  and record it in DevVault `Projects/WingLog/decisions.md` before building it. Nothing
   is ruled out — but nothing arrives by accident either, and the default stays local. The
   backend-service credential broker is the first case of this actually happening — SimBrief
   and Navigraph access built in rather than every user requesting their own key — not a
@@ -101,7 +100,7 @@ For anything depending on a real external system whose behaviour isn't documente
 SimConnect, SimBrief's JSON schema, GSX's receipt files, a future Navigraph integration —
 write a throwaway script or read real captured data first, confirm actual behaviour, *then*
 build the production version. Don't build any of it from assumptions. Log anything
-surprising in `winglog-backend`'s matching `docs/*-notes.md` file (`simconnect-notes.md`,
+surprising in DevVault's matching `Projects/WingLog/*-notes.md` file (`simconnect-notes.md`,
 `simbrief-notes.md`, and so on) as you find it. (The original M1/M6 milestones this rule is
 named for are long since done; the discipline they set outlived them.)
 
@@ -126,10 +125,10 @@ Before committing or pushing:
   in this repo — not in prose, not in code, not even in a "throwaway" spike. A working
   implementation of a keyed signature scheme discloses it more completely than any
   paraphrase would, so "it's just code, not a description" is not an exception — a real
-  case of exactly this mistake happened and was corrected (`winglog-backend`'s
-  `docs/decisions.md`, 2026-09-04). If a future spike needs to exercise a mechanism like
-  this, run it locally, capture only the safe findings in `winglog-backend`'s matching
-  `docs/*-notes.md`, and don't commit the script itself here.
+  case of exactly this mistake happened and was corrected (DevVault
+  `Projects/WingLog/decisions.md`, 2026-09-04). If a future spike needs to exercise a mechanism like
+  this, run it locally, capture only the safe findings in DevVault's matching
+  `Projects/WingLog/*-notes.md`, and don't commit the script itself here.
 - **Check what a broad `git add` actually staged** (`git status` after it) and read any
   file whose name doesn't obviously explain its contents.
 - **Scrub personal data out of test fixtures.** Real OFPs carry a SimBrief pilot ID; real
@@ -147,8 +146,8 @@ rather than assuming there isn't one:
   and DB values; anything interpolated must be `encodeURIComponent`'d, and the scheme must
   be `https:` — never pass through a URL derived from third-party data without checking
   its scheme, since `file:` and other schemes can do real damage.
-- **File paths from outside the app.** Import/export dialogs and the planned GSX receipts
-  reader all take paths that didn't come from us. Resolve them and confirm they're inside
+- **File paths from outside the app.** Import/export dialogs and the GSX receipts reader
+  (`src/main/gsx/`) take paths that didn't come from us. Resolve them and confirm they're inside
   the directory you expect before reading or writing.
 - **Queries go through Drizzle's query builder**, which parameterises. If you ever reach
   for raw `sql`` `` with a runtime value in it, that's the moment to stop and ask why.
@@ -161,7 +160,8 @@ rather than assuming there isn't one:
   `npm audit` when adding one, and keep `package-lock.json` committed. A dependency that
   wants postinstall scripts or network access at build time deserves scrutiny.
 - **Stay on top of Dependabot.** Assess each Dependabot PR and alert as it appears, and act
-  on them in one batch at the start of each minor version's work. The full rule lives in
+  on them in one batch at the start of each minor version's work. No CI checks a Dependabot
+  PR, so never merge one unchecked from GitHub. The full rule lives in
   the private rules (DevVault `Projects/WingLog/CLAUDE.private.md`), "Dependency updates", and is binding here; assessments go in DevVault `Projects/WingLog/dependency-log.md`.
 
 **A second trust boundary exists: the backend-service WingLog talks to over HTTPS**
@@ -183,9 +183,9 @@ to merge into it (0 required approvals — still solo, just a forced PR+diff ste
 of a plain push) and CI's `build` and `e2e` checks to pass, admins included, so a release
 can't be cut red ("CI gates every release" in the private rules (DevVault `Projects/WingLog/CLAUDE.private.md`), binding
 here; CI runs only on PRs into `main` and by hand, so the local battery, e2e included, is the check before merging into `develop`), matching the branching model there;
-`develop`/`fixes` deliberately don't require a PR, since that's where day-to-day
-`plan/<name>`/`fix/<name>` branches merge and this is developed solo, pushing directly from
-more than one machine — see `scripts/github-repo-security.sh` for the full rationale on
+`develop`/`fixes` deliberately don't require a PR in GitHub's settings, since `fix/<name>`
+branches and small commits are pushed directly, solo, from more than one machine; a
+`plan/<name>` branch still goes into `develop` by a PR, by rule — see `scripts/github-repo-security.sh` for the full rationale on
 both. Note that GitHub Actions workflows here run on `pull_request` from forks — never add
 a workflow that exposes secrets to fork PRs (`pull_request_target` with a checkout of the
 PR head is the classic mistake).
@@ -207,7 +207,7 @@ plain `node`/`tsx`: it's the same binary the app ships with, so there's only one
 the module to keep track of. Don't "simplify" these scripts back to bare `vitest`/`tsx` —
 that reintroduces an ABI mismatch and the native module fails to load.
 
-**Three layers, per `winglog-backend`'s `docs/plans/test-coverage.md`** (100% of
+**Three layers, per DevVault `Projects/WingLog/plans/done/test-coverage.md`** (100% of
 business logic is the target; see that plan for the current real number and the exclusion
 list — Electron bootstrap, preload, vendored `components/ui/**`):
 
@@ -231,7 +231,7 @@ list — Electron bootstrap, preload, vendored `components/ui/**`):
 threshold in `config/vitest.config.ts` — a ratchet, raised as real coverage improves, not the
 100% target itself; never lower it to make a red build green.
 
-**Going forward (rule as of 2026-09-12 — see `winglog-backend`'s `docs/decisions.md`):
+**The rule (decided 2026-09-12, see DevVault `Projects/WingLog/decisions.md`):
 every new feature and every fix carries its own tests in the right layer(s) above, written
 as part of the same branch, not backfilled later.** `test-coverage.md` exists to close the
 gap from years of code that shipped without this; the rule here is what keeps that gap from
@@ -254,7 +254,7 @@ target: it only proves nothing dropped, not that the right things were tested, s
 judgement above rather than writing tests to satisfy the number.
 
 **Run the full suite only at a real checkpoint (rule as of 2026-09-13 — see
-`winglog-backend`'s `docs/decisions.md`).** The rule above is about what gets *written* —
+DevVault `Projects/WingLog/decisions.md`).** The rule above is about what gets *written* —
 every change still needs its own real, relevant tests, every time. This rule is about how
 often the *whole* suite gets *re-run*: during day-to-day iteration on a change, run only the
 test file(s) actually relevant to what changed, not a full `npm test` / `npm run
