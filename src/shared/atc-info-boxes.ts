@@ -297,10 +297,11 @@ export function levelToFeet(level: string): number | null {
   const value = level.trim()
   const fl = /^FL ?(\d{2,3})$/i.exec(value)
   if (fl) return Number(fl[1]) * 100
-  const match = /^([\d,]+) ?(m|meters|metres|feet|ft)?$/i.exec(value)
+  // Thousands may be grouped with a comma or a space ("11,300m", "11 300m"), and the unit may follow a space ("11,300 m").
+  const match = /^(\d[\d,\s]*?) ?(m|meters|metres|feet|ft)?$/i.exec(value)
   if (!match) return null
   const [, digits = '', unit] = match
-  const number = Number(digits.replace(/,/g, ''))
+  const number = Number(digits.replace(/[,\s]/g, ''))
   if (!Number.isFinite(number) || number <= 0) return null
   return unit && /^m/i.test(unit) ? Math.round(number * FEET_PER_METRE) : number
 }
@@ -309,12 +310,14 @@ export function levelToFeet(level: string): number | null {
  *  `climb`/`Climb` FL180/FL360, `Descend to` 3,000m; ZJSY-VHHH, same evening: `Continue Climb To`
  *  FL371 after a granted step, `Descend To` "11,000" in feet with no unit; VHHH-EGCC, 2026-10-18:
  *  `Descend To Altitude` "5,000", an altitude below the transition level, spoken "descend to altitude 5,000".
- *  Also in Callum's recorded logs: `Continue Climb` FL350, and `Maintain` FL380, 9,800m, 1,200m and 600m;
+ *  Also in Callum's recorded logs: `Continue Climb` FL350, and `Maintain` FL380, 9,800m, 1,200m and 600m; flight 456 (2026-12-11):
+ *  `Climb To Altitude` "11,300m", a step climb granted in metres, which was not read until this title was listed;
  *  a held speed has its own title, `Maintain Speed`). */
 const LEVEL_TITLES = [
   'altitude clearance',
   'climb',
   'climb to',
+  'climb to altitude',
   'continue climb',
   'continue climb to',
   'maintain',

@@ -136,16 +136,18 @@ export class StepClimbController extends EventEmitter<{ status: [BeyondAtcStepCl
     this.stopLateMenuWatch?.()
     this.stopLateMenuWatch = null
     this.request(session, target.altitudeFt)
-      .then(({ outcome, stopWatching }) => {
+      .then(({ outcome, stopWatching, alreadyCleared }) => {
         this.stopLateMenuWatch = stopWatching ?? null
         // BeyondATC has changed its menu labels before, so say what it was offering: the next change then shows in main.log.
         if (outcome === 'unavailable')
           this.writeLog(
             `BeyondATC offered no altitude request; its menu: ${session.getState().actions.join(' | ') || '(empty)'}`
           )
+        if (alreadyCleared) this.writeLog(`already cleared: ${key} ft is the level BeyondATC shows`)
         const result = settleRequest(this.state, {
           altitudeFt: target.altitudeFt,
           reason: target.reason,
+          metres: target.metres,
           outcome,
           attempt
         })

@@ -38,6 +38,8 @@ export interface RouteFix {
 
 export interface StepTarget extends RouteFix {
   altitudeFt: number
+  /** The level in metres when SimBrief planned it in metres (China's metric levels: 11,300 m), else null. */
+  metres: number | null
   /** Index of this step's fix in the route's fix list — how "already behind us" is judged. */
   order: number
 }
@@ -88,7 +90,8 @@ export function extractStepPlan(ofpJson: string | null): StepPlan {
       if (order < 0) continue
       searchFrom = order
       const fix = fixes[order]
-      if (isClimb && fix) steps.push({ ...fix, altitudeFt: step.toAltitudeFt, order })
+      const metres = step.native.unit === 'm' ? step.native.value : null
+      if (isClimb && fix) steps.push({ ...fix, altitudeFt: step.toAltitudeFt, metres, order })
     }
     const tod = fixes.findIndex((f) => f.ident === 'TOD')
     return { fixes, steps, todOrder: tod >= 0 ? tod : null }

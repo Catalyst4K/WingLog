@@ -31,6 +31,7 @@ const STEP_CLIMB_OFF: BeyondAtcStepClimbStatus = {
   enabled: false,
   nextStep: null,
   pendingAltitudeFt: null,
+  pendingMetres: null,
   waitingForClimbFt: null,
   pastTopOfDescent: false,
   last: null

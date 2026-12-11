@@ -150,6 +150,8 @@ describe('extractStepPlan', () => {
     expect(steps.map((s) => s.ident)).toEqual(['DENAK', 'KAMUD'])
     expect(steps[0]).toMatchObject({ lat: 45, lon: 30, altitudeFt: 35000 })
     expect(steps[1]!.altitudeFt).toBeCloseTo(11300 / FT, 0)
+    // The metric level is kept, so the UI can show 11,300 m beside the flight level; a feet level has none.
+    expect(steps.map((s) => s.metres)).toEqual([null, 11300])
   })
 
   it('degrades to no steps for a free flight or a malformed OFP', () => {
@@ -204,6 +206,36 @@ describe('StepClimbController', () => {
     expect(request.mock.calls[0]![1]).toBe(35000)
     await flush()
     expect(statuses.at(-1)?.last).toMatchObject({ altitudeFt: 35000, outcome: 'granted', reason: 'simbrief' })
+  })
+
+  it("carries a metric step's metres to the status: next, pending and last (flight 456: 11,300 m)", async () => {
+    // FL350 cleared, KAMUD (11,300 m) next and ~4 nm out.
+    const atKamud = telemetry({ latitude: 40, longitude: 74.9, pressureAltitudeM: 35000 * FT })
+    const { controller, request, statuses } = setup({
+      ofp: ofpJson(undefined, WITH_TOD),
+      boxes: () => [{ title: 'Maintain', info: 'FL350' }]
+    })
+    controller.setEnabled(true)
+    controller.onTelemetry(atKamud)
+    expect(request.mock.calls[0]![1]).toBeCloseTo(11300 / FT, 0)
+    expect(statuses.at(-1)?.nextStep).toMatchObject({ ident: 'KAMUD', metres: 11300 })
+    expect(statuses.find((s) => s.pendingAltitudeFt !== null)).toMatchObject({ pendingMetres: 11300 })
+    await flush()
+    expect(statuses.at(-1)?.last).toMatchObject({ altitudeFt: 37100, metres: 11300, outcome: 'granted' })
+    expect(statuses.at(-1)?.pendingMetres).toBeNull()
+  })
+
+  it('logs "already cleared" when the request found its level already cleared', async () => {
+    const { controller, request, logs } = setup({
+      ofp: ofpJson(undefined, WITH_TOD),
+      boxes: () => [{ title: 'Maintain', info: 'FL350' }]
+    })
+    request.mockResolvedValueOnce({ outcome: 'granted', label: null, alreadyCleared: true })
+    controller.setEnabled(true)
+    controller.onTelemetry(telemetry({ latitude: 40, longitude: 74.9, pressureAltitudeM: 35000 * FT }))
+    await flush()
+    expect(logs).toContain('[step-climb] already cleared: 37100 ft is the level BeyondATC shows')
+    expect(logs).toContain('[step-climb] request 37100 ft: granted')
   })
 
   it('logs the menu BeyondATC was offering when it had no altitude request, so a label change shows in main.log', async () => {
