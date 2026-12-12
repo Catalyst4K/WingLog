@@ -105,7 +105,8 @@ export function openHostSocket(url: string, pin: SocketPin, token: string | null
   // No Origin header is sent, which the host's upgrade check allows (it only refuses an Origin that names another server).
   const socket = new WebSocket(url, {
     handshakeTimeout: HANDSHAKE_TIMEOUT_MS,
-    maxPayload: 8 * 1024 * 1024,
+    // The sim PC's largest message is the flight with its whole track: about 8 MB by the end of a 14-hour flight.
+    maxPayload: 32 * 1024 * 1024,
     ...(token === null ? {} : { headers: { Authorization: `Bearer ${token}` } }),
     createConnection: pinnedConnection(pin, pinPassed) as never,
     finishRequest: (request) => {

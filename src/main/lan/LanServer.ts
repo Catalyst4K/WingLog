@@ -20,6 +20,7 @@ import { logger } from '../logging/logger'
 import type { LiveHub } from '../live/LiveHub'
 import { commandsFor, dispatchCommand } from '../live/commands'
 import type { HostIdentity } from './host-identity-store'
+import { flightForDevice } from './lan-flight'
 import { logName, parseIncoming, type Incoming } from './lan-incoming'
 import { originMatches, pageSecurityPolicy } from './lan-http'
 import { createTlsServer, LanListener, loadHostIdentity } from './lan-listener'
@@ -61,8 +62,12 @@ export const AUTH_TIMEOUT_MS = 10_000
 const BUSY_RETRY_MS = 250
 /** A lookup that takes longer than this is written to the log, in milliseconds. */
 export const SLOW_QUERY_LOG_MS = 2000
-/** A socket with more than this waiting to be sent is too slow to keep. */
-export const MAX_BUFFERED_BYTES = 1024 * 1024
+/**
+ * A socket with more than this already waiting to be sent is closed, to bound the memory a device that takes nothing can hold. It is well
+ * above any single message: a long flight's track alone is several MB, and the next message is often sent in the same pass, before any of
+ * it has gone. A device that has vanished is found by the ping, not by this.
+ */
+export const MAX_BUFFERED_BYTES = 32 * 1024 * 1024
 
 /** One file the page needs. */
 export interface StaticFile {
@@ -659,7 +664,7 @@ export class LanServer {
     const flight = this.deps.flight() as { flight?: { flightId?: number } } | null
     this.sentFlightId = flight?.flight?.flightId ?? null
     this.lastFlightKey = this.deps.flightKey?.() ?? null
-    this.send(client, { t: 'snapshot', topics, flight })
+    this.send(client, { t: 'snapshot', topics, flight: flightForDevice(flight, kind) })
   }
 
   private broadcast(topic: LiveTopic, payload: unknown): void {
@@ -682,8 +687,13 @@ export class LanServer {
   }
 
   private sendFlight(flight: unknown): void {
-    for (const client of this.clients)
-      if (client.deviceId !== null) this.send(client, { t: 'flight', flight })
+    // Cut down once for each kind of device, however many there are.
+    const byKind = new Map<LanDeviceKind, unknown>()
+    for (const client of this.clients) {
+      if (client.deviceId === null || client.kind === null) continue
+      if (!byKind.has(client.kind)) byKind.set(client.kind, flightForDevice(flight, client.kind))
+      this.send(client, { t: 'flight', flight: byKind.get(client.kind) })
+    }
   }
 
   /**

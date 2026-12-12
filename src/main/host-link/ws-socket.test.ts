@@ -98,33 +98,30 @@ describe('openHostSocket', () => {
   })
 
   // Flight 456 (desk test 2026-12-07 step 3, flight 456 step 3): a 2.58 MB OFP and 674 bytes a track point pass 8 MiB at 8,637 points,
-  // 08:10:34 UTC. The PC's last line about the Mac is at 08:02:12. Expected to fail until the fix: take `.fails` off with it.
-  it.fails(
-    'takes the snapshot of a long flight from the sim PC: its OFP and 8,700 track points',
-    async () => {
-      const snapshot = JSON.stringify({
-        t: 'snapshot',
-        topics: {},
-        flight: {
-          flight: { ofpJson: 'x'.repeat(2_580_000) },
-          trackPoints: Array.from({ length: 8_700 }, () => ({ point: 'x'.repeat(662) }))
-        }
-      })
-      const host = await tlsHost(snapshot)
-      const { pin } = listener(host.pin)
+  // 08:10:34 UTC, the Mac's limit then. The PC's last line about the Mac is at 08:02:12. The OFP is no longer sent to a twin; the track is.
+  it('takes the snapshot of a long flight from the sim PC: its OFP and 8,700 track points', async () => {
+    const snapshot = JSON.stringify({
+      t: 'snapshot',
+      topics: {},
+      flight: {
+        flight: { ofpJson: 'x'.repeat(2_580_000) },
+        trackPoints: Array.from({ length: 8_700 }, () => ({ point: 'x'.repeat(662) }))
+      }
+    })
+    const host = await tlsHost(snapshot)
+    const { pin } = listener(host.pin)
 
-      const outcome = await new Promise<string>((resolve) => {
-        const socket = openHostSocket(`wss://127.0.0.1:${host.port}/live`, pin)
-        socket.onmessage = (event: { data: unknown }) => {
-          resolve(`received ${String(event.data).length}`)
-          socket.close()
-        }
-        socket.onclose = (event: { code?: number }) => resolve(`closed ${event.code}`)
-      })
+    const outcome = await new Promise<string>((resolve) => {
+      const socket = openHostSocket(`wss://127.0.0.1:${host.port}/live`, pin)
+      socket.onmessage = (event: { data: unknown }) => {
+        resolve(`received ${String(event.data).length}`)
+        socket.close()
+      }
+      socket.onclose = (event: { code?: number }) => resolve(`closed ${event.code}`)
+    })
 
-      expect(outcome).toBe(`received ${snapshot.length}`)
-    }
-  )
+    expect(outcome).toBe(`received ${snapshot.length}`)
+  })
 
   it('refuses another certificate before anything is sent: no upgrade, no message, and says the certificate changed', async () => {
     const host = await tlsHost()

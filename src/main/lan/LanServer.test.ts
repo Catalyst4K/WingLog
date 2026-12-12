@@ -619,17 +619,17 @@ describe('LanServer', () => {
           const sockets = [...(server as unknown as { clients: Set<{ socket: object }> }).clients].map(
             (c) => c.socket
           )
-          for (const socket of sockets) Object.defineProperty(socket, 'bufferedAmount', { value: 3_000_000 })
+          for (const socket of sockets)
+            Object.defineProperty(socket, 'bufferedAmount', { value: MAX_BUFFERED_BYTES + 1 })
           hub.publish('simTelemetry', { latitude: 1 } as never)
           await client.waitFor(() => client.closed)
           const lines = vi.mocked(logger.warn).mock.calls.map((call) => String(call[0]))
-          expect(lines.some((line) => /\[lan\] device \d+ dropped: 3000000 bytes waiting/.test(line))).toBe(
-            true
-          )
+          const dropped = new RegExp(`\\[lan\\] device \\d+ dropped: ${MAX_BUFFERED_BYTES + 1} bytes waiting`)
+          expect(lines.some((line) => dropped.test(line))).toBe(true)
         }
       )
 
-      it('is not dropped while it keeps up (under the limit), and the flight of flight 436 is bigger than the limit', async () => {
+      it('is not dropped while what waits is under the limit', async () => {
         const { server, pair, hub } = await setup()
         const { client } = await pair()
         await client.message('snapshot')
@@ -641,43 +641,13 @@ describe('LanServer', () => {
         hub.publish('simTelemetry', { latitude: 2 } as never)
         await client.waitFor(() => client.received.some((m) => m.t === 'topic'))
         expect(client.closed).toBe(false)
-        // The snapshot of a flight is its whole track, sent to a device on every flight change and when it connects: 3,251 points of a
-        // real track point's shape come to more than the limit, so one such send fills it for as long as the link takes to drain it.
-        const point = {
-          id: 1,
-          flightId: 436,
-          tsUtc: '2026-11-13T11:28:35.123Z',
-          latitude: 22.30145678,
-          longitude: 113.91234567,
-          altitudeM: 11277.6,
-          pressureAltitudeM: 11277.6,
-          altitudeAglM: 11200.3,
-          indicatedAirspeedMs: 150.2,
-          machSpeed: 0.84,
-          groundSpeedMs: 230.5,
-          verticalSpeedMs: 0.1,
-          headingTrueDeg: 270.5,
-          pitchDeg: 2.1,
-          bankDeg: -0.3,
-          phase: 'cruise',
-          onGround: false,
-          fuelKg: 52000.5,
-          gForce: 1.0,
-          windSpeedMs: 20.1,
-          windDirectionDeg: 250,
-          resumeSegment: 0,
-          simRate: 1,
-          excludedReason: null
-        }
-        expect(JSON.stringify(Array.from({ length: 3251 }, () => point)).length).toBeGreaterThan(
-          MAX_BUFFERED_BYTES
-        )
       })
     })
 
     describe('a flight with a long-haul OFP (desk test 2026-12-07 step 3: the PC dropped the Mac on each new flight)', () => {
-      // The sizes of flight 449's OFP (RKSI to EGLL): 3.03 MB of text, 2.11 MB of it NOTAMs. In the flight message it came to 3,247,285
-      // bytes, and main.log said 3,247,811 bytes were waiting when the Mac was dropped.
+      // Flight 449 (RKSI to EGLL) was sent with its whole OFP, 3,247,285 bytes, and main.log said 3,247,811 were waiting when the Mac was
+      // dropped. The Mac is no longer sent the OFP, but a track alone passes 1 MB: 4,400 points, about five hours of flight, is about 3 MB.
+      const trackPoints = Array.from({ length: 4_400 }, () => ({ point: 'x'.repeat(662) }))
       const ofpJson = JSON.stringify({
         notams: 'x'.repeat(2_110_000),
         text: 'x'.repeat(600_000),
@@ -690,7 +660,7 @@ describe('LanServer', () => {
         const context = await setup({
           heartbeatMs,
           flightKey: () => (planned ? 'flight 449' : 'none'),
-          flight: () => (planned ? { flight: { flightId: 449, ofpJson }, trackPoints: [] } : null)
+          flight: () => (planned ? { flight: { flightId: 449, ofpJson }, trackPoints } : null)
         })
         const { client } = await context.pairTwin()
         vi.mocked(logger.warn).mockClear()
@@ -699,21 +669,17 @@ describe('LanServer', () => {
 
       const gotTheFlight = (client: TestClient) => client.received.some((m) => m.t === 'flight')
 
-      // Expected to fail until the fix: take `.fails` off with it.
-      it.fails(
-        'keeps a twin that is sent it when the heartbeat notices a new flight (Dispatch, Fly)',
-        async () => {
-          const { client, plan } = await connectedBeforeTheFlight(200)
+      it('keeps a twin that is sent it when the heartbeat notices a new flight (Dispatch, Fly)', async () => {
+        const { client, plan } = await connectedBeforeTheFlight(200)
 
-          plan()
-          await client.waitFor(() => gotTheFlight(client) || client.closed)
+        plan()
+        await client.waitFor(() => gotTheFlight(client) || client.closed)
 
-          expect(vi.mocked(logger.warn).mock.calls.map(String)).toEqual([])
-          expect(client.closed).toBe(false)
-        }
-      )
+        expect(vi.mocked(logger.warn).mock.calls.map(String)).toEqual([])
+        expect(client.closed).toBe(false)
+      })
 
-      it.fails('keeps a twin that is sent it just before the first tracked point of the flight', async () => {
+      it('keeps a twin that is sent it just before the first tracked point of the flight', async () => {
         const { client, plan, hub } = await connectedBeforeTheFlight(60_000)
 
         plan()
@@ -722,6 +688,49 @@ describe('LanServer', () => {
 
         expect(vi.mocked(logger.warn).mock.calls.map(String)).toEqual([])
         expect(client.closed).toBe(false)
+      })
+    })
+
+    describe('the flight each kind of device is sent', () => {
+      const ofpJson = JSON.stringify({
+        general: { route: 'DCT' },
+        navlog: { fix: [] },
+        notams: ['one'],
+        text: {}
+      })
+      const trimmed = JSON.stringify({ general: { route: 'DCT' }, navlog: { fix: [] } })
+
+      /** A twin and a phone, both connected while there is a flight or before one appears. */
+      async function both(plannedAtFirst: boolean) {
+        let planned = plannedAtFirst
+        const context = await setup({
+          heartbeatMs: 200,
+          flightKey: () => (planned ? 'a flight' : 'none'),
+          flight: () => (planned ? { flight: { flightId: 1, ofpJson }, trackPoints: [] } : null)
+        })
+        const twin = (await context.pairTwin()).client
+        const phone = (await context.pair()).client
+        return { twin, phone, plan: () => void (planned = true) }
+      }
+
+      const ofpIn = (message: Record<string, unknown>) =>
+        (message.flight as { flight: { ofpJson: string | null } }).flight.ofpJson
+
+      it('when it connects: another WingLog gets no OFP, a phone gets the sections its pages read', async () => {
+        const { twin, phone } = await both(true)
+
+        expect(ofpIn(await twin.message('snapshot'))).toBeNull()
+        expect(ofpIn(await phone.message('snapshot'))).toBe(trimmed)
+      })
+
+      it('when a new flight appears: the same', async () => {
+        const { twin, phone, plan } = await both(false)
+        await phone.message('snapshot')
+
+        plan()
+
+        expect(ofpIn(await twin.message('flight'))).toBeNull()
+        expect(ofpIn(await phone.message('flight'))).toBe(trimmed)
       })
     })
 

@@ -1,10 +1,26 @@
 /** What the second-screen server tells a device about the flight, read-only and assembled here so no database handle crosses. */
 
-import type { Flight, LanFlightSnapshot, ProcedureSelection } from '@shared/ipc'
+import type { Flight, LanDeviceKind, LanFlightSnapshot, ProcedureSelection } from '@shared/ipc'
+import { screenOfp } from '@shared/screen-ofp'
 import type { WingLogDb } from '../db/client'
 import { getLiveAircraftById } from '../db/aircraft-repo'
 import { getFlightUuidById, getLiveFlight, listFlightSummaries } from '../db/flight-repo'
 import { listTrackPoints } from '../db/track-point-repo'
+
+/**
+ * The flight as one kind of device is sent it: each gets only the part of the OFP it reads. Another WingLog reads none of it from the
+ * message (it has the flight's own copy by sync); a phone or tablet gets the sections its pages show.
+ *
+ * @param snapshot The flight shown, or null.
+ * @param kind The kind of device.
+ * @returns The snapshot to send it; the one given when there is no OFP in it.
+ */
+export function flightForDevice(snapshot: unknown, kind: LanDeviceKind): unknown {
+  const flight = (snapshot as { flight?: { ofpJson?: unknown } } | null)?.flight
+  if (!flight || typeof flight.ofpJson !== 'string') return snapshot
+  const ofpJson = kind === 'twin' ? null : screenOfp(flight.ofpJson)
+  return { ...(snapshot as object), flight: { ...flight, ofpJson } }
+}
 
 /**
  * The flight a second screen shows: the one being tracked, otherwise the newest flight still only planned (as Track's own map previews it).
