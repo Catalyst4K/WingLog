@@ -798,7 +798,7 @@ describe('LanConnection', () => {
       expect(lines.some((line) => line === 'socket closed (code 1006)')).toBe(true)
     })
 
-    it('writes nothing for each failed attempt while the sim PC is off: a Mac left on would fill its log', () => {
+    it('writes one line for a run of failed attempts while the sim PC is off: a Mac left on would fill its log', () => {
       const lines: string[] = []
       const sockets: FakeSocket[] = []
       const link = new LanConnection(
@@ -819,7 +819,49 @@ describe('LanConnection', () => {
         vi.advanceTimersByTime(10_000)
       }
       expect(sockets.length).toBeGreaterThan(300)
-      expect(lines).toEqual([])
+      expect(lines).toEqual(['attempt closed before connected (code 1006)'])
+    })
+
+    it('writes a close that comes before the snapshot, once for each different code and reason in a row, and afresh after connecting', () => {
+      const lines: string[] = []
+      const sockets: FakeSocket[] = []
+      const link = new LanConnection(
+        'ws://pc/live',
+        { get: () => 'tok', set: () => undefined, clear: () => undefined },
+        () => {
+          const socket = new FakeSocket()
+          sockets.push(socket)
+          return socket
+        },
+        'Mac',
+        (line) => lines.push(line)
+      )
+      link.start()
+      /** The newest socket opens, says hello and is closed before the PC's snapshot is read; the link then tries again. */
+      const fail = (code: number, reason?: string): void => {
+        const socket = sockets.at(-1) as unknown as { open(): void; onclose: (event: object) => void }
+        socket.open()
+        socket.onclose({ code, reason })
+        vi.advanceTimersByTime(10_000)
+      }
+
+      fail(1006)
+      fail(1006)
+      fail(1006, 'Max payload size exceeded')
+      fail(1006, 'Max payload size exceeded')
+      fail(1009, 'too big\nsecond line')
+      sockets.at(-1)!.say({ t: 'snapshot', topics: {}, flight: null })
+      ;(sockets.at(-1) as unknown as { onclose: (event: object) => void }).onclose({ code: 1001 })
+      vi.advanceTimersByTime(10_000)
+      fail(1009, 'too big\nsecond line')
+
+      expect(lines).toEqual([
+        'attempt closed before connected (code 1006)',
+        'attempt closed before connected (code 1006, Max payload size exceeded)',
+        'attempt closed before connected (code 1009, too big second line)',
+        'socket closed (code 1001)',
+        'attempt closed before connected (code 1009, too big second line)'
+      ])
     })
 
     it('stops watching once stopped', () => {

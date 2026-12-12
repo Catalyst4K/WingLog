@@ -108,6 +108,9 @@ interface Lookup {
   retry?: ReturnType<typeof setTimeout>
 }
 
+/** The most of a close's reason written to the log. */
+const MAX_LOGGED_REASON_CHARS = 120
+
 /** The link to the PC: pairing, the live topics and the active flight's track. */
 export class LanConnection {
   private socket: LinkSocket | null = null
@@ -141,6 +144,8 @@ export class LanConnection {
   private readonly kept = new Map<string, { data: unknown; subject: unknown }>()
   /** When the link dropped with lookups waiting, so they can be given up on if it does not come back. */
   private downSince: number | null = null
+  /** The failed attempt last written to the log, so that a reconnect loop writes it once; forgotten on connecting. */
+  private loggedFailure: string | null = null
   /** Whether the link has been up before, so a later one is a reconnection. */
   private hasConnected = false
   private readonly topics: Partial<LiveTopics> = {}
@@ -447,10 +452,9 @@ export class LanConnection {
     }
     socket.onmessage = (event: { data: unknown }) =>
       this.handle(typeof event.data === 'string' ? event.data : '')
-    socket.onclose = (event: { code?: number }) => {
+    socket.onclose = (event: { code?: number; reason?: string }) => {
       if (this.socket !== socket) return
-      // Only a link that was up: a failed attempt while the sim PC is off would write a line every retry, for as long as it stays off.
-      if (this.current === 'connected') this.log(`socket closed (code ${event?.code ?? 'unknown'})`)
+      this.logClose(event)
       this.socket = null
       this.holdLookups()
       if (this.stopped) return
@@ -469,6 +473,25 @@ export class LanConnection {
         this.setState('offline')
         this.scheduleRetry()
       }
+    }
+  }
+
+  /**
+   * Writes why a socket closed. A link that was up is written each time; a failed attempt only when it failed differently from the last
+   * one, since a sim PC that is off fails every retry for as long as it stays off.
+   *
+   * @param event The close: its code, and why when something is known. The reason is the other side's or the socket's text.
+   */
+  private logClose(event: { code?: number; reason?: string } | undefined): void {
+    const reason = String(event?.reason ?? '')
+      .replace(/\p{Cc}+/gu, ' ')
+      .slice(0, MAX_LOGGED_REASON_CHARS)
+    const cause = `code ${event?.code ?? 'unknown'}${reason ? `, ${reason}` : ''}`
+    if (this.current === 'connected') {
+      this.log(`socket closed (${cause})`)
+    } else if (cause !== this.loggedFailure) {
+      this.loggedFailure = cause
+      this.log(`attempt closed before connected (${cause})`)
     }
   }
 
@@ -613,6 +636,7 @@ export class LanConnection {
    */
   private handleSnapshot(topics: LiveSnapshot, flight: LanFlightSnapshot | null): void {
     this.backoff = 1000
+    this.loggedFailure = null
     this.pairedAwaitingSnapshot = false
     // The PC may have refreshed its data, or restarted, while the link was down.
     this.kept.clear()

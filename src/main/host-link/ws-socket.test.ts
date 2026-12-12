@@ -123,6 +123,18 @@ describe('openHostSocket', () => {
     expect(outcome).toBe(`received ${snapshot.length}`)
   })
 
+  it('says why it ended a connection itself: a message over its limit is only code 1006 without the reason', async () => {
+    const host = await tlsHost('x'.repeat(32 * 1024 * 1024 + 1))
+    const { pin } = listener(host.pin)
+
+    const closed = await new Promise<{ code?: number; reason?: string }>((resolve) => {
+      const socket = openHostSocket(`wss://127.0.0.1:${host.port}/live`, pin)
+      socket.onclose = (event: { code?: number; reason?: string }) => resolve(event)
+    })
+
+    expect(closed).toEqual({ code: 1006, reason: 'Max payload size exceeded' })
+  })
+
   it('refuses another certificate before anything is sent: no upgrade, no message, and says the certificate changed', async () => {
     const host = await tlsHost()
     const other = await tlsHost()
