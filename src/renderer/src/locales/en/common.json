@@ -293,7 +293,7 @@
       "refused": {
         "certificate-changed": "The sim PC’s security certificate has changed since this computer paired. If WingLog on the sim PC was reinstalled or its data reset, pair again. If not, something on your network may be pretending to be the sim PC."
       },
-      "badAddress": "Can’t use “{{address}}”. Enter the sim PC’s home network address, in numbers with its port, such as 192.168.1.20:5051.",
+      "badAddress": "Can’t use “{{address}}”. Enter the sim PC’s home network address, in numbers, with its port, such as 192.168.1.20:5051.",
       "versionProblem": {
         "update-this-computer": "This computer’s WingLog is older than the sim PC’s, so the logbook and fleet are not being kept in step. Update WingLog on this computer.",
         "update-sim-pc": "The sim PC’s WingLog is older than this computer’s, so the logbook and fleet are not being kept in step. Update WingLog on the sim PC."

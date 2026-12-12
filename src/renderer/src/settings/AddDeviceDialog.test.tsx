@@ -459,7 +459,7 @@ describe('Add a device on a client: Connect to a sim PC', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Connect' }))
     expect(
       await within(dialog).findByText(
-        'Can’t use “example.com:5051”. Enter the sim PC’s home network address, in numbers with its port, such as 192.168.1.20:5051.'
+        'Can’t use “example.com:5051”. Enter the sim PC’s home network address, in numbers, with its port, such as 192.168.1.20:5051.'
       )
     ).toBeInTheDocument()
     await user.clear(within(dialog).getByRole('textbox', { name: 'Address' }))

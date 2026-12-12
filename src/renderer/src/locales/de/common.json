@@ -293,7 +293,7 @@
       "refused": {
         "certificate-changed": "Das Sicherheitszertifikat des Sim-PCs hat sich geändert, seit dieser Computer gekoppelt wurde. Wurde WingLog auf dem Sim-PC neu installiert oder wurden seine Daten zurückgesetzt, kopple erneut. Andernfalls gibt sich womöglich etwas in deinem Netzwerk als Sim-PC aus."
       },
-      "badAddress": "„{{address}}“ geht nicht. Gib die Adresse des Sim-PCs in deinem Heimnetz ein, in Zahlen und mit Port, etwa 192.168.1.20:5051.",
+      "badAddress": "„{{address}}“ lässt sich nicht verwenden. Gib die Adresse des Sim-PCs in deinem Heimnetz ein, in Zahlen und mit Port, etwa 192.168.1.20:5051.",
       "versionProblem": {
         "update-this-computer": "WingLog auf diesem Computer ist älter als das auf dem Sim-PC, deshalb werden Logbuch und Flotte nicht abgeglichen. Aktualisiere WingLog auf diesem Computer.",
         "update-sim-pc": "WingLog auf dem Sim-PC ist älter als das auf diesem Computer, deshalb werden Logbuch und Flotte nicht abgeglichen. Aktualisiere WingLog auf dem Sim-PC."

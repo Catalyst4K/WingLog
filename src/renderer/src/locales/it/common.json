@@ -295,7 +295,7 @@
       "refused": {
         "certificate-changed": "Il certificato di sicurezza del PC del simulatore è cambiato da quando questo computer è stato associato. Se WingLog sul PC del simulatore è stato reinstallato o se i suoi dati sono stati azzerati, associa di nuovo. Altrimenti, qualcosa sulla tua rete potrebbe spacciarsi per il PC del simulatore."
       },
-      "badAddress": "Impossibile usare «{{address}}». Inserisci l’indirizzo del PC del simulatore nella tua rete domestica, in numeri e con la porta, ad esempio 192.168.1.20:5051.",
+      "badAddress": "Impossibile usare «{{address}}». Inserisci l’indirizzo del PC del simulatore sulla tua rete domestica, in cifre e con la porta, ad esempio 192.168.1.20:5051.",
       "versionProblem": {
         "update-this-computer": "WingLog su questo computer è più vecchio di quello sul PC del simulatore, quindi libretto e flotta non vengono allineati. Aggiorna WingLog su questo computer.",
         "update-sim-pc": "WingLog sul PC del simulatore è più vecchio di quello su questo computer, quindi libretto e flotta non vengono allineati. Aggiorna WingLog sul PC del simulatore."
