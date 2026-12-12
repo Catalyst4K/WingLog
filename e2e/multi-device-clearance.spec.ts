@@ -90,15 +90,18 @@ test('a clearance answered on one screen closes its prompt on the others, and a 
           .poll(() => host.window.evaluate(() => window.winglog.trackingGetProcedureSelection()))
           .toMatchObject({ starIdent: 'SIER7B' })
 
-        // A screen opened after a Dismiss is not asked, though the flight's choice still differs from the clearance.
+        // A screen opened while the question is up asks it at once, without waiting for BeyondATC to change anything (step 6).
         await offer('CANT3A')
+        await phone.reload()
+        await expect(prompt(phone)).toContainText('CANT3A')
+
+        // A screen opened after a Dismiss is not asked, though the flight's choice still differs from the clearance. The station the
+        // sim PC is tuned to is changed too, so the reopened page has something to show that it got the state.
+        beyondAtc.sendLines('Facility: Brisbane Delivery|118.850')
         await prompt(screens.pc).getByRole('button', { name: 'Dismiss' }).click()
         await expectClosedEverywhere()
         await phone.reload()
         await phone.getByRole('navigation').getByRole('button', { name: 'BeyondATC' }).click()
-        // A page just opened has seen no boxes. It gets them with the state's next change, and BeyondATC changes it with every message:
-        // here the station it is tuned to, which the page shows once that state has arrived.
-        beyondAtc.sendLines('Facility: Brisbane Delivery|118.850')
         await expect(phone.getByText('Brisbane Delivery').first()).toBeVisible()
         // The offer is worked out just after the state arrives: give it that moment before saying there is none.
         await phone.waitForTimeout(1_000)
