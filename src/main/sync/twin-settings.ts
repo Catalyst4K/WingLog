@@ -39,11 +39,13 @@ const LANDING_DISTANCE_UNITS: readonly LandingDistanceUnit[] = ['ft', 'm']
 
 /**
  * @param db The sim PC's database.
- * @returns The settings it gives a second computer: the units are the ones it shows, chosen or not.
+ * @returns The settings it gives a second computer: the units are the ones it shows, chosen or not. A username the second computer would
+ *   refuse is left out, so it does not cost it the units.
  */
 export function readTwinSettings(db: WingLogDb): TwinSettings {
+  const username = getSimbriefUsername(db) ?? null
   return {
-    simbriefUsername: getSimbriefUsername(db) || null,
+    simbriefUsername: isUsername(username) ? username : null,
     weightUnit: getWeightUnit(db),
     altitudeUnit: getAltitudeUnit(db),
     windSpeedUnit: getWindSpeedUnit(db),

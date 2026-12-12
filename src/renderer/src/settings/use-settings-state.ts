@@ -6,7 +6,7 @@
 
 import { winglogApi } from '../data/winglog-api'
 import { useAccountRecovery } from './use-account-recovery'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
@@ -42,6 +42,8 @@ export interface SimbriefCredentials {
 export function useSimbriefCredentials(): SimbriefCredentials {
   const { t } = useTranslation()
   const [username, setUsername] = useState('')
+  /** True once the pilot has typed in the field: a later read must not write over that, an emptied field included. */
+  const edited = useRef(false)
   const [loggedIn, setLoggedIn] = useState<boolean | null>(null)
   const [loggingIn, setLoggingIn] = useState(false)
   const [loggingOut, setLoggingOut] = useState(false)
@@ -51,8 +53,9 @@ export function useSimbriefCredentials(): SimbriefCredentials {
       'SettingsView settingsGetSimbriefUsername',
       winglogApi()
         .settingsGetSimbriefUsername()
-        // A read after a sync fills an empty field only: it must not write over what is being typed.
-        .then((u) => setUsername((typed) => typed || (u ?? '')))
+        .then((u) => {
+          if (!edited.current) setUsername(u ?? '')
+        })
     )
   }, [])
   // A second computer takes the sim PC's username at its first sync after pairing.
@@ -101,7 +104,12 @@ export function useSimbriefCredentials(): SimbriefCredentials {
     }
   }
 
-  return { username, setUsername, loggedIn, loggingIn, loggingOut, save, logIn, logOut }
+  function typeUsername(typed: string): void {
+    edited.current = true
+    setUsername(typed)
+  }
+
+  return { username, setUsername: typeUsername, loggedIn, loggingIn, loggingOut, save, logIn, logOut }
 }
 
 /** The GSX receipts settings, with their actions. */

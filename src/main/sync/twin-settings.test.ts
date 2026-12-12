@@ -49,6 +49,17 @@ describe('readTwinSettings', () => {
   })
 })
 
+describe('readTwinSettings with a username the other computer would refuse', () => {
+  it.each(['', 'x'.repeat(65), 'a\tb'])('leaves it out and still gives the units (%j)', (username) => {
+    const db = freshDb()
+    setSimbriefUsername(db, username)
+    expect(parseTwinSettings(readTwinSettings(db))).toMatchObject({
+      simbriefUsername: null,
+      weightUnit: 'lb'
+    })
+  })
+})
+
 describe('parseTwinSettings', () => {
   it('takes a whole, well-formed answer, with or without a username', () => {
     expect(parseTwinSettings(SIM_PC)).toEqual(SIM_PC)

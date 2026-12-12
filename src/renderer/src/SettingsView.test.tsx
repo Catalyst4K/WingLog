@@ -222,6 +222,11 @@ describe('SettingsView on a second computer', () => {
     act(() => listeners.forEach((listener) => listener()))
     await waitFor(() => expect(username).toHaveBeenCalledTimes(3))
     expect(field.value).toBe('example-pilot-typed')
+    // Emptied by the pilot, it stays empty.
+    await userEvent.setup().clear(field)
+    act(() => listeners.forEach((listener) => listener()))
+    await waitFor(() => expect(username).toHaveBeenCalledTimes(4))
+    expect(field.value).toBe('')
   })
 })
 
