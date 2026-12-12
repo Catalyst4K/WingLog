@@ -51,6 +51,30 @@ describe('a scanned QR code', () => {
     expect(link.state).not.toBe('needs-pairing')
   })
 
+  it('does not send a code that has run out, however late the token is turned down', () => {
+    vi.useFakeTimers()
+    const { link, open, say, sent } = scannedPage('removed-on-the-pc')
+    vi.advanceTimersByTime(5 * 60 * 1000 + 1)
+    open()
+    say({ t: 'denied' })
+    expect(sent().map((message) => message.t)).not.toContain('pair')
+    expect(link.state).toBe('needs-pairing')
+    link.stop()
+    vi.useRealTimers()
+  })
+
+  it('pairs a page that still looked connected when the code was scanned, once the PC turns it down', () => {
+    const { link, open, say, sent } = scannedPage('removed-while-locked', '')
+    open()
+    say({ t: 'snapshot', topics: {}, flight: null })
+    link.offerCode('482913')
+    open()
+    say({ t: 'denied' })
+    open()
+    expect(sent().at(-1)).toEqual({ t: 'pair', code: '482913', name: 'iPhone (Safari)' })
+    link.stop()
+  })
+
   it('leaves a paired device alone: its token is tried and the code is not used', () => {
     const { open, say, sent, token } = scannedPage('still-good')
     open()

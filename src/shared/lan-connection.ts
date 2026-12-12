@@ -89,6 +89,8 @@ const STALE_CHECK_MS = 5_000
 
 /** Longest wait between reconnect attempts, in milliseconds. */
 const MAX_BACKOFF_MS = 10_000
+/** How long a scanned code is worth sending: the sim PC's pairing window closes after five minutes. */
+const OFFERED_CODE_MS = 5 * 60 * 1000
 
 type StateListener = (state: LanLinkState) => void
 
@@ -118,8 +120,8 @@ export class LanConnection {
   private backoff = 1000
   private retry: ReturnType<typeof setTimeout> | null = null
   private pairingCode: string | null = null
-  /** A code scanned off the sim PC's screen while a token was held: used if the sim PC turns the token down. */
-  private offeredCode: string | null = null
+  /** A code scanned off the sim PC's screen while a token was held: used if the sim PC turns the token down while the code can still be good. */
+  private offered: { code: string; until: number } | null = null
   /** What this device says it is when it pairs: a twin (another WingLog) says so; a second screen says nothing. */
   private pairingKind: 'twin' | null = null
   private stopped = false
@@ -370,7 +372,7 @@ export class LanConnection {
    * @param kind `twin` when this is another WingLog, which pairs with its own code; left out for a second screen.
    */
   pair(code: string, kind?: 'twin'): void {
-    this.offeredCode = null
+    this.offered = null
     this.pairingCode = code.trim()
     this.pairingKind = kind ?? null
     this.setState('starting')
@@ -385,9 +387,10 @@ export class LanConnection {
    * @param code The six digits from the page's address.
    */
   offerCode(code: string): void {
-    if (this.current === 'connected') return
-    if (this.store.get()) this.offeredCode = code
-    else this.pair(code)
+    if (!this.store.get()) return this.pair(code)
+    this.offered = { code, until: Date.now() + OFFERED_CODE_MS }
+    // A link that looks connected may be one the sim PC has removed since (a phone that was locked): connecting again finds out.
+    if (this.current === 'connected') this.resume()
   }
 
   /**
@@ -640,7 +643,7 @@ export class LanConnection {
       this.store.clear()
       // A token refused on the reconnect straight after pairing (revoked in that moment) is not followed by another reconnect with none.
       this.pairedAwaitingSnapshot = false
-      if (this.offeredCode !== null) this.pair(this.offeredCode)
+      if (this.offered && Date.now() < this.offered.until) this.pair(this.offered.code)
       else this.setState('needs-pairing')
     }
   }
@@ -656,7 +659,7 @@ export class LanConnection {
     this.loggedFailure = null
     this.pairedAwaitingSnapshot = false
     // The token was taken: the scanned code is not wanted.
-    this.offeredCode = null
+    this.offered = null
     // The PC may have refreshed its data, or restarted, while the link was down.
     this.kept.clear()
     this.downSince = null
