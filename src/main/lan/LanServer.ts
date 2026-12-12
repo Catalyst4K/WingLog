@@ -68,6 +68,13 @@ export const SLOW_QUERY_LOG_MS = 2000
  * it has gone. A device that has vanished is found by the ping, not by this.
  */
 export const MAX_BUFFERED_BYTES = 32 * 1024 * 1024
+/**
+ * With more than this waiting to be sent, a device's lookup is answered busy, so asking again and again cannot fill the backlog up to
+ * the limit above. It is over a sync page (3 MB), so a twin pulling one still has its other lookups answered.
+ */
+export const QUERY_BACKLOG_BYTES = 4 * 1024 * 1024
+/** How long a device that is behind is told to wait before asking again, in milliseconds. */
+const BACKLOG_RETRY_MS = 1000
 
 /** One file the page needs. */
 export interface StaticFile {
@@ -534,9 +541,11 @@ export class LanServer {
       return
     }
     const lane = laneOf(name as string)
-    if (client.pending[lane] >= (lane === 'slow' ? MAX_PENDING_SLOW : MAX_PENDING_FAST)) {
+    const behind = client.socket.bufferedAmount > QUERY_BACKLOG_BYTES
+    if (behind || client.pending[lane] >= (lane === 'slow' ? MAX_PENDING_SLOW : MAX_PENDING_FAST)) {
       client.busyRefusals += 1
-      this.send(client, { t: 'result', id, error: true, busy: true, retryAfterMs: BUSY_RETRY_MS })
+      const retryAfterMs = behind ? BACKLOG_RETRY_MS : BUSY_RETRY_MS
+      this.send(client, { t: 'result', id, error: true, busy: true, retryAfterMs })
       return
     }
     client.pending[lane] += 1
@@ -687,13 +696,9 @@ export class LanServer {
   }
 
   private sendFlight(flight: unknown): void {
-    // Cut down once for each kind of device, however many there are.
-    const byKind = new Map<LanDeviceKind, unknown>()
-    for (const client of this.clients) {
-      if (client.deviceId === null || client.kind === null) continue
-      if (!byKind.has(client.kind)) byKind.set(client.kind, flightForDevice(flight, client.kind))
-      this.send(client, { t: 'flight', flight: byKind.get(client.kind) })
-    }
+    for (const client of this.clients)
+      if (client.deviceId !== null && client.kind !== null)
+        this.send(client, { t: 'flight', flight: flightForDevice(flight, client.kind) })
   }
 
   /**

@@ -854,13 +854,16 @@ describe('LanConnection', () => {
       ;(sockets.at(-1) as unknown as { onclose: (event: object) => void }).onclose({ code: 1001 })
       vi.advanceTimersByTime(10_000)
       fail(1009, 'too big\nsecond line')
+      // A line separator or a right-to-left override would fake a line, or turn one round, in a log viewer.
+      fail(1008, 'ok\u2028[host-link] \u202Econnected')
 
       expect(lines).toEqual([
         'attempt closed before connected (code 1006)',
         'attempt closed before connected (code 1006, Max payload size exceeded)',
         'attempt closed before connected (code 1009, too big second line)',
         'socket closed (code 1001)',
-        'attempt closed before connected (code 1009, too big second line)'
+        'attempt closed before connected (code 1009, too big second line)',
+        'attempt closed before connected (code 1008, ok [host-link]  connected)'
       ])
     })
 

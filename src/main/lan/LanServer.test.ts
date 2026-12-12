@@ -23,6 +23,7 @@ import {
   MAX_SOCKETS,
   TWIN_RESERVE_SOCKETS,
   MAX_BUFFERED_BYTES,
+  QUERY_BACKLOG_BYTES,
   MAX_MESSAGE_BYTES,
   TWIN_MAX_MESSAGE_BYTES,
   MAX_UNAUTHENTICATED_PER_ADDRESS,
@@ -688,6 +689,33 @@ describe('LanServer', () => {
 
         expect(vi.mocked(logger.warn).mock.calls.map(String)).toEqual([])
         expect(client.closed).toBe(false)
+      })
+    })
+
+    describe('a lookup from a device that is behind with what it was sent', () => {
+      /** A paired phone whose socket says this much is waiting to be sent. */
+      async function waiting(bytes: number) {
+        const { server, pair } = await setup()
+        const { client } = await pair()
+        await client.message('snapshot')
+        for (const { socket } of (server as unknown as { clients: Set<{ socket: object }> }).clients)
+          Object.defineProperty(socket, 'bufferedAmount', { value: bytes })
+        client.send({ t: 'query', id: 1, name: 'echo', args: ['a'] })
+        return client.message('result')
+      }
+
+      it('is answered busy, to be asked again a second later, so answers cannot pile up', async () => {
+        expect(await waiting(QUERY_BACKLOG_BYTES + 1)).toEqual({
+          t: 'result',
+          id: 1,
+          error: true,
+          busy: true,
+          retryAfterMs: 1000
+        })
+      })
+
+      it('is answered as usual while no more than a sync page or so is waiting', async () => {
+        expect(await waiting(QUERY_BACKLOG_BYTES)).toEqual({ t: 'result', id: 1, data: ['a'] })
       })
     })
 

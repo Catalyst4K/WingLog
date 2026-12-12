@@ -484,7 +484,7 @@ export class LanConnection {
    */
   private logClose(event: { code?: number; reason?: string } | undefined): void {
     const reason = String(event?.reason ?? '')
-      .replace(/\p{Cc}+/gu, ' ')
+      .replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, ' ')
       .slice(0, MAX_LOGGED_REASON_CHARS)
     const cause = `code ${event?.code ?? 'unknown'}${reason ? `, ${reason}` : ''}`
     if (this.current === 'connected') {

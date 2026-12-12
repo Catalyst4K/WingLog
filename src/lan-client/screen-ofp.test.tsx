@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render } from '@testing-library/react'
-import type { LanConnection } from '@shared/lan-connection'
+import { LanConnection, type LinkSocket } from '@shared/lan-connection'
 import OFP from '@shared/__fixtures__/long-haul-ofp.json'
 import { screenOfp } from '@shared/screen-ofp'
 import { InfoPage } from './InfoPages'
@@ -8,12 +8,24 @@ import type { PcSettings } from './use-pc-settings'
 
 /** The phone's Dispatch page for a flight with this OFP, as text. */
 function dispatchPage(ofpJson: string): string {
-  const snapshot = { flight: { flightId: 1, depIcao: 'RKSI', arrIcao: 'EGLL', ofpJson, operatorIata: null } }
-  const link = { flight: snapshot, onFlight: () => () => undefined } as unknown as LanConnection
+  const socket: LinkSocket = {
+    readyState: 1,
+    send: () => undefined,
+    close: () => undefined,
+    onopen: null,
+    onmessage: null,
+    onclose: null
+  }
+  const store = { get: () => 'tok', set: () => undefined, clear: () => undefined }
+  const link = new LanConnection('ws://pc/live', store, () => socket, 'iPad')
+  link.start()
+  const flight = { flight: { flightId: 1, depIcao: 'RKSI', arrIcao: 'EGLL', ofpJson }, trackPoints: [] }
+  socket.onmessage?.({ data: JSON.stringify({ t: 'snapshot', topics: {}, flight }) } as never)
   const settings = { weightUnit: 'kg', altitudeUnit: 'hybrid', windSpeedUnit: 'kt' } as PcSettings
   const view = render(<InfoPage page="dispatch" link={link} settings={settings} />)
   const text = view.container.textContent ?? ''
   view.unmount()
+  link.stop()
   return text
 }
 
