@@ -427,7 +427,9 @@ describe('Add a device on a client: Connect to a sim PC', () => {
     const dialog = await openAdd(user)
     expect(within(dialog).getByRole('heading', { name: 'Connect to a sim PC' })).toBeInTheDocument()
     expect(
-      within(dialog).getByText('On the sim PC, choose “Add a device”, then “Another computer with WingLog”.')
+      within(dialog).getByText(
+        'On the sim PC, choose “Add a device”, then “Another computer with WingLog”. Type the address it shows, including the port after the colon.'
+      )
     ).toBeInTheDocument()
     const connect = within(dialog).getByRole('button', { name: 'Connect' })
     expect(connect).toBeDisabled()
@@ -455,13 +457,15 @@ describe('Add a device on a client: Connect to a sim PC', () => {
     await user.type(within(dialog).getByRole('textbox', { name: 'Address' }), 'example.com:5051')
     await user.type(within(dialog).getByRole('textbox', { name: 'Pairing code' }), '123456')
     await user.click(within(dialog).getByRole('button', { name: 'Connect' }))
-    expect(await within(dialog).findByText(/^Enter the sim PC’s address with its port/)).toBeInTheDocument()
+    expect(
+      await within(dialog).findByText(
+        'Can’t use “example.com:5051”. Enter the sim PC’s home network address, in numbers with its port, such as 192.168.1.20:5051.'
+      )
+    ).toBeInTheDocument()
     await user.clear(within(dialog).getByRole('textbox', { name: 'Address' }))
     await user.type(within(dialog).getByRole('textbox', { name: 'Address' }), '192.168.1.20:5051')
     await user.click(within(dialog).getByRole('button', { name: 'Connect' }))
-    await waitFor(() =>
-      expect(within(dialog).queryByText(/^Enter the sim PC’s address/)).not.toBeInTheDocument()
-    )
+    await waitFor(() => expect(within(dialog).queryByText(/^Can’t use/)).not.toBeInTheDocument())
     pushLink({ ...UNPAIRED, state: 'wrong-code', address: '192.168.1.20:5051' })
     const wrong = await within(dialog).findByText('Wrong code')
     expect(wrong.querySelector('[data-slot="status-light"]')).toHaveAttribute('data-state', 'red')

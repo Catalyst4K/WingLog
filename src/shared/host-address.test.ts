@@ -12,10 +12,24 @@ describe('parseHostAddress', () => {
     expect(parseHostAddress('127.0.0.1:5051')).toBe('127.0.0.1:5051')
   })
 
-  it('accepts a local name', () => {
-    expect(parseHostAddress('simpc:5051')).toBe('simpc:5051')
-    expect(parseHostAddress('localhost:5051')).toBe('localhost:5051')
-    expect(parseHostAddress('SIM-PC.local:5051')).toBe('SIM-PC.local:5051')
+  it('forgives a stray space and a trailing dot', () => {
+    expect(parseHostAddress('192.168.1.20 :5051')).toBe('192.168.1.20:5051')
+    expect(parseHostAddress('192.168.1.20: 5051')).toBe('192.168.1.20:5051')
+    expect(parseHostAddress('192.168.1.20.:5051')).toBe('192.168.1.20:5051')
+    expect(parseHostAddress('192.168.1.20:5051.')).toBe('192.168.1.20:5051')
+    expect(parseHostAddress('http://192.168.1.20:5051/live/')).toBe('192.168.1.20:5051')
+  })
+
+  it('refuses a name, with or without a port: pairing is by the numbers only', () => {
+    for (const text of [
+      'simpc:5051',
+      'localhost:5051',
+      'SIM-PC.local:5051',
+      'simpc.lan:5051',
+      'simpc.local'
+    ]) {
+      expect(parseHostAddress(text), text).toBeNull()
+    }
   })
 
   it('refuses an address on the internet', () => {
@@ -35,49 +49,28 @@ describe('parseHostAddress', () => {
     expect(parseHostAddress('192.168.1.20:5051/path')).toBeNull()
     expect(parseHostAddress('[fe80::1]:5051')).toBeNull()
     expect(parseHostAddress('user@192.168.1.20:5051')).toBeNull()
-    expect(parseHostAddress('-bad-:5051')).toBeNull()
+    expect(parseHostAddress('192.168.1.20..:5051')).toBeNull()
+    expect(parseHostAddress('192.168.1:5051')).toBeNull()
   })
 })
 
 describe('isHomeNetworkAddress (audit L8)', () => {
-  it.each([
-    '10.1.2.3',
-    '172.16.0.1',
-    '172.31.255.255',
-    '192.168.1.20',
-    '169.254.10.10',
-    '127.0.0.1',
-    '::1',
-    '0:0:0:0:0:0:0:1',
-    'fe80::1',
-    'febf::1',
-    'fc00::1',
-    'fd12:3456:789a::5',
-    '::ffff:192.168.1.5',
-    '::ffff:c0a8:0105',
-    '::ffff:127.0.0.1'
-  ])('accepts %s', (address) => {
-    expect(isHomeNetworkAddress(address)).toBe(true)
-  })
+  it.each(['10.1.2.3', '172.16.0.1', '172.31.255.255', '192.168.1.20', '169.254.10.10', '127.0.0.1'])(
+    'accepts %s',
+    (address) => {
+      expect(isHomeNetworkAddress(address)).toBe(true)
+    }
+  )
 
   it.each([
     '8.8.8.8',
     '172.32.0.1',
     '192.169.1.1',
     '256.1.1.1',
-    '2606:4700::1111',
-    '2001:db8::1',
-    'fec0::1',
-    'fb00::1',
-    '::',
-    '::2',
-    '::ffff:8.8.8.8',
-    '::ffff:0808:0808',
-    '1::2::3',
-    'fe80::g',
-    '1:2:3:4:5:6:7:8:9',
-    '1:2:3:4:5:6:7',
-    '::ffff:300.1.1.1',
+    '::1',
+    'fe80::1',
+    'fd12:3456:789a::5',
+    '::ffff:192.168.1.5',
     'simpc',
     'simpc.local',
     ''

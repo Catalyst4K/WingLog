@@ -295,7 +295,7 @@
       "refused": {
         "certificate-changed": "Le certificat de sécurité du PC du simulateur a changé depuis l’appairage de cet ordinateur. Si WingLog a été réinstallé sur le PC du simulateur, ou si ses données ont été réinitialisées, appairez de nouveau. Sinon, quelque chose sur votre réseau se fait peut-être passer pour le PC du simulateur."
       },
-      "badAddress": "Saisissez l’adresse du PC du simulateur avec son port, une adresse de votre réseau domestique, par exemple 192.168.1.20:5051.",
+      "badAddress": "Impossible d’utiliser « {{address}} ». Saisissez l’adresse du PC du simulateur sur votre réseau domestique, en chiffres et avec son port, par exemple 192.168.1.20:5051.",
       "versionProblem": {
         "update-this-computer": "WingLog sur cet ordinateur est plus ancien que celui du PC du simulateur : le carnet de vol et la flotte ne sont pas synchronisés. Mettez WingLog à jour sur cet ordinateur.",
         "update-sim-pc": "WingLog sur le PC du simulateur est plus ancien que celui de cet ordinateur : le carnet de vol et la flotte ne sont pas synchronisés. Mettez WingLog à jour sur le PC du simulateur."
@@ -372,7 +372,7 @@
       "pairingCode": "Code d’appairage",
       "waitingComputer": "En attente de l’ordinateur",
       "connectTitle": "Se connecter à un PC du simulateur",
-      "connectHint": "Sur le PC du simulateur, choisissez « Ajouter un appareil », puis « Un autre ordinateur avec WingLog ».",
+      "connectHint": "Sur le PC du simulateur, choisissez « Ajouter un appareil », puis « Un autre ordinateur avec WingLog ». Saisissez l’adresse affichée, avec le port après les deux-points.",
       "connect": "Se connecter",
       "paired": "{{name}} est appairé",
       "connectedToSimPc": "Connecté au PC du simulateur",

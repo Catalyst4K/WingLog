@@ -225,6 +225,13 @@ test('a client pairs with the host by address and code, follows its sim and keep
         await expect(
           client.window.evaluate(() => window.winglog.hostLinkPair('example.com:5051', '123456'))
         ).rejects.toThrow()
+        // Nor is a name, the sim PC's own included: pairing is by the address in numbers.
+        await expect(
+          client.window.evaluate(
+            (lanPort) => window.winglog.hostLinkPair(`localhost:${lanPort}`, '123456'),
+            port
+          )
+        ).rejects.toThrow()
 
         await client.window.evaluate(([address, pairing]) => window.winglog.hostLinkPair(address, pairing), [
           `127.0.0.1:${port}`,

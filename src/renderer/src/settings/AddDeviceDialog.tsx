@@ -252,14 +252,14 @@ function ClientAddDevice(props: { onClose: () => void }): React.JSX.Element {
   const { t } = useTranslation()
   const link = useHostLinkStatus(true)
   const [tried, setTried] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [refused, setRefused] = useState<string | null>(null)
 
   function connect(address: string, code: string): void {
-    setFailed(false)
+    setRefused(null)
     winglogApi()
       .hostLinkPair(address, code)
       .then(() => setTried(true))
-      .catch(() => setFailed(true))
+      .catch(() => setRefused(address))
   }
 
   const state =
@@ -271,7 +271,7 @@ function ClientAddDevice(props: { onClose: () => void }): React.JSX.Element {
       {tried && link?.state === 'connected' ? (
         <DoneStep words={t('settingsView.addDevice.connectedToSimPc')} onDone={props.onClose} />
       ) : (
-        <ConnectStep onConnect={connect} failed={failed} state={state} />
+        <ConnectStep onConnect={connect} refused={refused} state={state} />
       )}
     </DialogFrame>
   )

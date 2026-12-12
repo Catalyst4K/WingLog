@@ -288,7 +288,7 @@
       "refused": {
         "certificate-changed": "自這台電腦配對以來，模擬器電腦的安全憑證已變更。若模擬器電腦上的 WingLog 已重新安裝或資料已重設，請重新配對。否則，你網路中的某個裝置可能正在冒充模擬器電腦。"
       },
-      "badAddress": "請輸入模擬器電腦的位址與連接埠，需為家用網路中的位址，例如 192.168.1.20:5051。",
+      "badAddress": "無法使用「{{address}}」。請輸入模擬器電腦在家用網路中的位址，以數字填寫並包含連接埠，例如 192.168.1.20:5051。",
       "versionProblem": {
         "update-this-computer": "此電腦上的 WingLog 比模擬器電腦上的舊，因此飛行日誌和機隊無法保持同步。請更新此電腦上的 WingLog。",
         "update-sim-pc": "模擬器電腦上的 WingLog 比此電腦上的舊，因此飛行日誌和機隊無法保持同步。請更新模擬器電腦上的 WingLog。"
@@ -365,7 +365,7 @@
       "pairingCode": "配對碼",
       "waitingComputer": "正在等待電腦",
       "connectTitle": "連線至模擬器電腦",
-      "connectHint": "在模擬器電腦上選擇「新增裝置」，再選擇「另一台裝有 WingLog 的電腦」。",
+      "connectHint": "在模擬器電腦上選擇「新增裝置」，再選擇「另一台裝有 WingLog 的電腦」。輸入那裡顯示的位址，包括冒號後的連接埠。",
       "connect": "連線",
       "paired": "{{name}} 已配對",
       "connectedToSimPc": "已連線至模擬器電腦",
