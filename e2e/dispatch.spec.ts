@@ -92,7 +92,7 @@ test('selecting a fleet aircraft prefills the plan, and the Advanced dialog open
 test('Discard plan is offered until the plan is flown, and not after', async () => {
   const { app, window: page, cleanup } = await launchApp()
   try {
-    await page.evaluate(() =>
+    const aircraft = await page.evaluate(() =>
       window.winglog.aircraftCreate({ registration: 'G-DISP', icaoType: 'A320', currentIcao: 'EGLL' })
     )
     await app.evaluate(
@@ -100,7 +100,7 @@ test('Discard plan is offered until the plan is flown, and not after', async () 
         ipcMain.removeHandler('dispatch:fetch-ofp')
         ipcMain.handle('dispatch:fetch-ofp', () => ofp)
       },
-      { ...PLAN, matchedAircraftId: 1 }
+      { ...PLAN, matchedAircraftId: aircraft.id }
     )
     await page.getByRole('tab', { name: 'Dispatch' }).click()
     await page.getByRole('button', { name: 'Fetch latest OFP' }).click()
