@@ -90,6 +90,48 @@ describe('useAtcClearancePrompt on a LiveClient', () => {
     expect(result.current.pending).toBeNull()
   })
 
+  describe('a screen opened while the boxes are already showing (flight 456 step 6)', () => {
+    /** Opens the prompt on a client that already holds `held`, or gives it when `give` is called. */
+    function openedOn(held: Promise<BeyondAtcState>) {
+      const logged = vi.fn().mockResolvedValue(undefined)
+      window.winglog = { appLogRendererError: vi.fn(), appLogRendererInfo: logged } as unknown as WingLogApi
+      const { client, push } = fakeClient()
+      // Only BeyondATC's state is held: the hook's other topics have nothing yet, as from `fakeClient`.
+      client.get = (topic) => (topic === 'beyondAtcState' ? held : Promise.resolve(undefined)) as never
+      const hook = renderHook(() => useAtcClearancePrompt(selection, vi.fn()), { wrapper: wrapper(client) })
+      const offers = (): number =>
+        logged.mock.calls.filter((call) => String(call).includes('offered ')).length
+      return { ...hook, push, offers }
+    }
+
+    it('asks at once about the state it already holds, and only once when the same boxes are then pushed', async () => {
+      const { result, push, offers } = openedOn(Promise.resolve(state('LOGA2H')))
+      await act(() => Promise.resolve())
+      expect(result.current.pending?.fields).toEqual({ starIdent: 'LOGA2H' })
+      await act(async () => push('beyondAtcState', state('LOGA2H')))
+      expect(offers()).toBe(1)
+      act(() => result.current.onDismiss())
+      await act(async () => push('beyondAtcState', state('LOGA2H')))
+      expect(result.current.pending).toBeNull()
+      expect(offers()).toBe(1)
+    })
+
+    it('leaves the held state out when a newer one is pushed before it arrives', async () => {
+      let give: (held: BeyondAtcState) => void = () => undefined
+      const { result, push } = openedOn(new Promise<BeyondAtcState>((resolve) => (give = resolve)))
+      await act(async () => push('beyondAtcState', { ...state('BNN1A'), infoBoxesAt: 2_000 }))
+      await act(async () => give(state('LOGA2H')))
+      expect(result.current.pending?.fields).toEqual({ starIdent: 'BNN1A' })
+    })
+
+    it('asks nothing about a held clearance that was already answered', async () => {
+      const { result, offers } = openedOn(Promise.resolve({ ...state('LOGA2H'), clearanceAnsweredAt: 1_000 }))
+      await act(() => Promise.resolve())
+      expect(result.current.pending).toBeNull()
+      expect(offers()).toBe(0)
+    })
+  })
+
   describe('an answer on one screen closes the prompt on the others (flight 456)', () => {
     async function offeredOn(client: LiveClient, push: (topic: string, payload: unknown) => void) {
       window.winglog = { appLogRendererError: vi.fn().mockResolvedValue(undefined) } as unknown as WingLogApi

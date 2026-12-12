@@ -85,7 +85,7 @@ export function useAtcClearancePrompt(
   const hidden = useBeyondAtcHidden()
 
   useEffect(() => {
-    return client.subscribe('beyondAtcState', (state: BeyondAtcState) => {
+    const onState = (state: BeyondAtcState): void => {
       // A screen answered this clearance, or a newer one (Update or Dismiss): none of them asks it again. Dismiss changes no selection, so
       // the state is the only way the others hear of it.
       const answeredAt = typeof state.clearanceAnsweredAt === 'number' ? state.clearanceAnsweredAt : null
@@ -121,7 +121,8 @@ export function useAtcClearancePrompt(
           setPending(offer)
         })
       )
-    })
+    }
+    return followBeyondAtcState(client, onState)
   }, [client, selection, hidden])
 
   useEffect(() => {
@@ -170,6 +171,33 @@ export function useAtcClearancePrompt(
       answered.current = pending
       setPending(null)
     }
+  }
+}
+
+/**
+ * Follows BeyondATC's state from the one held now: a subscription alone hears only the next change, so a screen opened while the boxes
+ * are showing would not be asked about them. A change that arrives first is newer, and the held state is then left out.
+ *
+ * @param client Where the state comes from.
+ * @param listener Called with the held state, then with each change.
+ * @returns A function that stops it.
+ */
+function followBeyondAtcState(client: LiveClient, listener: (state: BeyondAtcState) => void): () => void {
+  let current = true
+  let changed = false
+  const unsubscribe = client.subscribe('beyondAtcState', (state) => {
+    changed = true
+    listener(state)
+  })
+  runAsync(
+    'atc clearance held state',
+    client.get('beyondAtcState').then((held) => {
+      if (current && !changed && held) listener(held)
+    })
+  )
+  return () => {
+    current = false
+    unsubscribe()
   }
 }
 
