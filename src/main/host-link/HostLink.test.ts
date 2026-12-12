@@ -132,6 +132,16 @@ describe('HostLink', () => {
     expect(sockets).toHaveLength(0)
   })
 
+  it('reads a pairing stored by name, from before pairing by name was dropped, as not paired, and can pair again', async () => {
+    const link = make(memoryStore({ address: 'simpc.local:5051', token: 'tok', pin: PIN }))
+    await link.start()
+    expect(link.getStatus()).toEqual({ state: 'unpaired', address: null, hostSim: null, sync: IDLE })
+    expect(sockets).toHaveLength(0)
+    link.pair('192.168.1.20:5051', '123456')
+    expect(link.getStatus().address).toBe('192.168.1.20:5051')
+    expect(sockets).toHaveLength(1)
+  })
+
   it('pairs with the code, keeps the token it is given and follows the host topics into the hub', () => {
     const store = memoryStore()
     const link = make(store)
@@ -231,6 +241,7 @@ describe('HostLink', () => {
     const link = make(memoryStore())
     expect(() => link.pair('example.com:5051', '123456')).toThrow('address')
     expect(() => link.pair('8.8.8.8:5051', '123456')).toThrow('address')
+    expect(() => link.pair('simpc.local:5051', '123456')).toThrow('address')
     expect(sockets).toHaveLength(0)
     expect(link.getStatus().state).toBe('unpaired')
   })

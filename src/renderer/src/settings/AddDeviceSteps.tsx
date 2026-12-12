@@ -210,13 +210,13 @@ export function ComputerPairing(props: { address: string; pairing: LanPairing })
 /**
  * A client's step: the sim PC's address and pairing code, and Connect.
  *
- * @param props What Connect does with the address and code, whether the last try failed, and the link's state in words and light
- *   once a try has been made.
+ * @param props What Connect does with the address and code, the address the last try refused (or null), and the link's state in words
+ *   and light once a try has been made.
  * @returns The step.
  */
 export function ConnectStep(props: {
   onConnect: (address: string, code: string) => void
-  failed: boolean
+  refused: string | null
   state?: { light: LightState; words: string }
 }): React.JSX.Element {
   const { t } = useTranslation()
@@ -258,8 +258,10 @@ export function ConnectStep(props: {
           />
         </div>
       </div>
-      {props.failed && (
-        <p className="m-0 text-sm text-destructive">{t('settingsView.hostLink.badAddress')}</p>
+      {props.refused !== null && (
+        <p className="m-0 text-sm text-destructive">
+          {t('settingsView.hostLink.badAddress', { address: props.refused })}
+        </p>
       )}
       <StepFooter light={props.state?.light} words={props.state?.words}>
         <Button type="submit" disabled={address.trim() === '' || code.trim() === ''}>

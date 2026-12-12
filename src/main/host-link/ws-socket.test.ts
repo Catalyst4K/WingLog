@@ -258,13 +258,18 @@ describe('openHostSocket', () => {
     expect(result.opened).toBe(false)
   })
 
-  it('connects through the checked lookup: by address, and by a name that resolves to this computer', async () => {
+  it('never connects to or looks up a name, even one for this computer', async () => {
     const host = await tlsHost()
-    for (const name of ['127.0.0.1', 'localhost']) {
+    for (const name of ['localhost', 'simpc.local', 'simpc']) {
       const { pin } = listener(host.pin)
-      const result = await open(`wss://${name}:${host.port}/live`, pin)
-      expect(result.opened, name).toBe(true)
+      const socket = openHostSocket(`wss://${name}:${host.port}/live`, pin)
+      // Closed from the start: a socket that had begun to look the name up would still be CONNECTING (0) here.
+      expect(socket.readyState, name).toBe(3)
+      await new Promise<void>((resolve) => {
+        socket.onclose = () => resolve()
+      })
     }
+    expect(host.upgrades).toBe(0)
   })
 
   it('never starts a connection to a public address typed as a number, however it is written (review of L8)', async () => {
