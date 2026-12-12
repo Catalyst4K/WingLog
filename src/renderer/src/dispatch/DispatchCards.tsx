@@ -417,7 +417,8 @@ function OfpAircraftNotes(props: {
 
 /**
  * The fetched OFP: its figures, the offer to save a custom airframe, the fleet aircraft to fly
- * it (until it's flown), and Fly / Discard plan.
+ * it (until it's flown), and Fly / Discard plan. Discard plan is offered until the plan is a flight: from then on the flight is
+ * cancelled only with Cancel flight, and the plan stays for reference.
  *
  * @param props The OFP, the fleet, the unit settings, the state of the plan, and the actions.
  * @returns The element.
@@ -500,13 +501,15 @@ export function OfpCard(props: {
             />
           )}
           <div className="ml-auto flex gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={asyncHandler('DispatchView handleDiscardPlan', props.onDiscard)}
-            >
-              {t('dispatchView.discardPlan')}
-            </Button>
+            {!alreadyFlown && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={asyncHandler('DispatchView handleDiscardPlan', props.onDiscard)}
+              >
+                {t('dispatchView.discardPlan')}
+              </Button>
+            )}
             <Button
               type="button"
               className="min-w-28 px-5 font-semibold"

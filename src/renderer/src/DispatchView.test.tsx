@@ -904,11 +904,27 @@ describe('DispatchView', () => {
       const user = userEvent.setup()
       render(<Harness />)
       await loadOfpAndPickAircraft()
+      expect(screen.getByRole('button', { name: 'Discard plan' })).toBeInTheDocument()
       await user.click(screen.getByRole('button', { name: 'Fly' }))
 
       expect(await screen.findByText('Flying')).toBeInTheDocument()
       expect(screen.queryByText('Fleet aircraft')).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Fly' })).toBeDisabled()
+      // The flight is cancelled with Cancel flight; discarding the plan would only have hidden it here.
+      expect(screen.queryByRole('button', { name: 'Discard plan' })).not.toBeInTheDocument()
+    })
+
+    it('offers no Discard plan on a flight already going when Dispatch opens, and offers it again for the next plan fetched', async () => {
+      window.winglog = createWinglog({
+        dispatchFetchOfp: vi.fn().mockResolvedValue(makeOfp({ ofpId: 'next-plan' }))
+      })
+      const user = userEvent.setup()
+      render(<Harness initialOfp={makeOfp({ ofpId: 'flying' })} initialDispatchedOfpId="flying" />)
+      expect(screen.getByRole('heading', { name: 'TA100 · EGLL → EDDF' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Discard plan' })).not.toBeInTheDocument()
+
+      await user.click(screen.getByRole('button', { name: 'Fetch latest OFP' }))
+      expect(await screen.findByRole('button', { name: 'Discard plan' })).toBeInTheDocument()
     })
 
     // The logo beside the flight number once the plan is a flight (flight-447-notes step 3).

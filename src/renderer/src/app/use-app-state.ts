@@ -153,7 +153,7 @@ export function useFlightPlan(): FlightPlan {
   // see handleSaveFlight, which persists props.selection at the moment Fly is pressed).
   // Read again each time another WingLog changes the data behind this window: a sync on a client (a flight dispatched on the sim PC reaches
   // a twin after its window opened) or a twin's command on the sim PC (a Mac cancelling the flight). A plan being drafted here is left alone,
-  // and so is the flight this window already dispatched (even if its plan was discarded from view); a flight shown that is no longer in progress is cleared, as this window's own Cancel would.
+  // and so is the flight this window already dispatched (even if the view has since been cleared of it); a flight shown that is no longer in progress is cleared, as this window's own Cancel would.
   const restoreInProgress = (): void => {
     runAsync(
       'App dispatchGetInProgressFlight',
