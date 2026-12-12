@@ -6,7 +6,7 @@
 
 import { winglogApi } from '../data/winglog-api'
 import { useAccountRecovery } from './use-account-recovery'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
@@ -22,6 +22,7 @@ import type {
   SyncStatus
 } from '@shared/ipc'
 import { runAsync } from '../report-error'
+import { useDataChanged } from '../app/use-data-changed'
 
 /** The SimBrief username and the Navigraph login, with their actions. */
 export interface SimbriefCredentials {
@@ -45,18 +46,25 @@ export function useSimbriefCredentials(): SimbriefCredentials {
   const [loggingIn, setLoggingIn] = useState(false)
   const [loggingOut, setLoggingOut] = useState(false)
 
-  useEffect(() => {
+  const loadUsername = useCallback(() => {
     runAsync(
       'SettingsView settingsGetSimbriefUsername',
       winglogApi()
         .settingsGetSimbriefUsername()
-        .then((u) => setUsername(u ?? ''))
+        // A read after a sync fills an empty field only: it must not write over what is being typed.
+        .then((u) => setUsername((typed) => typed || (u ?? '')))
     )
+  }, [])
+  // A second computer takes the sim PC's username at its first sync after pairing.
+  useDataChanged(loadUsername)
+
+  useEffect(() => {
+    loadUsername()
     runAsync(
       'SettingsView dispatchSimbriefLoginStatus',
       winglogApi().dispatchSimbriefLoginStatus().then(setLoggedIn)
     )
-  }, [])
+  }, [loadUsername])
 
   async function save(event: React.FormEvent): Promise<void> {
     event.preventDefault()

@@ -20,6 +20,7 @@ import {
 import { countTrackPoints, listFlightUuidsWithTrack, listTrackPointRows } from '../db/track-point-repo'
 import { applyPushedRows, MAX_PUSH_ROWS, MAX_ROW_DATA_BYTES, serializeChange } from '../sync/sync-engine'
 import { localSyncVersion } from '../sync/sync-version'
+import { readTwinSettings } from '../sync/twin-settings'
 import { retryDeferredRows } from '../sync/deferred-rows'
 import { raiseCounterMark } from '../sync/counter-mark'
 
@@ -257,11 +258,12 @@ function offsetArg(value: unknown): number {
 
 /**
  * @param db The database.
- * @returns The lookups a twin may ask that don't need to know which twin it is: `sync.version`, `sync.trackedFlights` (which flights have a track) and `sync.trackPoints`.
+ * @returns The lookups a twin may ask that don't need to know which twin it is: `sync.version`, `sync.trackedFlights` (which flights have a track) and `sync.trackPoints`, and `settings.atPairing` (the SimBrief username and units a twin takes when it pairs).
  */
 export function twinSyncQueries(db: WingLogDb): Record<string, (...args: unknown[]) => unknown> {
   return {
     'sync.version': () => localSyncVersion(db),
+    'settings.atPairing': () => readTwinSettings(db),
     'sync.trackedFlights': () => listFlightUuidsWithTrack(db),
     'sync.trackPoints': (uuid, offset) => trackPointsPage(db, uuidArg(uuid), offsetArg(offset))
   }

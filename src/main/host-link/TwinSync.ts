@@ -1,7 +1,8 @@
 /**
  * Keeps a client's database in step with the sim PC's (winglog-backend's docs/plans/multi-device.md, Part 4): one sync at a time (a hint
  * during one asks for another when it ends), a short wait after a write so a burst is one sync, and a status Settings can show. The work
- * is the cloud sync engine's, with cursors of its own so it never moves the cloud account's.
+ * is the cloud sync engine's, with cursors of its own so it never moves the cloud account's. The first sync after pairing also takes the sim
+ * PC's SimBrief username and units (twin-settings.ts).
  */
 
 import type { WingLogDb } from '../db/client'
@@ -10,9 +11,18 @@ import { runLogged } from '../logging/run-logged'
 import { raiseCounterMark } from '../sync/counter-mark'
 import { resetPeer, runCursorSync, type PagedSyncClient } from '../sync/cursor-sync'
 import { compareSyncVersions, localSyncVersion, type SyncVersion } from '../sync/sync-version'
+import {
+  simPcSettingsWanted,
+  storeTwinSettings,
+  wantSimPcSettings,
+  type TwinSettings
+} from '../sync/twin-settings'
 
-/** The client the twin's sync needs: pages and pushes, and the sim PC's version to check before either. */
-export type TwinSyncClient = PagedSyncClient & { version(): Promise<SyncVersion> }
+/** The client the twin's sync needs: pages and pushes, the sim PC's version to check before either, and its settings for a new pairing. */
+export type TwinSyncClient = PagedSyncClient & {
+  version(): Promise<SyncVersion>
+  settings(): Promise<TwinSettings>
+}
 
 /** Asks the sim PC a lookup (`HostLink.query`). */
 export type SimPcAsk = (name: string, ...args: unknown[]) => Promise<unknown>
@@ -33,7 +43,10 @@ export interface TwinSyncPort {
   /** Asks for a sync after a wait (a later ask moves it). */
   syncSoon(delayMs: number): void
   status(): TwinSyncStatus
-  /** Forgets what has been sent to and taken from the sim PC, so the next sync with it is a full one (a new sim PC database is sent everything). */
+  /**
+   * Forgets what has been sent to and taken from the sim PC, so the next sync with it is a full one (a new sim PC database is sent everything)
+   * and takes its SimBrief username and units where this computer has none.
+   */
   forgetCursors(): void
   /** Called whenever the status changes. */
   onChange(listener: () => void): void
@@ -84,6 +97,7 @@ export class TwinSync implements TwinSyncPort {
   forgetCursors(): void {
     this.simPcGeneration++
     resetPeer(this.deps.db, HOST_PEER)
+    wantSimPcSettings(this.deps.db)
     // A sync under way with the sim PC before can still save its cursors and origin marks after this, so they are forgotten again when it
     // ends, before any sync with the new one (review of M8).
     if (this.running) this.forgetWhenDone = true
@@ -130,6 +144,7 @@ export class TwinSync implements TwinSyncPort {
       const client = this.clientForThisSync()
       const verdict = compareSyncVersions(localSyncVersion(this.deps.db), await client.version())
       if (verdict === 'same') {
+        await this.takeSettingsOnce(client)
         const result = await runCursorSync(
           this.deps.db,
           client,
@@ -170,6 +185,21 @@ export class TwinSync implements TwinSyncPort {
   }
 
   /**
+   * Takes the sim PC's SimBrief username and units when this computer has just paired. A failure is logged and left to the next sync: it does
+   * not stop this one.
+   *
+   * @param client The client for this sync.
+   */
+  private async takeSettingsOnce(client: TwinSyncClient): Promise<void> {
+    if (!simPcSettingsWanted(this.deps.db)) return
+    try {
+      storeTwinSettings(this.deps.db, await client.settings())
+    } catch (error) {
+      logger.warn('[twin-sync] could not take the sim PC’s settings:', error)
+    }
+  }
+
+  /**
    * @returns The client for one sync, which refuses to ask, and refuses an answer, once the sim PC has been forgotten: the link asks whichever
    *   connection is current, so a sync begun with the old sim PC would otherwise carry on with the new one, saying the old one's counter to it
    *   (which gives it a new epoch for no reason).
@@ -183,6 +213,12 @@ export class TwinSync implements TwinSyncPort {
         const version = await client.version()
         stillSame()
         return version
+      },
+      settings: async () => {
+        stillSame()
+        const settings = await client.settings()
+        stillSame()
+        return settings
       },
       syncPullPage: async (...args) => {
         stillSame()

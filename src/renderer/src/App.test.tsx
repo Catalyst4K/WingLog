@@ -738,6 +738,29 @@ describe('App', () => {
     await waitFor(() => expect(document.documentElement.classList.contains('dark')).toBe(true))
   })
 
+  it('reads the units again when a sync has changed the data, as a second computer’s first sync after pairing does', async () => {
+    const listeners: (() => void)[] = []
+    const weightUnit = vi.fn().mockResolvedValue('lb')
+    setWinglog({
+      settingsGetWeightUnit: weightUnit,
+      onDataChanged: vi.fn((listener: () => void) => {
+        listeners.push(listener)
+        return () => {}
+      })
+    })
+    const user = userEvent.setup()
+    render(<App />)
+    await screen.findByText('Fleet', { selector: 'h1' })
+    await clickTab(user, 'Settings')
+    await screen.findByText('Units')
+    expect(screen.getByRole('button', { name: 'lb' })).toHaveAttribute('aria-pressed', 'true')
+    weightUnit.mockResolvedValue('kg')
+    act(() => listeners.forEach((listener) => listener()))
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'kg' })).toHaveAttribute('aria-pressed', 'true')
+    )
+  })
+
   it('persists every unit change from Settings, and threads the new value back to every view', async () => {
     const winglog = setWinglog()
     const user = userEvent.setup()

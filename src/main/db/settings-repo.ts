@@ -57,6 +57,15 @@ const HOST_ONLY_KEY = 'hostOnly'
 const START_WITH_WINDOWS_KEY = 'startWithWindows'
 const UPDATE_SKIPPED_VERSION_KEY = 'updateSkippedVersion'
 
+/** Where the settings a second computer takes from the sim PC when it pairs are kept, by the name each has in the sim PC's answer. */
+export const TWIN_SETTING_KEYS = {
+  simbriefUsername: SIMBRIEF_USERNAME_KEY,
+  weightUnit: WEIGHT_UNIT_KEY,
+  altitudeUnit: ALTITUDE_UNIT_KEY,
+  windSpeedUnit: WIND_SPEED_UNIT_KEY,
+  landingDistanceUnit: LANDING_DISTANCE_UNIT_KEY
+} as const
+
 /**
  * Reads one raw setting.
  *
