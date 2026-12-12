@@ -27,7 +27,8 @@ On a PC, a new install first asks **Which computer is this?**
 The second computer (a Mac, or a PC set to connect) is not asked about add-ons or tracking, which
 belong to the sim PC. Its setup ends by opening **Connect to a sim PC**, where you type the
 address and code the sim PC shows. Your fleet and logbook arrive from the sim PC once you've
-paired, so don't add or import them on the second computer first.
+paired, so don't add or import them on the second computer first: until then its empty **Fleet** and
+**Logbook** offer **Connect to a sim PC**, and there is no **New aircraft** button.
 
 You can change which computer this is later, under **Settings → Devices → This computer**.
 

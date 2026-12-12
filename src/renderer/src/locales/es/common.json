@@ -537,6 +537,11 @@
       "flights_other": "{{figure}} vuelos"
     }
   },
+  "clientEmpty": {
+    "unpaired": "Tu flota y tu bitácora llegarán desde el PC del simulador cuando este ordenador esté vinculado con él.",
+    "fleet": "No hay aeronaves activas. Tu flota llega desde el PC del simulador.",
+    "logbook": "Aún no hay vuelos completados. Tu bitácora llega desde el PC del simulador."
+  },
   "aircraftForm": {
     "registration": "Matrícula",
     "lookUp": "Buscar",

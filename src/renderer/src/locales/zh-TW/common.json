@@ -528,6 +528,11 @@
       "flights_other": "{{figure}} 個航班"
     }
   },
+  "clientEmpty": {
+    "unpaired": "這台電腦與模擬器電腦配對後，機隊和飛行日誌會從那台電腦同步過來。",
+    "fleet": "目前沒有在役飛機。機隊會從模擬器電腦同步過來。",
+    "logbook": "尚無已完成的航班。飛行日誌會從模擬器電腦同步過來。"
+  },
   "aircraftForm": {
     "registration": "註冊號",
     "lookUp": "查詢",

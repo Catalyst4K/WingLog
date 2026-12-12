@@ -535,6 +535,11 @@
       "flights_other": "{{figure}} flights"
     }
   },
+  "clientEmpty": {
+    "unpaired": "Your fleet and logbook arrive from the sim PC once this computer is paired with it.",
+    "fleet": "No active aircraft. Your fleet arrives from the sim PC.",
+    "logbook": "No completed flights yet. Your logbook arrives from the sim PC."
+  },
   "aircraftForm": {
     "registration": "Registration",
     "lookUp": "Look up",

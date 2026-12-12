@@ -528,6 +528,11 @@
       "flights_other": "{{figure}} 个航班"
     }
   },
+  "clientEmpty": {
+    "unpaired": "这台电脑与模拟器电脑配对后，机队和飞行日志会从那台电脑同步过来。",
+    "fleet": "暂无在役飞机。机队会从模拟器电脑同步过来。",
+    "logbook": "暂无已完成的航班。飞行日志会从模拟器电脑同步过来。"
+  },
   "aircraftForm": {
     "registration": "注册号",
     "lookUp": "查询",

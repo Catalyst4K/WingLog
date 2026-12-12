@@ -535,6 +535,11 @@
       "flights_other": "{{figure}} Flüge"
     }
   },
+  "clientEmpty": {
+    "unpaired": "Flotte und Logbuch kommen vom Sim-PC, sobald dieser Computer mit ihm gekoppelt ist.",
+    "fleet": "Keine aktiven Flugzeuge. Deine Flotte kommt vom Sim-PC.",
+    "logbook": "Noch keine abgeschlossenen Flüge. Dein Logbuch kommt vom Sim-PC."
+  },
   "aircraftForm": {
     "registration": "Kennzeichen",
     "lookUp": "Nachschlagen",
