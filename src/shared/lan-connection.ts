@@ -387,7 +387,10 @@ export class LanConnection {
    * @param code The six digits from the page's address.
    */
   offerCode(code: string): void {
-    if (!this.store.get()) return this.pair(code)
+    if (!this.store.get()) {
+      this.pair(code)
+      return
+    }
     this.offered = { code, until: Date.now() + OFFERED_CODE_MS }
     // A link that looks connected may be one the sim PC has removed since (a phone that was locked): connecting again finds out.
     if (this.current === 'connected') this.resume()
