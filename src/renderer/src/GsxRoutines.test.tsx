@@ -321,7 +321,17 @@ describe('GsxRoutines', () => {
       expect(name.selectionStart).toBe(name.selectionEnd)
       // The keyboard still works from there: Tab reaches the field.
       await userEvent.tab()
-      expect(dialog).toContainElement(document.activeElement as HTMLElement)
+      expect(name).toHaveFocus()
+    })
+
+    it('closes on Escape straight after opening, saving nothing', async () => {
+      const { api } = withWinglog()
+      render(<GsxRoutines canEdit />)
+      await editRoutine('Arrival')
+      await waitFor(async () => expect(await screen.findByRole('dialog')).toHaveFocus())
+      await userEvent.keyboard('{Escape}')
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      expect(api.gsxRoutinesSave).not.toHaveBeenCalled()
     })
 
     it('opens a new routine the same way', async () => {
