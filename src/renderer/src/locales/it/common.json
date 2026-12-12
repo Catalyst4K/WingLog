@@ -1360,7 +1360,7 @@
     "done": {
       "title": "Tutto pronto",
       "body": "Puoi cambiare tutto questo nelle Impostazioni. Per rivedere questa configurazione vai in Impostazioni → Informazioni e aggiornamenti → Ripeti la configurazione.",
-      "clientBody": "Ora connettiti al PC del simulatore. Flotta e logbook arrivano da lì dopo l’associazione, quindi non serve aggiungerli o importarli qui."
+      "clientBody": "Ora connettiti al PC del simulatore. Flotta e libretto arrivano da lì dopo l’associazione, quindi non serve aggiungerli o importarli qui."
     }
   },
   "errorBoundary": {

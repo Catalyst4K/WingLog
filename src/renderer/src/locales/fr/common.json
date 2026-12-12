@@ -1320,7 +1320,7 @@
       "skipHint": "Chaque étape est facultative. Vous pourrez tout modifier plus tard dans les Paramètres, et rouvrir cette configuration depuis Paramètres → À propos et mises à jour."
     },
     "computer": {
-      "title": "Quel est cet ordinateur ?",
+      "title": "De quel ordinateur s’agit-il ?",
       "host": "Le simulateur tourne sur ce PC",
       "client": "Cet ordinateur se connecte au PC du simulateur",
       "restartNeeded": "WingLog doit redémarrer pour se connecter au PC du simulateur.",
@@ -1360,7 +1360,7 @@
     "done": {
       "title": "Tout est prêt",
       "body": "Tout cela se modifie dans les Paramètres. Pour revoir cette configuration, allez dans Paramètres → À propos et mises à jour → Relancer la configuration.",
-      "clientBody": "Connectez-vous maintenant au PC du simulateur. Votre flotte et votre carnet en arrivent une fois l’appairage fait : inutile de les ajouter ou de les importer ici."
+      "clientBody": "Connectez-vous maintenant au PC du simulateur. Votre flotte et votre carnet seront récupérés depuis ce PC après l’appairage : inutile de les ajouter ou de les importer ici."
     }
   },
   "errorBoundary": {

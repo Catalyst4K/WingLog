@@ -1360,7 +1360,7 @@
     "done": {
       "title": "Todo listo",
       "body": "Todo esto se puede cambiar en Ajustes. Para volver a ver esta configuración, ve a Ajustes → Acerca de y actualizaciones → Volver a ejecutar la configuración.",
-      "clientBody": "Ahora, conéctate a tu PC del simulador. Tu flota y tu bitácora llegan desde él una vez vinculado, así que no hace falta añadirlas ni importarlas aquí."
+      "clientBody": "Ahora, conéctate al PC del simulador. Tu flota y tu bitácora llegarán desde él cuando lo hayas vinculado, así que no hace falta añadirlas ni importarlas aquí."
     }
   },
   "errorBoundary": {
