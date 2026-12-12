@@ -7,6 +7,7 @@ import { createAircraft } from '../db/aircraft-repo'
 import { createFlight } from '../db/flight-repo'
 import { getRunMode, getSetting, setOpenConnectOnStart, setRunMode } from '../db/settings-repo'
 import { registerRunModeHandlers } from './run-mode-handlers'
+import { setSetupCompleted } from '../setup/first-run'
 import { fakeIpc } from './fake-ipc'
 
 describe('run mode IPC handlers', () => {
@@ -61,6 +62,7 @@ describe('run mode IPC handlers', () => {
     })
 
     it('switches to a client, asks the next launch to open Connect to a sim PC, and restarts, in one step', () => {
+      setSetupCompleted(db)
       const invoke = register(true, true)
       expect(invoke(IpcChannels.appUseAnotherPcSimAndRestart)).toBe('restarting')
       expect(getRunMode(db)).toBe('client')
@@ -69,6 +71,13 @@ describe('run mode IPC handlers', () => {
       const next = register(true, true)
       expect(next(IpcChannels.appTakeOpenConnectOnStart)).toBe(true)
       expect(next(IpcChannels.appTakeOpenConnectOnStart)).toBe(false)
+      expect(getSetting(db, 'openConnectOnStart')).toBeUndefined()
+    })
+
+    it('from the first-launch setup, leaves Connect to a sim PC to the end of the client’s own setup', () => {
+      expect(register(true, true)(IpcChannels.appUseAnotherPcSimAndRestart)).toBe('restarting')
+      expect(getRunMode(db)).toBe('client')
+      expect(relaunch).toHaveBeenCalledTimes(1)
       expect(getSetting(db, 'openConnectOnStart')).toBeUndefined()
     })
 

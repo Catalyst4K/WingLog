@@ -1319,6 +1319,13 @@
       "body": "WingLog gestisce la tua flotta, pianifica i voli con SimBrief, li traccia in diretta da Microsoft Flight Simulator e tiene un logbook con analisi degli atterraggi. Prima, qualche scelta veloce.",
       "skipHint": "Ogni passo è facoltativo. Puoi cambiare tutto più tardi nelle Impostazioni e riaprire questa configurazione da Impostazioni → Informazioni e aggiornamenti."
     },
+    "computer": {
+      "title": "Che computer è questo?",
+      "host": "Il simulatore gira su questo PC",
+      "client": "Questo computer si connette al PC del simulatore",
+      "restartNeeded": "WingLog deve riavviarsi per connettersi al PC del simulatore.",
+      "restart": "Riavvia WingLog"
+    },
     "simbrief": {
       "title": "SimBrief",
       "body": "Dispatch scarica i tuoi piani di volo da SimBrief. Inserisci il tuo nome utente SimBrief (il tuo alias Navigraph) perché WingLog possa trovarli.",
@@ -1352,7 +1359,8 @@
     },
     "done": {
       "title": "Tutto pronto",
-      "body": "Puoi cambiare tutto questo nelle Impostazioni. Per rivedere questa configurazione vai in Impostazioni → Informazioni e aggiornamenti → Ripeti la configurazione."
+      "body": "Puoi cambiare tutto questo nelle Impostazioni. Per rivedere questa configurazione vai in Impostazioni → Informazioni e aggiornamenti → Ripeti la configurazione.",
+      "clientBody": "Ora connettiti al PC del simulatore. Flotta e libretto arrivano da lì dopo l’associazione, quindi non serve aggiungerli o importarli qui."
     }
   },
   "errorBoundary": {

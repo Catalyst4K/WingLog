@@ -238,7 +238,7 @@ export function SettingsView(
     /** Bumped by App.tsx when the Settings tab is clicked while already active — returns to
      *  the first category (docs/plans/navigation-tab-behaviour.md). See useResetSignal. */
     resetSignal?: number
-    /** Open Devices with Add a device on Connect to a sim PC (once, after "Use another PC's sim" and a restart). */
+    /** Open Devices with Add a device on Connect to a sim PC (once: after "Use another PC's sim", or at the end of a client's setup). */
     openConnect?: boolean
     onOpenConnectConsumed?: () => void
   }
@@ -262,9 +262,19 @@ export function SettingsView(
   const [category, setCategory] = useState<SettingsCategory>(
     props.openConnect ? 'devices' : DEFAULT_SETTINGS_CATEGORY
   )
-  // Read once when the page mounts: Devices opens its Add a device then, and the request is spent. Cleared when that dialog closes, so
-  // coming back to Devices (the tab mounts again) doesn't open it again.
+  // Devices opens its Add a device when it mounts with this, and the request is spent. Cleared when that dialog closes, so coming back to
+  // Devices (the tab mounts again) doesn't open it again.
   const [openConnect, setOpenConnect] = useState(props.openConnect ?? false)
+  // Asked for while Settings is already open (the setup run again from About): a new request, not one still being spent.
+  const asked = props.openConnect ?? false
+  const [lastAsked, setLastAsked] = useState(asked)
+  if (asked !== lastAsked) {
+    setLastAsked(asked)
+    if (asked) {
+      setOpenConnect(true)
+      setCategory('devices')
+    }
+  }
   const { onOpenConnectConsumed } = props
   useEffect(() => {
     if (openConnect) onOpenConnectConsumed?.()

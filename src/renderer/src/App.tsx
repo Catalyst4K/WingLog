@@ -108,7 +108,7 @@ function usePrefetchViews(): void {
  */
 function displaySettingsProps(
   settings: DisplaySettings
-): Omit<React.ComponentProps<typeof SetupDialog>, 'open' | 'onClose'> {
+): Omit<React.ComponentProps<typeof SetupDialog>, 'open' | 'onClose' | 'onConnect'> {
   return {
     weightUnit: settings.weightUnit,
     onWeightUnitChange: asyncHandler('App handleWeightUnitChange', settings.onWeightUnitChange),
@@ -284,7 +284,12 @@ export default function App(): React.JSX.Element {
         </div>
       </Tabs>
       <Toaster />
-      <SetupDialog open={setupOpen} onClose={() => setSetupOpen(false)} {...displaySettingsProps(settings)} />
+      <SetupDialog
+        open={setupOpen}
+        onClose={() => setSetupOpen(false)}
+        onConnect={nav.openConnect}
+        {...displaySettingsProps(settings)}
+      />
 
       <OrphanedFlightDialog
         flight={orphaned.orphanedFlight}

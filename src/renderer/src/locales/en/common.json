@@ -1317,6 +1317,13 @@
       "body": "WingLog keeps your fleet, plans your flights with SimBrief, tracks them live from Microsoft Flight Simulator, and keeps a logbook with landing analysis. A few quick choices first.",
       "skipHint": "Every step is optional. You can change all of this later in Settings, and reopen this setup from Settings → About and updates."
     },
+    "computer": {
+      "title": "Which computer is this?",
+      "host": "This PC runs the sim",
+      "client": "This computer connects to the sim PC",
+      "restartNeeded": "WingLog needs to restart to connect to the sim PC.",
+      "restart": "Restart WingLog"
+    },
     "simbrief": {
       "title": "SimBrief",
       "body": "Dispatch fetches your flight plans from SimBrief. Enter your SimBrief username (your Navigraph alias) so WingLog can find them.",
@@ -1350,7 +1357,8 @@
     },
     "done": {
       "title": "You're all set",
-      "body": "Everything here can be changed in Settings. To see this setup again, go to Settings → About and updates → Run setup again."
+      "body": "Everything here can be changed in Settings. To see this setup again, go to Settings → About and updates → Run setup again.",
+      "clientBody": "Next, connect to your sim PC. Your fleet and logbook arrive from it once you’ve paired, so there’s no need to add or import them here."
     }
   },
   "errorBoundary": {

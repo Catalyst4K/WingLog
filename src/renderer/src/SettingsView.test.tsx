@@ -169,7 +169,12 @@ afterEach(() => {
 function renderSettings(
   props: Partial<React.ComponentProps<typeof SettingsView>> = {}
 ): ReturnType<typeof render> {
-  return render(
+  return render(settingsElement(props))
+}
+
+/** The same element for a first render and a rerender. */
+function settingsElement(props: Partial<React.ComponentProps<typeof SettingsView>>): React.JSX.Element {
+  return (
     <CapabilitiesProvider>
       <SettingsView
         weightUnit={props.weightUnit ?? 'kg'}
@@ -427,6 +432,20 @@ describe('SettingsView', () => {
           await within(dialog).findByRole('heading', { name: 'Connect to a sim PC' })
         ).toBeInTheDocument()
         expect(consumed).toHaveBeenCalledTimes(1)
+      })
+
+      it('opens Connect to a sim PC when asked while Settings is already open', async () => {
+        setWinglog({ appGetCapabilities: vi.fn().mockResolvedValue(CLIENT) })
+        const consumed = vi.fn()
+        const { rerender } = renderSettings({ openConnect: false, onOpenConnectConsumed: consumed })
+        expect(await screen.findByRole('tab', { name: /Devices/ })).toBeInTheDocument()
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+        rerender(settingsElement({ openConnect: true, onOpenConnectConsumed: consumed }))
+        const dialog = await screen.findByRole('dialog')
+        expect(
+          await within(dialog).findByRole('heading', { name: 'Connect to a sim PC' })
+        ).toBeInTheDocument()
+        expect(consumed).toHaveBeenCalled()
       })
 
       it('does not open Connect to a sim PC again when the pilot comes back to Devices', async () => {

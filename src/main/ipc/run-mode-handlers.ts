@@ -9,6 +9,7 @@ import type { WingLogDb } from '../db/client'
 import type { UseAnotherPcSimResult } from '@shared/ipc'
 import { getInProgressFlight } from '../db/flight-repo'
 import { getRunMode, setOpenConnectOnStart, setRunMode, takeOpenConnectOnStart } from '../db/settings-repo'
+import { isSetupCompleted } from '../setup/first-run'
 
 /**
  * Registers the run mode channels.
@@ -40,14 +41,17 @@ export function registerRunModeHandlers(
     if (mode === 'host' && !capabilities.canHostSim) throw new Error('This computer cannot be the sim host')
     setRunMode(db, mode)
   })
-  // Add a device → "Use another PC's sim" → Restart now, on a sim PC (devices-page.md, decided 2026-11-27): the switch and the restart
-  // are one step, so closing the dialog changes nothing, and a tracked flight is never ended by it.
+  // Add a device → "Use another PC's sim" → Restart now, on a sim PC (devices-page.md, decided 2026-11-27), and the first-launch setup's
+  // "This computer connects to the sim PC" → Restart WingLog (multi-device.md, step 2): the switch and the restart are one step, so closing
+  // either dialog changes nothing, and a tracked flight is never ended by it.
   ipcMain.handle(IpcChannels.appUseAnotherPcSimAndRestart, (): UseAnotherPcSimResult => {
     if (!capabilities.multiDevice || capabilities.runMode !== 'host')
       throw new Error('Only a sim PC in a multi-device build can switch to another PC’s sim')
     if (flightActive() || getInProgressFlight(db) !== undefined) return 'flight-active'
     setRunMode(db, 'client')
-    setOpenConnectOnStart(db)
+    // From the setup itself, the next launch shows the client's setup, which ends on Connect to a sim PC: asking for that dialog at start
+    // too would open it on top of the setup.
+    if (isSetupCompleted(db)) setOpenConnectOnStart(db)
     relaunch()
     return 'restarting'
   })
