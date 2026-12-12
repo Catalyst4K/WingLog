@@ -322,9 +322,13 @@ export interface Navigation {
   fleetResetSignal: number
   logbookResetSignal: number
   settingsResetSignal: number
-  /** Set once at start when this PC chose "Use another PC's sim" before restarting: Settings opens Devices on Connect to a sim PC. */
+  /**
+   * Settings is to open Devices on Connect to a sim PC: set at start when this PC chose "Use another PC's sim" before restarting, and by
+   * the end of a client's setup.
+   */
   openConnectOnStart: boolean
   clearOpenConnectOnStart: () => void
+  openConnect: () => void
   goToTab: (page: AppPage) => void
   openFlightInLogbook: (flightId: number, fromAircraftId: number) => void
   openFleetAircraft: (aircraftId: number) => void
@@ -414,6 +418,10 @@ export function useNavigation(gsxRemoteEnabled: boolean, beyondAtcEnabled: boole
     settingsResetSignal,
     openConnectOnStart,
     clearOpenConnectOnStart: () => setOpenConnectOnStart(false),
+    openConnect: () => {
+      setOpenConnectOnStart(true)
+      setPage('settings')
+    },
     goToTab,
     openFlightInLogbook: (flightId, fromAircraftId) => {
       setPendingLogbookFlight({ flightId, fromAircraftId })

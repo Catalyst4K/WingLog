@@ -1307,6 +1307,13 @@
       "body": "WingLog 管理你的機隊，用 SimBrief 規劃航班，從 Microsoft Flight Simulator 即時記錄飛行，並保存含著陸分析的飛行日誌。先做幾個簡單的選擇。",
       "skipHint": "每一步都可以略過。之後都能在設定中變更，也可以在「設定 → 關於和更新」中重新開啟此設定精靈。"
     },
+    "computer": {
+      "title": "這是哪一台電腦？",
+      "host": "模擬器在這台電腦上執行",
+      "client": "這台電腦連線到模擬器電腦",
+      "restartNeeded": "要連線到模擬器電腦，需要重新啟動 WingLog。",
+      "restart": "重新啟動 WingLog"
+    },
     "simbrief": {
       "title": "SimBrief",
       "body": "簽派會從 SimBrief 取得你的飛行計畫。請輸入你的 SimBrief 使用者名稱（即 Navigraph 別名），讓 WingLog 找到它們。",
@@ -1340,7 +1347,8 @@
     },
     "done": {
       "title": "一切就緒",
-      "body": "這裡的所有內容都可以在設定中變更。要再次查看此精靈，請前往「設定 → 關於和更新 → 重新執行設定精靈」。"
+      "body": "這裡的所有內容都可以在設定中變更。要再次查看此精靈，請前往「設定 → 關於和更新 → 重新執行設定精靈」。",
+      "clientBody": "接下來，請連線到模擬器電腦。配對後，機隊和飛行日誌會從那台電腦同步過來，因此無需在這裡新增或匯入。"
     }
   },
   "errorBoundary": {

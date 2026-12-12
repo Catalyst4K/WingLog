@@ -78,3 +78,45 @@ test('a client starts none of the host services and offers none of their setting
     rmSync(userDataDir, { recursive: true, force: true })
   }
 })
+
+// Step 2 of the same plan: a new install on a PC is asked which computer it is, and "connects" leads to a client that reaches pairing.
+test('a new PC that says it connects to the sim PC restarts as a client and ends its setup on Connect', async () => {
+  const userDataDir = mkdtempSync(join(tmpdir(), 'winglog-e2e-firstmode-'))
+  try {
+    const first = await launchApp({ userDataDir, keepSetup: true })
+    try {
+      const page = first.window
+      const capabilities = await page.evaluate(() => window.winglog.appGetCapabilities())
+      skipWithoutMultiDevice(capabilities.multiDevice)
+      await page.getByRole('button', { name: 'Get started' }).click()
+      await page.getByRole('radio', { name: 'This computer connects to the sim PC' }).check()
+      // Restart now only quits in a test (e2e-relaunch.ts): the next launch below is the restart.
+      const closed = first.app.waitForEvent('close')
+      await page.getByRole('button', { name: 'Restart WingLog' }).click()
+      await closed
+    } finally {
+      await first.cleanup()
+    }
+
+    const client = await launchApp({ userDataDir, keepSetup: true })
+    try {
+      const page = client.window
+      expect((await page.evaluate(() => window.winglog.appGetCapabilities())).runMode).toBe('client')
+      const setup = page.getByRole('dialog', { name: 'Welcome to WingLog' })
+      await expect(setup.getByText('Step 1 of 5')).toBeVisible()
+      // Only the setup is up: Connect to a sim PC comes at its end, not on top of it.
+      await expect(page.getByRole('dialog')).toHaveCount(1)
+      await page.getByRole('button', { name: 'Get started' }).click()
+      for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Next' }).click()
+      await expect(page.getByText(/no need to add or import them here/)).toBeVisible()
+      await page.getByRole('button', { name: 'Finish' }).click()
+      const connect = page.getByRole('dialog')
+      await expect(connect.getByRole('heading', { name: 'Connect to a sim PC' })).toBeVisible()
+      await expect(connect.getByRole('textbox', { name: 'Pairing code' })).toBeVisible()
+    } finally {
+      await client.cleanup()
+    }
+  } finally {
+    rmSync(userDataDir, { recursive: true, force: true })
+  }
+})

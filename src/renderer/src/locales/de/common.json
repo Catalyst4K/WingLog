@@ -1317,6 +1317,13 @@
       "body": "WingLog verwaltet deine Flotte, plant Flüge mit SimBrief, zeichnet sie live aus dem Microsoft Flight Simulator auf und führt ein Flugbuch mit Landeanalyse. Zuerst ein paar kurze Einstellungen.",
       "skipHint": "Jeder Schritt ist optional. Alles lässt sich später in den Einstellungen ändern, und diese Einrichtung kannst du unter Einstellungen → Info und Updates erneut öffnen."
     },
+    "computer": {
+      "title": "Welcher Computer ist das?",
+      "host": "Auf diesem PC läuft der Simulator",
+      "client": "Dieser Computer verbindet sich mit dem Sim-PC",
+      "restartNeeded": "WingLog muss neu starten, um sich mit dem Sim-PC zu verbinden.",
+      "restart": "WingLog neu starten"
+    },
     "simbrief": {
       "title": "SimBrief",
       "body": "Dispatch lädt deine Flugpläne von SimBrief. Gib deinen SimBrief-Benutzernamen (deinen Navigraph-Alias) ein, damit WingLog sie findet.",
@@ -1350,7 +1357,8 @@
     },
     "done": {
       "title": "Alles bereit",
-      "body": "Alles hier lässt sich in den Einstellungen ändern. Diese Einrichtung findest du wieder unter Einstellungen → Info und Updates → Einrichtung erneut ausführen."
+      "body": "Alles hier lässt sich in den Einstellungen ändern. Diese Einrichtung findest du wieder unter Einstellungen → Info und Updates → Einrichtung erneut ausführen.",
+      "clientBody": "Verbinde dich als Nächstes mit deinem Sim-PC. Flotte und Logbuch kommen nach dem Koppeln von dort, du musst sie hier also nicht anlegen oder importieren."
     }
   },
   "errorBoundary": {

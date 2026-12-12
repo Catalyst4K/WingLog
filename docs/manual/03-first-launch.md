@@ -16,6 +16,21 @@ finishes the setup. You can run it again any time from **Settings → About and 
 | Updates | Whether WingLog checks for new versions. |
 | Done | Nothing to set. |
 
+## If you use WingLog on two computers
+
+On a PC, a new install first asks **Which computer is this?**
+
+- **This PC runs the sim** is already chosen: the setup carries on as above.
+- **This computer connects to the sim PC** is for a second computer. Choose it and press
+  **Restart WingLog**. WingLog starts again with a shorter setup.
+
+The second computer (a Mac, or a PC set to connect) is not asked about add-ons or tracking, which
+belong to the sim PC. Its setup ends by opening **Connect to a sim PC**, where you type the
+address and code the sim PC shows. Your fleet and logbook arrive from the sim PC once you've
+paired, so don't add or import them on the second computer first.
+
+You can change which computer this is later, under **Settings → Devices → This computer**.
+
 ## About the add-ons step
 
 WingLog looks for GSX's receipts folder and checks whether BeyondATC is running, and tells you what
