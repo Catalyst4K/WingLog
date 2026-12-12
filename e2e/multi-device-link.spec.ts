@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { freePort, switchPhonesOn } from './lan-device'
 import { FakeGsxRemoteServer, VHHH_BOOT_SNAPSHOT } from './gsx-remote-server'
+import { clickThatQuits } from './click-that-quits'
 import { launchApp } from './launch-app'
 import { skipWithoutMultiDevice } from './multi-device-build'
 
@@ -104,9 +105,7 @@ test('a computer pairs with the sim PC through Add a device on both sides, after
       await dialog.getByRole('button', { name: /Use another PC’s sim/ }).click()
       // Nothing changes until Restart now.
       expect(await first.window.evaluate(() => window.winglog.settingsGetRunMode())).not.toBe('client')
-      const quit = first.app.waitForEvent('close')
-      await dialog.getByRole('button', { name: 'Restart now' }).click()
-      await quit
+      await clickThatQuits(first.app, dialog.getByRole('button', { name: 'Restart now' }))
     } finally {
       await first.cleanup()
     }

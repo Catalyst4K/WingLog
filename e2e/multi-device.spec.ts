@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
+import { clickThatQuits } from './click-that-quits'
 import { launchApp } from './launch-app'
 import { skipWithoutMultiDevice } from './multi-device-build'
 
@@ -91,9 +92,7 @@ test('a new PC that says it connects to the sim PC restarts as a client and ends
       await page.getByRole('button', { name: 'Get started' }).click()
       await page.getByRole('radio', { name: 'This computer connects to the sim PC' }).check()
       // Restart now only quits in a test (e2e-relaunch.ts): the next launch below is the restart.
-      const closed = first.app.waitForEvent('close')
-      await page.getByRole('button', { name: 'Restart WingLog' }).click()
-      await closed
+      await clickThatQuits(first.app, page.getByRole('button', { name: 'Restart WingLog' }))
     } finally {
       await first.cleanup()
     }
