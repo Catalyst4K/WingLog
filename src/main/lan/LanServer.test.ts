@@ -675,6 +675,56 @@ describe('LanServer', () => {
       })
     })
 
+    describe('a flight with a long-haul OFP (desk test 2026-12-07 step 3: the PC dropped the Mac on each new flight)', () => {
+      // The sizes of flight 449's OFP (RKSI to EGLL): 3.03 MB of text, 2.11 MB of it NOTAMs. In the flight message it came to 3,247,285
+      // bytes, and main.log said 3,247,811 bytes were waiting when the Mac was dropped.
+      const ofpJson = JSON.stringify({
+        notams: 'x'.repeat(2_110_000),
+        text: 'x'.repeat(600_000),
+        navlog: 'x'.repeat(260_000)
+      })
+
+      /** A server whose flight appears when `plan()` is called, with a twin already connected. */
+      async function connectedBeforeTheFlight(heartbeatMs: number) {
+        let planned = false
+        const context = await setup({
+          heartbeatMs,
+          flightKey: () => (planned ? 'flight 449' : 'none'),
+          flight: () => (planned ? { flight: { flightId: 449, ofpJson }, trackPoints: [] } : null)
+        })
+        const { client } = await context.pairTwin()
+        vi.mocked(logger.warn).mockClear()
+        return { ...context, client, plan: () => void (planned = true) }
+      }
+
+      const gotTheFlight = (client: TestClient) => client.received.some((m) => m.t === 'flight')
+
+      // Expected to fail until the fix: take `.fails` off with it.
+      it.fails(
+        'keeps a twin that is sent it when the heartbeat notices a new flight (Dispatch, Fly)',
+        async () => {
+          const { client, plan } = await connectedBeforeTheFlight(200)
+
+          plan()
+          await client.waitFor(() => gotTheFlight(client) || client.closed)
+
+          expect(vi.mocked(logger.warn).mock.calls.map(String)).toEqual([])
+          expect(client.closed).toBe(false)
+        }
+      )
+
+      it.fails('keeps a twin that is sent it just before the first tracked point of the flight', async () => {
+        const { client, plan, hub } = await connectedBeforeTheFlight(60_000)
+
+        plan()
+        hub.publish('trackingPoint', { flightId: 449, phase: 'preflight' } as never)
+        await client.waitFor(() => gotTheFlight(client) || client.closed)
+
+        expect(vi.mocked(logger.warn).mock.calls.map(String)).toEqual([])
+        expect(client.closed).toBe(false)
+      })
+    })
+
     it('is denied with an unknown token, a non-string token or none', async () => {
       const { connect } = await setup()
       for (const hello of [{ t: 'hello', token: 'nope' }, { t: 'hello', token: 5 }, { t: 'hello' }]) {
