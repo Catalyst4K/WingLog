@@ -1,6 +1,19 @@
 import { test, expect } from '@playwright/test'
 import { launchApp } from './launch-app'
 
+/** SimBrief's own answer for the plan below, as the flight stores it and Dispatch reads it back. Only what the parser needs. */
+const RAW_OFP = {
+  fetch: { status: 'Success' },
+  params: { request_id: 'e2e-discard', units: 'kgs' },
+  origin: { icao_code: 'EGLL' },
+  destination: { icao_code: 'EDDF' },
+  general: { icao_airline: 'BAW', flight_number: '32', route: 'DCT', initial_altitude: '33000' },
+  aircraft: { icaocode: 'A320', reg: 'G-DISP' },
+  weights: { pax_count: '100', cargo: '0', est_zfw: '55000', est_tow: '61000', est_ldw: '57000' },
+  fuel: { plan_ramp: '6000' },
+  times: { sched_out: '1787860800', sched_in: '1787868000' }
+}
+
 /** A fetched plan, as the fetch handler would hand it to the window. */
 const PLAN = {
   ofpId: 'e2e-discard',
@@ -24,7 +37,7 @@ const PLAN = {
   costIndex: 20,
   waypoints: [],
   stepClimbs: [],
-  ofpJson: '{}',
+  ofpJson: JSON.stringify(RAW_OFP),
   simbriefIsCustom: false,
   simbriefInternalId: null
 }
@@ -112,6 +125,52 @@ test('Discard plan is offered until the plan is flown, and not after', async () 
     await page.getByRole('tab', { name: 'Dispatch' }).click()
     await expect(page.getByText('Flying', { exact: true })).toBeVisible()
     await expect(discard).toHaveCount(0)
+  } finally {
+    await cleanup()
+  }
+})
+
+// desk-test-2026-12-07.md step 4: during a flight, Dispatch keeps the flight's plan whatever is tried over it.
+test('a failed fetch and a discarded new plan both leave the flight’s plan on Dispatch', async () => {
+  const { app, window: page, cleanup } = await launchApp()
+  try {
+    const aircraft = await page.evaluate(() =>
+      window.winglog.aircraftCreate({ registration: 'G-DISP', icaoType: 'A320', currentIcao: 'EGLL' })
+    )
+    // What the next fetch gets: a plan, or (null) a failure.
+    const nextFetch = (answer: typeof PLAN | null): Promise<void> =>
+      app.evaluate(({ ipcMain }, ofp) => {
+        ipcMain.removeHandler('dispatch:fetch-ofp')
+        ipcMain.handle('dispatch:fetch-ofp', () => {
+          if (ofp === null) throw new Error('SimBrief could not be reached')
+          return ofp
+        })
+      }, answer)
+    const plan = { ...PLAN, matchedAircraftId: aircraft.id }
+    const fetch = page.getByRole('button', { name: 'Fetch latest OFP' })
+    const flights = page.getByRole('heading', { name: 'BAW32 · EGLL → EDDF' })
+    const flying = page.getByText('Flying', { exact: true })
+
+    await nextFetch(plan)
+    await page.getByRole('tab', { name: 'Dispatch' }).click()
+    await fetch.click()
+    await page.getByRole('button', { name: 'Fly', exact: true }).click()
+    await page.getByRole('tab', { name: 'Dispatch' }).click()
+    await expect(flying).toBeVisible()
+
+    await nextFetch(null)
+    await fetch.click()
+    await expect(page.getByText(/SimBrief could not be reached/)).toBeVisible()
+    await expect(flights).toBeVisible()
+    await expect(flying).toBeVisible()
+
+    await nextFetch({ ...plan, ofpId: 'e2e-next', arrIcao: 'LFPG' })
+    await fetch.click()
+    await expect(page.getByRole('heading', { name: 'BAW32 · EGLL → LFPG' })).toBeVisible()
+    await page.getByRole('button', { name: 'Discard plan' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Discard plan' }).click()
+    await expect(flights).toBeVisible()
+    await expect(flying).toBeVisible()
   } finally {
     await cleanup()
   }

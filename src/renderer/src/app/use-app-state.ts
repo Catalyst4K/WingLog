@@ -42,6 +42,31 @@ export interface FlightPlan {
   onDispatchOfpChange: (ofp: DispatchOfp | null) => void
   /** Clears Dispatch's view once a flight stops being current. */
   onFlightEnded: () => void
+  /** Discard plan, offered on a plan not yet flown: it goes, and the plan of a flight going meanwhile is shown again. */
+  onDiscardPlan: () => void
+}
+
+/**
+ * Ends the flight shown when it completes by itself (shutdown detection). That can happen while the user is on any tab, not just Track —
+ * TrackView's own onTrackingPoint subscription only exists while it's mounted, so relying on that alone left Dispatch showing a finished
+ * flight's OFP/route indefinitely whenever Track wasn't open at the moment shutdown fired. Subscribed once, at the top level, so it fires
+ * no matter what's currently on screen.
+ *
+ * @param onFlightEnded Clears what is shown of the flight.
+ * @returns The latest `onFlightEnded`, for other subscriptions made once: none of them may call one from an earlier render.
+ */
+function useEndsOnShutdown(onFlightEnded: () => void): React.RefObject<() => void> {
+  // Kept in sync with the latest closure on every render (same pattern as TrackView's own onFlightEndedRef).
+  const latest = useRef(onFlightEnded)
+  useEffect(() => {
+    latest.current = onFlightEnded
+  })
+  useEffect(() => {
+    return winglogApi().onTrackingPoint((point) => {
+      if (point.phase === 'shutdown') latest.current()
+    })
+  }, [])
+  return latest
 }
 
 /**
@@ -78,7 +103,7 @@ export function useFlightPlan(): FlightPlan {
   const unsaved = dispatchOfp !== null && dispatchedOfpId !== dispatchOfp.ofpId
   const unsavedRef = useRef(unsaved)
   const shownOfpIdRef = useRef(dispatchOfp?.ofpId ?? null)
-  // The flight this window already knows was dispatched, shown or not: Discard plan clears the plan shown but not this.
+  // The flight this window already knows was dispatched, shown or not (a plan not yet flown may be shown over it).
   const dispatchedOfpIdRef = useRef(dispatchedOfpId)
   useEffect(() => {
     unsavedRef.current = unsaved
@@ -125,26 +150,7 @@ export function useFlightPlan(): FlightPlan {
     setDispatchedOfpId(null)
   }
 
-  // Kept in sync with the latest onFlightEnded closure on every render (same pattern as
-  // TrackView's own onFlightEndedRef) so the mount-once subscription below never calls back
-  // into a stale `dispatchOfp` from whatever render happened to be current when it first
-  // subscribed.
-  const onFlightEndedRef = useRef(onFlightEnded)
-  useEffect(() => {
-    onFlightEndedRef.current = onFlightEnded
-  })
-
-  // A flight can auto-complete (shutdown detection) while the user is on any tab, not just
-  // Track — TrackView's own onTrackingPoint subscription only exists while it's mounted, so
-  // relying on that alone left Dispatch showing a finished flight's OFP/route indefinitely
-  // whenever Track wasn't open at the moment shutdown fired.
-  // Subscribed here instead, at the top level, so it fires no matter what's currently on
-  // screen.
-  useEffect(() => {
-    return winglogApi().onTrackingPoint((point) => {
-      if (point.phase === 'shutdown') onFlightEndedRef.current()
-    })
-  }, [])
+  const onFlightEndedRef = useEndsOnShutdown(onFlightEnded)
 
   // Restores Dispatch's own view of whatever flight is currently "in progress" (planned
   // or already active) after a restart — its own dispatchOfp/dispatchedOfpId are
@@ -156,7 +162,7 @@ export function useFlightPlan(): FlightPlan {
   // see handleSaveFlight, which persists props.selection at the moment Fly is pressed).
   // Read again each time another WingLog changes the data behind this window: a sync on a client (a flight dispatched on the sim PC reaches
   // a twin after its window opened) or a twin's command on the sim PC (a Mac cancelling the flight). A plan being drafted here is left alone,
-  // and so is the flight this window already dispatched (even if the view has since been cleared of it); a flight shown that is no longer in progress is cleared, as this window's own Cancel would.
+  // and so is the flight this window already dispatched; a flight shown that is no longer in progress is cleared, as this window's own Cancel would.
   const restoreInProgress = (): void => {
     runAsync(
       'App dispatchGetInProgressFlight',
@@ -176,8 +182,19 @@ export function useFlightPlan(): FlightPlan {
         })
     )
   }
-  useEffect(restoreInProgress, [])
+  useEffect(restoreInProgress, [onFlightEndedRef])
   useDataChanged(restoreInProgress)
+
+  function onDiscardPlan(): void {
+    onDispatchOfpChange(null)
+    // Forget which flight's plan this window has shown, so that the read below brings it back. The refs are set here too, since the
+    // read can answer before the window has rendered again, and it leaves a plan not yet flown alone.
+    setDispatchedOfpId(null)
+    unsavedRef.current = false
+    shownOfpIdRef.current = null
+    dispatchedOfpIdRef.current = null
+    restoreInProgress()
+  }
 
   // The procedures can also be chosen on a second screen (a phone on the home network), and the suggested approach is chosen in the main
   // process: it announces each change, so Dispatch and Track here follow it, whichever page is open. An announcement equal to what is
@@ -207,7 +224,8 @@ export function useFlightPlan(): FlightPlan {
     selectionRead,
     setProcedureSelection,
     onDispatchOfpChange,
-    onFlightEnded
+    onFlightEnded,
+    onDiscardPlan
   }
 }
 

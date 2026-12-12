@@ -318,15 +318,30 @@ describe('useFlightPlan: a sync or twin command while a flight is already shown'
     return { inProgress, syncLands: () => act(async () => dataChanged()) }
   }
 
-  it('keeps a view cleared while a flight is in progress cleared when the next sync still finds that flight', async () => {
+  it('shows the flight’s plan again when a plan not yet flown, shown over it, is discarded', async () => {
     const world = withFlightShown()
     const { result } = renderHook(() => useFlightPlan())
     await act(async () => undefined)
-    expect(result.current.dispatchOfp?.ofpId).toBe('OFP-PC')
-    // The view is cleared (a newer draft, fetched over the flight and then discarded) while the flight stays dispatched.
-    act(() => result.current.onDispatchOfpChange(null))
-    expect(result.current.dispatchOfp).toBeNull()
+    act(() => result.current.onDispatchOfpChange({ ofpId: 'DRAFT', ofpJson: '{}' } as DispatchOfp))
+    // A sync meanwhile leaves the draft alone.
     await world.syncLands()
+    expect(result.current.dispatchOfp?.ofpId).toBe('DRAFT')
+
+    await act(async () => result.current.onDiscardPlan())
+
+    expect(result.current.dispatchOfp?.ofpId).toBe('OFP-PC')
+    expect(result.current.dispatchedOfpId).toBe('OFP-PC')
+  })
+
+  it('leaves Dispatch empty when a plan is discarded and no flight is going', async () => {
+    const world = withFlightShown()
+    world.inProgress.mockResolvedValue(null)
+    const { result } = renderHook(() => useFlightPlan())
+    await act(async () => undefined)
+    act(() => result.current.onDispatchOfpChange({ ofpId: 'DRAFT', ofpJson: '{}' } as DispatchOfp))
+
+    await act(async () => result.current.onDiscardPlan())
+
     expect(result.current.dispatchOfp).toBeNull()
   })
 
