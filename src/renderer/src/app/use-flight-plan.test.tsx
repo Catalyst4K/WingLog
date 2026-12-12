@@ -296,12 +296,12 @@ describe('useFlightPlan: a sync or twin command while a flight is already shown'
     return { inProgress, syncLands: () => act(async () => dataChanged()) }
   }
 
-  it('keeps a plan discarded from a flight in progress discarded when the next sync still finds that flight', async () => {
+  it('keeps a view cleared while a flight is in progress cleared when the next sync still finds that flight', async () => {
     const world = withFlightShown()
     const { result } = renderHook(() => useFlightPlan())
     await act(async () => undefined)
     expect(result.current.dispatchOfp?.ofpId).toBe('OFP-PC')
-    // Discard plan on a flight already flown: the shown plan goes, the flight stays dispatched.
+    // The view is cleared (a newer draft, fetched over the flight and then discarded) while the flight stays dispatched.
     act(() => result.current.onDispatchOfpChange(null))
     expect(result.current.dispatchOfp).toBeNull()
     await world.syncLands()

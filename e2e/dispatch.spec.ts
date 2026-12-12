@@ -1,9 +1,37 @@
 import { test, expect } from '@playwright/test'
 import { launchApp } from './launch-app'
 
+/** A fetched plan, as the fetch handler would hand it to the window. */
+const PLAN = {
+  ofpId: 'e2e-discard',
+  airac: null,
+  aircraftIcaoType: 'A320',
+  aircraftRegistration: 'G-DISP',
+  flightNumber: 'BAW32',
+  depIcao: 'EGLL',
+  arrIcao: 'EDDF',
+  altnIcao: null,
+  routeString: 'DCT',
+  cruiseAltM: 10000,
+  schedOutUtc: '2026-09-14T21:25:00.000Z',
+  schedInUtc: '2026-09-14T23:00:00.000Z',
+  fuelPlannedKg: 6000,
+  pax: 100,
+  cargoKg: 0,
+  zfwKg: 55000,
+  towKg: 61000,
+  ldwKg: 57000,
+  costIndex: 20,
+  waypoints: [],
+  stepClimbs: [],
+  ofpJson: '{}',
+  simbriefIsCustom: false,
+  simbriefInternalId: null
+}
+
 /**
  * Dispatch's "Plan a flight" form mechanics against the real built app, per winglog-
- * backend's docs/plans/test-coverage.md Phase 4. Deliberately scoped short of an actual
+ * backend's docs/plans/test-coverage.md Phase 4. The first test stops short of an actual
  * "Fly": both "Fetch latest OFP" and "Generate…" hit the real SimBrief API/broker service,
  * and there's no local/offline path to a real DispatchOfp at all (confirmed while building
  * this — unlike Track, which flight-replay-harness.md gave a real fixture-based seam, no
@@ -55,6 +83,35 @@ test('selecting a fleet aircraft prefills the plan, and the Advanced dialog open
     await expect(page.getByRole('dialog')).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(page.getByRole('dialog')).toBeHidden()
+  } finally {
+    await cleanup()
+  }
+})
+
+// desk-test-2026-12-07.md step 2 (the WingLog plans). SimBrief's answer is stubbed at the IPC handler; Fly and the flight it makes are real.
+test('Discard plan is offered until the plan is flown, and not after', async () => {
+  const { app, window: page, cleanup } = await launchApp()
+  try {
+    await page.evaluate(() =>
+      window.winglog.aircraftCreate({ registration: 'G-DISP', icaoType: 'A320', currentIcao: 'EGLL' })
+    )
+    await app.evaluate(
+      ({ ipcMain }, ofp) => {
+        ipcMain.removeHandler('dispatch:fetch-ofp')
+        ipcMain.handle('dispatch:fetch-ofp', () => ofp)
+      },
+      { ...PLAN, matchedAircraftId: 1 }
+    )
+    await page.getByRole('tab', { name: 'Dispatch' }).click()
+    await page.getByRole('button', { name: 'Fetch latest OFP' }).click()
+    await expect(page.getByRole('heading', { name: 'BAW32 · EGLL → EDDF' })).toBeVisible()
+    const discard = page.getByRole('button', { name: 'Discard plan' })
+    await expect(discard).toBeVisible()
+
+    await page.getByRole('button', { name: 'Fly', exact: true }).click()
+    await page.getByRole('tab', { name: 'Dispatch' }).click()
+    await expect(page.getByText('Flying', { exact: true })).toBeVisible()
+    await expect(discard).toHaveCount(0)
   } finally {
     await cleanup()
   }

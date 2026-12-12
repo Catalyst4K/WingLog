@@ -60,4 +60,5 @@ there is nothing to compare and the card says nothing. **Settings** shows which 
 
 Press **Fly** to save the flight and go to Track. If another flight is already planned or being
 tracked, WingLog asks before replacing it. **Discard plan** clears the plan from Dispatch; you can
-fetch it again from SimBrief.
+fetch it again from SimBrief. It is there until you press Fly: after that the plan stays on Dispatch
+for reference, and **Cancel flight** on Track cancels the flight.
