@@ -38,8 +38,8 @@ export function useHostLinkStatus(enabled: boolean): HostLinkStatus | null {
 export type ClientPairing = 'host' | 'unknown' | 'unpaired' | 'paired'
 
 /**
- * A client that has paired once stays paired here while the sim PC is away, refuses it or wants a new code: it already holds that PC's
- * fleet and logbook.
+ * Paired means the link holds the sim PC's token: it stays so while that PC is away or shows another certificate, and not while a first
+ * pairing is being tried or after its code was wrong.
  *
  * @returns How this run stands with a sim PC.
  */
@@ -48,5 +48,5 @@ export function useClientPairing(): ClientPairing {
   const status = useHostLinkStatus(isClient)
   if (!isClient) return 'host'
   if (!status) return 'unknown'
-  return status.state !== 'unpaired' && status.address ? 'paired' : 'unpaired'
+  return status.paired ? 'paired' : 'unpaired'
 }

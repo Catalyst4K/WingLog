@@ -119,7 +119,13 @@ describe('HostLink', () => {
   it('starts unpaired with nothing stored, and connects to nothing', async () => {
     const link = make(memoryStore())
     await link.start()
-    expect(link.getStatus()).toEqual({ state: 'unpaired', address: null, hostSim: null, sync: IDLE })
+    expect(link.getStatus()).toEqual({
+      state: 'unpaired',
+      address: null,
+      paired: false,
+      hostSim: null,
+      sync: IDLE
+    })
     expect(sockets).toHaveLength(0)
   })
 
@@ -135,10 +141,18 @@ describe('HostLink', () => {
   it('reads a pairing stored by name, from before pairing by name was dropped, as not paired, and can pair again', async () => {
     const link = make(memoryStore({ address: 'simpc.local:5051', token: 'tok', pin: PIN }))
     await link.start()
-    expect(link.getStatus()).toEqual({ state: 'unpaired', address: null, hostSim: null, sync: IDLE })
+    expect(link.getStatus()).toEqual({
+      state: 'unpaired',
+      address: null,
+      paired: false,
+      hostSim: null,
+      sync: IDLE
+    })
     expect(sockets).toHaveLength(0)
     link.pair('192.168.1.20:5051', '123456')
     expect(link.getStatus().address).toBe('192.168.1.20:5051')
+    // The address alone is not a pairing: no token is held until the sim PC gives one.
+    expect(link.getStatus().paired).toBe(false)
     expect(sockets).toHaveLength(1)
   })
 
@@ -158,6 +172,7 @@ describe('HostLink', () => {
     expect(link.getStatus()).toEqual({
       state: 'connected',
       address: '192.168.1.20:5051',
+      paired: true,
       hostSim: 'connected',
       sync: IDLE
     })
@@ -235,6 +250,7 @@ describe('HostLink', () => {
     sockets[0]?.open()
     sockets[0]?.hear({ t: 'denied' })
     expect(link.getStatus().state).toBe('wrong-code')
+    expect(link.getStatus().paired).toBe(false)
   })
 
   it('refuses an address that is not on the home network, and opens nothing', () => {
@@ -548,6 +564,7 @@ describe('HostLink', () => {
     const link = make(memoryStore())
     link.pair('192.168.1.20:5051', '123456')
     sockets[0]?.open()
+    pins[0]?.onCertificate(PIN)
     sockets[0]?.hear({ t: 'paired', token: 't' })
     sockets[0]?.hear(SNAPSHOT)
     expect(hub.snapshot().simConnectionStatus).toMatchObject({ state: 'connected' })
@@ -555,6 +572,7 @@ describe('HostLink', () => {
     expect(link.getStatus()).toEqual({
       state: 'offline',
       address: '192.168.1.20:5051',
+      paired: true,
       hostSim: 'disconnected',
       sync: IDLE
     })
@@ -597,7 +615,13 @@ describe('HostLink', () => {
     link.forget()
     expect(sockets[0]?.closed).toBe(true)
     expect(store.cleared).toBe(1)
-    expect(link.getStatus()).toEqual({ state: 'unpaired', address: null, hostSim: null, sync: IDLE })
+    expect(link.getStatus()).toEqual({
+      state: 'unpaired',
+      address: null,
+      paired: false,
+      hostSim: null,
+      sync: IDLE
+    })
   })
 
   it('asks for a sync when the link comes up and when the host says its data changed, and shows the sync in its status', () => {
@@ -896,7 +920,13 @@ describe('HostLink', () => {
       const link = make(store)
       await link.start()
       expect(sockets).toHaveLength(0)
-      expect(link.getStatus()).toEqual({ state: 'unpaired', address: null, hostSim: null, sync: IDLE })
+      expect(link.getStatus()).toEqual({
+        state: 'unpaired',
+        address: null,
+        paired: false,
+        hostSim: null,
+        sync: IDLE
+      })
       expect(store.cleared).toBe(0)
       // Pairing then works as for a first pairing.
       link.pair('192.168.1.20:5051', '123456')

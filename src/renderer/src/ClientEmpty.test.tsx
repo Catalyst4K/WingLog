@@ -10,10 +10,14 @@ import { LogbookView } from './LogbookView'
 
 const CLIENT: AppCapabilities = { runMode: 'client', canHostSim: false, multiDevice: true }
 
-const UNPAIRED = { state: 'unpaired', address: null }
-const PAIRED = { state: 'connected', address: '192.168.1.20:5051' }
+const ADDRESS = '192.168.1.20:5051'
+const UNPAIRED = { state: 'unpaired', address: null, paired: false }
+const PAIRED = { state: 'connected', address: ADDRESS, paired: true }
 /** Paired before, but the sim PC can't be reached now: its fleet and logbook are already here. */
-const AWAY = { state: 'offline', address: '192.168.1.20:5051' }
+const AWAY = { state: 'offline', address: ADDRESS, paired: true }
+/** A first pairing still being tried, and one whose code was wrong: the link names an address but holds no token. */
+const TRYING = { state: 'connecting', address: ADDRESS, paired: false }
+const WRONG_CODE = { state: 'wrong-code', address: ADDRESS, paired: false }
 
 function withWinglog(
   link: { state: string; address: string | null } | null,
@@ -81,6 +85,17 @@ describe.each(VIEWS)('an empty $name', ({ element, host, paired }) => {
   })
 
   it.each([
+    ['still being tried', TRYING],
+    ['refused for a wrong code', WRONG_CODE]
+  ])('still offers the way to pair while the first pairing is %s', async (_name, link) => {
+    withWinglog(link)
+    renderOn(CLIENT, element(vi.fn()))
+    expect(await screen.findByText(UNPAIRED_WORDS)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Connect to a sim PC' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'New aircraft' })).toBeNull()
+  })
+
+  it.each([
     ['paired', PAIRED],
     ['paired but out of reach', AWAY]
   ])('says where it comes from on a client that is %s', async (_name, link) => {
@@ -109,9 +124,15 @@ describe('New aircraft on a client', () => {
     expect(screen.queryByRole('button', { name: 'New aircraft' })).toBeNull()
   })
 
-  it('is offered once paired, and on the sim PC', async () => {
+  it('is offered once paired', async () => {
     withWinglog(PAIRED)
     renderOn(CLIENT, fleet)
+    expect(await screen.findByRole('button', { name: 'New aircraft' })).toBeInTheDocument()
+  })
+
+  it('is offered on the sim PC', async () => {
+    withWinglog(null)
+    renderOn(HOST_CAPABILITIES, fleet)
     expect(await screen.findByRole('button', { name: 'New aircraft' })).toBeInTheDocument()
   })
 })

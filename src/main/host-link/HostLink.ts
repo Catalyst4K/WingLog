@@ -96,6 +96,7 @@ export class HostLink {
     return {
       state,
       address: this.address,
+      paired: this.token !== null && this.pin !== null,
       hostSim: this.hostSim,
       sync: this.deps.sync?.status() ?? { state: 'idle', lastSyncedAt: null, problem: null }
     }

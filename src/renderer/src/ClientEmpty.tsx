@@ -1,5 +1,5 @@
 /**
- * What Fleet and Logbook say on a client when there is nothing to list (winglog-backend's docs/plans/multi-device.md, step 2 follow-up).
+ * What Fleet and Logbook say on a client when there is nothing to list (the plan multi-device.md, step 2 follow-up).
  * A client's fleet and logbook arrive from the sim PC, so it is never told to add or import them: two computers that each make the same
  * aircraft give it two ids, which sync then has to merge.
  */

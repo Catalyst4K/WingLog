@@ -140,6 +140,11 @@ export interface HostLinkStatus {
   state: HostLinkState
   /** The sim PC's `host:port`, once one has been paired or entered. */
   address: string | null
+  /**
+   * Whether this computer holds a sim PC's token: a pairing that succeeded and has not been taken away since. The address does not say
+   * so, being set while a pairing is still being tried (and left there by a wrong code).
+   */
+  paired: boolean
   /** The sim PC's own SimConnect state, as the host last said it; null before it has. */
   hostSim: 'connected' | 'connecting' | 'disconnected' | null
   /** Keeping this computer's fleet and logbook in step with the sim PC's. */

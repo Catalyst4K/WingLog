@@ -35,6 +35,7 @@ const BASE: LanStatus = {
 const UNPAIRED: HostLinkStatus = {
   state: 'unpaired',
   address: null,
+  paired: false,
   hostSim: null,
   sync: { state: 'idle', lastSyncedAt: null, problem: null }
 }
@@ -439,7 +440,13 @@ describe('Add a device on a client: Connect to a sim PC', () => {
     expect(api.hostLinkPair).toHaveBeenCalledWith('192.168.1.20:5051', '716204')
     pushLink({ ...UNPAIRED, state: 'connecting', address: '192.168.1.20:5051' })
     expect(await within(dialog).findByText('Connecting…')).toBeInTheDocument()
-    pushLink({ ...UNPAIRED, state: 'connected', address: '192.168.1.20:5051', hostSim: 'connected' })
+    pushLink({
+      ...UNPAIRED,
+      state: 'connected',
+      address: '192.168.1.20:5051',
+      paired: true,
+      hostSim: 'connected'
+    })
     const done = await within(dialog).findByText('Connected to the sim PC')
     expect(done.querySelector('[data-slot="status-light"]')).toHaveAttribute('data-state', 'green')
     await user.click(within(dialog).getByRole('button', { name: 'Done' }))

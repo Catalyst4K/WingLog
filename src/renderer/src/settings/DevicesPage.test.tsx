@@ -46,6 +46,7 @@ const ON: LanStatus = {
 const CONNECTED: HostLinkStatus = {
   state: 'connected',
   address: '192.168.1.20:5051',
+  paired: true,
   hostSim: 'connected',
   sync: { state: 'idle', lastSyncedAt: null, problem: null }
 }
@@ -371,7 +372,7 @@ describe('DevicesPage on a client', () => {
   it('opens Add a device on Connect to a sim PC at once when asked (the first start after Use another PC’s sim)', async () => {
     setup({
       capabilities: MAC,
-      link: { state: 'unpaired', address: null, hostSim: null, sync: CONNECTED.sync }
+      link: { state: 'unpaired', address: null, paired: false, hostSim: null, sync: CONNECTED.sync }
     })
     render(
       <CapabilitiesProvider>
@@ -455,7 +456,7 @@ describe('DevicesPage on a client', () => {
   it('says nothing is paired, with no Forget, before a sim PC is paired, and follows the link as it changes', async () => {
     const { pushLink } = setup({
       capabilities: MAC,
-      link: { state: 'unpaired', address: null, hostSim: null, sync: CONNECTED.sync }
+      link: { state: 'unpaired', address: null, paired: false, hostSim: null, sync: CONNECTED.sync }
     })
     renderPage()
     expect(await screen.findByText('Nothing paired yet.')).toBeInTheDocument()
