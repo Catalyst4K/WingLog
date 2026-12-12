@@ -227,6 +227,9 @@ describe('SetupDialog on two computers (multi-device.md, step 2)', () => {
     await user.click(screen.getByRole('radio', { name: 'This computer connects to the sim PC' }))
     await user.click(screen.getByRole('button', { name: 'Restart WingLog' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Finish or stop the flight first')
+    // Back on "runs the sim" nothing needs finishing.
+    await user.click(screen.getByRole('radio', { name: 'This PC runs the sim' }))
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('leaves out the sim PC’s steps on a client, says where its fleet comes from, and ends on Connect', async () => {

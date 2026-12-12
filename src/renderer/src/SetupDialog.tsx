@@ -88,6 +88,12 @@ export function SetupDialog(props: SetupDialogProps): React.JSX.Element {
     props.onClose()
   }
 
+  // A refusal belongs to the choice it was made for: changing the choice takes its message away.
+  function choose(next: boolean): void {
+    setConnects(next)
+    setFlightActive(false)
+  }
+
   function finish(): void {
     close()
     if (needsPairing) props.onConnect()
@@ -116,7 +122,7 @@ export function SetupDialog(props: SetupDialogProps): React.JSX.Element {
         <div className="flex flex-col gap-4">
           {step === 'welcome' && <WelcomeStep />}
           {step === 'computer' && (
-            <ComputerStep connects={connects} onChange={setConnects} flightActive={flightActive} />
+            <ComputerStep connects={connects} onChange={choose} flightActive={flightActive} />
           )}
           {step === 'simbrief' && <SimbriefStep />}
           {step === 'units' && <UnitsFields {...props} />}
