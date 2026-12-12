@@ -15,7 +15,7 @@
     "test:watch": "cross-env ELECTRON_RUN_AS_NODE=1 electron ./node_modules/vitest/vitest.mjs --config config/vitest.config.ts",
     "test:coverage": "cross-env ELECTRON_RUN_AS_NODE=1 electron ./node_modules/vitest/vitest.mjs run --coverage --config config/vitest.config.ts",
     "test:e2e": "npm run build && playwright test -c config/playwright.config.ts",
-    "test:e2e:multi": "cross-env WINGLOG_MULTI_DEVICE=1 electron-vite build && npm run build:lan && cross-env WINGLOG_E2E_MULTI=1 playwright test -c config/playwright.config.ts e2e/multi-device.spec.ts e2e/multi-device-link.spec.ts e2e/multi-device-live-pages.spec.ts",
+    "test:e2e:multi": "cross-env WINGLOG_MULTI_DEVICE=1 electron-vite build && npm run build:lan && cross-env WINGLOG_E2E_MULTI=1 playwright test -c config/playwright.config.ts e2e/multi-device.spec.ts e2e/multi-device-link.spec.ts e2e/multi-device-live-pages.spec.ts e2e/multi-device-clearance.spec.ts",
     "lint": "eslint . && prettier --check .",
     "lint:report": "eslint . -f json -o release/lint/eslint.json && tsx scripts/lint-report.ts",
     "dup": "jscpd src --threshold 0.3 --min-lines 8 --min-tokens 70 --ignore \"**/*.test.ts,**/*.test.tsx,**/components/ui/**,**/locales/**,**/__fixtures__/**\" --reporters console,json --output release/jscpd --silent",
