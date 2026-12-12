@@ -31,6 +31,7 @@ function makeState(overrides: Partial<BeyondAtcState> = {}): BeyondAtcState {
     frequencies: [],
     infoBoxes: [],
     infoBoxesAt: null,
+    clearanceAnsweredAt: null,
     assignedGate: null,
     ...overrides
   }

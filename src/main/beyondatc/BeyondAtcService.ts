@@ -309,6 +309,19 @@ export class BeyondAtcService extends EventEmitter<BeyondAtcServiceEvents> {
   }
 
   /**
+   * A screen answered the clearance read from the boxes of `sourceTs`: every screen sees it in the state and closes its prompt.
+   *
+   * @param sourceTs The `infoBoxesAt` of the clearance answered.
+   */
+  answerClearance(sourceTs: unknown): void {
+    // Only the time of boxes this service has shown: a made-up later time would silence every clearance after it.
+    const shown = this.state.infoBoxesAt
+    if (typeof sourceTs !== 'number' || shown === null || sourceTs > shown) return
+    const answered = this.state.clearanceAnsweredAt
+    if (answered === null || sourceTs > answered) this.setState({ clearanceAnsweredAt: sourceTs })
+  }
+
+  /**
    * BeyondATC's ATIS, read fresh: asks BeyondATC for it and resolves with the set that answers, so what is shown is never an older one.
    * Asks that overlap share one request.
    *
@@ -594,7 +607,8 @@ export class BeyondAtcService extends EventEmitter<BeyondAtcServiceEvents> {
     if (changed) logger.info(`[beyondatc] InfoBoxes ${rest}`)
     this.setState({
       infoBoxes,
-      infoBoxesAt: changed ? Date.now() : this.state.infoBoxesAt,
+      // Never earlier than the last set: a clock set back must not put a new clearance before one already answered.
+      infoBoxesAt: changed ? Math.max(Date.now(), (this.state.infoBoxesAt ?? 0) + 1) : this.state.infoBoxesAt,
       assignedGate: assignedGate(parseAtcTaxiFacts(infoBoxes)) ?? this.state.assignedGate
     })
   }

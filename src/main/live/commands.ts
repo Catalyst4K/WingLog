@@ -51,7 +51,12 @@ export function atcCommands(
   session: () =>
     | Pick<
         BeyondAtcService,
-        'setAction' | 'setFrequency' | 'setFrequencyCom2' | 'setAutoTune' | 'setAutoRespond'
+        | 'setAction'
+        | 'setFrequency'
+        | 'setFrequencyCom2'
+        | 'setAutoTune'
+        | 'setAutoRespond'
+        | 'answerClearance'
       >
     | undefined,
   stepClimb: Pick<StepClimbController, 'setEnabled'>
@@ -62,6 +67,7 @@ export function atcCommands(
     'atc.setFrequencyCom2': (frequency) => session()?.setFrequencyCom2(frequency),
     'atc.setAutoTune': (value) => session()?.setAutoTune(value),
     'atc.setAutoRespond': (value) => session()?.setAutoRespond(value),
+    'atc.answerClearance': (sourceTs) => session()?.answerClearance(sourceTs),
     'atc.setStepClimb': (enabled) => {
       if (typeof enabled === 'boolean') stepClimb.setEnabled(enabled)
     }

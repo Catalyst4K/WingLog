@@ -90,6 +90,64 @@ describe('useAtcClearancePrompt on a LiveClient', () => {
     expect(result.current.pending).toBeNull()
   })
 
+  describe('an answer on one screen closes the prompt on the others (flight 456)', () => {
+    async function offeredOn(client: LiveClient, push: (topic: string, payload: unknown) => void) {
+      window.winglog = { appLogRendererError: vi.fn().mockResolvedValue(undefined) } as unknown as WingLogApi
+      const hook = renderHook(() => useAtcClearancePrompt(selection, vi.fn()), { wrapper: wrapper(client) })
+      await act(async () => {
+        push('beyondAtcState', state('LOGA2H'))
+        await Promise.resolve()
+      })
+      expect(hook.result.current.pending?.fields).toEqual({ starIdent: 'LOGA2H' })
+      return hook
+    }
+
+    it('tells the host which clearance was answered, on Dismiss and on Update', async () => {
+      const { client, push } = fakeClient()
+      const command = vi.fn().mockResolvedValue(undefined)
+      client.command = command
+      const { result } = await offeredOn(client, push)
+      act(() => result.current.onDismiss())
+      expect(command).toHaveBeenCalledWith('atc.answerClearance', 1_000)
+      expect(result.current.pending).toBeNull()
+
+      await act(async () => {
+        push('beyondAtcState', { ...state('BNN1A'), infoBoxesAt: 2_000 })
+        await Promise.resolve()
+      })
+      act(() => result.current.onAccept())
+      expect(command).toHaveBeenLastCalledWith('atc.answerClearance', 2_000)
+    })
+
+    it('closes a pending prompt when the pushed state says that clearance was answered, though the selection still differs', async () => {
+      const { client, push } = fakeClient()
+      const { result } = await offeredOn(client, push)
+      act(() => push('beyondAtcState', { ...state('LOGA2H'), clearanceAnsweredAt: 1_000 }))
+      expect(result.current.pending).toBeNull()
+    })
+
+    it('keeps a prompt for a newer clearance than the one answered, and offers none already answered', async () => {
+      const { client, push } = fakeClient()
+      const { result } = await offeredOn(client, push)
+      await act(async () => {
+        push('beyondAtcState', { ...state('BNN1A'), infoBoxesAt: 5_000, clearanceAnsweredAt: 1_000 })
+        await Promise.resolve()
+      })
+      expect(result.current.pending?.fields).toEqual({ starIdent: 'BNN1A' })
+
+      // A screen opened after the answer (the phone, picked up later) is not asked at all.
+      const late = fakeClient()
+      const hook = renderHook(() => useAtcClearancePrompt(selection, vi.fn()), {
+        wrapper: wrapper(late.client)
+      })
+      await act(async () => {
+        late.push('beyondAtcState', { ...state('LOGA2H'), clearanceAnsweredAt: 1_000 })
+        await Promise.resolve()
+      })
+      expect(hook.result.current.pending).toBeNull()
+    })
+  })
+
   describe('the pop-up gives way to the BeyondATC page after a minute (v2, Part 4)', () => {
     afterEach(() => vi.useRealTimers())
 
@@ -328,6 +386,14 @@ describe('useAtcClearancePrompt writes what it did to main.log', () => {
     expect(second.lines.at(-1)).toBe(
       '[atc-prompt] "STAR LOGA2H" withdrawn: the selection already holds it (answered on another screen)'
     )
+  })
+
+  it('says a clearance dismissed on another screen was answered there, not that the selection holds it', async () => {
+    const t = setup()
+    const heard = boxes('STAR', 'LOGA2H')
+    await t.hear(heard)
+    act(() => t.push('beyondAtcState', { ...heard, clearanceAnsweredAt: heard.infoBoxesAt }))
+    expect(t.lines.at(-1)).toBe('[atc-prompt] "STAR LOGA2H" withdrawn: answered on another screen')
   })
 
   it('says a newer clearance replaced one still waiting', async () => {

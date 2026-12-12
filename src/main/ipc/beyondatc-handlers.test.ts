@@ -58,7 +58,8 @@ describe('BeyondATC IPC handlers', () => {
       [IpcChannels.beyondAtcSetFrequency, 121.9],
       [IpcChannels.beyondAtcSetFrequencyCom2, 118.7],
       [IpcChannels.beyondAtcSetAutoTune, true],
-      [IpcChannels.beyondAtcSetAutoRespond, false]
+      [IpcChannels.beyondAtcSetAutoRespond, false],
+      [IpcChannels.beyondAtcAnswerClearance, 1000]
     ] as [string, unknown][]) {
       expect(invoke(channel, value), channel).toBeUndefined()
     }
@@ -67,6 +68,7 @@ describe('BeyondATC IPC handlers', () => {
   it('hands back the BeyondATC command table, for a second screen', () => {
     const { commands } = registerBeyondAtcHandlers(fakeIpc().ipcMain, deps)
     expect(Object.keys(commands).sort()).toEqual([
+      'atc.answerClearance',
       'atc.setAction',
       'atc.setAutoRespond',
       'atc.setAutoTune',

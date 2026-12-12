@@ -15,7 +15,8 @@ function fakeSession() {
     setFrequency: vi.fn(),
     setFrequencyCom2: vi.fn(),
     setAutoTune: vi.fn(),
-    setAutoRespond: vi.fn()
+    setAutoRespond: vi.fn(),
+    answerClearance: vi.fn()
   }
 }
 
@@ -40,11 +41,13 @@ describe('atcCommands', () => {
     dispatchCommand(table, 'atc.setFrequencyCom2', ['118.500'])
     dispatchCommand(table, 'atc.setAutoTune', [true])
     dispatchCommand(table, 'atc.setAutoRespond', [false])
+    dispatchCommand(table, 'atc.answerClearance', [1765500000000])
     expect(session.setAction).toHaveBeenCalledWith('Request descent')
     expect(session.setFrequency).toHaveBeenCalledWith('121.900')
     expect(session.setFrequencyCom2).toHaveBeenCalledWith('118.500')
     expect(session.setAutoTune).toHaveBeenCalledWith(true)
     expect(session.setAutoRespond).toHaveBeenCalledWith(false)
+    expect(session.answerClearance).toHaveBeenCalledWith(1765500000000)
   })
 
   it('does nothing while BeyondATC is off, and reads the session afresh on every call', () => {

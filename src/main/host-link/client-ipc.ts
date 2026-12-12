@@ -31,6 +31,7 @@ export const FORWARDED_COMMANDS: Partial<Record<LiveCommand, string>> = {
   'atc.setAutoTune': IpcChannels.beyondAtcSetAutoTune,
   'atc.setAutoRespond': IpcChannels.beyondAtcSetAutoRespond,
   'atc.setStepClimb': IpcChannels.beyondAtcSetStepClimb,
+  'atc.answerClearance': IpcChannels.beyondAtcAnswerClearance,
   'gsx.pickMenu': IpcChannels.gsxRemotePickMenu,
   'gsx.search': IpcChannels.gsxRemoteSearch,
   'gsx.toggleMenu': IpcChannels.gsxRemoteToggleMenu,

@@ -345,6 +345,41 @@ describe('pop-ups from the other apps (docs/plans/lan-popups.md)', () => {
     act(() => sockets[0].say(pcRoute(2, { ...FLIGHT_WITH_SELECTION.flight.selection, starIdent: 'LOGA2H' })))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
+
+  it('tells the PC when the phone dismisses a clearance, so the PC closes it too (flight 456)', async () => {
+    stubNavdata()
+    const { link, sockets } = setup('tok')
+    render(<LanApp link={link} />)
+    act(() => {
+      sockets[0].onopen?.()
+      sockets[0].say({ t: 'snapshot', topics: {}, flight: FLIGHT_WITH_SELECTION })
+    })
+    act(() => sockets[0].say({ t: 'topic', name: 'beyondAtcState', payload: STAR_CLEARANCE }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Dismiss' }))
+    expect(sockets[0].sent.at(-1)).toEqual({ t: 'cmd', name: 'atc.answerClearance', args: [1_000] })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('closes the phone’s prompt when the PC dismissed the clearance, which changes no selection (flight 456)', async () => {
+    stubNavdata()
+    const { link, sockets } = setup('tok')
+    render(<LanApp link={link} />)
+    act(() => {
+      sockets[0].onopen?.()
+      sockets[0].say({ t: 'snapshot', topics: {}, flight: FLIGHT_WITH_SELECTION })
+    })
+    act(() => sockets[0].say({ t: 'topic', name: 'beyondAtcState', payload: STAR_CLEARANCE }))
+    await screen.findByRole('dialog')
+    act(() =>
+      sockets[0].say({
+        t: 'topic',
+        name: 'beyondAtcState',
+        payload: { ...STAR_CLEARANCE, clearanceAnsweredAt: 1_000 }
+      })
+    )
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
 })
 
 describe('LanApp', () => {

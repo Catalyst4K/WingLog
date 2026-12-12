@@ -181,5 +181,6 @@ function registerStepClimb(
   ipcMain.handle(IpcChannels.beyondAtcSetAutoTune, command('atc.setAutoTune'))
   ipcMain.handle(IpcChannels.beyondAtcSetAutoRespond, command('atc.setAutoRespond'))
   ipcMain.handle(IpcChannels.beyondAtcSetStepClimb, command('atc.setStepClimb'))
+  ipcMain.handle(IpcChannels.beyondAtcAnswerClearance, command('atc.answerClearance'))
   return commands
 }

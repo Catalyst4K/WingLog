@@ -1161,7 +1161,7 @@ describe('App', () => {
     /** Captures every beyondAtcState listener (the prompt's and the panels'), so a box set can be
      *  pushed the way BeyondAtcService pushes it. */
     function withBoxListener(overrides: Partial<WingLogApi> = {}): {
-      pushBoxes: (boxes: Box[]) => void
+      pushBoxes: (boxes: Box[], clearanceAnsweredAt?: number | null) => void
       winglog: WingLogApi
     } {
       const listeners: ((state: BeyondAtcState) => void)[] = []
@@ -1177,9 +1177,15 @@ describe('App', () => {
         ...overrides
       })
       let at = 1000
-      const pushBoxes = (infoBoxes: Box[]): void => {
-        at += 1000
-        act(() => [...listeners].forEach((l) => l({ ...EMPTY_BEYONDATC_STATE, infoBoxes, infoBoxesAt: at })))
+      const pushBoxes = (infoBoxes: Box[], clearanceAnsweredAt: number | null = null): void => {
+        // The same boxes again keep their time, as BeyondAtcService does; new boxes get a later one.
+        const sameAsLast = clearanceAnsweredAt !== null
+        if (!sameAsLast) at += 1000
+        act(() =>
+          [...listeners].forEach((l) =>
+            l({ ...EMPTY_BEYONDATC_STATE, infoBoxes, infoBoxesAt: at, clearanceAnsweredAt })
+          )
+        )
       }
       return { pushBoxes, winglog }
     }
@@ -1407,7 +1413,9 @@ describe('App', () => {
     })
 
     it('dismissing the prompt leaves the selection unchanged, and the same boxes pushed again ask nothing', async () => {
-      const { pushBoxes, winglog } = withBoxListener()
+      const { pushBoxes, winglog } = withBoxListener({
+        beyondAtcAnswerClearance: vi.fn().mockResolvedValue(undefined)
+      })
       const user = userEvent.setup()
       render(<App />)
       await screen.findByText('Fleet', { selector: 'h1' })
@@ -1423,10 +1431,28 @@ describe('App', () => {
       await user.click(screen.getByRole('button', { name: 'Dismiss' }))
       await waitFor(() => expect(screen.queryByText(PROMPT)).not.toBeInTheDocument())
       expect(vi.mocked(winglog.trackingSetProcedureSelection).mock.calls.length).toBe(callsBefore)
+      // The host is told, so the phone and the Mac close it too.
+      expect(winglog.beyondAtcAnswerClearance).toHaveBeenCalledWith(2000)
 
       // BeyondATC re-sends its state on every message; the same set mustn't ask again.
       pushBoxes([...star])
       await noPrompt()
+    })
+
+    it('closes the prompt when another screen answered that clearance (flight 456: Dismiss on the phone)', async () => {
+      const { pushBoxes } = withBoxListener()
+      const user = userEvent.setup()
+      render(<App />)
+      await screen.findByText('Fleet', { selector: 'h1' })
+      await openTrackTab(user)
+      const star = [
+        { title: 'STAR', info: 'AND1' },
+        { title: 'Arrival Runway', info: '17R' }
+      ]
+      pushBoxes(star)
+      await screen.findByText(PROMPT)
+      pushBoxes(star, 2000)
+      await waitFor(() => expect(screen.queryByText(PROMPT)).not.toBeInTheDocument())
     })
 
     it('never prompts for box sets with no procedure, or for anything ATC only says', async () => {
