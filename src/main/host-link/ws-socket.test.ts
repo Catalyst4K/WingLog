@@ -262,8 +262,12 @@ describe('openHostSocket', () => {
     const host = await tlsHost()
     for (const name of ['localhost', 'simpc.local', 'simpc']) {
       const { pin } = listener(host.pin)
-      const result = await open(`wss://${name}:${host.port}/live`, pin)
-      expect(result.opened, name).toBe(false)
+      const socket = openHostSocket(`wss://${name}:${host.port}/live`, pin)
+      // Closed from the start: a socket that had begun to look the name up would still be CONNECTING (0) here.
+      expect(socket.readyState, name).toBe(3)
+      await new Promise<void>((resolve) => {
+        socket.onclose = () => resolve()
+      })
     }
     expect(host.upgrades).toBe(0)
   })

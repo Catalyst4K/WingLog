@@ -20,6 +20,13 @@ describe('parseHostAddress', () => {
     expect(parseHostAddress('http://192.168.1.20:5051/live/')).toBe('192.168.1.20:5051')
   })
 
+  it('refuses a number written with a leading zero, which the socket would read as octal and take for another computer', () => {
+    for (const text of ['192.168.001.020:5051', '010.0.0.1:5051', '172.016.0.1:5051', '192.168.01.08:5051']) {
+      expect(parseHostAddress(text), text).toBeNull()
+    }
+    expect(parseHostAddress('10.0.0.1:5051')).toBe('10.0.0.1:5051')
+  })
+
   it('refuses a name, with or without a port: pairing is by the numbers only', () => {
     for (const text of [
       'simpc:5051',

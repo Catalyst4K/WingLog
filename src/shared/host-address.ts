@@ -7,11 +7,12 @@
 
 /**
  * @param address One address, as text.
- * @returns True for an IPv4 address of 10.x.x.x, 172.16-31.x.x, 192.168.x.x, 169.254.x.x (link-local) or 127.x.x.x (this computer).
+ * @returns True for an IPv4 address of 10.x.x.x, 172.16-31.x.x, 192.168.x.x, 169.254.x.x (link-local) or 127.x.x.x (this computer),
+ *   written plainly: a number with a leading zero is refused, since the socket would read it as octal and connect somewhere else.
  */
 export function isHomeNetworkAddress(address: string): boolean {
   const parts = address.split('.')
-  if (parts.length !== 4 || !parts.every((part) => /^\d{1,3}$/.test(part))) return false
+  if (parts.length !== 4 || !parts.every((part) => /^(0|[1-9]\d{0,2})$/.test(part))) return false
   const [a, b] = parts.map(Number) as [number, number, number, number]
   if (parts.some((part) => Number(part) > 255)) return false
   return (
