@@ -16,8 +16,8 @@ export const TRAFFIC_MAX_AIRCRAFT = 400
 
 /**
  * The most aircraft with no position to centre on, when the whole network is shown (Callum, 2026-10-25: the button shows traffic
- * whatever else is known). Above VATSIM's busiest events, about 3,000 pilots, and about 600 kB a refresh: well inside the 1 MB a phone
- * may have waiting before the second screen drops it (`MAX_BUFFERED_BYTES`).
+ * whatever else is known). Above VATSIM's busiest events, about 3,000 pilots, and about 600 kB a refresh: well inside what a phone may
+ * have waiting before the second screen drops it (`MAX_BUFFERED_BYTES`).
  */
 export const TRAFFIC_MAX_WORLD = 3000
 

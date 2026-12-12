@@ -105,7 +105,8 @@ export function openHostSocket(url: string, pin: SocketPin, token: string | null
   // No Origin header is sent, which the host's upgrade check allows (it only refuses an Origin that names another server).
   const socket = new WebSocket(url, {
     handshakeTimeout: HANDSHAKE_TIMEOUT_MS,
-    maxPayload: 8 * 1024 * 1024,
+    // The sim PC's largest message is the flight with its whole track: about 8 MB by the end of a 14-hour flight.
+    maxPayload: 32 * 1024 * 1024,
     ...(token === null ? {} : { headers: { Authorization: `Bearer ${token}` } }),
     createConnection: pinnedConnection(pin, pinPassed) as never,
     finishRequest: (request) => {
@@ -127,8 +128,12 @@ export function openHostSocket(url: string, pin: SocketPin, token: string | null
   socket.on('message', (data, isBinary) => {
     if (!isBinary) link.onmessage?.({ data: data.toString() } as never)
   })
-  // The close code goes on to the link, which writes it in the log: it says who ended the connection.
-  socket.on('close', (code) => link.onclose?.({ code } as never))
+  // The close code and reason go on to the link, which writes them in the log: they say who ended the connection, and why. When this side
+  // ends it (a message over `maxPayload`, a refused connection) the code is only 1006, and the error is what says why.
+  let failure = ''
+  socket.on('close', (code, reason) =>
+    link.onclose?.({ code, reason: reason.toString() || failure } as never)
+  )
   // A 401 at the upgrade means the sim PC does not know this computer's token (it was revoked): to the link that is `denied`, as a revoked twin
   // was told over the open socket before. Any other answer to the upgrade is just a failed connection.
   socket.on('unexpected-response', (_request, response) => {
@@ -137,6 +142,8 @@ export function openHostSocket(url: string, pin: SocketPin, token: string | null
     socket.terminate()
   })
   // A failed connection is followed by `close`, which is what the link reacts to.
-  socket.on('error', () => undefined)
+  socket.on('error', (error) => {
+    failure = error.message
+  })
   return link
 }

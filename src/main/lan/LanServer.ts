@@ -20,6 +20,7 @@ import { logger } from '../logging/logger'
 import type { LiveHub } from '../live/LiveHub'
 import { commandsFor, dispatchCommand } from '../live/commands'
 import type { HostIdentity } from './host-identity-store'
+import { flightForDevice } from './lan-flight'
 import { logName, parseIncoming, type Incoming } from './lan-incoming'
 import { originMatches, pageSecurityPolicy } from './lan-http'
 import { createTlsServer, LanListener, loadHostIdentity } from './lan-listener'
@@ -61,8 +62,19 @@ export const AUTH_TIMEOUT_MS = 10_000
 const BUSY_RETRY_MS = 250
 /** A lookup that takes longer than this is written to the log, in milliseconds. */
 export const SLOW_QUERY_LOG_MS = 2000
-/** A socket with more than this waiting to be sent is too slow to keep. */
-export const MAX_BUFFERED_BYTES = 1024 * 1024
+/**
+ * A socket with more than this already waiting to be sent is closed, to bound the memory a device that takes nothing can hold. It is well
+ * above any single message: a long flight's track alone is several MB, and the next message is often sent in the same pass, before any of
+ * it has gone. A device that has vanished is found by the ping, not by this.
+ */
+export const MAX_BUFFERED_BYTES = 32 * 1024 * 1024
+/**
+ * With more than this waiting to be sent, a device's lookup is answered busy, so asking again and again cannot fill the backlog up to
+ * the limit above. It is over a sync page (3 MB), so a twin pulling one still has its other lookups answered.
+ */
+export const QUERY_BACKLOG_BYTES = 4 * 1024 * 1024
+/** How long a device that is behind is told to wait before asking again, in milliseconds. */
+const BACKLOG_RETRY_MS = 1000
 
 /** One file the page needs. */
 export interface StaticFile {
@@ -529,9 +541,11 @@ export class LanServer {
       return
     }
     const lane = laneOf(name as string)
-    if (client.pending[lane] >= (lane === 'slow' ? MAX_PENDING_SLOW : MAX_PENDING_FAST)) {
+    const behind = client.socket.bufferedAmount > QUERY_BACKLOG_BYTES
+    if (behind || client.pending[lane] >= (lane === 'slow' ? MAX_PENDING_SLOW : MAX_PENDING_FAST)) {
       client.busyRefusals += 1
-      this.send(client, { t: 'result', id, error: true, busy: true, retryAfterMs: BUSY_RETRY_MS })
+      const retryAfterMs = behind ? BACKLOG_RETRY_MS : BUSY_RETRY_MS
+      this.send(client, { t: 'result', id, error: true, busy: true, retryAfterMs })
       return
     }
     client.pending[lane] += 1
@@ -659,7 +673,7 @@ export class LanServer {
     const flight = this.deps.flight() as { flight?: { flightId?: number } } | null
     this.sentFlightId = flight?.flight?.flightId ?? null
     this.lastFlightKey = this.deps.flightKey?.() ?? null
-    this.send(client, { t: 'snapshot', topics, flight })
+    this.send(client, { t: 'snapshot', topics, flight: flightForDevice(flight, kind) })
   }
 
   private broadcast(topic: LiveTopic, payload: unknown): void {
@@ -683,7 +697,8 @@ export class LanServer {
 
   private sendFlight(flight: unknown): void {
     for (const client of this.clients)
-      if (client.deviceId !== null) this.send(client, { t: 'flight', flight })
+      if (client.deviceId !== null && client.kind !== null)
+        this.send(client, { t: 'flight', flight: flightForDevice(flight, client.kind) })
   }
 
   /**

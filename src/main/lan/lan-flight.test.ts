@@ -4,7 +4,7 @@ import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { createDb } from '../db/client'
 import { createAircraft } from '../db/aircraft-repo'
 import { createFlight, getFlightUuidById, recordOn } from '../db/flight-repo'
-import { lanFlightKey, lanFlightSnapshot } from './lan-flight'
+import { flightForDevice, lanFlightKey, lanFlightSnapshot } from './lan-flight'
 
 function freshDb() {
   const { db } = createDb(':memory:')
@@ -170,5 +170,37 @@ describe('lanFlightSnapshot', () => {
       arrivalIcao: null
     }
     expect(lanFlightSnapshot(db, flight.id, chosen)?.flight.selection).toEqual(chosen)
+  })
+})
+
+describe('flightForDevice', () => {
+  const ofpJson = JSON.stringify({ general: { route: 'DCT' }, notams: ['one'] })
+  const snapshot = { flight: { flightId: 4, ofpJson }, trackPoints: [{ id: 1 }] }
+
+  it('sends another WingLog the flight and its track without the OFP', () => {
+    expect(flightForDevice(snapshot, 'twin')).toEqual({
+      flight: { flightId: 4, ofpJson: null },
+      trackPoints: [{ id: 1 }]
+    })
+  })
+
+  it('sends a phone only the sections of the OFP its pages read', () => {
+    expect(flightForDevice(snapshot, 'screen')).toEqual({
+      flight: { flightId: 4, ofpJson: JSON.stringify({ general: { route: 'DCT' } }) },
+      trackPoints: [{ id: 1 }]
+    })
+  })
+
+  it('leaves the snapshot it was given as it was', () => {
+    flightForDevice(snapshot, 'twin')
+
+    expect(snapshot.flight.ofpJson).toBe(ofpJson)
+  })
+
+  it('passes on no flight, and a flight with no OFP, as they are', () => {
+    const free = { flight: { flightId: 5, ofpJson: null }, trackPoints: [] }
+
+    expect(flightForDevice(null, 'screen')).toBeNull()
+    expect(flightForDevice(free, 'screen')).toBe(free)
   })
 })

@@ -29,16 +29,17 @@ describe('openHostSocket', () => {
   })
 
   /** A TLS server with its own new certificate, serving WebSocket upgrades like the sim PC's. */
-  async function tlsHost(): Promise<TestHost> {
+  async function tlsHost(greeting?: string): Promise<TestHost> {
     const { keyPem, certPem, certDer } = makeHostCertificate()
     const server = createHttpsServer({ key: keyPem, cert: certPem, minVersion: 'TLSv1.3' })
     const wss = new WebSocketServer({ noServer: true })
     const host: TestHost = { port: 0, pin: certificatePin(certDer), upgrades: 0, messages: [] }
     server.on('upgrade', (req, socket, head) => {
       host.upgrades += 1
-      wss.handleUpgrade(req, socket, head, (ws) =>
+      wss.handleUpgrade(req, socket, head, (ws) => {
         ws.on('message', (data) => host.messages.push(String(data)))
-      )
+        if (greeting !== undefined) ws.send(greeting)
+      })
     })
     servers.push(server)
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
@@ -94,6 +95,44 @@ describe('openHostSocket', () => {
     })
     // Closed from this side with no code of its own: "no status received", 1005.
     expect(code).toBe(1005)
+  })
+
+  // Flight 456 (desk test 2026-12-07 step 3, flight 456 step 3): a 2.58 MB OFP and 674 bytes a track point pass 8 MiB at 8,637 points,
+  // 08:10:34 UTC, the Mac's limit then. The PC's last line about the Mac is at 08:02:12. The OFP is no longer sent to a twin; the track is.
+  it('takes the snapshot of a long flight from the sim PC: its OFP and 8,700 track points', async () => {
+    const snapshot = JSON.stringify({
+      t: 'snapshot',
+      topics: {},
+      flight: {
+        flight: { ofpJson: 'x'.repeat(2_580_000) },
+        trackPoints: Array.from({ length: 8_700 }, () => ({ point: 'x'.repeat(662) }))
+      }
+    })
+    const host = await tlsHost(snapshot)
+    const { pin } = listener(host.pin)
+
+    const outcome = await new Promise<string>((resolve) => {
+      const socket = openHostSocket(`wss://127.0.0.1:${host.port}/live`, pin)
+      socket.onmessage = (event: { data: unknown }) => {
+        resolve(`received ${String(event.data).length}`)
+        socket.close()
+      }
+      socket.onclose = (event: { code?: number }) => resolve(`closed ${event.code}`)
+    })
+
+    expect(outcome).toBe(`received ${snapshot.length}`)
+  })
+
+  it('says why it ended a connection itself: a message over its limit is only code 1006 without the reason', async () => {
+    const host = await tlsHost('x'.repeat(32 * 1024 * 1024 + 1))
+    const { pin } = listener(host.pin)
+
+    const closed = await new Promise<{ code?: number; reason?: string }>((resolve) => {
+      const socket = openHostSocket(`wss://127.0.0.1:${host.port}/live`, pin)
+      socket.onclose = (event: { code?: number; reason?: string }) => resolve(event)
+    })
+
+    expect(closed).toEqual({ code: 1006, reason: 'Max payload size exceeded' })
   })
 
   it('refuses another certificate before anything is sent: no upgrade, no message, and says the certificate changed', async () => {
