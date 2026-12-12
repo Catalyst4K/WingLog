@@ -273,6 +273,7 @@ describe('instructionFromBoxes', () => {
   it('labels a held level Maintain, and a continued climb Climb', () => {
     expect(boxFields([{ title: 'Maintain', info: 'FL380' }])).toEqual({ maintain: 'FL380' })
     expect(boxFields([{ title: 'Maintain', info: '9,800m' }])).toEqual({ maintain: '9,800 m' })
+    expect(boxFields([{ title: 'Maintain', info: '11 300m' }])).toEqual({ maintain: '11,300 m' })
     expect(boxFields([{ title: 'Continue Climb', info: 'FL350' }])).toEqual({ climb: 'FL350' })
     expect(boxFields([{ title: 'Maintain Speed', info: '250' }])).toEqual({})
   })

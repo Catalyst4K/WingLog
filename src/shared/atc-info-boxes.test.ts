@@ -295,6 +295,8 @@ describe('levelToFeet and withoutLabel', () => {
     expect(levelToFeet('FL 95')).toBe(9500)
     expect(levelToFeet('11000 feet')).toBe(11000)
     expect(levelToFeet('1,200m')).toBe(3937)
+    // Two separate numbers are not one grouped number.
+    expect(levelToFeet('35 36')).toBeNull()
     expect(levelToFeet('7000')).toBe(7000)
     expect(levelToFeet('Normal Speed')).toBeNull()
     expect(levelToFeet('0')).toBeNull()

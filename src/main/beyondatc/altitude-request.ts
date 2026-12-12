@@ -3,8 +3,7 @@
  * level offered nearest the target, and wait for the InfoBoxes to confirm it.
  */
 import type { BeyondAtcState } from '@shared/ipc'
-import { boxClearedLevelFt } from '@shared/atc-info-boxes'
-import { METRES_PER_FOOT } from '@shared/units'
+import { boxClearedLevelFt, levelToFeet } from '@shared/atc-info-boxes'
 
 /**
  * Asks BeyondATC for a new cruise altitude over its WebSocket, in the two-step flow documented in winglog-backend's
@@ -24,7 +23,6 @@ import { METRES_PER_FOOT } from '@shared/units'
  * `findCancelAltitudeAction`) and the label it offered is the one sent back, whatever it looks like.
  */
 
-const FEET_PER_METRE = 1 / METRES_PER_FOOT
 /** How close an offered level must be to count as the one wanted — FL labels are exact to
  *  100 ft; a metric level converts to a non-round number of feet. */
 const LEVEL_MATCH_TOLERANCE_FT = 150
@@ -63,19 +61,14 @@ const DEFAULT_TIMEOUTS: AltitudeRequestTimeouts = { menuMs: 60_000, answerMs: 30
 /** After giving up on the list, how long to keep watching for it, to close it if it still turns up. */
 const LATE_MENU_WATCH_MS = 180_000
 
-/** "FL380" → 38000; "11300m" / "11,300 m" / "11 300m" → feet (for China's metric levels: the InfoBox shows "11,300m", flight 456;
- *  the menu's own label for one hasn't been captured, so every notation is accepted). Null for any
+/** "FL380" → 38000; "11300m" → feet (China's metric levels: the menu says "11300m", the InfoBox "11,300m"; either is read). Null for any
  *  non-level label ("Say Again", "Cancel Altitude Change").
  *
  * @param label A level as BeyondATC labels it.
  * @returns Feet, or null when it isn't a level.
  */
 export function levelLabelToFeet(label: string): number | null {
-  const fl = /^FL ?(\d{2,3})$/i.exec(label.trim())
-  if (fl) return Number(fl[1]) * 100
-  const metric = /^(\d[\d,\s]*?) ?m$/i.exec(label.trim())
-  if (metric?.[1]) return Number(metric[1].replace(/[,\s]/g, '')) * FEET_PER_METRE
-  return null
+  return /^FL ?\d|\d ?m$/i.test(label.trim()) ? levelToFeet(label) : null
 }
 
 /**
@@ -244,7 +237,7 @@ export async function requestAltitude(
   const listOpen = findCancelAltitudeAction(offered) !== null
   const requestAction = findRequestAltitudeAction(offered)
   if (!listOpen && !requestAction) {
-    // Nothing to ask: a retry may find its level granted since (flight 456: granted as "11,300m", missed, and the retry saw no menu).
+    // Nothing to ask: a retry may find its level already granted.
     return isLevelCleared(session.getState(), targetFt)
       ? { outcome: 'granted', label: null, alreadyCleared: true }
       : { outcome: 'unavailable', label: null }

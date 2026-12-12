@@ -4,6 +4,7 @@
  */
 import type { Report, ReportSection } from './report'
 import { escapeHtml } from './svg'
+import { METRES_PER_FOOT } from '../../src/shared/units'
 import {
   requestOutcomes,
   type AltitudeSample,
@@ -33,7 +34,7 @@ function clockUtc(epochMs: number): string {
  * @returns "37,073 ft (11,300 m)".
  */
 function levelText(feet: number): string {
-  return `${Math.round(feet).toLocaleString('en-US')} ft (${Math.round(feet * 0.3048).toLocaleString('en-US')} m)`
+  return `${Math.round(feet).toLocaleString('en-US')} ft (${Math.round(feet * METRES_PER_FOOT).toLocaleString('en-US')} m)`
 }
 
 /** How an event looks on the figure, by what its line says. */
@@ -159,9 +160,9 @@ function outcomeText(events: StepClimbEvent[]): string {
  */
 export function stepClimbReport(f: StepClimbFindings): Report {
   // The close-up is on the last step requested: the metric one on flight 456.
-  const firstRequest = f.replay.filter((e) => e.text.startsWith('requesting ')).at(-1)
-  const window = firstRequest
-    ? { from: Math.max(0, firstRequest.atMs - 60_000), to: Math.min(f.endMs, firstRequest.atMs + 300_000) }
+  const lastRequest = f.replay.filter((e) => e.text.startsWith('requesting ')).at(-1)
+  const window = lastRequest
+    ? { from: Math.max(0, lastRequest.atMs - 60_000), to: Math.min(f.endMs, lastRequest.atMs + 300_000) }
     : { from: 0, to: f.endMs }
   const replayEnds = requestOutcomes(f.replay)
   const section: ReportSection = {
@@ -211,8 +212,7 @@ export function stepClimbReport(f: StepClimbFindings): Report {
     lookFor: [
       'In the live close-up the box is answered, but the request ends "noAnswer" and the retry is "unavailable, dropped".',
       'In the replayed close-up the request ends "granted" when the box arrives, with no retry and nothing dropped.',
-      'The green dashed cleared level steps up to about 37,073 ft (11,300 m) at the box, and the aircraft follows it.',
-      'The level is shown in metres as well as feet wherever the log gives it.'
+      'The green dashed cleared level steps up to about 37,073 ft (11,300 m) at the box, and the aircraft follows it.'
     ],
     key: [
       { colour: ALTITUDE_COLOUR, label: 'Altitude' },

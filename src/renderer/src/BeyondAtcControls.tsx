@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
+import { formatAltitude } from './units'
 import { SegmentButton, SegmentedGroup } from './settings/ui/SettingsCard'
 import { AutoTuneOnlineWarning } from './online/AutoTuneOnlineWarning'
 import { BeyondAtcHiddenNote } from './online/BeyondAtcHiddenNote'
@@ -425,7 +426,7 @@ export interface BeyondAtcRadiosProps {
  */
 function flightLevel(feet: number, metres: number | null = null): string {
   const fl = `FL${String(Math.round(feet / 100)).padStart(3, '0')}`
-  return metres === null ? fl : `${metres.toLocaleString('en-US')} m (${fl})`
+  return metres === null ? fl : `${formatAltitude(feet, 'hybrid', { unit: 'm', value: metres })} (${fl})`
 }
 
 /**

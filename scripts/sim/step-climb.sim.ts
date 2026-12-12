@@ -15,6 +15,7 @@ import { parseFlightFixture } from '../../src/main/sim/flight-fixture'
 import type { SimTelemetry } from '../../src/shared/ipc'
 import { runScenario } from '../scenarios/harness'
 import { listCaptures } from './auto-finish'
+import { METRES_PER_FOOT } from '../../src/shared/units'
 import { openUserDb, userDataDir } from './local-data'
 import { writeReport } from './report'
 import {
@@ -26,7 +27,6 @@ import {
 } from './step-climb'
 import { stepClimbReport } from './step-climb-report'
 
-const FEET_PER_METRE = 3.28084
 /** The replay runs far faster than the flight, so the request's own waits never run out: only the capture's events answer it. */
 const NO_TIMEOUT = { menuMs: 3_600_000, answerMs: 3_600_000 }
 const SAMPLE_EVERY_MS = 30_000
@@ -69,7 +69,7 @@ it('replays the step climb through a recorded flight', async () => {
           clearedFt = boxClearedLevelFt(beyondAtc.getState().infoBoxes) ?? clearedFt
           const atMs = Date.now() - capturedAtMs
           endMs = atMs
-          samples.push({ atMs, altitudeFt: t.pressureAltitudeM * FEET_PER_METRE, clearedFt })
+          samples.push({ atMs, altitudeFt: t.pressureAltitudeM / METRES_PER_FOOT, clearedFt })
         })
       }
     })

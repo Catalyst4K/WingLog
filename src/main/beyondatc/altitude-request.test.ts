@@ -223,12 +223,12 @@ describe('requestAltitude', () => {
     atc.state = { ...atc.state, actions: [...CRUISE_ACTIONS] }
     atc.answer = () => '11,300m'
     atc.boxTitle = 'Climb To Altitude'
-    // BeyondATC's level list over China: metric labels, 11,300 m among them.
-    atc.levels = ['Cancel', '10,700m', '11,300m', '11,900m']
+    // BeyondATC's level list over China (flight 456's capture): metric labels without a comma, the box with one.
+    atc.levels = ['Cancel', '10100m', '11300m', '11900m', '12500m']
     const result = requestAltitude(atc, 11300 / 0.3048)
     await vi.advanceTimersByTimeAsync(3000)
-    expect(await result).toEqual({ outcome: 'granted', label: '11,300m' })
-    expect(atc.sent).toEqual(['Request Altitude Change', '11,300m'])
+    expect(await result).toEqual({ outcome: 'granted', label: '11300m' })
+    expect(atc.sent).toEqual(['Request Altitude Change', '11300m'])
   })
 
   it('ends as granted, without asking, when the retry finds the level already cleared (flight 456, 08:33)', async () => {
