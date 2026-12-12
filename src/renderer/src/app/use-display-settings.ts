@@ -1,7 +1,7 @@
 /** The persisted display settings the app shell loads once and threads to every view. */
 
 import { winglogApi } from '../data/winglog-api'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import type {
   AltitudeUnit,
   AppLanguage,
@@ -16,6 +16,7 @@ import i18n from '../i18n'
 import { runAsync } from '../report-error'
 import { useCapabilities } from './capabilities-context'
 import { useHostLinkStatus } from './use-host-link'
+import { useDataChanged } from './use-data-changed'
 
 /** The persisted display settings, and the handlers that change and save them. */
 export interface DisplaySettings {
@@ -72,6 +73,34 @@ function useSimPcAddOns(
 }
 
 /**
+ * Reads the stored units on mount, and again when a sync has changed the data: a second computer takes the sim PC's units at its first
+ * sync after pairing. The setters are React state setters, which never change.
+ *
+ * @param setWeightUnit Sets the weight unit.
+ * @param setAltitudeUnit Sets the altitude unit.
+ * @param setWindSpeedUnit Sets the wind speed unit.
+ * @param setLandingDistanceUnit Sets the landing distance unit.
+ */
+function useStoredUnits(
+  setWeightUnit: (unit: WeightUnit) => void,
+  setAltitudeUnit: (unit: AltitudeUnit) => void,
+  setWindSpeedUnit: (unit: WindSpeedUnit) => void,
+  setLandingDistanceUnit: (unit: LandingDistanceUnit) => void
+): void {
+  const load = useCallback(() => {
+    runAsync('App settingsGetWeightUnit', winglogApi().settingsGetWeightUnit().then(setWeightUnit))
+    runAsync('App settingsGetAltitudeUnit', winglogApi().settingsGetAltitudeUnit().then(setAltitudeUnit))
+    runAsync('App settingsGetWindSpeedUnit', winglogApi().settingsGetWindSpeedUnit().then(setWindSpeedUnit))
+    runAsync(
+      'App settingsGetLandingDistanceUnit',
+      winglogApi().settingsGetLandingDistanceUnit().then(setLandingDistanceUnit)
+    )
+  }, [setWeightUnit, setAltitudeUnit, setWindSpeedUnit, setLandingDistanceUnit])
+  useEffect(load, [load])
+  useDataChanged(load)
+}
+
+/**
  * Loads the display settings once on mount, applies the theme, and saves each change.
  *
  * @returns The settings and their change handlers.
@@ -88,15 +117,10 @@ export function useDisplaySettings(): DisplaySettings {
   const [beyondAtcEnabled, setBeyondAtcEnabled] = useState(false)
   useSimPcAddOns(setGsxRemoteEnabled, setBeyondAtcEnabled)
 
+  useStoredUnits(setWeightUnit, setAltitudeUnit, setWindSpeedUnit, setLandingDistanceUnit)
+
   useEffect(() => {
-    runAsync('App settingsGetWeightUnit', winglogApi().settingsGetWeightUnit().then(setWeightUnit))
-    runAsync('App settingsGetAltitudeUnit', winglogApi().settingsGetAltitudeUnit().then(setAltitudeUnit))
-    runAsync('App settingsGetWindSpeedUnit', winglogApi().settingsGetWindSpeedUnit().then(setWindSpeedUnit))
     runAsync('App settingsGetMapLanguage', winglogApi().settingsGetMapLanguage().then(setMapLanguage))
-    runAsync(
-      'App settingsGetLandingDistanceUnit',
-      winglogApi().settingsGetLandingDistanceUnit().then(setLandingDistanceUnit)
-    )
     runAsync('App settingsGetTheme', winglogApi().settingsGetTheme().then(setTheme))
     runAsync(
       'App settingsGetGsxRemote',

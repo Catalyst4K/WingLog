@@ -130,6 +130,14 @@ describe('twinReadQueries', () => {
   })
 })
 
+describe('the settings a twin takes when it pairs', () => {
+  it('refuses a phone the lookup, which carries the SimBrief username', () => {
+    const tables = { queries: twinSyncQueries({} as never) }
+    expect(findQuery(tables, 'screen', 3, 'settings.atPairing')).toBeNull()
+    expect(findQuery(tables, 'twin', 3, 'settings.atPairing')).not.toBeNull()
+  })
+})
+
 describe('lanQueries', () => {
   const queries = lanQueries(NAVDATA, LOCAL)
 

@@ -201,6 +201,35 @@ function settingsElement(props: Partial<React.ComponentProps<typeof SettingsView
   )
 }
 
+describe('SettingsView on a second computer', () => {
+  it('shows the username once a sync has stored it, and keeps what is being typed', async () => {
+    const listeners: (() => void)[] = []
+    const username = vi.fn().mockResolvedValue(null)
+    setWinglog({
+      settingsGetSimbriefUsername: username,
+      onDataChanged: vi.fn((listener: () => void) => {
+        listeners.push(listener)
+        return () => {}
+      })
+    })
+    renderSettings()
+    await userEvent.setup().click(screen.getByRole('tab', { name: /SimBrief and Navigraph/ }))
+    const field = await screen.findByLabelText<HTMLInputElement>('SimBrief username')
+    username.mockResolvedValue('example-pilot')
+    act(() => listeners.forEach((listener) => listener()))
+    await waitFor(() => expect(field.value).toBe('example-pilot'))
+    await userEvent.setup().type(field, '-typed')
+    act(() => listeners.forEach((listener) => listener()))
+    await waitFor(() => expect(username).toHaveBeenCalledTimes(3))
+    expect(field.value).toBe('example-pilot-typed')
+    // Emptied by the pilot, it stays empty.
+    await userEvent.setup().clear(field)
+    act(() => listeners.forEach((listener) => listener()))
+    await waitFor(() => expect(username).toHaveBeenCalledTimes(4))
+    expect(field.value).toBe('')
+  })
+})
+
 describe('SettingsView', () => {
   afterEach(async () => {
     await i18n.changeLanguage('en')

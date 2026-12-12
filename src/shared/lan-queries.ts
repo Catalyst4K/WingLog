@@ -56,6 +56,8 @@ export const LAN_QUERY_KINDS: Record<string, LanQueryKind> = {
   'sync.trackedFlights': FAST,
   // The recorded track of a completed flight, in pages.
   'sync.trackPoints': SLOW,
+  // Asked once by a twin that has just paired (multi-device step 4).
+  'settings.atPairing': FAST,
   // A twin's flight commands (multi-device Part 3): quick, and the answer says whether the sim PC took them.
   'flight.fly': FAST,
   'flight.start': FAST,
@@ -78,6 +80,7 @@ export const TWIN_ONLY_QUERIES: readonly string[] = [
   'sync.trackPoints',
   'settings.tracking',
   'settings.onlineNetwork',
+  'settings.atPairing',
   'beyondatc.atis',
   'flight.fly',
   'flight.start',

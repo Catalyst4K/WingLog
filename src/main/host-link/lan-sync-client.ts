@@ -6,6 +6,7 @@
 import { isOptionalEpoch, type SyncRow, type SyncTable } from '../backend/sync-client'
 import type { KnownCounter, PagedSyncClient, PulledPage } from '../sync/cursor-sync'
 import { parseSyncVersion, type SyncVersion } from '../sync/sync-version'
+import { parseTwinSettings, type TwinSettings } from '../sync/twin-settings'
 
 /** What one push may carry: the host takes a twin's message up to 4 MB, and a push is kept well under that. */
 export const PUSH_CHUNK_BYTES = 2_000_000
@@ -112,6 +113,16 @@ export class LanSyncClient implements PagedSyncClient {
     const version = parseSyncVersion(await this.ask('sync.version'))
     if (!version) throw new Error('The sim PC sent an answer that is not a version')
     return version
+  }
+
+  /**
+   * @returns The sim PC's SimBrief username and units.
+   * @throws When the answer is not those.
+   */
+  async settings(): Promise<TwinSettings> {
+    const settings = parseTwinSettings(await this.ask('settings.atPairing'))
+    if (!settings) throw new Error('The sim PC sent an answer that is not its settings')
+    return settings
   }
 
   async syncPullPage(

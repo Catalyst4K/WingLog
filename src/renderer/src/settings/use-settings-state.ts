@@ -6,7 +6,7 @@
 
 import { winglogApi } from '../data/winglog-api'
 import { useAccountRecovery } from './use-account-recovery'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
@@ -22,6 +22,7 @@ import type {
   SyncStatus
 } from '@shared/ipc'
 import { runAsync } from '../report-error'
+import { useDataChanged } from '../app/use-data-changed'
 
 /** The SimBrief username and the Navigraph login, with their actions. */
 export interface SimbriefCredentials {
@@ -41,22 +42,32 @@ export interface SimbriefCredentials {
 export function useSimbriefCredentials(): SimbriefCredentials {
   const { t } = useTranslation()
   const [username, setUsername] = useState('')
+  /** True once the pilot has typed in the field: a later read must not write over that, an emptied field included. */
+  const edited = useRef(false)
   const [loggedIn, setLoggedIn] = useState<boolean | null>(null)
   const [loggingIn, setLoggingIn] = useState(false)
   const [loggingOut, setLoggingOut] = useState(false)
 
-  useEffect(() => {
+  const loadUsername = useCallback(() => {
     runAsync(
       'SettingsView settingsGetSimbriefUsername',
       winglogApi()
         .settingsGetSimbriefUsername()
-        .then((u) => setUsername(u ?? ''))
+        .then((u) => {
+          if (!edited.current) setUsername(u ?? '')
+        })
     )
+  }, [])
+  // A second computer takes the sim PC's username at its first sync after pairing.
+  useDataChanged(loadUsername)
+
+  useEffect(() => {
+    loadUsername()
     runAsync(
       'SettingsView dispatchSimbriefLoginStatus',
       winglogApi().dispatchSimbriefLoginStatus().then(setLoggedIn)
     )
-  }, [])
+  }, [loadUsername])
 
   async function save(event: React.FormEvent): Promise<void> {
     event.preventDefault()
@@ -93,7 +104,12 @@ export function useSimbriefCredentials(): SimbriefCredentials {
     }
   }
 
-  return { username, setUsername, loggedIn, loggingIn, loggingOut, save, logIn, logOut }
+  function typeUsername(typed: string): void {
+    edited.current = true
+    setUsername(typed)
+  }
+
+  return { username, setUsername: typeUsername, loggedIn, loggingIn, loggingOut, save, logIn, logOut }
 }
 
 /** The GSX receipts settings, with their actions. */

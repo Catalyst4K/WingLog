@@ -205,6 +205,11 @@ test('a client pairs with the host by address and code, follows its sim and keep
       await host.window.evaluate(() =>
         window.winglog.aircraftCreate({ registration: 'G-HOST', icaoType: 'A320' })
       )
+      // The sim PC's own SimBrief username and units, which a computer takes when it pairs.
+      await host.window.evaluate(async () => {
+        await window.winglog.settingsSetSimbriefUsername('example-pilot')
+        await window.winglog.settingsSetWeightUnit('kg')
+      })
 
       // BeyondATC and GSX are switched on at the host: their tabs follow on the client once it is connected.
       await host.window.evaluate(() =>
@@ -237,6 +242,16 @@ test('a client pairs with the host by address and code, follows its sim and keep
           code
         ] as const)
         await expect(client.window.getByText(/^Connected to the sim PC/)).toBeAttached({ timeout: 15_000 })
+        await expect
+          .poll(
+            () =>
+              client.window.evaluate(async () => [
+                await window.winglog.settingsGetSimbriefUsername(),
+                await window.winglog.settingsGetWeightUnit()
+              ]),
+            { timeout: 15_000 }
+          )
+          .toEqual(['example-pilot', 'kg'])
         await expect(client.window.getByRole('tab', { name: 'BeyondATC' })).toBeVisible({ timeout: 15_000 })
         // The add-on pages open on the client (one that gets nothing for a lookup used to fall over), with the routine editor: routines are rows that sync.
         await client.window.getByRole('tab', { name: 'Ground services' }).click()

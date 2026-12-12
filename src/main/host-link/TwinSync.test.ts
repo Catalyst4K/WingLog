@@ -16,6 +16,7 @@ import {
   ownEpoch
 } from '../db/sync-change-repo'
 import { TRACK_PAGE_ROWS, twinSyncDeviceQueries, twinSyncQueries } from '../lan/twin-sync'
+import { getSimbriefUsername, getWeightUnit, setSimbriefUsername, setWeightUnit } from '../db/settings-repo'
 import { readCounterMark, reconcileCounterMark } from '../sync/counter-mark'
 import { localSyncVersion, SYNC_PROTOCOL_VERSION, type SyncVersion } from '../sync/sync-version'
 import { chunkRows, LanSyncClient, PUSH_CHUNK_ROWS } from './lan-sync-client'
@@ -80,6 +81,35 @@ describe('LanSyncClient and the host’s lookups, end to end between two databas
     expect(sync.status().lastSyncedAt).not.toBeNull()
     expect(registrations(client)).toEqual(['G-HOST', 'G-MACX'])
     expect(registrations(host)).toEqual(['G-HOST', 'G-MACX'])
+  })
+
+  it('takes the sim PC’s SimBrief username and units at the first sync after pairing, and never again', async () => {
+    setSimbriefUsername(host, 'example-pilot')
+    setWeightUnit(host, 'kg')
+    const sync = link()
+    sync.forgetCursors()
+    await sync.run()
+    expect(getSimbriefUsername(client)).toBe('example-pilot')
+    expect(getWeightUnit(client)).toBe('kg')
+    setSimbriefUsername(host, 'another-name')
+    asked.length = 0
+    await sync.run()
+    expect(asked.map((a) => a.name)).not.toContain('settings.atPairing')
+    expect(getSimbriefUsername(client)).toBe('example-pilot')
+  })
+
+  it('does not ask for the settings on a computer that has not just paired', async () => {
+    setSimbriefUsername(host, 'example-pilot')
+    await link().run()
+    expect(asked.map((a) => a.name)).not.toContain('settings.atPairing')
+    expect(getSimbriefUsername(client)).toBeUndefined()
+  })
+
+  it('asks at the next start when the app was closed between pairing and the first sync', async () => {
+    setSimbriefUsername(host, 'example-pilot')
+    link().forgetCursors()
+    await link().run()
+    expect(getSimbriefUsername(client)).toBe('example-pilot')
   })
 
   it('syncs only what changed the second time, from cursors of its own', async () => {
@@ -462,6 +492,21 @@ describe('TwinSync', () => {
     twin.forgetCursors()
     await expect(twin.run()).resolves.toBe(true)
     expect(ask.mock.calls.filter(([name]) => name === 'sync.pull')).toHaveLength(5)
+    cleanup()
+  })
+
+  it('stores nothing from a malformed answer, still syncs, and asks again next time', async () => {
+    const { twin, ask, db, release, cleanup } = sync()
+    twin.forgetCursors()
+    const first = twin.run()
+    release()
+    await expect(first).resolves.toBe(true)
+    // The stand-in answers the settings lookup with a push result, which is not settings.
+    expect(ask.mock.calls.map(([name]) => name)).toContain('settings.atPairing')
+    expect(getSimbriefUsername(db)).toBeUndefined()
+    ask.mockClear()
+    await twin.run()
+    expect(ask.mock.calls.map(([name]) => name)).toContain('settings.atPairing')
     cleanup()
   })
 
