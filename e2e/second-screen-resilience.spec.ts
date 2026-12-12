@@ -66,6 +66,58 @@ test.describe('Second screen: the phone page through changes on the PC', () => {
     }
   })
 
+  test('a device removed while its page was closed pairs again by scanning, with no code to type', async () => {
+    const port = await freePort()
+    const { app, window: pc, cleanup } = await launchApp({ env: { WINGLOG_E2E_LAN_ADDRESS: '127.0.0.1' } })
+    try {
+      const openCode = () =>
+        pc.evaluate(async () => (await window.winglog.lanStartPairing()).pairing?.code ?? '')
+      await pc.evaluate((p) => window.winglog.lanSetSettings({ enabled: true, port: p }), port)
+      const first = await openPhone(app, `http://127.0.0.1:${port}/#code=${await openCode()}`)
+      await expect(first.getByRole('navigation')).toBeVisible()
+      // The phone's page is away when the device is removed, so it keeps its token.
+      await first.close()
+      await pc.evaluate(async () => {
+        const status = await window.winglog.lanGetStatus()
+        for (const device of status.devices) await window.winglog.lanRevokeDevice(device.id)
+      })
+
+      const again = await openPhone(app, `http://127.0.0.1:${port}/#code=${await openCode()}`)
+      await expect(again.getByRole('navigation')).toBeVisible({ timeout: 15_000 })
+      await expect(again.getByRole('heading', { name: 'Pair with WingLog' })).toHaveCount(0)
+    } finally {
+      await cleanup()
+    }
+  })
+
+  test('a Home Screen app with empty storage takes the browser’s pairing from its cookie, as the same device', async () => {
+    const port = await freePort()
+    const { app, window: pc, cleanup } = await launchApp({ env: { WINGLOG_E2E_LAN_ADDRESS: '127.0.0.1' } })
+    try {
+      const code = await pc.evaluate(async (p) => {
+        await window.winglog.lanSetSettings({ enabled: true, port: p })
+        return (await window.winglog.lanStartPairing()).pairing?.code ?? ''
+      }, port)
+      const phone = await openPhone(app, `http://127.0.0.1:${port}/#code=${code}`)
+      await expect(phone.getByRole('navigation')).toBeVisible()
+      await expect.poll(() => phone.evaluate(() => document.cookie)).toContain('winglog_handover=')
+
+      // What Add to Home Screen leaves an iPhone with: the cookie copied, the local storage not, and the page saying it is standalone.
+      await phone.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }))
+      await phone.evaluate(() => localStorage.clear())
+      await phone.reload()
+
+      await expect(phone.getByRole('navigation')).toBeVisible({ timeout: 15_000 })
+      await expect(phone.getByRole('heading', { name: 'Pair with WingLog' })).toHaveCount(0)
+      expect(await phone.evaluate(() => document.cookie)).not.toContain('winglog_handover')
+      expect(phone.url()).toBe(`http://127.0.0.1:${port}/`)
+      const devices = await pc.evaluate(async () => (await window.winglog.lanGetStatus()).devices.length)
+      expect(devices).toBe(1)
+    } finally {
+      await cleanup()
+    }
+  })
+
   test('a device that was never paired is asked for a code, and the page shows no flight data', async () => {
     const port = await freePort()
     const { app, window: pc, cleanup } = await launchApp({ env: { WINGLOG_E2E_LAN_ADDRESS: '127.0.0.1' } })

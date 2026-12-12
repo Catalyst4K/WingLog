@@ -5,7 +5,7 @@
  */
 
 import type { LiveSnapshot, LiveTopic, LiveTopics } from '@shared/live'
-import type { LanFlightSnapshot, LanServerMessage, TrackPoint } from '@shared/ipc'
+import type { LanFlightSnapshot, TrackPoint } from '@shared/ipc'
 import {
   AIRPORT_REFRESH_QUERIES,
   isKept,
@@ -15,7 +15,7 @@ import {
   type LanQueryLane
 } from '@shared/lan-queries'
 import { queryFailedReport } from '@shared/lan-report'
-import { isDeviceToken } from '@shared/device-token'
+import { parseServerMessage } from '@shared/lan-server-message'
 
 /** Where the link stands. */
 export type LanLinkState =
@@ -89,6 +89,8 @@ const STALE_CHECK_MS = 5_000
 
 /** Longest wait between reconnect attempts, in milliseconds. */
 const MAX_BACKOFF_MS = 10_000
+/** How long a scanned code is worth sending: the sim PC's pairing window closes after five minutes. */
+const OFFERED_CODE_MS = 5 * 60 * 1000
 
 type StateListener = (state: LanLinkState) => void
 
@@ -118,6 +120,8 @@ export class LanConnection {
   private backoff = 1000
   private retry: ReturnType<typeof setTimeout> | null = null
   private pairingCode: string | null = null
+  /** A code scanned off the sim PC's screen while a token was held: used if the sim PC turns the token down while the code can still be good. */
+  private offered: { code: string; until: number } | null = null
   /** What this device says it is when it pairs: a twin (another WingLog) says so; a second screen says nothing. */
   private pairingKind: 'twin' | null = null
   private stopped = false
@@ -368,10 +372,28 @@ export class LanConnection {
    * @param kind `twin` when this is another WingLog, which pairs with its own code; left out for a second screen.
    */
   pair(code: string, kind?: 'twin'): void {
+    this.offered = null
     this.pairingCode = code.trim()
     this.pairingKind = kind ?? null
     this.setState('starting')
     this.connect()
+  }
+
+  /**
+   * Takes a code scanned off the sim PC's screen. With no token held it pairs at once. With one, the token is tried first, so a scan by a
+   * paired device does not pair it twice, and the code is used if the sim PC turns the token down: a device removed on the sim PC would
+   * otherwise be asked to type the code it has just scanned.
+   *
+   * @param code The six digits from the page's address.
+   */
+  offerCode(code: string): void {
+    if (!this.store.get()) {
+      this.pair(code)
+      return
+    }
+    this.offered = { code, until: Date.now() + OFFERED_CODE_MS }
+    // A link that looks connected may be one the sim PC has removed since (a phone that was locked): connecting again finds out.
+    if (this.current === 'connected') this.resume()
   }
 
   /**
@@ -624,7 +646,8 @@ export class LanConnection {
       this.store.clear()
       // A token refused on the reconnect straight after pairing (revoked in that moment) is not followed by another reconnect with none.
       this.pairedAwaitingSnapshot = false
-      this.setState('needs-pairing')
+      if (this.offered && Date.now() < this.offered.until) this.pair(this.offered.code)
+      else this.setState('needs-pairing')
     }
   }
 
@@ -638,6 +661,8 @@ export class LanConnection {
     this.backoff = 1000
     this.loggedFailure = null
     this.pairedAwaitingSnapshot = false
+    // The token was taken: the scanned code is not wanted.
+    this.offered = null
     // The PC may have refreshed its data, or restarted, while the link was down.
     this.kept.clear()
     this.downSince = null
@@ -685,59 +710,4 @@ export class LanConnection {
   private emit(topic: LiveTopic, payload: unknown): void {
     for (const listener of this.topicListeners.get(topic) ?? []) listener(payload as never)
   }
-}
-
-/** Reads each kind of message from its raw fields, or null when they are not what that kind carries. */
-const READERS: Record<string, (r: Record<string, unknown>) => LanServerMessage | null> = {
-  // A token goes into an HTTP header on a twin's next connection: one that is not a token's shape is ignored like any malformed message (audit S5).
-  paired: (r) => (isDeviceToken(r.token) ? { t: 'paired', token: r.token } : null),
-  denied: () => ({ t: 'denied' }),
-  hb: () => ({ t: 'hb' }),
-  sync: () => ({ t: 'sync' }),
-  error: (r) => ({
-    t: 'error',
-    message: String(r.message ?? ''),
-    ...(typeof r.retryAfterMs === 'number' ? { retryAfterMs: r.retryAfterMs } : {})
-  }),
-  snapshot: (r) =>
-    typeof r.topics === 'object' && r.topics !== null
-      ? {
-          t: 'snapshot',
-          topics: r.topics as LiveSnapshot,
-          flight: (r.flight ?? null) as LanFlightSnapshot | null
-        }
-      : null,
-  flight: (r) => ({ t: 'flight', flight: (r.flight ?? null) as LanFlightSnapshot | null }),
-  result: (r) =>
-    typeof r.id === 'number'
-      ? {
-          t: 'result',
-          id: r.id,
-          data: r.data,
-          ...(r.error === true ? { error: true as const } : {}),
-          ...(r.busy === true ? { busy: true as const } : {}),
-          ...(typeof r.retryAfterMs === 'number' ? { retryAfterMs: r.retryAfterMs } : {}),
-          ...(r.refused === true ? { refused: true as const } : {}),
-          ...(typeof r.reason === 'string' && r.reason.length <= 40 ? { reason: r.reason } : {})
-        }
-      : null,
-  topic: (r) =>
-    typeof r.name === 'string' ? { t: 'topic', name: r.name as LiveTopic, payload: r.payload } : null
-}
-
-/**
- * @param text A message from the PC.
- * @returns The message when it is one of the kinds the PC sends, otherwise null. Never throws.
- */
-export function parseServerMessage(text: string): LanServerMessage | null {
-  let value: unknown
-  try {
-    value = JSON.parse(text)
-  } catch {
-    return null
-  }
-  if (typeof value !== 'object' || value === null) return null
-  const record = value as Record<string, unknown>
-  const read = typeof record.t === 'string' && Object.hasOwn(READERS, record.t) ? READERS[record.t] : null
-  return read ? read(record) : null
 }

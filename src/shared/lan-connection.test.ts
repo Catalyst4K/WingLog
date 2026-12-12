@@ -1,11 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  LanConnection,
-  LookupRefused,
-  parseServerMessage,
-  type LinkSocket,
-  type TokenStore
-} from './lan-connection'
+import { LanConnection, LookupRefused, type LinkSocket, type TokenStore } from './lan-connection'
+import { parseServerMessage } from './lan-server-message'
 
 class FakeSocket implements LinkSocket {
   readyState = 0
