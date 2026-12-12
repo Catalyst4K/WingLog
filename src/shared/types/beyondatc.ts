@@ -156,6 +156,8 @@ export interface BeyondAtcState {
   infoBoxes: BeyondAtcInfoBox[]
   /** When `infoBoxes` last changed (ms since epoch), or null before any have arrived. */
   infoBoxesAt: number | null
+  /** The `infoBoxesAt` of the newest clearance a screen answered (Update or Dismiss), or null: every screen closes a prompt for that clearance or an older one. */
+  clearanceAnsweredAt: number | null
   /** The last gate BeyondATC's InfoBoxes assigned (`Expect Gate` / `Taxi to Gate`, label
    *  removed: '102'). Kept after the box set is replaced, until the next assignment or a new
    *  connection, so GSX's gate search can still offer it at the gate. */

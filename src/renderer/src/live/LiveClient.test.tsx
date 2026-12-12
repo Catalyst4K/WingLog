@@ -40,6 +40,7 @@ const COMMANDS: { [C in LiveCommand]: [keyof WingLogApi, LiveCommands[C]] } = {
   'atc.setAutoTune': ['beyondAtcSetAutoTune', [true]],
   'atc.setAutoRespond': ['beyondAtcSetAutoRespond', [false]],
   'atc.setStepClimb': ['beyondAtcSetStepClimb', [true]],
+  'atc.answerClearance': ['beyondAtcAnswerClearance', [1_765_500_000_000]],
   'gsx.pickMenu': ['gsxRemotePickMenu', [1]],
   'gsx.search': ['gsxRemoteSearch', ['N32']],
   'gsx.toggleMenu': ['gsxRemoteToggleMenu', []],

@@ -97,6 +97,7 @@ const NOT_QUERIES = {
     'beyondAtcSetAutoTune',
     'beyondAtcSetAutoRespond',
     'beyondAtcSetStepClimb',
+    'beyondAtcAnswerClearance',
     'diagLog',
     'captureKeep',
     'appLogRendererError',

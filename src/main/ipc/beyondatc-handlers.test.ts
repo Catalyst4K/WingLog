@@ -67,6 +67,7 @@ describe('BeyondATC IPC handlers', () => {
   it('hands back the BeyondATC command table, for a second screen', () => {
     const { commands } = registerBeyondAtcHandlers(fakeIpc().ipcMain, deps)
     expect(Object.keys(commands).sort()).toEqual([
+      'atc.answerClearance',
       'atc.setAction',
       'atc.setAutoRespond',
       'atc.setAutoTune',

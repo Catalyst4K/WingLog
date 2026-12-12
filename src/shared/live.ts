@@ -163,6 +163,8 @@ export interface LiveCommands {
   'atc.setAutoTune': [value: boolean]
   'atc.setAutoRespond': [value: boolean]
   'atc.setStepClimb': [enabled: boolean]
+  /** A screen answered the ATC clearance read from the boxes of this time (`infoBoxesAt`): the others close their prompt. */
+  'atc.answerClearance': [sourceTs: number]
   'gsx.pickMenu': [index: number]
   'gsx.search': [text: string]
   'gsx.toggleMenu': []

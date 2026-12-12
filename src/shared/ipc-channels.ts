@@ -227,6 +227,7 @@ export const IpcChannels = {
   beyondAtcGetStepClimb: 'beyondatc:get-step-climb',
   beyondAtcStepClimb: 'beyondatc:step-climb',
   beyondAtcSetStepClimb: 'beyondatc:set-step-climb',
+  beyondAtcAnswerClearance: 'beyondatc:answer-clearance',
   beyondAtcGetArrival: 'beyondatc:get-arrival',
   beyondAtcArrival: 'beyondatc:arrival',
   setupGetState: 'setup:get-state',

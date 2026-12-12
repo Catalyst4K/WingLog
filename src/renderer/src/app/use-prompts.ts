@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { BeyondAtcState, GsxRemoteMenuState, ProcedureSelection } from '@shared/ipc'
 import { gsxPromptState } from '../gsx-remote-importance'
-import { useLiveClient } from '../live/LiveClient'
+import { useLiveClient, type LiveClient } from '../live/LiveClient'
 import { useBeyondAtcHidden } from '../live/use-online-status'
 import { logInfo, runAsync } from '../report-error'
 import { applyClearance } from '@shared/procedure-selection'
@@ -79,11 +79,18 @@ export function useAtcClearancePrompt(
   const answered = useRef<PendingAtcClearance | null>(null)
   const previous = useRef<PendingAtcClearance | null>(null)
   const client = useLiveClient()
+  // The newest answered clearance the state has shown, read inside the async offer.
+  const answeredRef = useRef<number | null>(null)
   // Online, the network's controllers are the only voice: no clearance is offered, and one already offered is withdrawn.
   const hidden = useBeyondAtcHidden()
 
   useEffect(() => {
     return client.subscribe('beyondAtcState', (state: BeyondAtcState) => {
+      // A screen answered this clearance, or a newer one (Update or Dismiss): none of them asks it again. Dismiss changes no selection, so
+      // the state is the only way the others hear of it.
+      const answeredAt = typeof state.clearanceAnsweredAt === 'number' ? state.clearanceAnsweredAt : null
+      answeredRef.current = answeredAt
+      if (answeredAt !== null) setPending((p) => (p && p.sourceTs <= answeredAt ? null : p))
       if (hidden) {
         logSkipped(state.infoBoxes, 'online, BeyondATC is hidden', loggedSkipKey)
         return
@@ -96,6 +103,10 @@ export function useAtcClearancePrompt(
       lastAtcBoxesKey.current = read.key
       const candidate = read.candidate
       if (!candidate) return
+      if (answeredAt !== null && candidate.sourceTs <= answeredAt) {
+        logPrompt(`no prompt for "${candidate.summary}": answered on another screen`)
+        return
+      }
       logPrompt(() => `read ${describeClearance(candidate)}; selection: ${describeSelection(selection)}`)
       runAsync(
         'atc clearance offer',
@@ -105,6 +116,7 @@ export function useAtcClearancePrompt(
             return
           }
           const offer = outcome.offer
+          if (answeredRef.current !== null && offer.sourceTs <= answeredRef.current) return
           logPrompt(() => `offered ${describeClearance(offer)}`)
           setPending(offer)
         })
@@ -146,15 +158,33 @@ export function useAtcClearancePrompt(
       if (!pending) return
       logPrompt(`accepted "${pending.summary}"`)
       answered.current = pending
+      sendAnswered(client, pending)
       setSelection((prev) => applyClearance(prev, pending.fields))
       setPending(null)
     },
     onDismiss: () => {
-      if (pending) logPrompt(`dismissed "${pending.summary}"`)
+      if (pending) {
+        logPrompt(`dismissed "${pending.summary}"`)
+        sendAnswered(client, pending)
+      }
       answered.current = pending
       setPending(null)
     }
   }
+}
+
+/**
+ * Tells the host, and through it every other screen, that this clearance was answered. An async wrapper, so a command that cannot be
+ * sent never stops the answer itself.
+ *
+ * @param client Where commands go.
+ * @param clearance The clearance answered.
+ */
+function sendAnswered(client: LiveClient, clearance: PendingAtcClearance): void {
+  runAsync(
+    'atc clearance answered',
+    (async () => client.command('atc.answerClearance', clearance.sourceTs))()
+  )
 }
 
 /**

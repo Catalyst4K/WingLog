@@ -730,6 +730,7 @@ export interface WingLogApi {
   beyondAtcGetStepClimb: () => Promise<BeyondAtcStepClimbStatus>
   onBeyondAtcStepClimb: (listener: (status: BeyondAtcStepClimbStatus) => void) => () => void
   beyondAtcSetStepClimb: (enabled: boolean) => Promise<void>
+  beyondAtcAnswerClearance: (sourceTs: number) => Promise<void>
   beyondAtcGetArrival: () => Promise<BeyondAtcArrivalClearance | null>
   onBeyondAtcArrival: (listener: (clearance: BeyondAtcArrivalClearance | null) => void) => () => void
   setupGetState: () => Promise<SetupState>

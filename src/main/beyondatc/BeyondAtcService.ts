@@ -309,6 +309,17 @@ export class BeyondAtcService extends EventEmitter<BeyondAtcServiceEvents> {
   }
 
   /**
+   * A screen answered the clearance read from the boxes of `sourceTs`: every screen sees it in the state and closes its prompt.
+   *
+   * @param sourceTs The `infoBoxesAt` of the clearance answered.
+   */
+  answerClearance(sourceTs: unknown): void {
+    if (typeof sourceTs !== 'number' || !Number.isFinite(sourceTs)) return
+    const answered = this.state.clearanceAnsweredAt
+    if (answered === null || sourceTs > answered) this.setState({ clearanceAnsweredAt: sourceTs })
+  }
+
+  /**
    * BeyondATC's ATIS, read fresh: asks BeyondATC for it and resolves with the set that answers, so what is shown is never an older one.
    * Asks that overlap share one request.
    *

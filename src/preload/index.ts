@@ -459,6 +459,8 @@ const api: WingLogApi = {
     return () => ipcRenderer.removeListener(IpcChannels.beyondAtcStepClimb, handler)
   },
   beyondAtcSetStepClimb: (enabled: boolean) => ipcRenderer.invoke(IpcChannels.beyondAtcSetStepClimb, enabled),
+  beyondAtcAnswerClearance: (sourceTs: number) =>
+    ipcRenderer.invoke(IpcChannels.beyondAtcAnswerClearance, sourceTs),
   beyondAtcGetArrival: () => ipcRenderer.invoke(IpcChannels.beyondAtcGetArrival),
   onBeyondAtcArrival: (listener: (clearance: BeyondAtcArrivalClearance | null) => void) => {
     const handler = (_event: Electron.IpcRendererEvent, clearance: BeyondAtcArrivalClearance | null): void =>

@@ -187,9 +187,25 @@ describe('BeyondAtcService', () => {
       frequencies: [],
       infoBoxes: [],
       infoBoxesAt: null,
+      clearanceAnsweredAt: null,
       assignedGate: null
     })
     service.stop()
+  })
+
+  it('records the newest clearance a screen answered, ignores an older or invalid one, and pushes it to every screen', () => {
+    const { ctor } = makeCtor()
+    const service = new BeyondAtcService('localhost', BEYONDATC_PORT, ctor)
+    const seen: (number | null)[] = []
+    service.on('state', (state) => seen.push(state.clearanceAnsweredAt))
+    service.answerClearance(2000)
+    service.answerClearance(1000)
+    service.answerClearance('3000')
+    service.answerClearance(Number.NaN)
+    expect(service.getState().clearanceAnsweredAt).toBe(2000)
+    service.answerClearance(3000)
+    expect(service.getState().clearanceAnsweredAt).toBe(3000)
+    expect(seen).toEqual([2000, 3000])
   })
 
   it('remembers the gate BeyondATC assigned after its box is replaced (ZJSY, 2026-10-05)', () => {
