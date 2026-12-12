@@ -1,11 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import type { DispatchOfp, ProcedureSelection, WingLogApi } from '@shared/ipc'
-import { emptyProcedureSelection } from '@shared/procedure-selection'
+import { emptyProcedureSelection, seedProcedureSelectionFromOfp } from '@shared/procedure-selection'
 import { toast } from 'sonner'
 import { useFlightPlan } from './use-app-state'
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() } }))
+
+/** A plan whose own SimBrief choice is not empty, to tell a fresh seed from none. */
+const SEEDED_OFP_JSON = JSON.stringify({ general: { star_ident: 'PUCKY1' }, api_params: { destrwy: '31R' } })
 
 const CHOSEN: ProcedureSelection = {
   departureRunway: '27R',
@@ -318,15 +321,57 @@ describe('useFlightPlan: a sync or twin command while a flight is already shown'
     return { inProgress, syncLands: () => act(async () => dataChanged()) }
   }
 
-  it('keeps a view cleared while a flight is in progress cleared when the next sync still finds that flight', async () => {
+  it('shows the flight’s plan again when a plan not yet flown, shown over it, is discarded', async () => {
     const world = withFlightShown()
     const { result } = renderHook(() => useFlightPlan())
     await act(async () => undefined)
-    expect(result.current.dispatchOfp?.ofpId).toBe('OFP-PC')
-    // The view is cleared (a newer draft, fetched over the flight and then discarded) while the flight stays dispatched.
-    act(() => result.current.onDispatchOfpChange(null))
-    expect(result.current.dispatchOfp).toBeNull()
+    act(() => result.current.onDispatchOfpChange({ ofpId: 'DRAFT', ofpJson: '{}' } as DispatchOfp))
+    // A sync meanwhile leaves the draft alone.
     await world.syncLands()
+    expect(result.current.dispatchOfp?.ofpId).toBe('DRAFT')
+
+    await act(async () => result.current.onDiscardPlan())
+
+    expect(result.current.dispatchOfp?.ofpId).toBe('OFP-PC')
+    expect(result.current.dispatchedOfpId).toBe('OFP-PC')
+  })
+
+  it('shows the choice held for the flight after a discard, over the older one on its row', async () => {
+    withFlightShown()
+    const { result } = renderHook(() => useFlightPlan())
+    await act(async () => undefined)
+    act(() => result.current.onDispatchOfpChange({ ofpId: 'DRAFT', ofpJson: '{}' } as DispatchOfp))
+    vi.mocked(window.winglog.trackingGetProcedureSelection).mockResolvedValue(CHOSEN)
+
+    await act(async () => result.current.onDiscardPlan())
+
+    expect(result.current.procedureSelection).toEqual(CHOSEN)
+  })
+
+  it('takes a plan that arrives after the flight ended as a new one, though it was the one shown when asked for', async () => {
+    withFlightShown()
+    const { result } = renderHook(() => useFlightPlan())
+    await act(async () => undefined)
+    act(() => result.current.setProcedureSelection(CHOSEN))
+    // The handler a fetch holds on to: the one from the render the pilot clicked in.
+    const arrives = result.current.onDispatchOfpChange
+    act(() => result.current.onFlightEnded())
+
+    act(() => arrives({ ofpId: 'OFP-PC', ofpJson: SEEDED_OFP_JSON } as DispatchOfp))
+
+    expect(result.current.procedureSelection).toEqual(seedProcedureSelectionFromOfp(SEEDED_OFP_JSON))
+    expect(result.current.procedureSelection).not.toEqual(emptyProcedureSelection())
+  })
+
+  it('leaves Dispatch empty when a plan is discarded and no flight is going', async () => {
+    const world = withFlightShown()
+    world.inProgress.mockResolvedValue(null)
+    const { result } = renderHook(() => useFlightPlan())
+    await act(async () => undefined)
+    act(() => result.current.onDispatchOfpChange({ ofpId: 'DRAFT', ofpJson: '{}' } as DispatchOfp))
+
+    await act(async () => result.current.onDiscardPlan())
+
     expect(result.current.dispatchOfp).toBeNull()
   })
 

@@ -165,6 +165,7 @@ function CurrentPage(props: {
             onPlanned={() => nav.setPage('track')}
             ofp={plan.dispatchOfp}
             onOfpChange={plan.onDispatchOfpChange}
+            onDiscardPlan={plan.onDiscardPlan}
             dispatchedOfpId={plan.dispatchedOfpId}
             onDispatchedOfpIdChange={plan.setDispatchedOfpId}
             selection={plan.procedureSelection}

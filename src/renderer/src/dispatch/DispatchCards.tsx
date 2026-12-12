@@ -432,6 +432,8 @@ export function OfpCard(props: {
   /** The plan has already been turned into a flight; shown for reference. */
   alreadyFlown: boolean
   saving: boolean
+  /** A fetch or Generate is under way, and this plan is about to be replaced: it cannot be flown or discarded meanwhile. */
+  replacing: boolean
   airframeCapture: { aircraftId: number; airframeId: string } | null
   selectedAircraftId: number | null
   onSelectAircraft: (id: number) => void
@@ -506,6 +508,7 @@ export function OfpCard(props: {
                 type="button"
                 variant="outline"
                 onClick={asyncHandler('DispatchView handleDiscardPlan', props.onDiscard)}
+                disabled={props.replacing}
               >
                 {t('dispatchView.discardPlan')}
               </Button>
@@ -514,7 +517,7 @@ export function OfpCard(props: {
               type="button"
               className="min-w-28 px-5 font-semibold"
               onClick={asyncHandler('DispatchView handleFlyClick', props.onFly)}
-              disabled={props.saving || alreadyFlown || props.selectedAircraftId == null}
+              disabled={props.saving || props.replacing || alreadyFlown || props.selectedAircraftId == null}
             >
               {props.saving ? t('dispatchView.starting') : t('dispatchView.fly')}
             </Button>

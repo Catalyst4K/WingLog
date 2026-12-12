@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import type { Aircraft, DispatchOfp, FleetStats, Flight, ProcedureSelection } from '@shared/ipc'
 import i18n from './i18n'
 import { DispatchView } from './DispatchView'
+import { useFlightPlan } from './app/use-app-state'
 import { emptyProcedureSelection } from '@shared/procedure-selection'
 
 vi.mock('sonner', () => ({
@@ -214,8 +215,28 @@ function Harness(props: {
         props.onDispatchedOfpIdChangeSpy?.(id)
         setDispatchedOfpId(id)
       }}
+      onDiscardPlan={() => setOfp(null)}
       selection={selection}
       onSelectionChange={setSelection}
+    />
+  )
+}
+
+/** Dispatch on the app's own flight plan hook, for what the two do together. */
+function WiredHarness(): React.JSX.Element {
+  const plan = useFlightPlan()
+  return (
+    <DispatchView
+      weightUnit="kg"
+      altitudeUnit="ft"
+      windSpeedUnit="kt"
+      ofp={plan.dispatchOfp}
+      onOfpChange={plan.onDispatchOfpChange}
+      dispatchedOfpId={plan.dispatchedOfpId}
+      onDispatchedOfpIdChange={plan.setDispatchedOfpId}
+      onDiscardPlan={plan.onDiscardPlan}
+      selection={plan.procedureSelection}
+      onSelectionChange={plan.setProcedureSelection}
     />
   )
 }
@@ -852,6 +873,85 @@ describe('DispatchView', () => {
       await user.click(screen.getByRole('button', { name: 'View OFP PDF' }))
 
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith('No OFP PDF available for this plan.'))
+    })
+  })
+
+  // desk-test-2026-12-07.md step 4: during a flight, Dispatch keeps the flight's plan whatever is tried over it.
+  describe('a flight going, and another plan tried', () => {
+    const flying = makeOfp({ ofpId: 'flying' })
+    const heading = (): HTMLElement => screen.getByRole('heading', { name: 'TA100 · EGLL → EDDF' })
+
+    it('keeps the flight’s plan when a fetch fails', async () => {
+      window.winglog = createWinglog({ dispatchFetchOfp: vi.fn().mockRejectedValue(new Error('no network')) })
+      const user = userEvent.setup()
+      render(<Harness initialOfp={flying} initialDispatchedOfpId="flying" />)
+
+      await user.click(screen.getByRole('button', { name: 'Fetch latest OFP' }))
+
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith('no network'))
+      expect(heading()).toBeInTheDocument()
+      expect(screen.getByText('Flying')).toBeInTheDocument()
+    })
+
+    it('keeps the flight’s plan when Generate fails', async () => {
+      window.winglog = createWinglog({
+        aircraftList: vi.fn().mockResolvedValue([makeAircraft()]),
+        dispatchGenerateOfp: vi.fn().mockRejectedValue(new Error('generation failed'))
+      })
+      const user = userEvent.setup()
+      render(<Harness initialOfp={flying} initialDispatchedOfpId="flying" />)
+      await user.click(selectTriggerNear('Aircraft'))
+      await user.click(await screen.findByRole('option', { name: /G-ABCD/ }))
+      const destination = screen.getByText('Destination', { selector: 'label' }).parentElement as HTMLElement
+      await user.type(within(destination).getByRole('textbox'), 'EDDF')
+
+      await user.click(screen.getByRole('button', { name: 'Generate…' }))
+
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith('generation failed'))
+      expect(heading()).toBeInTheDocument()
+      expect(screen.getByText('Flying')).toBeInTheDocument()
+    })
+
+    it('leaves the plan up while the next one is being fetched, but not to be flown or discarded', async () => {
+      window.winglog = createWinglog({
+        aircraftList: vi.fn().mockResolvedValue([makeAircraft()]),
+        dispatchFetchOfp: vi
+          .fn()
+          .mockResolvedValueOnce(makeOfp({ matchedAircraftId: 1 }))
+          .mockReturnValue(new Promise(() => undefined))
+      })
+      const user = userEvent.setup()
+      render(<Harness />)
+      await user.click(screen.getByRole('button', { name: 'Fetch latest OFP' }))
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Fly' })).toBeEnabled())
+
+      await user.click(screen.getByRole('button', { name: 'Fetch latest OFP' }))
+
+      expect(heading()).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Fly' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Discard plan' })).toBeDisabled()
+    })
+
+    it('shows the flight’s plan again when a plan fetched over it is discarded', async () => {
+      window.winglog = createWinglog({
+        dispatchGetInProgressFlight: vi.fn().mockResolvedValue({ flight: makeFlight(), ofp: flying }),
+        dispatchFetchOfp: vi.fn().mockResolvedValue(makeOfp({ ofpId: 'next', arrIcao: 'LFPG' })),
+        onTrackingPoint: vi.fn(() => () => undefined),
+        trackingGetProcedureSelection: vi.fn().mockResolvedValue(null),
+        onProcedureSelection: vi.fn(() => () => undefined),
+        onDataChanged: vi.fn(() => () => undefined)
+      })
+      const user = userEvent.setup()
+      render(<WiredHarness />)
+      expect(await screen.findByText('Flying')).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Fetch latest OFP' }))
+      await screen.findByRole('heading', { name: 'TA100 · EGLL → LFPG' })
+
+      await user.click(screen.getByRole('button', { name: 'Discard plan' }))
+      await user.click(within(screen.getByRole('alertdialog')).getByText('Discard plan'))
+
+      expect(await screen.findByText('Flying')).toBeInTheDocument()
+      expect(heading()).toBeInTheDocument()
     })
   })
 

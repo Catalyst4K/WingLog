@@ -38,6 +38,8 @@ export function DispatchView(props: {
    *  tab switch the same way `ofp` does. */
   dispatchedOfpId: string | null
   onDispatchedOfpIdChange: (ofpId: string | null) => void
+  /** Discard plan was confirmed: the plan shown goes, and a flight's own plan comes back if one is going. */
+  onDiscardPlan: () => void
   /** The live procedure selection — lifted to App.tsx so Dispatch and Track always agree on
    *  what's currently chosen (docs/plans/navdata-without-navigraph.md, Phase 5). */
   selection: ProcedureSelection
@@ -94,6 +96,7 @@ export function DispatchView(props: {
    * @param fetched The OFP.
    */
   function applyFetchedOfp(fetched: DispatchOfp): void {
+    setAirframeCapture(null)
     props.onOfpChange(fetched)
     // A flight already chosen in the "Plan a flight" panel above takes priority over the
     // registration-match heuristic — that heuristic stays as a fallback for anyone who
@@ -124,10 +127,9 @@ export function DispatchView(props: {
     }
   }
 
+  // The plan shown is replaced only by one that arrives: a fetch or Generate that fails leaves it, which during a flight is the flight's.
   async function handleFetch(): Promise<void> {
     setFetching(true)
-    props.onOfpChange(null)
-    setAirframeCapture(null)
     try {
       applyFetchedOfp(await winglogApi().dispatchFetchOfp())
     } catch (err) {
@@ -141,8 +143,6 @@ export function DispatchView(props: {
     const selected = aircraft.find((a) => a.id === form.planAircraftId)
     if (!selected || !form.depIcao || !form.destIcao) return
     setGenerating(true)
-    props.onOfpChange(null)
-    setAirframeCapture(null)
     try {
       applyFetchedOfp(await winglogApi().dispatchGenerateOfp(planRequest(form, selected)))
       toast.success(t('dispatchView.planGenerated'))
@@ -209,7 +209,8 @@ export function DispatchView(props: {
       destructive: true
     })
     if (!ok) return
-    props.onOfpChange(null)
+    setAirframeCapture(null)
+    props.onDiscardPlan()
   }
 
   // Sibling of Logbook's handleViewOfpPdf (docs/plans/dispatch-action-buttons.md) — works
@@ -313,6 +314,7 @@ export function DispatchView(props: {
                 altitudeUnit={props.altitudeUnit}
                 alreadyFlown={alreadyFlown}
                 saving={saving}
+                replacing={fetching || generating}
                 airframeCapture={airframeCapture}
                 selectedAircraftId={selectedAircraftId}
                 onSelectAircraft={setSelectedAircraftId}
