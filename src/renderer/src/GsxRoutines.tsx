@@ -145,9 +145,9 @@ function RoutineProgress(props: {
   )
 }
 
-/** The plus and the pen at the top of the box: quiet, magenta while pressed (the pen stays so while editing). */
+/** The plus and the pen at the top of the box: quiet, ink while pressed (the pen stays so while editing). */
 const HEADER_ICON_BUTTON =
-  'text-muted-foreground active:text-plan aria-pressed:border-plan aria-pressed:text-plan aria-pressed:hover:text-plan'
+  'text-muted-foreground active:text-foreground aria-pressed:border-foreground aria-pressed:text-foreground'
 
 /**
  * The Routines row. The buttons start a routine through the live command, so a phone starts one the same way; the editor is

@@ -115,6 +115,17 @@ describe('GsxRoutines', () => {
       }
     })
 
+    it('shows the plus and the pen in ink while pressed, never in the magenta of the plan', async () => {
+      withWinglog()
+      render(<GsxRoutines canEdit />)
+      for (const name of ['New routine', 'Edit']) {
+        const button = await screen.findByRole('button', { name })
+        expect(button).toHaveClass('text-muted-foreground', 'active:text-foreground')
+        expect(button).toHaveClass('aria-pressed:border-foreground', 'aria-pressed:text-foreground')
+        expect(button.className).not.toMatch(/(text|border|bg)-plan/)
+      }
+    })
+
     it('turns the routine buttons into edit buttons while Edit is on, and back off', async () => {
       const { api } = withWinglog()
       render(<GsxRoutines canEdit />)
