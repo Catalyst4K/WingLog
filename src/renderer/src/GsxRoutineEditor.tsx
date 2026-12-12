@@ -355,7 +355,14 @@ export function GsxRoutineEditor(props: {
 
   return (
     <Dialog open onOpenChange={(open) => !open && props.onClose()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+      <DialogContent
+        className="max-h-[90vh] overflow-y-auto sm:max-w-xl"
+        // Radix would focus the name field and select its text: the dialog takes the focus instead, so the keyboard still works.
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          if (event.target instanceof HTMLElement) event.target.focus()
+        }}
+      >
         <DialogHeader>
           <DialogTitle>
             {t(isStored ? 'gsxRoutines.editor.titleEdit' : 'gsxRoutines.editor.titleNew')}

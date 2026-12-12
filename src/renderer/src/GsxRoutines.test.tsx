@@ -101,6 +101,20 @@ describe('GsxRoutines', () => {
       expect(screen.queryByRole('button', { name: 'New routine' })).toBeNull()
     })
 
+    it('has a plus and a pen for New routine and Edit: no words on them, the words as name and tooltip', async () => {
+      withWinglog()
+      render(<GsxRoutines canEdit />)
+      for (const [name, icon] of [
+        ['New routine', 'lucide-plus'],
+        ['Edit', 'lucide-pencil']
+      ]) {
+        const button = await screen.findByRole('button', { name })
+        expect(button).toHaveAttribute('title', name)
+        expect(button).toHaveTextContent(/^$/)
+        expect(button.querySelector(`svg.${icon}`)).not.toBeNull()
+      }
+    })
+
     it('turns the routine buttons into edit buttons while Edit is on, and back off', async () => {
       const { api } = withWinglog()
       render(<GsxRoutines canEdit />)
@@ -294,6 +308,29 @@ describe('GsxRoutines', () => {
       expect(within(dialog).getByRole('button', { name: 'Save' })).toBeEnabled()
       expect(within(dialog).getByRole('button', { name: 'Delete' })).toBeInTheDocument()
       expect(within(dialog).getByRole('button', { name: 'Jetway' })).toBeEnabled()
+    })
+
+    it('opens with the focus on the dialog, not in the name field with its text selected', async () => {
+      withWinglog()
+      render(<GsxRoutines canEdit />)
+      await editRoutine('Arrival')
+      const dialog = await screen.findByRole('dialog')
+      await waitFor(() => expect(dialog).toHaveFocus())
+      const name = within(dialog).getByLabelText('Name') as HTMLInputElement
+      expect(name).not.toHaveFocus()
+      expect(name.selectionStart).toBe(name.selectionEnd)
+      // The keyboard still works from there: Tab reaches the field.
+      await userEvent.tab()
+      expect(dialog).toContainElement(document.activeElement as HTMLElement)
+    })
+
+    it('opens a new routine the same way', async () => {
+      withWinglog()
+      render(<GsxRoutines canEdit />)
+      await userEvent.click(await screen.findByRole('button', { name: 'New routine' }))
+      const dialog = await screen.findByRole('dialog')
+      await waitFor(() => expect(dialog).toHaveFocus())
+      expect(within(dialog).getByLabelText('Name')).not.toHaveFocus()
     })
 
     it('saves a change to an example under its own id, and the row shows the new name', async () => {

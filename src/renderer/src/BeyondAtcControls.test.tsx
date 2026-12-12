@@ -269,6 +269,30 @@ describe('BeyondAtcRadios', () => {
     expect(screen.queryByRole('button', { name: 'Frequencies' })).not.toBeInTheDocument()
   })
 
+  it('has the headset icon on each frequencies button, beside its word', () => {
+    render(
+      <BeyondAtcRadios
+        {...makeRadiosProps({
+          frequencyOptions: [
+            {
+              airport: 'EGLL',
+              airportName: 'Heathrow',
+              frequency: '118.705',
+              name: 'HEATHROW TOWER',
+              type: 'Tower',
+              stationType: '',
+              runways: ''
+            }
+          ]
+        })}
+      />
+    )
+
+    const buttons = screen.getAllByRole('button', { name: 'Frequencies' })
+    expect(buttons).toHaveLength(2)
+    for (const button of buttons) expect(button.querySelector('svg.lucide-headset')).not.toBeNull()
+  })
+
   describe('the frequency dialog', () => {
     // Flight 236's lists (EGLL-WSSS), shortened: capitals, no runways in the list itself.
     const option = (

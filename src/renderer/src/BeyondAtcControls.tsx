@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronDown, Loader2 } from 'lucide-react'
+import { ChevronDown, Headset, Loader2 } from 'lucide-react'
 import type {
   BeyondAtcCom2,
   BeyondAtcFacility,
@@ -241,6 +241,7 @@ function FrequencyPicker(props: {
           size="sm"
           className={props.compact ? 'h-7 px-2 text-xs' : 'h-8 px-2.5 text-[13px]'}
         >
+          <Headset className="size-3.5 text-muted-foreground" aria-hidden />
           {t('beyondAtcPanel.changeFrequency')}
         </Button>
       </DialogTrigger>
