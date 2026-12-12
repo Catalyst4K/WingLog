@@ -314,7 +314,9 @@ export class BeyondAtcService extends EventEmitter<BeyondAtcServiceEvents> {
    * @param sourceTs The `infoBoxesAt` of the clearance answered.
    */
   answerClearance(sourceTs: unknown): void {
-    if (typeof sourceTs !== 'number' || !Number.isFinite(sourceTs)) return
+    // Only the time of boxes this service has shown: a made-up later time would silence every clearance after it.
+    const shown = this.state.infoBoxesAt
+    if (typeof sourceTs !== 'number' || shown === null || sourceTs > shown) return
     const answered = this.state.clearanceAnsweredAt
     if (answered === null || sourceTs > answered) this.setState({ clearanceAnsweredAt: sourceTs })
   }
@@ -605,7 +607,8 @@ export class BeyondAtcService extends EventEmitter<BeyondAtcServiceEvents> {
     if (changed) logger.info(`[beyondatc] InfoBoxes ${rest}`)
     this.setState({
       infoBoxes,
-      infoBoxesAt: changed ? Date.now() : this.state.infoBoxesAt,
+      // Never earlier than the last set: a clock set back must not put a new clearance before one already answered.
+      infoBoxesAt: changed ? Math.max(Date.now(), (this.state.infoBoxesAt ?? 0) + 1) : this.state.infoBoxesAt,
       assignedGate: assignedGate(parseAtcTaxiFacts(infoBoxes)) ?? this.state.assignedGate
     })
   }

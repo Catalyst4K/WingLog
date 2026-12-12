@@ -58,7 +58,8 @@ describe('BeyondATC IPC handlers', () => {
       [IpcChannels.beyondAtcSetFrequency, 121.9],
       [IpcChannels.beyondAtcSetFrequencyCom2, 118.7],
       [IpcChannels.beyondAtcSetAutoTune, true],
-      [IpcChannels.beyondAtcSetAutoRespond, false]
+      [IpcChannels.beyondAtcSetAutoRespond, false],
+      [IpcChannels.beyondAtcAnswerClearance, 1000]
     ] as [string, unknown][]) {
       expect(invoke(channel, value), channel).toBeUndefined()
     }

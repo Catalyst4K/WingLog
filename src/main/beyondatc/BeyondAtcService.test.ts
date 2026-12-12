@@ -193,19 +193,45 @@ describe('BeyondAtcService', () => {
     service.stop()
   })
 
-  it('records the newest clearance a screen answered, ignores an older or invalid one, and pushes it to every screen', () => {
-    const { ctor } = makeCtor()
+  it('records the newest clearance a screen answered, ignores an older, invalid or made-up one, and pushes it to every screen', () => {
+    const { ctor, instances } = makeCtor()
     const service = new BeyondAtcService('localhost', BEYONDATC_PORT, ctor)
+    service.start()
+    instances[0].simulateOpen()
     const seen: (number | null)[] = []
     service.on('state', (state) => seen.push(state.clearanceAnsweredAt))
-    service.answerClearance(2000)
-    service.answerClearance(1000)
-    service.answerClearance('3000')
+    service.answerClearance(1000) // no boxes shown yet
+    instances[0].simulateLine('InfoBoxes: [{"title":"STAR","info":"LOGA2H"}]')
+    const first = service.getState().infoBoxesAt as number
+    instances[0].simulateLine('InfoBoxes: [{"title":"STAR","info":"BNN1A"}]')
+    const second = service.getState().infoBoxesAt as number
+    expect(second).toBeGreaterThan(first)
+    service.answerClearance(first)
+    service.answerClearance(first - 1)
+    service.answerClearance(String(second))
     service.answerClearance(Number.NaN)
-    expect(service.getState().clearanceAnsweredAt).toBe(2000)
-    service.answerClearance(3000)
-    expect(service.getState().clearanceAnsweredAt).toBe(3000)
-    expect(seen).toEqual([2000, 3000])
+    service.answerClearance(second + 1e9)
+    expect(service.getState().clearanceAnsweredAt).toBe(first)
+    service.answerClearance(second)
+    expect(service.getState().clearanceAnsweredAt).toBe(second)
+    expect(seen.filter((v) => v !== null)).toEqual([first, second])
+  })
+
+  it('keeps each set of boxes later than the one before, though the clock was set back', () => {
+    vi.useFakeTimers()
+    try {
+      const { ctor, instances } = makeCtor()
+      const service = new BeyondAtcService('localhost', BEYONDATC_PORT, ctor)
+      service.start()
+      instances[0].simulateOpen()
+      vi.setSystemTime(10_000)
+      instances[0].simulateLine('InfoBoxes: [{"title":"STAR","info":"LOGA2H"}]')
+      vi.setSystemTime(5_000)
+      instances[0].simulateLine('InfoBoxes: [{"title":"STAR","info":"BNN1A"}]')
+      expect(service.getState().infoBoxesAt).toBe(10_001)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('remembers the gate BeyondATC assigned after its box is replaced (ZJSY, 2026-10-05)', () => {

@@ -388,6 +388,14 @@ describe('useAtcClearancePrompt writes what it did to main.log', () => {
     )
   })
 
+  it('says a clearance dismissed on another screen was answered there, not that the selection holds it', async () => {
+    const t = setup()
+    const heard = boxes('STAR', 'LOGA2H')
+    await t.hear(heard)
+    act(() => t.push('beyondAtcState', { ...heard, clearanceAnsweredAt: heard.infoBoxesAt }))
+    expect(t.lines.at(-1)).toBe('[atc-prompt] "STAR LOGA2H" withdrawn: answered on another screen')
+  })
+
   it('says a newer clearance replaced one still waiting', async () => {
     const { lines, hear } = setup()
     await hear(boxes('STAR', 'LOGA2H'))

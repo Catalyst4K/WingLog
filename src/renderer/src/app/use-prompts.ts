@@ -141,7 +141,7 @@ export function useAtcClearancePrompt(
     logPrompt(
       pending
         ? `"${before.summary}" replaced by a newer clearance`
-        : `"${before.summary}" withdrawn: ${hidden ? 'online' : 'the selection already holds it (answered on another screen)'}`
+        : `"${before.summary}" withdrawn: ${withdrawnBecause(hidden, before.sourceTs, answeredRef.current)}`
     )
   }, [pending, hidden])
 
@@ -185,6 +185,18 @@ function sendAnswered(client: LiveClient, clearance: PendingAtcClearance): void 
     'atc clearance answered',
     (async () => client.command('atc.answerClearance', clearance.sourceTs))()
   )
+}
+
+/**
+ * @param hidden Whether the pilot is online.
+ * @param sourceTs The withdrawn clearance's time.
+ * @param answeredAt The newest answered clearance the state showed, or null.
+ * @returns Why a clearance this screen did not answer went away, for the log.
+ */
+function withdrawnBecause(hidden: boolean, sourceTs: number, answeredAt: number | null): string {
+  if (hidden) return 'online'
+  if (answeredAt !== null && sourceTs <= answeredAt) return 'answered on another screen'
+  return 'the selection already holds it (answered on another screen)'
 }
 
 /**
