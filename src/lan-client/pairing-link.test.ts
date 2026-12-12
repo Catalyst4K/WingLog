@@ -1,5 +1,64 @@
-import { describe, expect, it } from 'vitest'
-import { codeFromHash } from './pairing-link'
+import { describe, expect, it, vi } from 'vitest'
+import { LanConnection, type LinkSocket } from '@shared/lan-connection'
+import { codeFromHash, takeScannedCode } from './pairing-link'
+
+/** A page holding `token` that was opened by scanning the QR code, linked to a sim PC the test speaks for. */
+function scannedPage(token: string | null, hash = '#code=482913') {
+  let stored = token
+  const store = { get: () => stored, set: (t: string) => (stored = t), clear: () => (stored = null) }
+  const sockets: (LinkSocket & { sent: string[] })[] = []
+  const link = new LanConnection(
+    'ws://192.168.1.136:8765/live',
+    store,
+    () => {
+      const sent: string[] = []
+      const socket = { sent, send: (data: string) => void sent.push(data), close: () => {} } as LinkSocket & {
+        sent: string[]
+      }
+      sockets.push(socket)
+      return socket
+    },
+    'iPhone (Safari)'
+  )
+  const history = { replaceState: vi.fn() }
+  const page = { location: { hash, pathname: '/', search: '' }, history }
+  link.start()
+  takeScannedCode(page, link)
+  const say = (message: unknown): void => {
+    const receive = sockets.at(-1)!.onmessage as (event: { data: string }) => void
+    receive({ data: JSON.stringify(message) })
+  }
+  const open = (): void => (sockets.at(-1)!.onopen as () => void)()
+  const sent = (): Record<string, unknown>[] =>
+    sockets.flatMap((socket) => socket.sent.map((text) => JSON.parse(text) as Record<string, unknown>))
+  return { link, sockets, history, say, open, sent, token: () => stored }
+}
+
+describe('a scanned QR code', () => {
+  it('pairs a device that holds no token, and is taken out of the address bar', () => {
+    const { open, sent, history } = scannedPage(null)
+    open()
+    expect(sent()).toEqual([{ t: 'pair', code: '482913', name: 'iPhone (Safari)' }])
+    expect(history.replaceState).toHaveBeenCalledWith(null, '', '/')
+  })
+
+  it('pairs a device whose token the PC no longer knows, instead of asking for the code it just scanned (flight 456)', () => {
+    const { link, open, say, sent } = scannedPage('removed-on-the-pc')
+    open()
+    say({ t: 'denied' })
+    open()
+    expect(sent().at(-1)).toEqual({ t: 'pair', code: '482913', name: 'iPhone (Safari)' })
+    expect(link.state).not.toBe('needs-pairing')
+  })
+
+  it('leaves a paired device alone: its token is tried and the code is not used', () => {
+    const { open, say, sent, token } = scannedPage('still-good')
+    open()
+    say({ t: 'snapshot', topics: {}, flight: null })
+    expect(sent().map((message) => message.t)).not.toContain('pair')
+    expect(token()).toBe('still-good')
+  })
+})
 
 describe('codeFromHash', () => {
   it('reads the six-digit code from a scanned address', () => {

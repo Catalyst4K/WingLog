@@ -63,7 +63,7 @@ The page works two ways, on an iPhone, iPad or Android phone or tablet. Pair it 
 *iPhone and iPad (Safari):*
 1. Open the page in **Safari**.
 2. Tap the **Share** button, then **Add to Home Screen**, then **Add**.
-3. Open **WingLog** from the Home Screen. If it shows the pairing screen, press **Add a device** on the PC and type the six-digit code: an iPhone keeps a Home Screen app's pairing apart from Safari's.
+3. Open **WingLog** from the Home Screen, within an hour of using the page in Safari. It opens already paired (iOS 17.2 or later). If it shows the pairing screen instead, press **Add a device** on the PC and type the six-digit code.
 
 *Android (Chrome):*
 1. Open the page in **Chrome**.
@@ -79,6 +79,8 @@ If you change Wi-Fi or your router gives the PC a different address, the saved p
 - Off until you turn it on, and only reachable from your home network.
 - A device needs the pairing code once, and then its own private key (stored on the phone; only a
   fingerprint of it is kept here).
+- So that a Home Screen app can pick up the pairing, the browser also holds that key in a cookie for an
+  hour after you use the page, and sends it to this PC with the page's requests.
 - The connection isn't encrypted: it's plain HTTP on your home network, like most home devices.
   Anyone who can already watch your home network's traffic could read the live data. If you lose a
   phone, **Remove** it.
