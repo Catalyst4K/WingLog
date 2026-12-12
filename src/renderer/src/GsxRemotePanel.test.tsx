@@ -332,7 +332,7 @@ describe('GsxRemotePanel', () => {
     expect(gsxRemoteSearch.mock.calls).toEqual([['7'], ['73']])
 
     // Padding rows aren't rendered as buttons, and real rows keep their original index.
-    expect(screen.getAllByRole('button').filter((b) => b.textContent === '')).toHaveLength(0)
+    expect(screen.queryAllByRole('button', { name: '' })).toHaveLength(0)
     await user.click(screen.getByRole('button', { name: 'Back' }))
     expect(gsxRemotePickMenu).toHaveBeenCalledWith(3)
 
