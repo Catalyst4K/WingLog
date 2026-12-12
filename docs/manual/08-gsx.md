@@ -73,9 +73,9 @@ picking the service by its name, so it still works if GSX's menu changes while a
 - **It stops by itself** if GSX disconnects, the aircraft moves, or pushback is requested. It doesn't
   carry on after WingLog restarts.
 
-**New routine** makes your own: name it, tick the services, and WingLog lays them out in a sensible
+**New routine** (the plus at the top of the Routines box) makes your own: name it, tick the services, and WingLog lays them out in a sensible
 order, which you can change by moving a service to another stage or choosing what a stage waits for.
-Press **Edit** and the routine buttons open their editor instead of starting the routine; press it
+Press **Edit** (the pen beside it) and the routine buttons open their editor instead of starting the routine; press it
 again to go back. The three that come with WingLog are examples: change them like any other
 routine, make a copy with **Duplicate**, or delete them (WingLog asks first, and a deleted routine is
 gone for good). Pushback and de-icing aren't part of routines. On a phone or tablet you can start and cancel a routine but not

@@ -8,6 +8,7 @@
  *
  * Colour has one job each: --plan (magenta) is the plan, --foreground (ink) is what happened, the --light-* colours are state
  * and are off when things are normal, --destructive is only for what can't be undone. Nothing else is coloured.
+ * One exception, asked for after flight 456: the routine box's plus and pen show --plan while pressed (the pen while editing).
  */
 
 @custom-variant dark (&:is(.dark *));

@@ -11,7 +11,7 @@ import type {
   GsxRoutineProgress,
   GsxRoutineServiceProgress
 } from '@shared/gsx-routine-progress'
-import { Pencil } from 'lucide-react'
+import { Pencil, Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -145,6 +145,10 @@ function RoutineProgress(props: {
   )
 }
 
+/** The plus and the pen at the top of the box: quiet, magenta while pressed (the pen stays so while editing). */
+const HEADER_ICON_BUTTON =
+  'text-muted-foreground active:text-plan aria-pressed:border-plan aria-pressed:text-plan aria-pressed:hover:text-plan'
+
 /**
  * The Routines row. The buttons start a routine through the live command, so a phone starts one the same way; the editor is
  * only on the PC (`canEdit`).
@@ -180,7 +184,11 @@ export function GsxRoutines(props: { canEdit: boolean }): React.JSX.Element {
           <span className="flex gap-1">
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
+              size="icon-sm"
+              className={HEADER_ICON_BUTTON}
+              title={t('gsxRoutines.new')}
+              aria-label={t('gsxRoutines.new')}
               onClick={() =>
                 setEditing({
                   routine: blankRoutine(newRoutineId(), t('gsxRoutines.newName')),
@@ -188,16 +196,19 @@ export function GsxRoutines(props: { canEdit: boolean }): React.JSX.Element {
                 })
               }
             >
-              {t('gsxRoutines.new')}
+              <Plus aria-hidden />
             </Button>
             <Button
               type="button"
-              variant={isEditMode ? 'default' : 'outline'}
+              variant="ghost"
+              size="icon-sm"
+              className={HEADER_ICON_BUTTON}
+              title={t('gsxRoutines.editButton')}
+              aria-label={t('gsxRoutines.editButton')}
               aria-pressed={isEditMode}
               onClick={() => setIsEditMode(!isEditMode)}
             >
-              <Pencil data-icon="inline-start" />
-              {t('gsxRoutines.editButton')}
+              <Pencil aria-hidden />
             </Button>
           </span>
         )}
