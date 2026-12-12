@@ -268,6 +268,28 @@ describe('useFlightPlan: the flight shown is ended by another WingLog', () => {
   })
 })
 
+describe('useFlightPlan: whether the flight’s choice has been read', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it.each([
+    ['answered', () => Promise.resolve(null)],
+    ['refused', () => Promise.reject(new Error('no link'))]
+  ])('says so only once the question is %s', async (_how, answer) => {
+    window.winglog = {
+      dispatchGetInProgressFlight: vi.fn().mockResolvedValue(null),
+      onTrackingPoint: vi.fn(() => () => undefined),
+      trackingGetProcedureSelection: vi.fn(answer),
+      onProcedureSelection: vi.fn(() => () => undefined),
+      onDataChanged: vi.fn(() => () => undefined),
+      appLogRendererError: vi.fn().mockResolvedValue(undefined)
+    } as unknown as WingLogApi
+    const { result } = renderHook(() => useFlightPlan())
+    expect(result.current.selectionRead).toBe(false)
+    await act(async () => undefined)
+    expect(result.current.selectionRead).toBe(true)
+  })
+})
+
 describe('useFlightPlan: a sync or twin command while a flight is already shown', () => {
   afterEach(() => vi.restoreAllMocks())
 

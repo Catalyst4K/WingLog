@@ -33,6 +33,8 @@ export interface FlightPlan {
   dispatchedOfpId: string | null
   setDispatchedOfpId: (ofpId: string | null) => void
   procedureSelection: ProcedureSelection
+  /** Whether the choice held for the flight has been asked for and answered: until then `procedureSelection` is only the empty start. */
+  selectionRead: boolean
   /** Changes the choice. For a flight that has been saved it is also sent to the main process, which holds the choice and tells every
    *  screen; for a plan not yet saved as a flight (Dispatch's) it stays here until Fly saves it. */
   setProcedureSelection: (action: React.SetStateAction<ProcedureSelection>) => void
@@ -70,6 +72,7 @@ export function useFlightPlan(): FlightPlan {
     selectionRef.current = next
     setLocalSelection(next)
   }
+  const [selectionRead, setSelectionRead] = useState(false)
   // A plan not yet turned into a flight: its choice is the window's alone, and main's copy (an older flight's) must not change it or be
   // changed by it.
   const unsaved = dispatchOfp !== null && dispatchedOfpId !== dispatchOfp.ofpId
@@ -186,7 +189,13 @@ export function useFlightPlan(): FlightPlan {
       if (JSON.stringify(selectionRef.current) !== JSON.stringify(announced)) applySelection(announced)
     }
     // The choice held now, for a window that opens after it was last announced (a restart, or a flight chosen on a phone).
-    runAsync('App trackingGetProcedureSelection', winglogApi().trackingGetProcedureSelection().then(follow))
+    runAsync(
+      'App trackingGetProcedureSelection',
+      winglogApi()
+        .trackingGetProcedureSelection()
+        .then(follow)
+        .finally(() => setSelectionRead(true))
+    )
     return winglogApi().onProcedureSelection(follow)
   }, [])
 
@@ -195,6 +204,7 @@ export function useFlightPlan(): FlightPlan {
     dispatchedOfpId,
     setDispatchedOfpId,
     procedureSelection,
+    selectionRead,
     setProcedureSelection,
     onDispatchOfpChange,
     onFlightEnded

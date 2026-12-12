@@ -124,6 +124,42 @@ describe('useAtcClearancePrompt on a LiveClient', () => {
       expect(result.current.pending?.fields).toEqual({ starIdent: 'BNN1A' })
     })
 
+    it('does not ask again about boxes it has asked about when the choice then changes and the held state is read again', async () => {
+      window.winglog = { appLogRendererError: vi.fn(), appLogRendererInfo: vi.fn() } as unknown as WingLogApi
+      const { client } = fakeClient()
+      client.get = (topic) =>
+        (topic === 'beyondAtcState' ? Promise.resolve(state('LOGA2H')) : Promise.resolve(undefined)) as never
+      const { result, rerender } = renderHook(({ sel }) => useAtcClearancePrompt(sel, vi.fn()), {
+        wrapper: wrapper(client),
+        initialProps: { sel: selection }
+      })
+      await act(() => Promise.resolve())
+      act(() => result.current.onDismiss())
+      rerender({ sel: { ...selection, starIdent: 'BNN1A' } })
+      await act(() => Promise.resolve())
+      expect(result.current.pending).toBeNull()
+    })
+
+    it('leaves the held state until the flight’s choice is known, then asks against that choice', async () => {
+      window.winglog = { appLogRendererError: vi.fn(), appLogRendererInfo: vi.fn() } as unknown as WingLogApi
+      const { client } = fakeClient()
+      const get = vi.fn((topic: string) =>
+        Promise.resolve(topic === 'beyondAtcState' ? state('SIER7B') : undefined)
+      )
+      client.get = get as never
+      const { result, rerender } = renderHook(
+        ({ sel, read }) => useAtcClearancePrompt(sel, vi.fn(), null, read),
+        { wrapper: wrapper(client), initialProps: { sel: emptyProcedureSelection(), read: false } }
+      )
+      await act(() => Promise.resolve())
+      expect(get).not.toHaveBeenCalledWith('beyondAtcState')
+      // The flight already has the STAR ATC gave: nothing to ask, though against the empty start there would have been.
+      rerender({ sel: selection, read: true })
+      await act(() => Promise.resolve())
+      expect(get).toHaveBeenCalledWith('beyondAtcState')
+      expect(result.current.pending).toBeNull()
+    })
+
     it('asks nothing about a held clearance that was already answered', async () => {
       const { result, offers } = openedOn(Promise.resolve({ ...state('LOGA2H'), clearanceAnsweredAt: 1_000 }))
       await act(() => Promise.resolve())

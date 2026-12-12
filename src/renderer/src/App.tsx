@@ -227,7 +227,8 @@ export default function App(): React.JSX.Element {
   const atcClearance = useAtcClearancePrompt(
     plan.procedureSelection,
     plan.setProcedureSelection,
-    ATC_CLEARANCE_POPUP_MS
+    ATC_CLEARANCE_POPUP_MS,
+    plan.selectionRead
   )
   const clearanceBackup =
     atcClearance.pending && !atcClearance.popupOpen
