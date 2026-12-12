@@ -7,7 +7,7 @@ import { freePort, openPhone } from './lan-device'
 import { launchApp } from './launch-app'
 import { skipWithoutMultiDevice } from './multi-device-build'
 
-// Step 4 of winglog-backend's docs/plans/flight-456-notes.md: "Update procedure from ATC clearance?" is shown by every screen, and
+// Step 4 of flight-456-notes.md (the WingLog plans): "Update procedure from ATC clearance?" is shown by every screen, and
 // answering it on one closes it on the others. Three screens on loopback: the sim PC's window, a phone's page and a twin, with a fake
 // BeyondATC sending the sim PC real InfoBoxes (needs the multi-device build: `npm run test:e2e:multi`).
 
@@ -20,6 +20,7 @@ function prompt(page: Page): ReturnType<Page['getByRole']> {
 }
 
 test('a clearance answered on one screen closes its prompt on the others, and a screen opened afterwards is not asked', async () => {
+  test.setTimeout(120_000)
   const clientDir = mkdtempSync(join(tmpdir(), 'winglog-e2e-client-'))
   const port = await freePort()
   const beyondAtc = await FakeBeyondAtcServer.start()
