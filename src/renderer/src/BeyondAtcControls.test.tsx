@@ -21,6 +21,7 @@ function makeRadiosProps(overrides: Partial<BeyondAtcRadiosProps> = {}): BeyondA
       enabled: false,
       nextStep: null,
       pendingAltitudeFt: null,
+      pendingMetres: null,
       waitingForClimbFt: null,
       pastTopOfDescent: false,
       last: null
@@ -398,6 +399,7 @@ describe('BeyondAtcRadios — auto step climb', () => {
     enabled: false,
     nextStep: null,
     pendingAltitudeFt: null,
+    pendingMetres: null,
     waitingForClimbFt: null,
     pastTopOfDescent: false,
     last: null
@@ -422,7 +424,7 @@ describe('BeyondAtcRadios — auto step climb', () => {
           stepClimb: {
             ...OFF,
             enabled: true,
-            nextStep: { ident: 'DENAK', altitudeFt: 35000, distanceNm: 42 }
+            nextStep: { ident: 'DENAK', altitudeFt: 35000, metres: null, distanceNm: 42 }
           }
         })}
       />
@@ -436,7 +438,9 @@ describe('BeyondAtcRadios — auto step climb', () => {
   it('shows a request in progress, then the result — including giving up after two tries', () => {
     const { rerender } = render(
       <BeyondAtcRadios
-        {...makeRadiosProps({ stepClimb: { ...OFF, enabled: true, pendingAltitudeFt: 39000 } })}
+        {...makeRadiosProps({
+          stepClimb: { ...OFF, enabled: true, pendingAltitudeFt: 39000, pendingMetres: null }
+        })}
       />
     )
     expect(screen.getByText('Requesting FL390…')).toBeInTheDocument()
@@ -447,7 +451,14 @@ describe('BeyondAtcRadios — auto step climb', () => {
           stepClimb: {
             ...OFF,
             enabled: true,
-            last: { altitudeFt: 39000, outcome: 'granted', attempt: 1, reason: 'fcu', dropped: false }
+            last: {
+              altitudeFt: 39000,
+              metres: null,
+              outcome: 'granted',
+              attempt: 1,
+              reason: 'fcu',
+              dropped: false
+            }
           }
         })}
       />
@@ -460,12 +471,63 @@ describe('BeyondAtcRadios — auto step climb', () => {
           stepClimb: {
             ...OFF,
             enabled: true,
-            last: { altitudeFt: 41000, outcome: 'notOffered', attempt: 2, reason: 'simbrief', dropped: true }
+            last: {
+              altitudeFt: 41000,
+              metres: null,
+              outcome: 'notOffered',
+              attempt: 2,
+              reason: 'simbrief',
+              dropped: true
+            }
           }
         })}
       />
     )
     expect(screen.getByText('FL410: level not offered — gave up after two tries')).toBeInTheDocument()
+  })
+
+  it('shows a metric step in metres with the flight level beside it (flight 456: 11,300 m)', () => {
+    const { rerender } = render(
+      <BeyondAtcRadios
+        {...makeRadiosProps({
+          stepClimb: {
+            ...OFF,
+            enabled: true,
+            nextStep: { ident: 'KAMUD', altitudeFt: 37073, metres: 11300, distanceNm: 40 }
+          }
+        })}
+      />
+    )
+    expect(screen.getByText('Next step: 11,300 m (FL371) at KAMUD, 40 nm')).toBeInTheDocument()
+
+    rerender(
+      <BeyondAtcRadios
+        {...makeRadiosProps({
+          stepClimb: { ...OFF, enabled: true, pendingAltitudeFt: 37100, pendingMetres: 11300 }
+        })}
+      />
+    )
+    expect(screen.getByText('Requesting 11,300 m (FL371)…')).toBeInTheDocument()
+
+    rerender(
+      <BeyondAtcRadios
+        {...makeRadiosProps({
+          stepClimb: {
+            ...OFF,
+            enabled: true,
+            last: {
+              altitudeFt: 37100,
+              metres: 11300,
+              outcome: 'granted',
+              attempt: 1,
+              reason: 'simbrief',
+              dropped: false
+            }
+          }
+        })}
+      />
+    )
+    expect(screen.getByText('11,300 m (FL371): cleared')).toBeInTheDocument()
   })
 
   it('says when an FCU level is waiting on the climb, and when top of descent has ended requests', () => {
@@ -476,7 +538,7 @@ describe('BeyondAtcRadios — auto step climb', () => {
             ...OFF,
             enabled: true,
             waitingForClimbFt: 41000,
-            nextStep: { ident: 'KAMUD', altitudeFt: 43000, distanceNm: 300 }
+            nextStep: { ident: 'KAMUD', altitudeFt: 43000, metres: null, distanceNm: 300 }
           }
         })}
       />

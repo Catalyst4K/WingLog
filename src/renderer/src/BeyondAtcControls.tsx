@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
+import { formatAltitude } from './units'
 import { SegmentButton, SegmentedGroup } from './settings/ui/SettingsCard'
 import { AutoTuneOnlineWarning } from './online/AutoTuneOnlineWarning'
 import { BeyondAtcHiddenNote } from './online/BeyondAtcHiddenNote'
@@ -415,8 +416,17 @@ export interface BeyondAtcRadiosProps {
   strip?: boolean
 }
 
-function flightLevel(feet: number): string {
-  return `FL${String(Math.round(feet / 100)).padStart(3, '0')}`
+/**
+ * A level as the step climb line shows it: the flight level, with the metres first when SimBrief planned it in metres
+ * ("11,300 m (FL371)"), since the flight level alone hides what the plan and the controller say.
+ *
+ * @param feet The level, feet.
+ * @param metres The level in metres, when it is a metric one.
+ * @returns The text.
+ */
+function flightLevel(feet: number, metres: number | null = null): string {
+  const fl = `FL${String(Math.round(feet / 100)).padStart(3, '0')}`
+  return metres === null ? fl : `${formatAltitude(feet, 'hybrid', { unit: 'm', value: metres })} (${fl})`
 }
 
 /**
@@ -432,13 +442,23 @@ function StepClimbStatusLine(props: { status: BeyondAtcStepClimbStatus }): React
   if (!status.enabled) return null
   const lines: string[] = []
   if (status.pendingAltitudeFt !== null) {
-    lines.push(t('beyondAtcPanel.stepClimb.pending', { level: flightLevel(status.pendingAltitudeFt) }))
+    lines.push(
+      t('beyondAtcPanel.stepClimb.pending', {
+        level: flightLevel(status.pendingAltitudeFt, status.pendingMetres)
+      })
+    )
   } else if (status.last) {
     const outcome = t(`beyondAtcPanel.stepClimb.outcome.${status.last.outcome}`)
     lines.push(
       status.last.dropped
-        ? t('beyondAtcPanel.stepClimb.dropped', { level: flightLevel(status.last.altitudeFt), outcome })
-        : t('beyondAtcPanel.stepClimb.last', { level: flightLevel(status.last.altitudeFt), outcome })
+        ? t('beyondAtcPanel.stepClimb.dropped', {
+            level: flightLevel(status.last.altitudeFt, status.last.metres),
+            outcome
+          })
+        : t('beyondAtcPanel.stepClimb.last', {
+            level: flightLevel(status.last.altitudeFt, status.last.metres),
+            outcome
+          })
     )
   }
   if (status.waitingForClimbFt !== null) {
@@ -451,7 +471,7 @@ function StepClimbStatusLine(props: { status: BeyondAtcStepClimbStatus }): React
   } else if (status.nextStep) {
     lines.push(
       t('beyondAtcPanel.stepClimb.next', {
-        level: flightLevel(status.nextStep.altitudeFt),
+        level: flightLevel(status.nextStep.altitudeFt, status.nextStep.metres),
         fix: status.nextStep.ident,
         distance: status.nextStep.distanceNm
       })

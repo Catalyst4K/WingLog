@@ -108,7 +108,7 @@ describe('tickStepClimb', () => {
     const far = tickStepClimb(enabled, tick({ t: telemetry({ longitude: 20 }) }))
     expect(far.fire).toBeNull()
     const near = tickStepClimb(enabled, tick({ t: telemetry({ longitude: 29.9 }) }))
-    expect(near.fire).toEqual({ altitudeFt: 35000, reason: 'simbrief' })
+    expect(near.fire).toEqual({ altitudeFt: 35000, reason: 'simbrief', metres: null })
     expect(near.state.inFlight).toBe(35000)
     expect(near.state.attempts[35000]).toEqual({ count: 1, lastAt: 1_000_000 })
     expect(near.logs.at(-1)).toBe('requesting 35000 ft (trigger simbrief, attempt 1)')
@@ -132,7 +132,7 @@ describe('tickStepClimb', () => {
     const climbing = { t: telemetry({ ...base.t, verticalSpeedMs: 5 }) }
     state = tickStepClimb(waiting.state, tick({ ...climbing, now: 1_012_000 })).state
     const asked = tickStepClimb(state, tick({ ...climbing, now: 1_023_000 }))
-    expect(asked.fire).toEqual({ altitudeFt: 34000, reason: 'fcu' })
+    expect(asked.fire).toEqual({ altitudeFt: 34000, reason: 'fcu', metres: null })
   })
 
   it('still asks for a dialled level when the phase has gone back to climb first (a slow start to a step climb, flight-447-notes D1)', () => {
@@ -144,7 +144,7 @@ describe('tickStepClimb', () => {
     const climbing = { t: telemetry({ ...base.t, verticalSpeedMs: 3 }), active: stepClimb }
     state = tickStepClimb(state, tick({ ...climbing, now: 1_031_000 })).state
     const asked = tickStepClimb(state, tick({ ...climbing, now: 1_042_000 }))
-    expect(asked.fire).toEqual({ altitudeFt: 34000, reason: 'fcu' })
+    expect(asked.fire).toEqual({ altitudeFt: 34000, reason: 'fcu', metres: null })
     // A climb not entered from cruise (after the takeoff, or a go-around) asks for nothing, as before.
     const afterTakeoff = tickStepClimb(enabled, tick({ ...climbing, now: 1_031_000 })).state
     expect(tickStepClimb(afterTakeoff, tick({ ...climbing, now: 1_042_000 })).fire).toBeNull()
@@ -155,13 +155,14 @@ describe('tickStepClimb', () => {
     const refused = settleRequest(fired, {
       altitudeFt: 35000,
       reason: 'simbrief',
+      metres: null,
       outcome: 'noMenu',
       attempt: 1
     }).state
     // Two minutes on, nearer the next fix than DENAK.
     const passed = tick({ t: telemetry({ latitude: 43, longitude: 46 }), now: 1_121_000 })
     const retry = tickStepClimb(finishRequest(refused), passed)
-    expect(retry.fire).toEqual({ altitudeFt: 35000, reason: 'simbrief' })
+    expect(retry.fire).toEqual({ altitudeFt: 35000, reason: 'simbrief', metres: null })
     expect(retry.logs.at(-1)).toBe('requesting 35000 ft (trigger simbrief, attempt 2)')
     // Before the retry is due it waits.
     expect(
@@ -201,12 +202,14 @@ describe('settleRequest and finishRequest', () => {
     const result = settleRequest(firedState(), {
       altitudeFt: 35000,
       reason: 'simbrief',
+      metres: null,
       outcome: 'granted',
       attempt: 1
     })
     expect(result.state.attempts[35000]).toBeUndefined()
     expect(result.state.last).toEqual({
       altitudeFt: 35000,
+      metres: null,
       outcome: 'granted',
       attempt: 1,
       reason: 'simbrief',
@@ -219,6 +222,7 @@ describe('settleRequest and finishRequest', () => {
     const first = settleRequest(firedState(), {
       altitudeFt: 35000,
       reason: 'simbrief',
+      metres: null,
       outcome: 'notOffered',
       attempt: 1
     })
@@ -227,6 +231,7 @@ describe('settleRequest and finishRequest', () => {
     const second = settleRequest(first.state, {
       altitudeFt: 35000,
       reason: 'simbrief',
+      metres: null,
       outcome: 'notOffered',
       attempt: 2
     })

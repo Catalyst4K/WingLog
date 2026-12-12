@@ -261,6 +261,13 @@ describe('boxClearedLevelFt', () => {
     ).toBe(11000)
   })
 
+  it('reads the step climb granted in metres: Climb To Altitude "11,300m" (flight 456, 2026-12-11)', () => {
+    // The exact box that WingLog did not read, so the step climb waited out its timeout and then dropped the level.
+    expect(boxClearedLevelFt([{ title: 'Climb To Altitude', info: '11,300m' }])).toBe(37073)
+    // The box before it on the same flight, 06:15:08, whose title was already listed.
+    expect(boxClearedLevelFt([{ title: 'Maintain', info: '10,700m' }])).toBe(35105)
+  })
+
   it('reads an altitude below the transition level: Descend To Altitude (VHHH-EGCC, 2026-10-18)', () => {
     expect(
       boxClearedLevelFt([
@@ -288,9 +295,20 @@ describe('levelToFeet and withoutLabel', () => {
     expect(levelToFeet('FL 95')).toBe(9500)
     expect(levelToFeet('11000 feet')).toBe(11000)
     expect(levelToFeet('1,200m')).toBe(3937)
+    // Two separate numbers are not one grouped number.
+    expect(levelToFeet('35 36')).toBeNull()
     expect(levelToFeet('7000')).toBe(7000)
     expect(levelToFeet('Normal Speed')).toBeNull()
     expect(levelToFeet('0')).toBeNull()
+  })
+
+  it('reads a metric level whatever groups its thousands (flight 456: "11,300m")', () => {
+    for (const written of ['11,300m', '11300m', '11 300m', '11,300 m', '11 300 m'])
+      expect(levelToFeet(written)).toBe(37073)
+    expect(levelToFeet('9500m')).toBe(31168)
+    expect(levelToFeet('10,700m')).toBe(35105)
+    expect(levelToFeet('11 000 feet')).toBe(11000)
+    expect(levelToFeet('11,3x0m')).toBeNull()
   })
 
   it('strips a repeated label', () => {

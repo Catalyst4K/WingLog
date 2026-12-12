@@ -45,6 +45,8 @@ export interface StepClimbState {
   /** Levels given up on, rounded to 100 ft. */
   dropped: number[]
   inFlight: number | null
+  /** The metric level being asked for, when SimBrief planned it in metres. */
+  inFlightMetres: number | null
   fcu: { valueFt: number; since: number } | null
   climbingSince: number | null
   /** In cruise, or in a climb entered from it (a step climb: the phase machine shows climb again, flight-447-notes D1), where a level
@@ -70,6 +72,7 @@ export const INITIAL_STEP_CLIMB_STATE: StepClimbState = {
   attempts: {},
   dropped: [],
   inFlight: null,
+  inFlightMetres: null,
   fcu: null,
   climbingSince: null,
   cruising: false,
@@ -100,6 +103,8 @@ export interface StepClimbTick {
 export interface StepClimbTarget {
   altitudeFt: number
   reason: 'simbrief' | 'fcu'
+  /** The level in metres, when it is a SimBrief step planned in metres. */
+  metres: number | null
 }
 
 /** What a step produced. */
@@ -122,6 +127,7 @@ export function stepClimbStatus(state: StepClimbState): BeyondAtcStepClimbStatus
     enabled: state.enabled,
     nextStep: state.nextStep,
     pendingAltitudeFt: state.inFlight,
+    pendingMetres: state.inFlightMetres,
     waitingForClimbFt: state.waitingForClimb,
     pastTopOfDescent: state.pastTopOfDescent,
     last: state.last
@@ -186,6 +192,7 @@ export function tickStepClimb(state: StepClimbState, tick: StepClimbTick): StepC
  * @param done What was asked for and what came back.
  * @param done.altitudeFt The level asked for.
  * @param done.reason Why it was asked for.
+ * @param done.metres The level in metres, if SimBrief planned it so.
  * @param done.outcome BeyondATC's answer.
  * @param done.attempt Which attempt at the level this was, as counted when it was sent.
  * @returns The state after: a granted level's attempts forgotten, a level refused too often dropped, and the result noted.
@@ -195,6 +202,7 @@ export function settleRequest(
   done: {
     altitudeFt: number
     reason: StepClimbTarget['reason']
+    metres: number | null
     outcome: NonNullable<StepClimbState['last']>['outcome']
     attempt: number
   }
@@ -208,6 +216,7 @@ export function settleRequest(
   const logs = [`request ${key} ft: ${done.outcome}${isDropped ? ', dropped' : ''}`]
   const last = {
     altitudeFt: key,
+    metres: done.metres,
     outcome: done.outcome,
     attempt: done.attempt,
     reason: done.reason,
@@ -223,7 +232,7 @@ export function settleRequest(
  * @returns The state with no request in flight.
  */
 export function finishRequest(state: StepClimbState): StepClimbState {
-  return { ...state, inFlight: null }
+  return { ...state, inFlight: null, inFlightMetres: null }
 }
 
 /**
@@ -364,7 +373,12 @@ function findUpcomingStep(
   const upcomingDistance = upcoming ? greatCircleNm({ lat: t.latitude, lon: t.longitude }, upcoming) : null
   s.nextStep =
     upcoming && upcomingDistance !== null
-      ? { ident: upcoming.ident, altitudeFt: upcoming.altitudeFt, distanceNm: Math.round(upcomingDistance) }
+      ? {
+          ident: upcoming.ident,
+          altitudeFt: upcoming.altitudeFt,
+          metres: upcoming.metres,
+          distanceNm: Math.round(upcomingDistance)
+        }
       : null
   const nextKey = upcoming ? `${upcoming.ident}@${Math.round(upcoming.altitudeFt)}` : 'none'
   if (nextKey !== s.loggedNext) {
@@ -415,16 +429,16 @@ function pickTarget(
     upcomingDistance !== null &&
     (upcomingDistance <= leadDistanceNm(t.groundSpeedMs) || isOwed(s, upcoming))
   ) {
-    candidates.push({ altitudeFt: upcoming.altitudeFt, reason: 'simbrief' })
+    candidates.push({ altitudeFt: upcoming.altitudeFt, reason: 'simbrief', metres: upcoming.metres })
   }
   if (s.fcu && now - s.fcu.since >= FCU_SETTLE_MS && s.fcu.valueFt > clearedFt + STEP_THRESHOLD_FT) {
     const fcuFt = s.fcu.valueFt
     if (upcoming && Math.abs(fcuFt - upcoming.altitudeFt) <= PLANNED_MATCH_FT) {
       // The aircraft starting the planned step early — ask for the plan's level now.
-      candidates.push({ altitudeFt: upcoming.altitudeFt, reason: 'fcu' })
+      candidates.push({ altitudeFt: upcoming.altitudeFt, reason: 'fcu', metres: upcoming.metres })
     } else if (fcuFt <= clearedFt + MAX_UNPLANNED_STEP_FT) {
       if (s.climbingSince !== null && now - s.climbingSince >= CLIMB_SUSTAIN_MS) {
-        candidates.push({ altitudeFt: roundLevel(fcuFt), reason: 'fcu' })
+        candidates.push({ altitudeFt: roundLevel(fcuFt), reason: 'fcu', metres: null })
       } else {
         s.waitingForClimb = roundLevel(fcuFt)
       }
@@ -453,6 +467,7 @@ function recordAttempt(s: StepClimbState, target: StepClimbTarget, now: number, 
   const attempt = { count: (s.attempts[key]?.count ?? 0) + 1, lastAt: now }
   s.attempts[key] = attempt
   s.inFlight = key
+  s.inFlightMetres = target.metres
   logs.push(
     `requesting ${Math.round(target.altitudeFt)} ft (trigger ${target.reason}, attempt ${attempt.count})`
   )
