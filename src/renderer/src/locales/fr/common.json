@@ -537,6 +537,11 @@
       "flights_other": "{{figure}} vols"
     }
   },
+  "clientEmpty": {
+    "unpaired": "Votre flotte et votre carnet seront récupérés depuis le PC du simulateur une fois cet ordinateur appairé avec lui.",
+    "fleet": "Aucun appareil actif. Votre flotte vient du PC du simulateur.",
+    "logbook": "Aucun vol terminé pour l’instant. Votre carnet vient du PC du simulateur."
+  },
   "aircraftForm": {
     "registration": "Immatriculation",
     "lookUp": "Rechercher",

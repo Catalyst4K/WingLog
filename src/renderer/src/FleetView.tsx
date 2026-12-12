@@ -2,6 +2,8 @@
 
 import { winglogApi } from './data/winglog-api'
 import { useDataChanged } from './app/use-data-changed'
+import { useClientPairing } from './app/use-host-link'
+import { ClientEmpty } from './ClientEmpty'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
@@ -38,8 +40,11 @@ export function FleetView(props: {
   /** Bumped by App.tsx when the Fleet tab is clicked while already active — returns to
    *  the aircraft list (docs/plans/navigation-tab-behaviour.md). See useResetSignal. */
   resetSignal?: number
+  /** Opens Connect to a sim PC, offered by a client that has none while its fleet is empty. */
+  onConnect?: () => void
 }): React.JSX.Element {
   const { t } = useTranslation()
+  const pairing = useClientPairing()
   const [aircraft, setAircraft] = useState<Aircraft[]>([])
   const [stats, setStats] = useState<FleetStats[]>([])
   const [lastParked, setLastParked] = useState<AircraftLastParked[]>([])
@@ -276,9 +281,15 @@ export function FleetView(props: {
     )
   }
 
+  const emptyList =
+    pairing === 'host' ? (
+      <p className="text-sm text-muted-foreground">{t('fleetView.noActiveAircraft')}</p>
+    ) : (
+      <ClientEmpty pairing={pairing} pairedMessage={t('clientEmpty.fleet')} onConnect={props.onConnect} />
+    )
   const activeList =
     activeAircraft.length === 0 ? (
-      <p className="text-sm text-muted-foreground">{t('fleetView.noActiveAircraft')}</p>
+      emptyList
     ) : (
       <ActiveFleetTable
         rows={sortedActiveAircraft}
@@ -299,7 +310,8 @@ export function FleetView(props: {
     />
   )
 
-  const newAircraftButton = (
+  // A client with no sim PC yet adds nothing of its own: the sim PC's aircraft would arrive beside it with another id.
+  const newAircraftButton = (pairing === 'host' || pairing === 'paired') && (
     // The filled button as on the canvas (r3-fleet-list), like Fly and Finish and save: the words, semibold, no icon.
     <Button type="button" className="font-semibold" onClick={() => setView({ kind: 'new' })}>
       {t('fleetView.newAircraft')}
@@ -311,7 +323,7 @@ export function FleetView(props: {
       <h1 className="sr-only">{t('fleetView.title')}</h1>
       {retiredAircraft.length === 0 ? (
         <>
-          <div className="flex justify-end">{newAircraftButton}</div>
+          {newAircraftButton && <div className="flex justify-end">{newAircraftButton}</div>}
           {activeList}
         </>
       ) : (

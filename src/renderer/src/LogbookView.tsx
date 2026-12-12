@@ -55,6 +55,8 @@ export function LogbookView(props: {
    *  Distinct from onInitialFlightConsumed above: that's a remount-time concern (arriving
    *  from elsewhere), this is a same-mount concern (already here). See useResetSignal. */
   resetSignal?: number
+  /** Opens Connect to a sim PC, offered by a client that has none while its logbook is empty. */
+  onConnect?: () => void
 }): React.JSX.Element {
   const { t } = useTranslation()
   const [flights, setFlights] = useState<LogbookFlight[]>([])
@@ -239,6 +241,7 @@ export function LogbookView(props: {
             landingCountFor={landingCountFor}
             weightUnit={props.weightUnit}
             onOpen={(id) => setView({ kind: 'detail', id })}
+            onConnect={props.onConnect}
           />
         </FolderTabsContent>
 

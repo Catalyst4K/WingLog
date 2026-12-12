@@ -154,6 +154,7 @@ function CurrentPage(props: {
           initialAircraftId={nav.pendingFleetAircraftId}
           onInitialAircraftConsumed={nav.clearPendingFleetAircraftId}
           resetSignal={nav.fleetResetSignal}
+          onConnect={nav.openConnect}
         />
       )}
       <Suspense fallback={<PageSkeleton />}>
@@ -196,6 +197,7 @@ function CurrentPage(props: {
             onInitialFlightConsumed={nav.clearPendingLogbookFlight}
             onBackToAircraft={nav.openFleetAircraft}
             resetSignal={nav.logbookResetSignal}
+            onConnect={nav.openConnect}
           />
         )}
         {page === 'settings' && (

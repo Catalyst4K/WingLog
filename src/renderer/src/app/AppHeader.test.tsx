@@ -80,6 +80,7 @@ describe('AppHeader on a client', () => {
     return {
       state,
       address: state === 'unpaired' ? null : '192.168.1.20:5051',
+      paired: state !== 'unpaired',
       hostSim,
       sync: { state: 'idle', lastSyncedAt: null, problem: null }
     }

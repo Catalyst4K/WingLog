@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next'
 import type { LogbookFlight, LogbookStats, WeightUnit } from '@shared/ipc'
 import { Badge } from '@/components/ui/badge'
 import { AirlineLogo } from '../AirlineLogo'
+import { useClientPairing } from '../app/use-host-link'
+import { ClientEmpty } from '../ClientEmpty'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { displayIcao } from '../display-icao'
 import { LandingScoreBadge } from '../LandingScoreBadge'
@@ -69,8 +71,11 @@ export function FlightsTable(props: {
   /** The worst touchdown of the flight: a light shows only for firm or hard. */
   weightUnit: WeightUnit
   onOpen: (flightId: number) => void
+  /** Opens Connect to a sim PC, offered by a client that has none while its logbook is empty. */
+  onConnect?: () => void
 }): React.JSX.Element {
   const { t } = useTranslation()
+  const pairing = useClientPairing()
   if (props.loading) {
     return (
       <Table>
@@ -87,6 +92,11 @@ export function FlightsTable(props: {
           <LogbookRowsSkeleton />
         </TableBody>
       </Table>
+    )
+  }
+  if (props.flights.length === 0 && pairing !== 'host') {
+    return (
+      <ClientEmpty pairing={pairing} pairedMessage={t('clientEmpty.logbook')} onConnect={props.onConnect} />
     )
   }
   if (props.flights.length === 0) {

@@ -112,6 +112,17 @@ test('a new PC that says it connects to the sim PC restarts as a client and ends
       const connect = page.getByRole('dialog')
       await expect(connect.getByRole('heading', { name: 'Connect to a sim PC' })).toBeVisible()
       await expect(connect.getByRole('textbox', { name: 'Pairing code' })).toBeVisible()
+      // Left for later: the empty Fleet and Logbook say where their rows come from, add nothing of their own, and lead back here.
+      await page.keyboard.press('Escape')
+      await expect(connect).toHaveCount(0)
+      const arrives = 'Your fleet and logbook arrive from the sim PC once this computer is paired with it.'
+      for (const tab of ['Logbook', 'Fleet']) {
+        await page.getByRole('tab', { name: tab }).click()
+        await expect(page.getByText(arrives)).toBeVisible()
+      }
+      await expect(page.getByRole('button', { name: 'New aircraft' })).toHaveCount(0)
+      await page.getByRole('button', { name: 'Connect to a sim PC' }).click()
+      await expect(connect.getByRole('textbox', { name: 'Pairing code' })).toBeVisible()
     } finally {
       await client.cleanup()
     }

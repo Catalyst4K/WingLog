@@ -537,6 +537,11 @@
       "flights_other": "{{figure}} voli"
     }
   },
+  "clientEmpty": {
+    "unpaired": "Flotta e libretto arrivano dal PC del simulatore una volta associato questo computer.",
+    "fleet": "Nessun aeromobile attivo. La flotta arriva dal PC del simulatore.",
+    "logbook": "Ancora nessun volo completato. Il libretto arriva dal PC del simulatore."
+  },
   "aircraftForm": {
     "registration": "Immatricolazione",
     "lookUp": "Cerca",
