@@ -131,7 +131,7 @@ test('Discard plan is offered until the plan is flown, and not after', async () 
 })
 
 // desk-test-2026-12-07.md step 4: during a flight, Dispatch keeps the flight's plan whatever is tried over it.
-test('a failed fetch and a discarded new plan both leave the flight’s plan on Dispatch', async () => {
+test('a failed fetch, a failed Generate and a discarded new plan all leave the flight’s plan on Dispatch', async () => {
   const { app, window: page, cleanup } = await launchApp()
   try {
     const aircraft = await page.evaluate(() =>
@@ -161,6 +161,26 @@ test('a failed fetch and a discarded new plan both leave the flight’s plan on 
     await nextFetch(null)
     await fetch.click()
     await expect(page.getByText(/SimBrief could not be reached/)).toBeVisible()
+    await expect(flights).toBeVisible()
+    await expect(flying).toBeVisible()
+
+    await app.evaluate(({ ipcMain }) => {
+      ipcMain.removeHandler('dispatch:generate-ofp')
+      ipcMain.handle('dispatch:generate-ofp', () => {
+        throw new Error('SimBrief made no plan')
+      })
+    })
+    // Radix's Select ignores a click that lands while its list is still opening, so the pick is retried (as in the first test).
+    const trigger = page.getByRole('combobox').first()
+    await expect(async () => {
+      if ((await page.getByRole('listbox').count()) === 0) await trigger.click()
+      await page.getByRole('option', { name: /G-DISP/ }).click({ timeout: 2_000 })
+      await expect(trigger).toContainText('G-DISP', { timeout: 1_000 })
+    }).toPass({ timeout: 15_000 })
+    const destination = page.locator('label', { hasText: 'Destination' }).locator('..')
+    await destination.getByRole('textbox').fill('EDDF')
+    await page.getByRole('button', { name: 'Generate…' }).click()
+    await expect(page.getByText(/SimBrief made no plan/)).toBeVisible()
     await expect(flights).toBeVisible()
     await expect(flying).toBeVisible()
 

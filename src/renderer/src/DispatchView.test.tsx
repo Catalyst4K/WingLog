@@ -912,7 +912,7 @@ describe('DispatchView', () => {
       expect(screen.getByText('Flying')).toBeInTheDocument()
     })
 
-    it('leaves the plan up while the next one is being fetched, but not to be flown', async () => {
+    it('leaves the plan up while the next one is being fetched, but not to be flown or discarded', async () => {
       window.winglog = createWinglog({
         aircraftList: vi.fn().mockResolvedValue([makeAircraft()]),
         dispatchFetchOfp: vi
@@ -929,6 +929,7 @@ describe('DispatchView', () => {
 
       expect(heading()).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Fly' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Discard plan' })).toBeDisabled()
     })
 
     it('shows the flight’s plan again when a plan fetched over it is discarded', async () => {

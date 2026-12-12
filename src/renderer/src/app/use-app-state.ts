@@ -70,6 +70,33 @@ function useEndsOnShutdown(onFlightEnded: () => void): React.RefObject<() => voi
 }
 
 /**
+ * Follows the procedure choice the main process holds: the one held now, for a window that opens after it was last announced (a
+ * restart, or a flight chosen on a phone), then each announcement.
+ *
+ * @param follow Takes a choice; the latest one is called, so it may close over current state.
+ * @returns Whether the choice held has been asked for and answered.
+ */
+function useHeldChoice(follow: (held: ProcedureSelection | null) => void): boolean {
+  const [read, setRead] = useState(false)
+  const latest = useRef(follow)
+  useEffect(() => {
+    latest.current = follow
+  })
+  useEffect(() => {
+    const take = (held: ProcedureSelection | null): void => latest.current(held)
+    runAsync(
+      'App trackingGetProcedureSelection',
+      winglogApi()
+        .trackingGetProcedureSelection()
+        .then(take)
+        .finally(() => setRead(true))
+    )
+    return winglogApi().onProcedureSelection(take)
+  }, [])
+  return read
+}
+
+/**
  * The flight plan lifted out of Dispatch and Track: the fetched OFP, which one has been flown,
  * and the live procedure selection. Restored after a restart from the flight in progress, and
  * cleared when tracking auto-completes on whatever tab the user is on.
@@ -97,7 +124,6 @@ export function useFlightPlan(): FlightPlan {
     selectionRef.current = next
     setLocalSelection(next)
   }
-  const [selectionRead, setSelectionRead] = useState(false)
   // A plan not yet turned into a flight: its choice is the window's alone, and main's copy (an older flight's) must not change it or be
   // changed by it.
   const unsaved = dispatchOfp !== null && dispatchedOfpId !== dispatchOfp.ofpId
@@ -133,9 +159,12 @@ export function useFlightPlan(): FlightPlan {
   // same OFP the user's already been editing (ofpId unchanged) leaves the selection alone,
   // or every dropdown edit would be wiped out from under them.
   function onDispatchOfpChange(ofp: DispatchOfp | null): void {
-    if ((ofp?.ofpId ?? null) !== (dispatchOfp?.ofpId ?? null)) {
+    // Compared with what is shown now, not what was when this function was made: a fetched plan arrives long after the click, and the
+    // flight may have ended meanwhile.
+    if ((ofp?.ofpId ?? null) !== shownOfpIdRef.current) {
       applySelection(ofp ? seedProcedureSelectionFromOfp(ofp.ofpJson) : emptyProcedureSelection())
     }
+    shownOfpIdRef.current = ofp?.ofpId ?? null
     setDispatchOfp(ofp)
   }
 
@@ -185,36 +214,27 @@ export function useFlightPlan(): FlightPlan {
   useEffect(restoreInProgress, [onFlightEndedRef])
   useDataChanged(restoreInProgress)
 
+  // The procedures can also be chosen on a second screen (a phone on the home network), and the suggested approach is chosen in the main
+  // process: it announces each change, so Dispatch and Track here follow it, whichever page is open. An announcement equal to what is
+  // already chosen changes nothing, which is what stops the echo of our own changes. Not while a plan is being drafted: the announcement is
+  // for the flight shown, not for it.
+  const follow = (announced: ProcedureSelection | null): void => {
+    if (!announced || unsavedRef.current) return
+    if (JSON.stringify(selectionRef.current) !== JSON.stringify(announced)) applySelection(announced)
+  }
+  const selectionRead = useHeldChoice(follow)
+
   function onDiscardPlan(): void {
     onDispatchOfpChange(null)
     // Forget which flight's plan this window has shown, so that the read below brings it back. The refs are set here too, since the
     // read can answer before the window has rendered again, and it leaves a plan not yet flown alone.
     setDispatchedOfpId(null)
     unsavedRef.current = false
-    shownOfpIdRef.current = null
     dispatchedOfpIdRef.current = null
     restoreInProgress()
+    // The flight's own row can lag behind the choice held for it (a second computer before its next sync): the held one is the newer.
+    runAsync('App trackingGetProcedureSelection', winglogApi().trackingGetProcedureSelection().then(follow))
   }
-
-  // The procedures can also be chosen on a second screen (a phone on the home network), and the suggested approach is chosen in the main
-  // process: it announces each change, so Dispatch and Track here follow it, whichever page is open. An announcement equal to what is
-  // already chosen changes nothing, which is what stops the echo of our own changes. Not while a plan is being drafted: the announcement is
-  // for the flight shown, not for it.
-  useEffect(() => {
-    const follow = (announced: ProcedureSelection | null): void => {
-      if (!announced || unsavedRef.current) return
-      if (JSON.stringify(selectionRef.current) !== JSON.stringify(announced)) applySelection(announced)
-    }
-    // The choice held now, for a window that opens after it was last announced (a restart, or a flight chosen on a phone).
-    runAsync(
-      'App trackingGetProcedureSelection',
-      winglogApi()
-        .trackingGetProcedureSelection()
-        .then(follow)
-        .finally(() => setSelectionRead(true))
-    )
-    return winglogApi().onProcedureSelection(follow)
-  }, [])
 
   return {
     dispatchOfp,
