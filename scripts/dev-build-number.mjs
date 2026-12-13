@@ -1,5 +1,6 @@
 /**
- * Numbers a dev build and runs its packaging script: `node scripts/dev-build-number.mjs <npm script>`. The label and short commit go to the
+ * Numbers a dev build and runs its packaging script: `node scripts/dev-build-number.mjs <npm script> [flags]`, the flags going on to
+ * that script (`npm run package:mac:dev -- -c.mac.target=dmg --arm64` reaches electron-builder). The label and short commit go to the
  * build in WINGLOG_BUILD_LABEL and WINGLOG_BUILD_COMMIT, which electron.vite.config.ts and the installer's file name read.
  */
 import { spawnSync } from 'node:child_process'
@@ -14,7 +15,7 @@ import { numberHead, tagBuild } from './dev-build-number-lib.mjs'
  * @returns {number} The exit code.
  */
 function main() {
-  const [script] = process.argv.slice(2)
+  const [script, ...flags] = process.argv.slice(2)
   const npm = process.env.npm_execpath
   if (!script || !npm) {
     console.error('Run this through npm: npm run package:win:dev (or package:mac:dev).')
@@ -29,7 +30,8 @@ function main() {
   }
   console.log(`Dev build ${build.label} (${build.commit})`)
   const env = { ...process.env, WINGLOG_BUILD_LABEL: build.label, WINGLOG_BUILD_COMMIT: build.commit }
-  const status = spawnSync(process.execPath, [npm, 'run', script], { stdio: 'inherit', env }).status ?? 1
+  const status =
+    spawnSync(process.execPath, [npm, 'run', script, '--', ...flags], { stdio: 'inherit', env }).status ?? 1
   if (status === 0) {
     tagBuild(process.cwd(), build)
     console.log(`\nDev build ${build.label} is built. Push its number:\n  git push origin ${build.tag}`)
