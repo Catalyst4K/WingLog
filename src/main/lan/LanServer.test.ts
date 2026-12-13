@@ -1547,6 +1547,19 @@ describe('LanServer', () => {
       expect(flights()).toHaveLength(1)
     })
 
+    it('looks at the flight once for writes made together, and again for a later one', async () => {
+      const flightKey = vi.fn(() => 'a')
+      await setup({ flightKey })
+      server!.checkFlightSoon()
+      server!.checkFlightSoon()
+      server!.checkFlightSoon()
+      await new Promise((resolve) => setImmediate(resolve))
+      expect(flightKey).toHaveBeenCalledTimes(1)
+      server!.checkFlightSoon()
+      await new Promise((resolve) => setImmediate(resolve))
+      expect(flightKey).toHaveBeenCalledTimes(2)
+    })
+
     it('looks at no flight once stopped', async () => {
       const flightKey = vi.fn(() => 'a')
       await setup({ flightKey })

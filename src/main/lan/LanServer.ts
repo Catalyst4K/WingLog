@@ -89,6 +89,8 @@ export class LanServer {
   private readonly loggedAt = new Map<string, number>()
   private unsubscribe: (() => void) | null = null
   private heartbeat: NodeJS.Timeout | null = null
+  /** True while a check of the flight is queued, so writes made together share one. */
+  private flightCheckQueued = false
   private hostHeader = ''
   /** The open pairing window of each kind: a second screen and a twin pair with their own codes. */
   private readonly pairings = new Map<LanDeviceKind, PairingWindow>()
@@ -250,10 +252,14 @@ export class LanServer {
 
   /**
    * Looks for a changed flight once the current work has finished, and sends it as the heartbeat would, so that after a write or a twin's
-   * change no device waits for the heartbeat. Deferred because a finishing flight is written while tracking still counts it as tracked.
+   * change no device waits for the heartbeat. Deferred because a finishing flight is written while tracking still counts it as tracked. A
+   * finish writes several times in one go, which is one check.
    */
   checkFlightSoon(): void {
+    if (this.flightCheckQueued) return
+    this.flightCheckQueued = true
     setImmediate(() => {
+      this.flightCheckQueued = false
       // Stopped, or never started: there is nobody to tell.
       if (this.heartbeat) this.syncFlight()
     })
