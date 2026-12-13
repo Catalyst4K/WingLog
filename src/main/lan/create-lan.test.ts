@@ -12,7 +12,8 @@ import { createAircraft } from '../db/aircraft-repo'
 import { eq } from 'drizzle-orm'
 import { aircraft, flight } from '../db/schema'
 import { serializeChange } from '../sync/sync-engine'
-import { createFlight } from '../db/flight-repo'
+import { completeFlight, createFlight, startFlight } from '../db/flight-repo'
+import { localWriteHappened } from '../sync/local-write-hints'
 import { addLanDevice } from '../db/lan-device-repo'
 import { countDeferredRows, deferRow } from '../db/sync-deferred-repo'
 import { setAppLanguage, setLanSettings, setTheme } from '../db/settings-repo'
@@ -784,5 +785,117 @@ describe('chooseProcedures', () => {
     selection.set.mockClear()
     phone.setProcedureSelection(chosen)
     expect(selection.set).toHaveBeenCalledWith(chosen, 'phone')
+  })
+})
+
+/**
+ * Pairs a phone with the PC and connects it.
+ *
+ * @param port The PC's port.
+ * @param code The code it shows.
+ * @returns The connected socket, and everything the server said on it (the snapshot is the first).
+ */
+async function pairedPhoneSocket(
+  port: number,
+  code: string
+): Promise<{ ws: WebSocket; messages: Record<string, unknown>[] }> {
+  const open = async () => {
+    const messages: Record<string, unknown>[] = []
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/live`)
+    ws.on('message', (data) => messages.push(JSON.parse(data.toString())))
+    ws.on('error', () => undefined)
+    await new Promise<void>((resolve) => ws.once('open', () => resolve()))
+    return { ws, messages }
+  }
+  const pairing = await open()
+  pairing.ws.send(JSON.stringify({ t: 'pair', code, name: 'iPhone' }))
+  await expect.poll(() => pairing.messages.some((m) => m.t === 'paired')).toBe(true)
+  const token = (pairing.messages.find((m) => m.t === 'paired') as { token: string }).token
+  const phone = await open()
+  phone.ws.send(JSON.stringify({ t: 'hello', token }))
+  await expect.poll(() => phone.messages.some((m) => m.t === 'snapshot')).toBe(true)
+  return phone
+}
+
+// Flight 458: the phone showed a flight, and cleared it, later than the Mac. The PC sends the flight message only from its 10 second
+// heartbeat and when a tracked point shows a new phase, so a flight planned or finished between two heartbeats waits for the next.
+describe('createLan: a phone hears of the flight when the PC writes it', () => {
+  const folders: string[] = []
+  let lan: LanController | null = null
+
+  afterEach(async () => {
+    await lan?.stop()
+    lan = null
+    for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true })
+  })
+
+  /** Well inside the heartbeat, so only a message sent for the change itself arrives in time. */
+  const PROMPTLY = { timeout: 2000 }
+
+  async function setUp() {
+    const { db } = createDb(':memory:')
+    migrate(db, { migrationsFolder: 'drizzle' })
+    const folder = mkdtempSync(join(tmpdir(), 'winglog-lan-'))
+    folders.push(folder)
+    writeFileSync(join(folder, 'index.html'), '<div id="root"></div>')
+    let active: { flightId: number } | undefined
+    const tracking = Object.assign(new EventEmitter(), { getActive: () => active })
+    lan = createLan({
+      db,
+      dbPath: join(folder, 'winglog.db'),
+      liveHub: new LiveHub(),
+      trackingController: tracking as never,
+      selection: fakeSelection() as never,
+      ...CREATE_DEPS,
+      pageFolder: folder,
+      testAddress: '127.0.0.1'
+    })
+    const port = await freePort()
+    setLanSettings(db, { enabled: true, port, twinEnabled: false })
+    await lan.init()
+    const aircraftId = createAircraft(db, { registration: 'G-XWBS', icaoType: 'A35K' }).id
+    const connect = () => pairedPhoneSocket(port, lan!.startPairing().pairing!.code)
+    const track = (next: { flightId: number } | undefined) => {
+      active = next
+    }
+    return { db, aircraftId, tracking, track, connect }
+  }
+
+  /** The flight messages a phone has had, after its snapshot: the flight's id, or null for none. */
+  const flightsSent = (messages: Record<string, unknown>[]): (number | null)[] =>
+    messages
+      .filter((m) => m.t === 'flight')
+      .map((m) => (m.flight as { flight: { flightId: number } } | null)?.flight.flightId ?? null)
+
+  it('sends a flight planned on the PC without waiting for the heartbeat', async () => {
+    const { db, aircraftId, connect } = await setUp()
+    const { ws, messages } = await connect()
+
+    const planned = createFlight(db, { aircraftId, depIcao: 'WMKK', arrIcao: 'EGLL' })
+    localWriteHappened() // What every write does, through scheduleBackgroundSync.
+
+    await expect.poll(() => flightsSent(messages), PROMPTLY).toContain(planned.id)
+    ws.terminate()
+  })
+
+  it('clears a flight that finished on the PC without waiting for the heartbeat', async () => {
+    const { db, aircraftId, tracking, track, connect } = await setUp()
+    const tracked = createFlight(db, { aircraftId, depIcao: 'WMKK', arrIcao: 'EGLL' })
+    startFlight(db, tracked.id, 100_000)
+    track({ flightId: tracked.id })
+    const { ws, messages } = await connect()
+    expect(messages[0]).toMatchObject({
+      t: 'snapshot',
+      flight: { flight: { flightId: tracked.id, tracking: true } }
+    })
+
+    // As TrackingController finishes: the row is written and hinted while it still counts as tracked, then it lets go and says so.
+    completeFlight(db, tracked.id, 8000)
+    localWriteHappened()
+    track(undefined)
+    tracking.emit('completed', tracked.id)
+
+    await expect.poll(() => flightsSent(messages).at(-1), PROMPTLY).toBeNull()
+    ws.terminate()
   })
 })
