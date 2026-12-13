@@ -825,13 +825,15 @@ export function getFleetStats(db: WingLogDb): FleetStats[] {
  *
  * @param db The database.
  * @param input The pulled row, with `fieldTimes` when the sender keeps them.
+ * @param keep Properties this computer keeps whatever the pulled row says (the aircraft of a flight matched to one already here).
  * @returns What was taken, and whether the row is to be sent on.
  */
 export function upsertFlightByUuid(
   db: WingLogDb,
-  input: Omit<typeof flight.$inferInsert, 'id'> & { uuid: string }
+  input: Omit<typeof flight.$inferInsert, 'id'> & { uuid: string },
+  keep: readonly string[] = []
 ): MergeOutcome {
-  return mergeUpsert(db, flight, input)
+  return mergeUpsert(db, flight, input, keep)
 }
 
 /** Local integer id for a flight referenced by its sync uuid — sync-engine.ts resolves a

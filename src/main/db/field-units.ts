@@ -20,6 +20,9 @@ interface TableRules {
   own: string[]
 }
 
+/** Parents, as local ids: a number that means something else on another computer. */
+export const LOCAL_REFERENCES: readonly string[] = ['aircraftId']
+
 /** The row's identity, the merge's own bookkeeping, and when this computer made its copy. */
 const NEVER_MERGED = ['id', 'uuid', 'updatedAt', 'fieldTimes', 'createdAt']
 

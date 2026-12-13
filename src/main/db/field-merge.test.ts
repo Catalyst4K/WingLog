@@ -73,6 +73,19 @@ describe('mergeRow', () => {
     })
   })
 
+  it('leaves two local parent ids as each computer has them at equal times, and takes a later one', () => {
+    const units = { aircraftId: ['aircraftId'] }
+    const mine = copy({ aircraftId: 1 }, { aircraftId: T1 })
+
+    expect(mergeRow(mine, copy({ aircraftId: 2 }, { aircraftId: T1 }), units)).toMatchObject({
+      changes: {},
+      differsFromIncoming: false
+    })
+    expect(mergeRow(mine, copy({ aircraftId: 2 }, { aircraftId: T2 }), units).changes).toEqual({
+      aircraftId: 2
+    })
+  })
+
   it('takes no time for a column the incoming row does not have, so the old value never looks newer', () => {
     const mine = copy({ operator: 'Old name' }, { operator: T1 })
 

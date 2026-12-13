@@ -55,6 +55,17 @@ describe('fleet IPC handlers', () => {
     expect(sync).toHaveBeenCalledTimes(2)
   })
 
+  it('changes only the fields an edit carries', () => {
+    const created = invoke(IpcChannels.aircraftCreate, {
+      registration: 'G-EUPT',
+      icaoType: 'A319'
+    }) as Aircraft
+
+    const updated = invoke(IpcChannels.aircraftUpdate, { id: created.id, operator: 'Test Air' }) as Aircraft
+
+    expect(updated).toMatchObject({ registration: 'G-EUPT', icaoType: 'A319', operator: 'Test Air' })
+  })
+
   it('rejects invalid input from the renderer', () => {
     expect(() => invoke(IpcChannels.aircraftCreate, { registration: '  ', icaoType: 'A320' })).toThrow(
       '"registration" is required'

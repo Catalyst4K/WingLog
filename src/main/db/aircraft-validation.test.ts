@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseAircraftInput } from './aircraft-validation'
+import { parseAircraftChanges, parseAircraftInput } from './aircraft-validation'
 
 describe('parseAircraftInput', () => {
   it('accepts the minimum required fields', () => {
@@ -135,5 +135,17 @@ describe('parseAircraftInput', () => {
     if ('data' in result) {
       expect('simbriefAirframeId' in result.data).toBe(false)
     }
+  })
+})
+
+describe('parseAircraftChanges', () => {
+  it('takes only the fields present, a blank one as a clearing', () => {
+    expect(parseAircraftChanges({ operator: ' Test Air ', currentIcao: '' })).toEqual({
+      data: { operator: 'Test Air', currentIcao: null }
+    })
+  })
+
+  it.each([{ registration: ' ' }, { icaoType: null }, { operator: 5 }, 'G-TEST'])('refuses %j', (raw) => {
+    expect(parseAircraftChanges(raw)).toHaveProperty('error')
   })
 })

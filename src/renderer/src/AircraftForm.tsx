@@ -125,17 +125,18 @@ function toSubmission(f: FormState, hidden: ReturnType<typeof hiddenFields>): Ne
   }
 }
 
+/** Adding saves the whole aircraft; editing one saves only the fields that changed. */
+type SaveProps =
+  | { initial: Aircraft; onSubmit: (changes: Partial<NewAircraft>) => Promise<void> }
+  | { initial?: undefined; onSubmit: (data: NewAircraft) => Promise<void> }
+
 /**
  * Adds or edits a Fleet aircraft. An edit sends only what the pilot changed.
  *
  * @param props The aircraft being edited (or none for a new one), and the save and cancel handlers.
  * @returns The element.
  */
-export function AircraftForm(props: {
-  initial?: Aircraft
-  onSubmit: (data: NewAircraft) => Promise<void>
-  onCancel: () => void
-}): React.JSX.Element {
+export function AircraftForm(props: SaveProps & { onCancel: () => void }): React.JSX.Element {
   const { t } = useTranslation()
   const [form, setForm] = useState<FormState>(props.initial ? toFormState(props.initial) : EMPTY_FORM)
   const [error, setError] = useState<string | null>(null)
@@ -364,7 +365,8 @@ export function AircraftForm(props: {
         airframeEngines,
         airframeRegistration
       })
-      await props.onSubmit(opened && props.initial ? changedFields(opened, saving, props.initial) : saving)
+      if (props.initial) await props.onSubmit(opened ? changedFields(opened, saving) : saving)
+      else await props.onSubmit(saving)
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {

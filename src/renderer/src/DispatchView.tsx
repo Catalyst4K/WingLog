@@ -161,8 +161,6 @@ export function DispatchView(props: {
       // Only the airframe: the rest of this list's copy may be older than what sync has since brought.
       const updated = await winglogApi().aircraftUpdate({
         id: target.id,
-        registration: target.registration,
-        icaoType: target.icaoType,
         simbriefAirframeId: airframeCapture.airframeId
       })
       setAircraft((current) => current.map((a) => (a.id === updated.id ? updated : a)))

@@ -524,8 +524,6 @@ describe('DispatchView', () => {
         // Only the airframe, so a value sync brought since the list was read isn't put back.
         expect(aircraftUpdate).toHaveBeenCalledWith({
           id: 1,
-          registration: 'G-ABCD',
-          icaoType: makeAircraft().icaoType,
           simbriefAirframeId: 'CUSTOM99'
         })
       )

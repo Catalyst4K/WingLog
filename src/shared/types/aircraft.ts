@@ -89,7 +89,8 @@ export interface PlanespottersPhoto {
   pageUrl: string
 }
 
-export interface AircraftUpdate extends NewAircraft {
+/** An edit: the aircraft and the fields that change. A field left out stays as it is. */
+export interface AircraftUpdate extends Partial<NewAircraft> {
   id: number
 }
 

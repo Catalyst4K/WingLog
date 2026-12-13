@@ -6,7 +6,7 @@
  */
 
 import { mergeGoAroundsJson } from '@shared/go-arounds'
-import type { FieldUnits } from './field-units'
+import { LOCAL_REFERENCES, type FieldUnits } from './field-units'
 
 /** When each unit last changed, as ISO times, by unit name. A unit not listed was never timed. */
 export type FieldTimes = Record<string, string>
@@ -101,28 +101,10 @@ export function mergeRow(local: CopyOfRow, incoming: CopyOfRow, units: FieldUnit
   let differsFromIncoming = false
   for (const [unit, all] of Object.entries(units)) {
     const properties = all.filter((property) => incoming.values[property] !== undefined)
-    const mine = properties.map((property) => local.values[property] ?? null)
-    const theirs = properties.map((property) => incoming.values[property])
-    const localTime = local.times[unit]
-    // Nothing of this unit is being merged, so its time isn't either: a time taken for a value that was not would later beat the real change.
-    if (properties.length === 0) {
-      if (localTime !== undefined) times[unit] = localTime
-      continue
-    }
-    const incomingTime = incoming.times[unit]
-    const isSame = JSON.stringify(mine) === JSON.stringify(theirs)
-    const winner = isSame
-      ? later(localTime, incomingTime)
-      : takesIncoming(mine, theirs, localTime, incomingTime)
-        ? incomingTime
-        : localTime
-    if (winner !== undefined) times[unit] = winner
-    if (isSame) continue
-    if (takesIncoming(mine, theirs, localTime, incomingTime)) {
-      properties.forEach((property) => (changes[property] = incoming.values[property]))
-    } else {
-      differsFromIncoming = true
-    }
+    const merged = mergeUnit(unit, properties, local, incoming)
+    if (merged.time !== undefined) times[unit] = merged.time
+    Object.assign(changes, merged.changes)
+    differsFromIncoming ||= merged.differsFromIncoming
   }
   const goArounds = uniteGoArounds(local.values, incoming.values)
   if (goArounds) {
@@ -130,6 +112,40 @@ export function mergeRow(local: CopyOfRow, incoming: CopyOfRow, units: FieldUnit
     if (goArounds.merged !== (incoming.values.goAroundsJson ?? null)) differsFromIncoming = true
   }
   return { changes, times, differsFromIncoming }
+}
+
+/** What merging one unit gives. */
+interface MergedUnit {
+  /** The unit's time in the merged row, if it has one. */
+  time: string | undefined
+  /** The values taken from the incoming copy. */
+  changes: RowValues
+  differsFromIncoming: boolean
+}
+
+/**
+ * @param unit The unit's name.
+ * @param properties Its properties that the incoming copy has.
+ * @param local This computer's copy.
+ * @param incoming The other copy.
+ * @returns What the unit comes to.
+ */
+function mergeUnit(unit: string, properties: string[], local: CopyOfRow, incoming: CopyOfRow): MergedUnit {
+  const localTime = local.times[unit]
+  const kept: MergedUnit = { time: localTime, changes: {}, differsFromIncoming: false }
+  // Nothing of this unit is being merged, so its time isn't either: a time taken for a value that was not would later beat the real change.
+  if (properties.length === 0) return kept
+  const incomingTime = incoming.times[unit]
+  const mine = properties.map((property) => local.values[property] ?? null)
+  const theirs = properties.map((property) => incoming.values[property])
+  if (JSON.stringify(mine) === JSON.stringify(theirs))
+    return { ...kept, time: later(localTime, incomingTime) }
+  // Two local ids can't be compared to settle a tie (each computer numbers its own), so each keeps its parent and neither sends it on.
+  const isReference = properties.some((property) => LOCAL_REFERENCES.includes(property))
+  if (isReference && localTime === incomingTime && mine[0] !== null && theirs[0] !== null) return kept
+  if (!takesIncoming(mine, theirs, localTime, incomingTime)) return { ...kept, differsFromIncoming: true }
+  const taken = Object.fromEntries(properties.map((property) => [property, incoming.values[property]]))
+  return { time: incomingTime, changes: taken, differsFromIncoming: false }
 }
 
 /**

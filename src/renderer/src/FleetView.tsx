@@ -134,8 +134,8 @@ export function FleetView(props: {
     setView({ kind: 'list' })
   }
 
-  async function handleUpdate(id: number, data: NewAircraft): Promise<void> {
-    await winglogApi().aircraftUpdate({ id, ...data })
+  async function handleUpdate(id: number, changes: Partial<NewAircraft>): Promise<void> {
+    await winglogApi().aircraftUpdate({ id, ...changes })
     await reload()
     setView({ kind: 'detail', id })
   }

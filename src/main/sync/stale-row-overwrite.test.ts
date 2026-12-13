@@ -6,6 +6,7 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { eq } from 'drizzle-orm'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { backfillAircraftPhotos } from '../aircraft-lookup/photo-backfill'
@@ -328,7 +329,8 @@ describe('two computers reach the same rows and then stop', () => {
     at('2026-11-03T22:40:00Z')
     updateAircraft(second.db, { ...old, registration: 'G-NEWR', id: onlyAircraft(second).id })
     at('2026-11-08T21:51:00Z')
-    deleteAircraft(second.db, createAircraft(second.db, old).id)
+    const duplicate = { ...old, icaoType: 'A359', operator: 'Wrong Air' }
+    deleteAircraft(second.db, createAircraft(second.db, duplicate).id)
     // Edited again, so the deleted duplicate is sent before the aircraft that took its place.
     at('2026-11-09T09:00:00Z')
     const kept = listAircraft(second.db).find((row) => row.registration === 'G-NEWR')!
@@ -342,8 +344,109 @@ describe('two computers reach the same rows and then stop', () => {
         .from(aircraft)
         .all()
         .find((row) => row.registration === 'G-NEWR')
-    expect(renamed(simPc)).toMatchObject({ deletedAt: null })
-    expect(renamed(second)).toMatchObject({ deletedAt: null })
+    // Nothing of the removed duplicate reaches the aircraft that took its place, neither its deletion nor what was typed into it.
+    const real = { deletedAt: null, icaoType: 'A35K', operator: null }
+    expect(renamed(simPc)).toMatchObject(real)
+    expect(renamed(second)).toMatchObject(real)
+  })
+
+  it.each(['second', 'sim PC'])(
+    'and an aircraft live on one computer is live on both when the %s only had a removed copy of it',
+    async (holder) => {
+      const [removed, live] = holder === 'second' ? [second, simPc] : [simPc, second]
+      at('2026-09-01T09:00:00Z')
+      deleteAircraft(removed.db, createAircraft(removed.db, bare).id)
+      at('2026-10-01T09:00:00Z')
+      createAircraft(live.db, bare)
+
+      await settle(second, simPc)
+
+      expect(listAircraft(simPc.db)).toHaveLength(1)
+      expect(listAircraft(second.db)).toHaveLength(1)
+
+      // And removing it afterwards is a real removal, which reaches the other.
+      at('2026-12-02T09:00:00Z')
+      deleteAircraft(removed.db, onlyAircraft(removed).id)
+      at('2026-12-03T09:00:00Z')
+      await syncOverLink(second, simPc)
+
+      expect(listAircraft(live.db)).toHaveLength(0)
+    }
+  )
+
+  it('and a flight matched to one already here stays on the aircraft it was on', async () => {
+    const route = { depIcao: 'EGLL', arrIcao: 'VHHH', actualOutUtc: '2026-10-01T12:00:00Z' }
+    at('2026-11-01T09:00:00Z')
+    // Imported here, so its aircraft has no time; tracked there, so theirs has one, and would win a merge.
+    createHistoricalFlight(second.db, {
+      ...route,
+      aircraftId: createAircraft(second.db, { ...bare, registration: 'G-BBBB' }, { imported: true }).id,
+      flightNumber: 'BAW1',
+      actualInUtc: '2026-10-01T21:00:00Z'
+    })
+    createFlight(second.db, { depIcao: 'VHHH', arrIcao: 'EGLL', aircraftId: onlyAircraft(second).id })
+    const theirs = createAircraft(simPc.db, { ...bare, registration: 'G-AAAA' }).id
+    // Another flight first, so their aircraft isn't an empty copy to be folded into ours.
+    createFlight(simPc.db, { depIcao: 'RJAA', arrIcao: 'RKSI', aircraftId: theirs })
+    createFlight(simPc.db, { ...route, aircraftId: theirs, status: 'completed' })
+
+    await syncOverLink(second, simPc)
+
+    const shared = second.db
+      .select()
+      .from(flight)
+      .all()
+      .find((row) => row.actualOutUtc === route.actualOutUtc)
+    expect(listAircraft(second.db).find((plane) => plane.id === shared?.aircraftId)?.registration).toBe(
+      'G-BBBB'
+    )
+  })
+
+  it('and two computers that hold one flight on different aircraft stop sending it to each other', async () => {
+    const route = { depIcao: 'EGLL', arrIcao: 'VHHH', flightNumber: 'BAW1' }
+    const imported = (computer: Computer, registration: string, days: string[]) => {
+      const plane = createAircraft(computer.db, { registration, icaoType: 'A35K' }, { imported: true })
+      for (const day of days) {
+        createHistoricalFlight(computer.db, {
+          ...route,
+          aircraftId: plane.id,
+          actualOutUtc: `2026-10-${day}T12:00:00Z`,
+          actualInUtc: `2026-10-${day}T21:00:00Z`
+        })
+      }
+    }
+    at('2026-11-01T09:00:00Z')
+    // Each holds 1 October on its own aircraft, which has another flight that syncs first, so neither is an empty copy to fold into the other.
+    imported(simPc, 'G-AAAA', ['05', '01'])
+    imported(second, 'G-BBBB', ['06', '01'])
+
+    await settle(second, simPc)
+
+    /** The registration the 1 October flight is on. */
+    const flownBy = (computer: Computer) => {
+      const shared = computer.db
+        .select()
+        .from(flight)
+        .all()
+        .find((row) => row.actualOutUtc === '2026-10-01T12:00:00Z')
+      return listAircraft(computer.db).find((plane) => plane.id === shared?.aircraftId)?.registration
+    }
+    expect([flownBy(simPc), flownBy(second)]).toEqual(['G-AAAA', 'G-BBBB'])
+
+    // A later change to the flight is sent through the alias, where the two aircraft meet with no time to choose between them.
+    at('2026-12-02T09:00:00Z')
+    for (const computer of [simPc, second]) {
+      computer.db
+        .update(flight)
+        .set({ routeString: 'DCT CPT', updatedAt: new Date().toISOString() })
+        .where(eq(flight.actualOutUtc, '2026-10-01T12:00:00Z'))
+        .run()
+    }
+    await settle(second, simPc)
+    expect([flownBy(simPc), flownBy(second)]).toEqual(['G-AAAA', 'G-BBBB'])
+    for (const computer of [simPc, second]) {
+      expect(computer.db.select().from(flight).all()).toHaveLength(3)
+    }
   })
 
   it('through a cloud that keeps whole rows', async () => {

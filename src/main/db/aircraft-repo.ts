@@ -3,7 +3,7 @@
  * sync helpers. Deleting is a soft delete, refused while the aircraft still has flights.
  */
 import { randomUUID } from 'node:crypto'
-import { and, eq, isNull, or } from 'drizzle-orm'
+import { and, eq, isNull, or, isNotNull } from 'drizzle-orm'
 import type { Aircraft, AircraftUpdate, NewAircraft } from '@shared/ipc'
 import { t } from '../i18n'
 import { aircraft, flight } from './schema'
@@ -361,6 +361,20 @@ export function upsertAircraftByUuid(
   keep: readonly string[] = []
 ): MergeOutcome {
   return mergeUpsert(db, aircraft, input, keep)
+}
+
+/**
+ * Brings a deleted aircraft back, by sync uuid: another computer holds the same registration live, and the two are one aircraft. Stamped, so
+ * the return reaches whoever holds the deletion. Does nothing to one that isn't deleted.
+ *
+ * @param db The database.
+ * @param uuid The aircraft's sync uuid.
+ */
+export function reviveAircraft(db: WingLogDb, uuid: string): void {
+  db.update(aircraft)
+    .set({ deletedAt: null, updatedAt: new Date().toISOString() })
+    .where(and(eq(aircraft.uuid, uuid), isNotNull(aircraft.deletedAt)))
+    .run()
 }
 
 /**

@@ -707,13 +707,7 @@ describe('AircraftForm', () => {
       expect(screen.getByRole('button', { name: 'Choose a different photo…' })).toBeInTheDocument()
       // Only the pilot's own picture was added: the lookup's photo isn't touched, so it isn't sent.
       await user.click(screen.getByText('Save'))
-      await waitFor(() =>
-        expect(onSubmit).toHaveBeenCalledWith({
-          registration: FULL_AIRCRAFT.registration,
-          icaoType: FULL_AIRCRAFT.icaoType,
-          customPhoto: OWN
-        })
-      )
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ customPhoto: OWN }))
     })
 
     it('removes the pilot’s own picture and goes back to the looked-up photo', async () => {
@@ -906,8 +900,8 @@ describe('AircraftForm: what an edit sends', () => {
     return onSubmit.mock.calls[0]?.[0]
   }
 
-  it('sends only the registration and type when nothing was changed', async () => {
-    expect(await save(FULL_AIRCRAFT, async () => {})).toEqual({ registration: 'G-XWBS', icaoType: 'A35K' })
+  it('sends nothing when nothing was changed', async () => {
+    expect(await save(FULL_AIRCRAFT, async () => {})).toEqual({})
   })
 
   it('sends a changed field and a cleared one, and nothing else', async () => {
@@ -928,6 +922,6 @@ describe('AircraftForm: what an edit sends', () => {
 
     const sent = await save(elsewhere, async () => {})
 
-    expect(sent).toEqual({ registration: 'G-XWBA', icaoType: 'A35K' })
+    expect(sent).toEqual({})
   })
 })

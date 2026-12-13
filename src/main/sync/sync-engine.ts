@@ -15,6 +15,7 @@ import { eq } from 'drizzle-orm'
 import {
   getAircraftIdByUuid,
   getAircraftUuidByRegistration,
+  reviveAircraft,
   getAircraftUuidById,
   linkReplacedAircraftByUuid,
   upsertAircraftByUuid
@@ -190,6 +191,35 @@ function resolveAircraftUuid(db: WingLogDb, uuid: string): string {
   return getSetting(db, `aircraftAlias:${uuid}`) ?? uuid
 }
 
+/**
+ * The first time another computer's aircraft is matched to one here by registration. If one of the two is deleted, it is a removed duplicate and
+ * the aircraft is the live one: a deleted row arriving is remembered so nothing is taken from it, and a live one brings ours back.
+ *
+ * @param db The database.
+ * @param theirUuid The uuid the other computer knows it by.
+ * @param ourUuid The aircraft here with that registration.
+ * @param isTheirsDeleted Whether the arriving row is deleted.
+ */
+function meetByRegistration(
+  db: WingLogDb,
+  theirUuid: string,
+  ourUuid: string,
+  isTheirsDeleted: boolean
+): void {
+  if (isTheirsDeleted) setSetting(db, `aircraftAliasOfDeleted:${theirUuid}`, '1')
+  else reviveAircraft(db, ourUuid)
+}
+
+/**
+ * @param db The database.
+ * @param theirUuid The uuid on an arriving row.
+ * @param data The row's fields.
+ * @returns True for a deleted duplicate that was matched to an aircraft here: it says nothing about that aircraft.
+ */
+function isRemovedDuplicate(db: WingLogDb, theirUuid: string, data: Record<string, unknown>): boolean {
+  return (data.deletedAt ?? null) !== null && !!getSetting(db, `aircraftAliasOfDeleted:${theirUuid}`)
+}
+
 function applyAircraft(db: WingLogDb, row: SyncRow): ApplyResult {
   const data = parseRowData(row.data)
   if (!data || typeof data.registration !== 'string' || typeof data.icaoType !== 'string') {
@@ -202,15 +232,16 @@ function applyAircraft(db: WingLogDb, row: SyncRow): ApplyResult {
     const sameRegistration = getAircraftUuidByRegistration(db, data.registration)
     if (sameRegistration !== undefined) {
       setSetting(db, `aircraftAlias:${row.uuid}`, sameRegistration)
-      // Met for the first time already deleted: a removed duplicate, and its deletion says nothing about the aircraft it is matched to.
-      if ((data.deletedAt ?? null) !== null) setSetting(db, `aircraftAliasOfDeleted:${row.uuid}`, '1')
       uuid = sameRegistration
+      meetByRegistration(db, row.uuid, sameRegistration, (data.deletedAt ?? null) !== null)
     }
   }
+  if (isRemovedDuplicate(db, row.uuid, data)) return { ok: true, applied: false, uuid }
+  // Live again over there, so a deletion it brings later is a real one.
+  setSetting(db, `aircraftAliasOfDeleted:${row.uuid}`, '')
   // A row reached through an alias is another device's name for an aircraft this device already has. Its other fields are merged, but not
   // the registration: the other device's name for it (an old registration) must not rename the aircraft back.
   const keep = uuid === row.uuid ? [] : ['registration']
-  if (getSetting(db, `aircraftAliasOfDeleted:${row.uuid}`)) keep.push('deletedAt')
   try {
     const outcome = upsertAircraftByUuid(
       db,
@@ -245,8 +276,9 @@ function applyAircraft(db: WingLogDb, row: SyncRow): ApplyResult {
  */
 export function linkPulledReplacements(db: WingLogDb, rows: { row: SyncRow; applied: boolean }[]): void {
   for (const { row, applied } of rows) {
-    const replacedBy = parseRowData(row.data)?.replacedByAircraftUuid
-    if (typeof replacedBy === 'string') {
+    const data = parseRowData(row.data)
+    const replacedBy = data?.replacedByAircraftUuid
+    if (data && typeof replacedBy === 'string' && !isRemovedDuplicate(db, row.uuid, data)) {
       linkReplacedAircraftByUuid(
         db,
         resolveAircraftUuid(db, row.uuid),
@@ -353,22 +385,27 @@ function applyFlight(db: WingLogDb, row: SyncRow): ApplyResult {
   const ofp = ofpFromWire(data)
   if (!ofp.ok) return ofp
   let uuid = resolveFlightUuid(db, row.uuid)
+  let keep: string[] = []
   if (getFlightIdByUuid(db, uuid) === undefined) {
     const same = mergeIntoMatchingFlight(db, row.uuid, data, incomingAircraftId)
     if (same) {
       uuid = same.uuid
-      aircraftId = same.aircraftId
+      keep = ['aircraftId']
     }
   }
   try {
-    const outcome = upsertFlightByUuid(db, {
-      ...checked.fields,
-      ...ofp.fields,
-      fieldTimes: data.fieldTimes,
-      aircraftId,
-      uuid,
-      updatedAt: row.updatedAt
-    } as Parameters<typeof upsertFlightByUuid>[1])
+    const outcome = upsertFlightByUuid(
+      db,
+      {
+        ...checked.fields,
+        ...ofp.fields,
+        fieldTimes: data.fieldTimes,
+        aircraftId,
+        uuid,
+        updatedAt: row.updatedAt
+      } as Parameters<typeof upsertFlightByUuid>[1],
+      keep
+    )
     return merged(outcome, uuid)
   } catch (err) {
     /* v8 ignore start -- unlike aircraft (unique registration) or landing/flightInvoice

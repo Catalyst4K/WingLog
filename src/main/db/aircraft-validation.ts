@@ -59,9 +59,10 @@ function photoError(
 }
 
 /**
- * Validates and normalizes aircraft input from an untrusted source (an imported JSON
+ * Validates and normalizes a whole aircraft from an untrusted source (an imported JSON
  * file, and defensively for IPC from the renderer) into a well-typed NewAircraft. Shared
- * by create, update and bulk import so all three enforce the same rules.
+ * by create and bulk import so they enforce the same rules as an edit, and need a
+ * registration and a type as well.
  *
  * @param raw Anything: an imported record or the renderer's input.
  * @returns The aircraft, trimmed and typed, or the first error found.
@@ -69,11 +70,28 @@ function photoError(
 export function parseAircraftInput(raw: unknown): AircraftInputResult {
   if (typeof raw !== 'object' || raw === null) return { error: t('errors.expectedAnObject') }
   const input = raw as Record<string, unknown>
-  const required = { registration: '', icaoType: '' }
+  for (const field of REQUIRED_STRING_FIELDS) {
+    if (input[field] === undefined) return { error: t('errors.fieldRequired', { field }) }
+  }
+  const result = parseAircraftChanges(raw)
+  return 'error' in result ? result : { data: result.data as NewAircraft }
+}
+
+/**
+ * The same checks for an edit, which carries only the fields that change.
+ *
+ * @param raw Anything: the renderer's input.
+ * @returns The fields present, trimmed and typed, or the first error found.
+ */
+export function parseAircraftChanges(raw: unknown): { data: Partial<NewAircraft> } | { error: string } {
+  if (typeof raw !== 'object' || raw === null) return { error: t('errors.expectedAnObject') }
+  const input = raw as Record<string, unknown>
+  const required: Partial<Record<(typeof REQUIRED_STRING_FIELDS)[number], string>> = {}
   const fields: Partial<Record<(typeof OPTIONAL_STRING_FIELDS)[number], string | null>> = {}
 
   for (const field of REQUIRED_STRING_FIELDS) {
     const value = input[field]
+    if (value === undefined) continue
     if (typeof value !== 'string' || value.trim() === '')
       return { error: t('errors.fieldRequired', { field }) }
     required[field] = value.trim()
