@@ -31,9 +31,11 @@ export class FlightMirror {
    * @param points The track it has recorded so far, kept up to date by the link.
    */
   setFlight(snapshot: LanFlightSnapshot | null, points: () => TrackPoint[]): void {
+    // The phase is a point's, so it is the last flight's once another is shown.
+    if (!snapshot?.flight.tracking || snapshot.flight.flightId !== this.snapshot?.flight.flightId)
+      this.phase = null
     this.snapshot = snapshot
     this.points = points
-    if (!snapshot?.flight.tracking) this.phase = null
   }
 
   /** Forgets the flight (the link was closed or forgotten). */
@@ -135,7 +137,8 @@ export class FlightMirror {
   /** @returns The flight being tracked on the sim PC as this computer's own Track screen reads it, or null when none is or it has not synced yet. */
   active(): ActiveTracking | null {
     const flight = this.snapshot?.flight
-    if (!flight?.tracking) return null
+    // A shutdown point ends the flight on the sim PC, and the flight message saying so follows up to 10 s later.
+    if (!flight?.tracking || this.phase === 'shutdown') return null
     const flightId = this.localIdOf(flight.flightId)
     return flightId === null ? null : { flightId, phase: this.phase ?? 'preflight' }
   }

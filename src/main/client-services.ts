@@ -19,6 +19,7 @@ import type { FlightRelay } from './host-link/flight-relay'
 import type { HandledChannels } from './client-mode'
 import { registerHostLinkHandlers } from './host-link/client-ipc'
 import { registerClientLocalHandlers } from './host-link/client-local-handlers'
+import { dataChangedNotifier } from './window/data-changed'
 import { fileHostLinkStore } from './host-link/host-link-store'
 import { LanSyncClient } from './host-link/lan-sync-client'
 import { SYNC_AFTER_WRITE_MS, TwinSync } from './host-link/TwinSync'
@@ -66,6 +67,10 @@ export function startClientServices(deps: {
         guard((name, ...args) => link.query(name, ...args))
       )
   })
+  const followFlight = followHostFlight(mirror, selection, liveHub)
+  // Track asks for the tracked flight again only when it is told its data changed. A sync tells it, but the message that the sim PC's
+  // flight has ended can come after that flight's last sync, so a flight message tells it too (flight 458: a finished flight stayed up).
+  const tellWindow = dataChangedNotifier(window)
   const link: HostLink = new HostLink({
     hub: liveHub,
     store: fileHostLinkStore(app.getPath('userData')),
@@ -77,7 +82,10 @@ export function startClientServices(deps: {
     sync,
     // The sim PC's flight ids mean nothing here: its points are re-labelled with this computer's id for the same flight (by uuid).
     mapTopic: (topic, payload) => mapFlightTopic(mirror, topic, payload),
-    onFlight: followHostFlight(mirror, selection, liveHub)
+    onFlight: (flight, track) => {
+      followFlight(flight, track)
+      tellWindow()
+    }
   })
   registerHostLinkHandlers(ipcMain, {
     link,

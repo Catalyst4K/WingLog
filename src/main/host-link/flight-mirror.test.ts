@@ -52,6 +52,17 @@ describe('FlightMirror', () => {
     expect(mirror.active()).toBeNull()
   })
 
+  // The next flight can be tracked before any message said the last one had ended: the two fall within one heartbeat.
+  it('does not carry the last flight’s shutdown over to the next one', () => {
+    const mirror = make()
+    mirror.setFlight(snapshot(), () => [])
+    mirror.mapPoint(point(1, HOST_ID, 'shutdown'))
+
+    mirror.setFlight(snapshot({ flightId: HOST_ID + 1 }), () => [])
+
+    expect(mirror.active()).toEqual({ flightId: 3, phase: 'preflight' })
+  })
+
   it('knows nothing before the sim PC shows a flight', () => {
     const mirror = make()
     expect(mirror.active()).toBeNull()
