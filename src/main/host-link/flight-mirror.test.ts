@@ -38,6 +38,20 @@ describe('FlightMirror', () => {
     return new FlightMirror((uuid) => (synced && uuid === UUID ? 3 : undefined))
   }
 
+  // Flight 458: the shutdown point arrives up to 10 s before the flight message that says tracking ended, and a sync lands in between.
+  // Track then asked again, was told the flight was still tracked, and showed it again as "Shutdown".
+  it('no longer reports the flight as tracked once its shutdown point has arrived', () => {
+    const mirror = make()
+    mirror.setFlight(snapshot(), () => [])
+    expect(mirror.mapPoint(point(1, HOST_ID, 'taxi'))).not.toBeNull()
+    expect(mirror.active()).toEqual({ flightId: 3, phase: 'taxi' })
+
+    // The point itself still reaches this computer's screens: it is what ends the flight on Track.
+    expect(mirror.mapPoint(point(2, HOST_ID, 'shutdown'))).toMatchObject({ flightId: 3, phase: 'shutdown' })
+
+    expect(mirror.active()).toBeNull()
+  })
+
   it('knows nothing before the sim PC shows a flight', () => {
     const mirror = make()
     expect(mirror.active()).toBeNull()
