@@ -4,13 +4,13 @@ import { describe, expect, it } from 'vitest'
 
 /**
  * The dev build (diagnostic logging, flight capture) must never be what ships. The flag is
- * only set by `package:win:dev` and `package:mac:dev`, which name what they build
- * "WingLog-Dev-…", so the two can't be mixed up (winglog-backend robustness/dev-build.md).
+ * only set by the packaging scripts that `package:win:dev` and `package:mac:dev` run, which name
+ * what they build "WingLog-Dev-…", so the two can't be mixed up (winglog-backend robustness/dev-build.md).
  */
 const scripts = (JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> })
   .scripts
 
-const DEV_SCRIPTS = ['package:win:dev', 'package:mac:dev']
+const DEV_SCRIPTS = ['package:win:dev:numbered', 'package:mac:dev:numbered']
 
 describe('dev build release safety', () => {
   it('no CI workflow sets the dev-build flag', () => {
@@ -23,10 +23,25 @@ describe('dev build release safety', () => {
   it('only the dev packaging scripts set it, and what they build is named as the dev build', () => {
     const setting = Object.entries(scripts).filter(([, command]) => command.includes('WINGLOG_DEV_BUILD'))
     expect(setting.map(([name]) => name)).toEqual(DEV_SCRIPTS)
-    expect(scripts['package:win:dev']).toContain('-c.win.artifactName=${productName}-Dev-${version}')
-    expect(scripts['package:mac:dev']).toContain('-c.mac.artifactName=${productName}-Dev-${version}')
+    // The number is in the file name; electron-builder stops if it is missing, so no dev installer goes unnumbered.
+    expect(scripts['package:win:dev:numbered']).toContain(
+      '-c.win.artifactName=${productName}-Dev-${env.WINGLOG_BUILD_LABEL}-win-'
+    )
+    expect(scripts['package:mac:dev:numbered']).toContain(
+      '-c.mac.artifactName=${productName}-Dev-${env.WINGLOG_BUILD_LABEL}-mac-'
+    )
     expect(scripts['package:win']).not.toContain('WINGLOG_DEV_BUILD')
     expect(scripts['package:mac']).not.toContain('WINGLOG_DEV_BUILD')
+  })
+
+  it('a dev build is numbered before it is packaged, and a release build never is', () => {
+    for (const os of ['win', 'mac']) {
+      expect(scripts[`package:${os}:dev`]).toBe(
+        `node scripts/dev-build-number.mjs package:${os}:dev:numbered`
+      )
+      expect(scripts[`package:${os}`]).not.toContain('dev-build-number')
+      expect(scripts[`package:${os}`]).not.toContain('WINGLOG_BUILD_LABEL')
+    }
   })
 })
 

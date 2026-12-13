@@ -116,6 +116,12 @@ import type { GsxRoutine } from './gsx-routines'
 import type { EstimatedStretch, TrackEstimateResult } from './track-gap-fill'
 import type { SimConnectionStatus, SimTelemetry } from './types/sim'
 
+/** The version About shows, and the commit of a numbered dev build (null otherwise). */
+export interface AppVersion {
+  version: string
+  commit: string | null
+}
+
 export type * from './types/aircraft'
 export type * from './types/airports'
 export type * from './types/sim'
@@ -513,9 +519,9 @@ export interface WingLogApi {
    *  isn't needed at every call site. */
   syncNow: () => Promise<SyncStatus>
   syncStatus: () => Promise<SyncStatus>
-  /** The packaged app's version (package.json's, via Electron's app.getVersion()) —
+  /** The version to show (package.json's, or a numbered dev build's label) and its commit —
    *  Settings' About card, so a bug report can include which build it's from. */
-  appGetVersion: () => Promise<string>
+  appGetVersion: () => Promise<AppVersion>
   /** A client's link to the sim PC's WingLog: where it stands (multi-device builds, client mode). */
   hostLinkGetStatus: () => Promise<HostLinkStatus>
   /**

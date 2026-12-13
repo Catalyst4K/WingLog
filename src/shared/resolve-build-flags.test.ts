@@ -6,7 +6,9 @@ describe('resolveBuildFlags', () => {
     expect(resolveBuildFlags('serve', {})).toEqual({
       cloudSyncEnabled: true,
       multiDeviceEnabled: true,
-      devBuild: false
+      devBuild: false,
+      buildLabel: null,
+      buildCommit: null
     })
   })
 
@@ -14,7 +16,9 @@ describe('resolveBuildFlags', () => {
     expect(resolveBuildFlags('build', { WINGLOG_DEV_BUILD: '1' })).toEqual({
       cloudSyncEnabled: true,
       multiDeviceEnabled: true,
-      devBuild: true
+      devBuild: true,
+      buildLabel: null,
+      buildCommit: null
     })
   })
 
@@ -22,7 +26,9 @@ describe('resolveBuildFlags', () => {
     expect(resolveBuildFlags('build', {})).toEqual({
       cloudSyncEnabled: false,
       multiDeviceEnabled: false,
-      devBuild: false
+      devBuild: false,
+      buildLabel: null,
+      buildCommit: null
     })
   })
 
@@ -36,7 +42,9 @@ describe('resolveBuildFlags', () => {
     expect(resolveBuildFlags('build', { WINGLOG_CLOUD_SYNC: '1' })).toEqual({
       cloudSyncEnabled: true,
       multiDeviceEnabled: false,
-      devBuild: false
+      devBuild: false,
+      buildLabel: null,
+      buildCommit: null
     })
   })
 
@@ -46,7 +54,24 @@ describe('resolveBuildFlags', () => {
     expect(resolveBuildFlags('build', { WINGLOG_MULTI_DEVICE: '1' })).toEqual({
       cloudSyncEnabled: false,
       multiDeviceEnabled: true,
-      devBuild: false
+      devBuild: false,
+      buildLabel: null,
+      buildCommit: null
     })
+  })
+
+  const NUMBERED = { WINGLOG_BUILD_LABEL: '2.0.0.d3', WINGLOG_BUILD_COMMIT: 'abc1234' }
+
+  it('gives a dev build its number and commit', () => {
+    expect(resolveBuildFlags('build', { WINGLOG_DEV_BUILD: '1', ...NUMBERED })).toMatchObject({
+      buildLabel: '2.0.0.d3',
+      buildCommit: 'abc1234'
+    })
+  })
+
+  it('gives no other build a number, whatever its environment holds', () => {
+    for (const env of [NUMBERED, { WINGLOG_CLOUD_SYNC: '1', ...NUMBERED }]) {
+      expect(resolveBuildFlags('build', env)).toMatchObject({ buildLabel: null, buildCommit: null })
+    }
   })
 })

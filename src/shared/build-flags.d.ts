@@ -16,3 +16,9 @@ declare const __WINGLOG_MULTI_DEVICE__: boolean
 /** True only in the dev build (`npm run package:win:dev`): diagnostic logging to `diag.log`,
  *  the full flight capture, and a DEV badge (winglog-backend robustness/dev-build.md). */
 declare const __WINGLOG_DEV_BUILD__: boolean
+
+/** A packaged dev build's number, such as `2.0.0.d3`, from its git tag (scripts/dev-build-number.mjs); null in every other build. */
+declare const __WINGLOG_BUILD_LABEL__: string | null
+
+/** The short commit a numbered dev build was built from; null with no number. */
+declare const __WINGLOG_BUILD_COMMIT__: string | null

@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next'
 import type {
   AltitudeUnit,
   AppLanguage,
+  AppVersion,
   LandingDistanceUnit,
   MapLanguage,
   Theme,
@@ -176,11 +177,11 @@ function SettingsPage(props: {
  * @param props The app version, and the handler that reruns the setup.
  * @returns The element.
  */
-function AboutCard(props: { appVersion: string; onRunSetup?: () => void }): React.JSX.Element {
+function AboutCard(props: { appVersion: AppVersion | null; onRunSetup?: () => void }): React.JSX.Element {
   const { t } = useTranslation()
   return (
     <SettingsCard
-      title={`WingLog${props.appVersion ? ` v${props.appVersion}` : ''}`}
+      title={`WingLog${props.appVersion ? ` v${props.appVersion.version}` : ''}`}
       description={t('settingsView.about.description')}
       footer={
         <>
@@ -202,6 +203,9 @@ function AboutCard(props: { appVersion: string; onRunSetup?: () => void }): Reac
         </>
       }
     >
+      {props.appVersion?.commit && (
+        <p className="font-mono text-xs text-muted-foreground">{props.appVersion.commit}</p>
+      )}
       <p className="text-sm font-medium text-foreground">{t('settingsView.about.simulationOnly')}</p>
       <p className="text-sm text-foreground">{t('settingsView.about.disclaimer')}</p>
       <p className="text-xs text-muted-foreground">{t('settingsView.about.credits')}</p>
@@ -256,7 +260,7 @@ export function SettingsView(
   const sync = useCloudSync()
   const data = useDataTransfer()
   const navStatus = useSettingsNavStatus(!isClient)
-  const [appVersion, setAppVersion] = useState('')
+  const [appVersion, setAppVersion] = useState<AppVersion | null>(null)
   // Purely transient UI state, not persisted — this app has no routing beyond the top tab
   // bar, no reason to add any for a sub-navigation within one of its pages.
   const [category, setCategory] = useState<SettingsCategory>(

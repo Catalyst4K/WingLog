@@ -3,12 +3,29 @@
  * queries of the UpdateService (coding-standards.md §9); the links open outside the app.
  */
 import { app, shell, type IpcMain } from 'electron'
-import { IpcChannels } from '@shared/ipc'
+import { IpcChannels, type AppVersion } from '@shared/ipc'
 import type { UpdateService } from '../updates/update-check'
 import { manualPath } from '../manual-path'
 import { existsSync } from 'node:fs'
 import { logger } from '../logging/logger'
 import { RendererInfoLog } from '../logging/renderer-info-log'
+
+/** What the build flags say about this build. */
+export interface BuildInfo {
+  devBuild: boolean
+  label: string | null
+  commit: string | null
+}
+
+/**
+ * @param version `app.getVersion()`: the plain version, which the update check and the User-Agents keep.
+ * @param build The build's flags.
+ * @returns What About shows: a numbered dev build's label and commit, `-dev` for an unnumbered one, else the plain version.
+ */
+export function shownVersion(version: string, build: BuildInfo): AppVersion {
+  if (!build.devBuild) return { version, commit: null }
+  return { version: build.label ?? `${version}-dev`, commit: build.commit }
+}
 
 /** The longest renderer context or message written to main.log, in characters. */
 const MAX_RENDERER_LOG_CHARS = 2_000
@@ -28,17 +45,21 @@ function oneLine(text: string): string {
  * Registers the app channels.
  *
  * @param ipcMain Electron's IPC.
- * @param deps The update service.
+ * @param deps The update service, and the build's flags (left out except in tests).
  */
 export function registerAppHandlers(
   ipcMain: IpcMain,
-  { updateService }: { updateService: UpdateService }
+  {
+    updateService,
+    build = {
+      devBuild: __WINGLOG_DEV_BUILD__,
+      label: __WINGLOG_BUILD_LABEL__,
+      commit: __WINGLOG_BUILD_COMMIT__
+    }
+  }: { updateService: UpdateService; build?: BuildInfo }
 ): void {
-  // "-dev" marks the dev build in About and in bug reports; the update check compares the
-  // plain version.
-  ipcMain.handle(IpcChannels.appGetVersion, () =>
-    __WINGLOG_DEV_BUILD__ ? `${app.getVersion()}-dev` : app.getVersion()
-  )
+  // The dev build's number is shown in About and quoted in bug reports only; the update check compares the plain version.
+  ipcMain.handle(IpcChannels.appGetVersion, () => shownVersion(app.getVersion(), build))
 
   ipcMain.handle(IpcChannels.appOpenGithub, () => shell.openExternal('https://github.com/Catalyst4K/WingLog'))
 
