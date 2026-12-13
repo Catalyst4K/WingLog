@@ -1527,6 +1527,35 @@ describe('LanServer', () => {
       expect(client.received.filter((m) => m.t === 'flight')).toHaveLength(count)
     })
 
+    it('sends a changed flight when asked to check, after the current work and not waiting for the heartbeat', async () => {
+      let key = 'a'
+      let shown: unknown = { flight: { flightId: 1 } }
+      const { pair } = await setup({ flightKey: () => key, flight: () => shown })
+      const { client } = await pair()
+      await client.message('snapshot')
+      const flights = () => client.received.filter((m) => m.t === 'flight')
+      server!.checkFlightSoon()
+      // Asked while the work that changes the flight is still going: what it ends as is what is sent.
+      key = 'b'
+      shown = null
+      await client.waitFor(() => flights().length === 1)
+      expect(flights()[0]).toEqual({ t: 'flight', flight: null })
+      // Nothing changed since: asking again sends nothing. The query's answer shows the socket had its chance.
+      server!.checkFlightSoon()
+      client.send({ t: 'query', id: 1, name: 'echo', args: [] })
+      await client.message('result')
+      expect(flights()).toHaveLength(1)
+    })
+
+    it('looks at no flight once stopped', async () => {
+      const flightKey = vi.fn(() => 'a')
+      await setup({ flightKey })
+      server!.checkFlightSoon()
+      await server!.stop()
+      await new Promise((resolve) => setImmediate(resolve))
+      expect(flightKey).not.toHaveBeenCalled()
+    })
+
     it('checks the flight when a tracked point brings a new phase, not at every point, so a touchdown reaches a device before the next heartbeat', async () => {
       let key = 'a'
       let shown: unknown = { flight: { flightId: 7, actualOnUtc: null } }

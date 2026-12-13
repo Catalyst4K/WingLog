@@ -270,6 +270,20 @@ async function pairedTwinSocket(
   return twin
 }
 
+/** A store that hands out one identity, saying whether it is a new one, and remembers what was saved. */
+function storeWith(isNew: boolean): HostIdentityStore & { saved: HostIdentity[] } {
+  const { keyPem, certPem, certDer } = makeHostCertificate()
+  const saved: HostIdentity[] = []
+  return {
+    saved,
+    load: () => Promise.resolve({ keyPem, certPem, pin: certificatePin(certDer), isNew }),
+    save: (identity) => {
+      saved.push(identity)
+      return Promise.resolve()
+    }
+  }
+}
+
 describe('createLan', () => {
   const folders: string[] = []
   let lan: LanController | null = null
@@ -301,20 +315,6 @@ describe('createLan', () => {
       identityStore
     })
     return { db, sqlite, hub, lan }
-  }
-
-  /** A store that hands out one identity, saying whether it is a new one, and remembers what was saved. */
-  function storeWith(isNew: boolean): HostIdentityStore & { saved: HostIdentity[] } {
-    const { keyPem, certPem, certDer } = makeHostCertificate()
-    const saved: HostIdentity[] = []
-    return {
-      saved,
-      load: () => Promise.resolve({ keyPem, certPem, pin: certificatePin(certDer), isNew }),
-      save: (identity) => {
-        saved.push(identity)
-        return Promise.resolve()
-      }
-    }
   }
 
   describe("the sim PC's TLS identity", () => {
@@ -817,8 +817,8 @@ async function pairedPhoneSocket(
   return phone
 }
 
-// Flight 458: the phone showed a flight, and cleared it, later than the Mac. The PC sends the flight message only from its 10 second
-// heartbeat and when a tracked point shows a new phase, so a flight planned or finished between two heartbeats waits for the next.
+// Flight 458: the phone showed a flight, and cleared it, later than the Mac: a flight planned or finished between two 10 second heartbeats waited
+// for the next one. A write here, or a second computer's change, now has the flight checked at once.
 describe('createLan: a phone hears of the flight when the PC writes it', () => {
   const folders: string[] = []
   let lan: LanController | null = null
@@ -845,20 +845,23 @@ describe('createLan: a phone hears of the flight when the PC writes it', () => {
       dbPath: join(folder, 'winglog.db'),
       liveHub: new LiveHub(),
       trackingController: tracking as never,
-      selection: fakeSelection() as never,
+      // A twin’s change asks the store to look at the flight’s row again.
+      selection: Object.assign(fakeSelection(), { refresh: () => undefined }) as never,
       ...CREATE_DEPS,
       pageFolder: folder,
-      testAddress: '127.0.0.1'
+      testAddress: '127.0.0.1',
+      identityStore: storeWith(false)
     })
     const port = await freePort()
-    setLanSettings(db, { enabled: true, port, twinEnabled: false })
+    setLanSettings(db, { enabled: true, port, twinEnabled: true })
     await lan.init()
     const aircraftId = createAircraft(db, { registration: 'G-XWBS', icaoType: 'A35K' }).id
     const connect = () => pairedPhoneSocket(port, lan!.startPairing().pairing!.code)
     const track = (next: { flightId: number } | undefined) => {
       active = next
     }
-    return { db, aircraftId, tracking, track, connect }
+    const connectTwin = () => pairedTwinSocket(port, lan!.startPairing('twin').twinPairing!.code)
+    return { db, aircraftId, tracking, track, connect, connectTwin }
   }
 
   /** The flight messages a phone has had, after its snapshot: the flight's id, or null for none. */
@@ -897,5 +900,31 @@ describe('createLan: a phone hears of the flight when the PC writes it', () => {
 
     await expect.poll(() => flightsSent(messages).at(-1), PROMPTLY).toBeNull()
     ws.terminate()
+  })
+
+  // A twin's push writes the row without a local-write hint, so it is checked on its own.
+  it('clears a flight a second computer cancelled, without waiting for the heartbeat', async () => {
+    const { db, aircraftId, connect, connectTwin } = await setUp()
+    const planned = createFlight(db, { aircraftId, depIcao: 'WMKK', arrIcao: 'EGLL' })
+    const phone = await connect()
+    const twin = await connectTwin()
+    expect(phone.messages[0]).toMatchObject({ t: 'snapshot', flight: { flight: { flightId: planned.id } } })
+
+    const uuid = db.select().from(flight).where(eq(flight.id, planned.id)).get()!.uuid as string
+    const row = serializeChange(db, 'flight', uuid)!
+    const later = new Date(Date.now() + 60_000).toISOString()
+    const cancelled = {
+      uuid,
+      updatedAt: later,
+      data: JSON.stringify({ ...JSON.parse(row.data), deletedAt: later })
+    }
+    twin.ws.send(
+      JSON.stringify({ t: 'query', id: 1, name: 'sync.push', args: ['flight', [cancelled], 'twin-epoch'] })
+    )
+
+    await expect.poll(() => twin.messages.some((m) => m.t === 'result' && m.id === 1)).toBe(true)
+    await expect.poll(() => flightsSent(phone.messages).at(-1), PROMPTLY).toBeNull()
+    phone.ws.terminate()
+    twin.ws.terminate()
   })
 })

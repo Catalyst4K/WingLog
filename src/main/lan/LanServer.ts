@@ -12,14 +12,12 @@ import type { Duplex } from 'node:stream'
 import { WebSocketServer, type WebSocket } from 'ws'
 import { laneOf } from '@shared/lan-queries'
 import { LookupRefusal } from '@shared/lan-refusal'
-import type { LiveCommand, LiveTopic } from '@shared/live'
+import type { LiveTopic } from '@shared/live'
 import type { LanDeviceKind } from '@shared/ipc'
 import { describeError } from '../logging/describe-error'
 import { findQuery } from './find-query'
 import { logger } from '../logging/logger'
-import type { LiveHub } from '../live/LiveHub'
 import { commandsFor, dispatchCommand } from '../live/commands'
-import type { HostIdentity } from './host-identity-store'
 import { flightForDevice } from './lan-flight'
 import { logName, parseIncoming, type Incoming } from './lan-incoming'
 import { originMatches, pageSecurityPolicy } from './lan-http'
@@ -35,9 +33,11 @@ import { LAN_TOPICS, lanTopicsOf } from './lan-topics'
 import { cleanDeviceName, hashToken, newDeviceToken, PAIRING_WINDOW_MS, PairingWindow } from './pairing'
 import { PhaseWatch } from './phase-watch'
 import { ABUSE_FACTOR, newClient, RATE_PER_SECOND, takeToken, type Client } from './lan-client'
+import type { LanServerDeps } from './lan-server-deps'
 import { routeUpgrade, slotsRefusal } from './lan-upgrade'
 import { TwinUpdateNotes } from './twin-update-notes'
 
+export type { LanServerDeps, StaticFile } from './lan-server-deps'
 export { LAN_TOPICS } from './lan-topics'
 export { MAX_SOCKETS, MAX_UNAUTHENTICATED_PER_ADDRESS, TWIN_RESERVE_SOCKETS } from './lan-upgrade'
 export { ABUSE_FACTOR, RATE_BURST, RATE_PER_SECOND } from './lan-client'
@@ -75,57 +75,6 @@ export const MAX_BUFFERED_BYTES = 32 * 1024 * 1024
 export const QUERY_BACKLOG_BYTES = 4 * 1024 * 1024
 /** How long a device that is behind is told to wait before asking again, in milliseconds. */
 const BACKLOG_RETRY_MS = 1000
-
-/** One file the page needs. */
-export interface StaticFile {
-  type: string
-  body: Buffer | string
-}
-
-/** What the server is given to work with. */
-export interface LanServerDeps {
-  hub: Pick<LiveHub, 'subscribe' | 'snapshot'>
-  /** The commands a device may send (BeyondATC and GSX only). */
-  commands: Partial<Record<LiveCommand, (...args: unknown[]) => void>>
-  devices: {
-    add(name: string, tokenHash: string, kind: LanDeviceKind): number
-    find(tokenHash: string): { id: number; kind: LanDeviceKind } | null
-    touch(id: number): void
-    /** Revokes a device (the same as the Settings button does), so its token stops working. @returns True when it was revoked now. */
-    revoke(id: number): boolean
-    /** Forgets what was kept for a device that was revoked. Called after its sockets are dropped, so a failure here cannot leave one open. */
-    forget(id: number): void
-  }
-  /** Which kinds of device may pair and connect now (each has its own switch); both when left out (tests). */
-  enabledKinds?(): Record<LanDeviceKind, boolean>
-  /** The active flight's route and waypoints, read-only, for a device that connects (null when there is none). */
-  flight(): unknown
-  /** Read-only lookups a device may ask for (airfields, taxi charts, stands), each checking its own argument. */
-  queries: Record<string, (...args: unknown[]) => unknown>
-  /**
-   * Twin-only lookups that need to know which device is asking (sync, which leaves a twin's own pushes out of what it is given and marks where
-   * a pushed row came from). The server passes the device's id first; no other lookup is given it. A name here is also in TWIN_ONLY_QUERIES.
-   */
-  deviceQueries?: Record<string, (deviceId: number, ...args: unknown[]) => unknown>
-  /** A cheap text that changes when `flight()` would answer differently (the flight shown, or its saved details). */
-  flightKey?(): string
-  /** Called when the flight shown, or its saved details, changed (as `flightKey` told), so what is built from it can be built again. */
-  onFlightChanged?(): void
-  /** A page file for a path such as `/` or `/app.js`, or null. */
-  staticFile(path: string): StaticFile | null
-  now(): number
-  /** The sync protocol version this computer speaks. A twin's hello says its own; when they differ the twin is let in all the same, and the device list says which computer to update. Left out in tests that do not compare. */
-  syncVersion?: number
-  /** How long a socket may stay unauthenticated; `AUTH_TIMEOUT_MS` when left out (tests shorten it). */
-  authTimeoutMs?: number
-  /** How often sockets are pinged; `HEARTBEAT_MS` when left out (tests shorten it). */
-  heartbeatMs?: number
-  /**
-   * The sim PC's TLS identity, read (or made) each time the server starts. Twins connect only over TLS with it; with none (it is left out, or
-   * returns null because this computer cannot keep a key safely) only phones can connect. A failure to load it counts as none.
-   */
-  identity?(): Promise<HostIdentity | null>
-}
 
 export { pageSecurityPolicy }
 
@@ -297,6 +246,17 @@ export class LanServer {
       for (const client of this.clients) if (client.kind === 'twin') this.send(client, { t: 'sync' })
     }, SYNC_HINT_DELAY_MS)
     this.syncHint.unref()
+  }
+
+  /**
+   * Looks for a changed flight once the current work has finished, and sends it as the heartbeat would, so that after a write or a twin's
+   * change no device waits for the heartbeat. Deferred because a finishing flight is written while tracking still counts it as tracked.
+   */
+  checkFlightSoon(): void {
+    setImmediate(() => {
+      // Stopped, or never started: there is nobody to tell.
+      if (this.heartbeat) this.syncFlight()
+    })
   }
 
   /**
