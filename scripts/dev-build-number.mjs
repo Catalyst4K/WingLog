@@ -6,10 +6,10 @@ import { spawnSync } from 'node:child_process'
 import console from 'node:console'
 import { readFileSync } from 'node:fs'
 import process from 'node:process'
-import { numberHead } from './dev-build-number-lib.mjs'
+import { numberHead, tagBuild } from './dev-build-number-lib.mjs'
 
 /**
- * Numbers the build, runs the npm script that packages it, and says how to push the tag.
+ * Numbers the build, runs the npm script that packages it, then tags the commit and says how to push the tag.
  *
  * @returns {number} The exit code.
  */
@@ -31,6 +31,7 @@ function main() {
   const env = { ...process.env, WINGLOG_BUILD_LABEL: build.label, WINGLOG_BUILD_COMMIT: build.commit }
   const status = spawnSync(process.execPath, [npm, 'run', script], { stdio: 'inherit', env }).status ?? 1
   if (status === 0) {
+    tagBuild(process.cwd(), build)
     console.log(`\nDev build ${build.label} is built. Push its number:\n  git push origin ${build.tag}`)
   }
   return status

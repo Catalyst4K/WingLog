@@ -6,4 +6,9 @@ export function devBuildNumber(
   headTags: string[]
 ): { label: string; tag: string; isNew: boolean }
 
-export function numberHead(cwd: string, version: string): { label: string; tag: string; commit: string }
+export function numberHead(
+  cwd: string,
+  version: string
+): { label: string; tag: string; isNew: boolean; commit: string; sha: string }
+
+export function tagBuild(cwd: string, build: { tag: string; isNew: boolean; sha: string }): void

@@ -3,7 +3,7 @@ import { chmodSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { devBuildNumber, numberHead } from './dev-build-number-lib.mjs'
+import { devBuildNumber, numberHead, tagBuild } from './dev-build-number-lib.mjs'
 
 describe('devBuildNumber', () => {
   it('starts at d1 with no tags', () => {
@@ -84,12 +84,19 @@ describe('numberHead', () => {
     return { origin: bare, cwd }
   }
 
+  /** Numbers the commit and tags it, as a build that succeeds does. */
+  function build(cwd: string): string {
+    const number = numberHead(cwd, '2.0.0')
+    tagBuild(cwd, number)
+    return number.label
+  }
+
   /** Runs the script as npm would, with a stand-in for npm that says what it was asked to run and with which number. */
-  function runScript(cwd: string): { status: number | null; output: string } {
+  function runScript(cwd: string, exit = 0): { status: number | null; output: string } {
     const npm = join(temporary(), 'npm-stand-in.cjs')
     writeFileSync(
       npm,
-      'console.log(process.argv.slice(2).join(" "), process.env.WINGLOG_BUILD_LABEL, process.env.WINGLOG_BUILD_COMMIT)'
+      `console.log(process.argv.slice(2).join(" "), process.env.WINGLOG_BUILD_LABEL, process.env.WINGLOG_BUILD_COMMIT); process.exit(${exit})`
     )
     // Windows ignores the case of a variable's name, so the real npm's must go, however it is spelt.
     const env = Object.fromEntries(
@@ -124,34 +131,60 @@ describe('numberHead', () => {
 
   it('tags a pushed commit d1, gives it the same number again, and the next commit d2', () => {
     const { cwd } = computer()
-    const first = numberHead(cwd, '2.0.0')
-    expect(first).toEqual({
-      label: '2.0.0.d1',
-      tag: 'v2.0.0.d1',
-      commit: git(cwd, 'rev-parse', '--short', 'HEAD')
-    })
-    expect(numberHead(cwd, '2.0.0').label).toBe('2.0.0.d1')
+    expect(build(cwd)).toBe('2.0.0.d1')
+    expect(build(cwd)).toBe('2.0.0.d1')
     commit(cwd, 'two')
     git(cwd, 'push', '--quiet', 'origin', 'main')
-    expect(numberHead(cwd, '2.0.0').label).toBe('2.0.0.d2')
+    expect(build(cwd)).toBe('2.0.0.d2')
     expect(git(cwd, 'tag', '--list')).toBe('v2.0.0.d1\nv2.0.0.d2')
   })
 
   it('does not push the tag', () => {
     const { origin, cwd } = computer()
-    numberHead(cwd, '2.0.0')
+    build(cwd)
     expect(git(origin, 'tag', '--list')).toBe('')
+  })
+
+  it('tags the commit that was built, not one checked out since', () => {
+    const { cwd } = computer()
+    const number = numberHead(cwd, '2.0.0')
+    commit(cwd, 'two')
+    tagBuild(cwd, number)
+    expect(git(cwd, 'rev-parse', 'v2.0.0.d1')).toBe(number.sha)
+  })
+
+  it('leaves no tag when packaging fails, and passes its exit code on', () => {
+    const { cwd } = computer()
+    commit(cwd, 'package.json', '{ "version": "2.0.0" }')
+    git(cwd, 'push', '--quiet', 'origin', 'main')
+    const { status, output } = runScript(cwd, 3)
+    expect(status).toBe(3)
+    expect(output).not.toContain('git push origin')
+    expect(git(cwd, 'tag', '--list')).toBe('')
   })
 
   it('gives the second computer the pushed number for the same commit, and the next one for a newer commit', () => {
     const pc = computer()
     const mac = computer(pc.origin)
-    numberHead(pc.cwd, '2.0.0')
+    build(pc.cwd)
     git(pc.cwd, 'push', '--quiet', 'origin', 'v2.0.0.d1')
-    expect(numberHead(mac.cwd, '2.0.0').label).toBe('2.0.0.d1')
+    expect(build(mac.cwd)).toBe('2.0.0.d1')
     commit(mac.cwd, 'two')
     git(mac.cwd, 'push', '--quiet', 'origin', 'main')
-    expect(numberHead(mac.cwd, '2.0.0').label).toBe('2.0.0.d2')
+    expect(build(mac.cwd)).toBe('2.0.0.d2')
+  })
+
+  it('says what to do when both computers gave one number to different commits', () => {
+    const pc = computer()
+    const mac = computer(pc.origin)
+    build(pc.cwd) // Not pushed, so the Mac does not know d1 is taken.
+    commit(mac.cwd, 'two')
+    git(mac.cwd, 'push', '--quiet', 'origin', 'main')
+    build(mac.cwd)
+    git(mac.cwd, 'push', '--quiet', 'origin', 'v2.0.0.d1')
+    expect(() => numberHead(pc.cwd, '2.0.0')).toThrow(/git tag -d/)
+    git(pc.cwd, 'tag', '-d', 'v2.0.0.d1')
+    expect(numberHead(pc.cwd, '2.0.0').label).toBe('2.0.0.d2')
   })
 
   it('refuses a tree with a change or a new file, naming it, and tags nothing', () => {
