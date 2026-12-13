@@ -38,6 +38,55 @@ describe('FlightMirror', () => {
     return new FlightMirror((uuid) => (synced && uuid === UUID ? 3 : undefined))
   }
 
+  // Flight 458: the shutdown point arrives up to 10 s before the flight message that says tracking ended, and a sync lands in between.
+  // Track then asked again, was told the flight was still tracked, and showed it again as "Shutdown".
+  it('no longer reports the flight as tracked once its shutdown point has arrived', () => {
+    const mirror = make()
+    mirror.setFlight(snapshot(), () => [])
+    expect(mirror.mapPoint(point(1, HOST_ID, 'taxi'))).not.toBeNull()
+    expect(mirror.active()).toEqual({ flightId: 3, phase: 'taxi' })
+
+    // The point itself still reaches this computer's screens: it is what ends the flight on Track.
+    expect(mirror.mapPoint(point(2, HOST_ID, 'shutdown'))).toMatchObject({ flightId: 3, phase: 'shutdown' })
+
+    expect(mirror.active()).toBeNull()
+  })
+
+  // Finishing runs the track cleanup, which sends older points again right after the shutdown point.
+  it('stays ended when older points are sent again after the shutdown point', () => {
+    const mirror = make()
+    const track = [point(1, HOST_ID, 'cruise'), point(2, HOST_ID, 'shutdown')]
+    mirror.setFlight(snapshot(), () => [track[0]!])
+    mirror.mapPoint(track[1]!)
+
+    mirror.mapPoints([track[0]!])
+    expect(mirror.active()).toBeNull()
+    mirror.mapPoint(track[0]!)
+    expect(mirror.active()).toBeNull()
+    mirror.livePoints(3)
+    expect(mirror.active()).toBeNull()
+  })
+
+  it('shows no flight, rather than throwing, when the message has none it can read', () => {
+    const mirror = make()
+    for (const bad of [{}, { flight: null }, { flight: 'x' }]) {
+      mirror.setFlight(bad as unknown as LanFlightSnapshot, () => [])
+      expect(mirror.hostTracking()).toBe(false)
+      expect(mirror.active()).toBeNull()
+    }
+  })
+
+  // The next flight can be tracked before any message said the last one had ended: the two fall within one heartbeat.
+  it('does not carry the last flight’s shutdown over to the next one', () => {
+    const mirror = make()
+    mirror.setFlight(snapshot(), () => [])
+    mirror.mapPoint(point(1, HOST_ID, 'shutdown'))
+
+    mirror.setFlight(snapshot({ flightId: HOST_ID + 1 }), () => [])
+
+    expect(mirror.active()).toEqual({ flightId: 3, phase: 'preflight' })
+  })
+
   it('knows nothing before the sim PC shows a flight', () => {
     const mirror = make()
     expect(mirror.active()).toBeNull()

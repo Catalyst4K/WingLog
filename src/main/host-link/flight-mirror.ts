@@ -31,9 +31,22 @@ export class FlightMirror {
    * @param points The track it has recorded so far, kept up to date by the link.
    */
   setFlight(snapshot: LanFlightSnapshot | null, points: () => TrackPoint[]): void {
-    this.snapshot = snapshot
+    // The sim PC's word, not parsed: a message with no flight to read shows none.
+    const shown = typeof snapshot?.flight === 'object' && snapshot.flight !== null ? snapshot : null
+    // The phase is a point's, so it is the last flight's once another is shown.
+    if (!shown?.flight.tracking || shown.flight.flightId !== this.snapshot?.flight.flightId) this.phase = null
+    this.snapshot = shown
     this.points = points
-    if (!snapshot?.flight.tracking) this.phase = null
+  }
+
+  /**
+   * Remembers the newest point's phase. A shutdown ends the flight, so it stays until another flight is shown: finishing runs the track
+   * cleanup, which sends older points again right after the shutdown point.
+   *
+   * @param phase The phase of a point of the flight shown.
+   */
+  private notePhase(phase: FlightPhase): void {
+    if (this.phase !== 'shutdown') this.phase = phase
   }
 
   /** Forgets the flight (the link was closed or forgotten). */
@@ -67,7 +80,7 @@ export class FlightMirror {
     if (typeof point !== 'object' || point === null) return null
     const flightId = this.localIdOf(point.flightId)
     if (flightId === null) return null
-    this.phase = point.phase
+    this.notePhase(point.phase)
     return { ...point, flightId }
   }
 
@@ -89,7 +102,7 @@ export class FlightMirror {
         known.set(point.flightId, flightId)
       }
       if (flightId === null) continue
-      this.phase = point.phase
+      this.notePhase(point.phase)
       mapped.push({ ...point, flightId })
     }
     return mapped
@@ -135,7 +148,8 @@ export class FlightMirror {
   /** @returns The flight being tracked on the sim PC as this computer's own Track screen reads it, or null when none is or it has not synced yet. */
   active(): ActiveTracking | null {
     const flight = this.snapshot?.flight
-    if (!flight?.tracking) return null
+    // A shutdown point ends the flight on the sim PC, and the flight message saying so follows up to 10 s later.
+    if (!flight?.tracking || this.phase === 'shutdown') return null
     const flightId = this.localIdOf(flight.flightId)
     return flightId === null ? null : { flightId, phase: this.phase ?? 'preflight' }
   }
@@ -152,7 +166,7 @@ export class FlightMirror {
       .filter((point) => point.flightId === flight.flightId)
       .map((point) => ({ ...point, flightId }))
     const last = points.at(-1)
-    if (last) this.phase = last.phase
+    if (last) this.notePhase(last.phase)
     return points
   }
 }
