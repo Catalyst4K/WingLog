@@ -350,21 +350,38 @@ function deviceChoices(
 }
 
 /**
- * What runs when a twin's push or command may have changed the flight shown: the window is told, and the procedure store looks at the flight's row
- * again (a Mac accepting a BeyondATC runway change writes its choice on the row), so the route follows its change.
+ * What runs when a twin's push or command may have changed the flight shown: the window is told, the procedure store looks at the flight's row
+ * again (a Mac accepting a BeyondATC runway change writes its choice on the row), so the route follows its change, and every device hears of
+ * the flight.
  *
  * @param onTwinChange Tells the window its data changed.
  * @param selection The procedure store.
+ * @param checkFlight Has the devices told of a changed flight.
  * @returns The function to run.
  */
 function afterTwinChange(
   onTwinChange: (() => void) | undefined,
-  selection: Pick<ProcedureSelectionStore, 'refresh'>
+  selection: Pick<ProcedureSelectionStore, 'refresh'>,
+  checkFlight: () => void
 ): () => void {
   return () => {
     onTwinChange?.()
     selection.refresh()
+    checkFlight()
   }
+}
+
+/**
+ * A write to this PC's database is a hint to the twins that they can sync, and may have changed the flight shown, which every device hears of
+ * at once.
+ *
+ * @param server The second-screen server.
+ */
+function followLocalWrites(server: Pick<LanServer, 'notifyTwins' | 'checkFlightSoon'>): void {
+  onLocalWrite(() => {
+    server.notifyTwins()
+    server.checkFlightSoon()
+  })
 }
 
 /**
@@ -404,7 +421,7 @@ export function createLan({
     chosenSelection: () => selection.current()
   })
   followRoute(route, selection, trackingController, navdata)
-  const twinChanged = afterTwinChange(onTwinChange, selection)
+  const twinChanged = afterTwinChange(onTwinChange, selection, () => server.checkFlightSoon())
   const choices = deviceChoices(db, route, selection)
   // The page is read from disk the first time a device asks for it, not at every launch.
   let files: ((path: string) => StaticFile | null) | undefined
@@ -458,8 +475,7 @@ export function createLan({
     syncVersion: SYNC_PROTOCOL_VERSION,
     now: () => Date.now()
   })
-  // A write to this PC's database is a hint to the twins that they can sync.
-  onLocalWrite(() => server.notifyTwins())
+  followLocalWrites(server)
   return new LanController({
     server,
     settings: { get: () => getLanSettings(db), set: (settings) => setLanSettings(db, settings) },
