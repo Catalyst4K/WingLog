@@ -29,19 +29,21 @@ vi.mock('./host-link/HostLink', () => ({
 
 describe('a second computer: the sim PC’s flight changes', () => {
   const send = vi.fn()
+  let mirror: ReturnType<typeof flightMirrorFor>
 
   beforeEach(() => {
     vi.useFakeTimers()
     send.mockClear()
     const { db } = createDb(':memory:')
     migrate(db, { migrationsFolder: 'drizzle' })
+    mirror = flightMirrorFor(db)
     startClientServices({
       liveHub: { publish: vi.fn(), snapshot: () => ({}) } as never,
       window: { isDestroyed: () => false, webContents: { send } } as never,
       handled: { claimed: new Set<string>(), has: () => false } as never,
       db,
       dbPath: ':memory:',
-      mirror: flightMirrorFor(db),
+      mirror,
       relay: { bind: vi.fn() } as never,
       selection: { refresh: vi.fn(), current: () => undefined } as never
     })
@@ -53,10 +55,14 @@ describe('a second computer: the sim PC’s flight changes', () => {
 
   // Flight 458: the flight message saying the flight had ended came after the last sync, and Track kept the finished flight
   // until the page was left. The window reads the tracked flight again only when it is told its data changed.
-  it('tells the window, so Track reads the tracked flight again', () => {
-    link.onFlight!(null, () => [])
+  it('takes the message up and tells the window, so Track reads the tracked flight again', () => {
+    link.onFlight!(
+      { flight: { flightId: 7, uuid: 'u', tracking: true } } as unknown as LanFlightSnapshot,
+      () => []
+    )
     vi.advanceTimersByTime(1000)
 
+    expect(mirror.hostTracking()).toBe(true)
     expect(send).toHaveBeenCalledWith(IpcChannels.dataChanged)
   })
 })

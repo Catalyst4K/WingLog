@@ -52,6 +52,30 @@ describe('FlightMirror', () => {
     expect(mirror.active()).toBeNull()
   })
 
+  // Finishing runs the track cleanup, which sends older points again right after the shutdown point.
+  it('stays ended when older points are sent again after the shutdown point', () => {
+    const mirror = make()
+    const track = [point(1, HOST_ID, 'cruise'), point(2, HOST_ID, 'shutdown')]
+    mirror.setFlight(snapshot(), () => [track[0]!])
+    mirror.mapPoint(track[1]!)
+
+    mirror.mapPoints([track[0]!])
+    expect(mirror.active()).toBeNull()
+    mirror.mapPoint(track[0]!)
+    expect(mirror.active()).toBeNull()
+    mirror.livePoints(3)
+    expect(mirror.active()).toBeNull()
+  })
+
+  it('shows no flight, rather than throwing, when the message has none it can read', () => {
+    const mirror = make()
+    for (const bad of [{}, { flight: null }, { flight: 'x' }]) {
+      mirror.setFlight(bad as unknown as LanFlightSnapshot, () => [])
+      expect(mirror.hostTracking()).toBe(false)
+      expect(mirror.active()).toBeNull()
+    }
+  })
+
   // The next flight can be tracked before any message said the last one had ended: the two fall within one heartbeat.
   it('does not carry the last flight’s shutdown over to the next one', () => {
     const mirror = make()
