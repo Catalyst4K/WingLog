@@ -39,7 +39,8 @@ describe('devBuildNumber', () => {
 })
 
 // A temporary repo with a bare "origin" beside it: no tag is ever made in this repo.
-describe('numberHead', () => {
+// Each test runs real git many times, which on a busy Windows computer outlasts the default limit.
+describe('numberHead', { timeout: 60_000 }, () => {
   const folders: string[] = []
   afterEach(() => {
     for (const folder of folders.splice(0)) {
