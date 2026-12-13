@@ -10,6 +10,9 @@ export interface BuildFlags {
   cloudSyncEnabled: boolean
   multiDeviceEnabled: boolean
   devBuild: boolean
+  /** A numbered dev build's label, such as `2.0.0.d3`, and its short commit; null in every other build. */
+  buildLabel: string | null
+  buildCommit: string | null
 }
 
 /**
@@ -25,6 +28,9 @@ export function resolveBuildFlags(
   const devBuild = env.WINGLOG_DEV_BUILD === '1'
   return {
     devBuild,
+    // Set by scripts/dev-build-number.mjs. A release build takes neither, whatever its environment holds.
+    buildLabel: (devBuild && env.WINGLOG_BUILD_LABEL) || null,
+    buildCommit: (devBuild && env.WINGLOG_BUILD_COMMIT) || null,
     cloudSyncEnabled: command === 'serve' || devBuild || env.WINGLOG_CLOUD_SYNC === '1',
     multiDeviceEnabled: command === 'serve' || devBuild || env.WINGLOG_MULTI_DEVICE === '1'
   }

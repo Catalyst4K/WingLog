@@ -468,7 +468,7 @@ function createWinglog(overrides: Partial<WingLogApi> = {}): WingLogApi {
     logbookImportCsv: vi.fn().mockResolvedValue(null),
     aircraftImport: vi.fn().mockResolvedValue(null),
     aircraftExport: vi.fn().mockResolvedValue(false),
-    appGetVersion: vi.fn().mockResolvedValue('1.0.0'),
+    appGetVersion: vi.fn().mockResolvedValue({ version: '1.0.0', commit: null }),
     appGetCapabilities: vi.fn().mockResolvedValue({ runMode: 'host', canHostSim: true, multiDevice: false }),
     appTakeOpenConnectOnStart: vi.fn().mockResolvedValue(false),
     settingsGetUpdates: vi.fn().mockResolvedValue({ checkEnabled: true }),

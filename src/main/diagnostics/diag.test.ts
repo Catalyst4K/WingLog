@@ -85,4 +85,12 @@ describe('openDiagLog', () => {
     write('[diag:phase] x')
     expect(fakeLog.instance.info).toHaveBeenCalledWith('[diag:phase] x')
   })
+
+  it("starts a numbered dev build's log with its number and commit, and an unnumbered one with nothing", () => {
+    fakeLog.instance.info.mockClear()
+    openDiagLog(null, null)
+    expect(fakeLog.instance.info).not.toHaveBeenCalled()
+    openDiagLog('2.0.0.d3', 'abc1234')
+    expect(fakeLog.instance.info).toHaveBeenCalledWith('WingLog 2.0.0.d3 (abc1234)')
+  })
 })

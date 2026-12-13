@@ -60,7 +60,7 @@ function createWinglog(overrides: Record<string, unknown> = {}): typeof window.w
     settingsGetTracking: vi.fn().mockResolvedValue({ autoStart: true, autoFinish: true }),
     settingsSetTracking: vi.fn().mockResolvedValue(undefined),
     syncStatus: vi.fn().mockResolvedValue(makeSyncStatus()),
-    appGetVersion: vi.fn().mockResolvedValue('1.2.3'),
+    appGetVersion: vi.fn().mockResolvedValue({ version: '1.2.3', commit: null }),
     appGetCapabilities: vi.fn().mockResolvedValue({ runMode: 'host', canHostSim: true, multiDevice: false }),
     settingsGetRunMode: vi.fn().mockResolvedValue(null),
     settingsSetRunMode: vi.fn().mockResolvedValue(undefined),
@@ -1661,11 +1661,22 @@ describe('SettingsView', () => {
 
   describe('About', () => {
     it('shows the app version once loaded', async () => {
-      setWinglog({ appGetVersion: vi.fn().mockResolvedValue('9.9.9') })
+      setWinglog({ appGetVersion: vi.fn().mockResolvedValue({ version: '9.9.9', commit: null }) })
       const user = userEvent.setup()
       renderSettings()
       await user.click(screen.getByRole('tab', { name: 'About and updates' }))
       expect(await screen.findByText('WingLog v9.9.9')).toBeInTheDocument()
+    })
+
+    it("shows a numbered dev build's label, and the commit it was built from", async () => {
+      setWinglog({
+        appGetVersion: vi.fn().mockResolvedValue({ version: '2.0.0.d3', commit: 'abc1234' })
+      })
+      const user = userEvent.setup()
+      renderSettings()
+      await user.click(screen.getByRole('tab', { name: 'About and updates' }))
+      expect(await screen.findByText('WingLog v2.0.0.d3')).toBeInTheDocument()
+      expect(screen.getByText('abc1234')).toBeInTheDocument()
     })
 
     it('says WingLog is for simulation only and names every third party it is not affiliated with (2026-10-02)', async () => {

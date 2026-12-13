@@ -6,7 +6,7 @@ import { IpcChannels } from '@shared/ipc'
 import type { UpdateService } from '../updates/update-check'
 import { MANUAL_FILENAME } from '../manual-path'
 import { logger } from '../logging/logger'
-import { registerAppHandlers } from './app-handlers'
+import { registerAppHandlers, shownVersion } from './app-handlers'
 import { fakeIpc } from './fake-ipc'
 
 const appPath = mkdtempSync(join(tmpdir(), 'winglog-app-handlers-'))
@@ -78,8 +78,21 @@ describe('app IPC handlers', () => {
     warn.mockRestore()
   })
 
+  it('shows a numbered dev build as its label, an unnumbered one as -dev, and a release as its version', () => {
+    const numbered = { devBuild: true, label: '1.4.1.d3', commit: 'abc1234' }
+    expect(shownVersion('1.4.1', numbered)).toEqual({ version: '1.4.1.d3', commit: 'abc1234' })
+    expect(shownVersion('1.4.1', { devBuild: true, label: null, commit: null })).toEqual({
+      version: '1.4.1-dev',
+      commit: null
+    })
+    expect(shownVersion('1.4.1', { ...numbered, devBuild: false })).toEqual({
+      version: '1.4.1',
+      commit: null
+    })
+  })
+
   it('reports the plain version outside the dev build, and opens the GitHub page', () => {
-    expect(invoke(IpcChannels.appGetVersion)).toBe('1.4.1')
+    expect(invoke(IpcChannels.appGetVersion)).toEqual({ version: '1.4.1', commit: null })
     invoke(IpcChannels.appOpenGithub)
     expect(openExternal).toHaveBeenCalledWith('https://github.com/Catalyst4K/WingLog')
   })

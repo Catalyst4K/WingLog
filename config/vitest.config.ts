@@ -28,7 +28,9 @@ export default defineConfig({
   define: {
     __WINGLOG_CLOUD_SYNC_ENABLED__: JSON.stringify(true),
     __WINGLOG_MULTI_DEVICE__: JSON.stringify(false),
-    __WINGLOG_DEV_BUILD__: JSON.stringify(false)
+    __WINGLOG_DEV_BUILD__: JSON.stringify(false),
+    __WINGLOG_BUILD_LABEL__: JSON.stringify(null),
+    __WINGLOG_BUILD_COMMIT__: JSON.stringify(null)
   },
   test: {
     // Under coverage the suite is slow enough that tests which take a few seconds idle can pass 5 s when another heavy file shares the machine

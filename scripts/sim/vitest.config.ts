@@ -15,7 +15,9 @@ export default defineConfig({
   },
   define: {
     __WINGLOG_CLOUD_SYNC_ENABLED__: JSON.stringify(false),
-    __WINGLOG_DEV_BUILD__: JSON.stringify(false)
+    __WINGLOG_DEV_BUILD__: JSON.stringify(false),
+    __WINGLOG_BUILD_LABEL__: JSON.stringify(null),
+    __WINGLOG_BUILD_COMMIT__: JSON.stringify(null)
   },
   test: {
     environment: 'node',

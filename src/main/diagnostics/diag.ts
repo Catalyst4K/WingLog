@@ -73,13 +73,19 @@ export function createDiag(write: ((line: string) => void) | null): Diag {
  * The real writer: an electron-log instance of its own, writing `diag.log` beside `main.log`
  * (Windows: `%APPDATA%\WingLog\logs\diag.log`), never to the console.
  *
+ * @param label A numbered dev build's label, written first so a log says which build it came from.
+ * @param commit Its short commit.
  * @returns A function that writes one line to diag.log.
  */
-export function openDiagLog(): (line: string) => void {
+export function openDiagLog(
+  label: string | null = __WINGLOG_BUILD_LABEL__,
+  commit: string | null = __WINGLOG_BUILD_COMMIT__
+): (line: string) => void {
   const diagLog = log.create({ logId: 'diag' })
   diagLog.transports.console.level = false
   diagLog.transports.file.level = 'info'
   diagLog.transports.file.maxSize = MAX_LOG_BYTES
   diagLog.transports.file.resolvePathFn = (variables) => join(variables.libraryDefaultDir, 'diag.log')
+  if (label) diagLog.info(`WingLog ${label} (${commit})`)
   return (line) => diagLog.info(line)
 }
