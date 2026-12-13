@@ -70,8 +70,8 @@ docs/           User-facing content only, or empty — see the note at the top o
 - SimVar names, units, and per-aircraft-type overrides live only in
   `src/main/sim/simvars.ts`. Don't scatter SimVar strings through the codebase.
 - Every schema change is a Drizzle migration, generated via `npm run db:generate`.
-  While v2 is unreleased, a migration on the 1.7.x line (`fixes`/`develop`) is hand-dated and redone v2-safe when merged into
-  v2: the private rules (DevVault `Projects/WingLog/CLAUDE.private.md`), the branching model, binding here.
+  v2 is on `develop` (since 2026-12-13); until 2.0 ships, a migration on `fixes` (the 1.7.x line, emergencies only) is hand-dated and
+  redone v2-safe when `fixes` merges into `develop`: the private rules (DevVault `Projects/WingLog/CLAUDE.private.md`), the branching model, binding here.
   Never hand-edit `winglog.db` or a migration file after it's been applied. **Any migration
   that recreates a table** (SQLite can't `ALTER COLUMN` — loosening a `NOT NULL`, changing
   a type, etc. all go through drizzle-kit's `CREATE __new_x` / copy / `DROP TABLE x` /
@@ -260,7 +260,7 @@ often the *whole* suite gets *re-run*: during day-to-day iteration on a change, 
 test file(s) actually relevant to what changed, not a full `npm test` / `npm run
 test:coverage` across every test file each time. Run the complete battery —
 `typecheck` + `lint` + `test` + `test:coverage` + `build`, plus `test:e2e` before merging
-into `develop` (CI runs only on release PRs), plus `test:e2e:multi` on `plan/v2-design` and before any dev installer (plain
+into `develop` (CI runs only on release PRs), plus `test:e2e:multi` on every branch (v2 is on `develop`) and before any dev installer (plain
 `test:e2e` skips every Mac-twin spec; the private rules, binding here) — at a real checkpoint instead:
 opening or updating a PR, merging a branch, running `npm run package:win`, or cutting a
 release. If genuinely unsure whether a change is small enough to skip the full battery,
