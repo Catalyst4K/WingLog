@@ -92,7 +92,7 @@ describe('numberHead', () => {
   }
 
   /** Runs the script as npm would, with a stand-in for npm that says what it was asked to run and with which number. */
-  function runScript(cwd: string, exit = 0): { status: number | null; output: string } {
+  function runScript(cwd: string, exit = 0, flags: string[] = []): { status: number | null; output: string } {
     const npm = join(temporary(), 'npm-stand-in.cjs')
     writeFileSync(
       npm,
@@ -102,11 +102,15 @@ describe('numberHead', () => {
     const env = Object.fromEntries(
       Object.entries(process.env).filter(([key]) => key.toLowerCase() !== 'npm_execpath')
     )
-    const ran = spawnSync(process.execPath, [resolve('scripts/dev-build-number.mjs'), 'package:it'], {
-      cwd,
-      encoding: 'utf8',
-      env: { ...env, npm_execpath: npm }
-    })
+    const ran = spawnSync(
+      process.execPath,
+      [resolve('scripts/dev-build-number.mjs'), 'package:it', ...flags],
+      {
+        cwd,
+        encoding: 'utf8',
+        env: { ...env, npm_execpath: npm }
+      }
+    )
     return { status: ran.status, output: ran.stdout + ran.stderr }
   }
 
@@ -115,8 +119,17 @@ describe('numberHead', () => {
     commit(cwd, 'package.json', '{ "version": "2.0.0" }')
     git(cwd, 'push', '--quiet', 'origin', 'main')
     const { status, output } = runScript(cwd)
-    expect(output).toContain(`run package:it 2.0.0.d1 ${git(cwd, 'rev-parse', '--short', 'HEAD')}`)
+    expect(output).toContain(`run package:it -- 2.0.0.d1 ${git(cwd, 'rev-parse', '--short', 'HEAD')}`)
     expect(output).toContain('git push origin v2.0.0.d1')
+    expect(status).toBe(0)
+  })
+
+  it('passes the flags after the script name on to the packaging script, as they are', () => {
+    const { cwd } = computer()
+    commit(cwd, 'package.json', '{ "version": "2.0.0" }')
+    git(cwd, 'push', '--quiet', 'origin', 'main')
+    const { status, output } = runScript(cwd, 0, ['-c.mac.target=dmg', '--arm64'])
+    expect(output).toContain('run package:it -- -c.mac.target=dmg --arm64 2.0.0.d1')
     expect(status).toBe(0)
   })
 
