@@ -8,7 +8,7 @@ import type { Aircraft, AircraftUpdate, NewAircraft } from '@shared/ipc'
 import { t } from '../i18n'
 import { aircraft, flight } from './schema'
 import type { WingLogDb } from './client'
-import { shouldApplyPulledRow } from './sync-rows'
+import { mergeUpsert, type MergeOutcome } from './merge-upsert'
 
 /**
  * A database row as an Aircraft.
@@ -145,12 +145,24 @@ export function getAircraftUuidById(db: WingLogDb, id: number): string | null | 
  *
  * @param db The database.
  * @param input The aircraft, already validated.
+ * @param options How it came.
+ * @param options.imported True for a row read from a file: it then only fills what another computer's copy lacks, and never replaces a
+ *   value recorded there (sync merges by field time, and an import's fields have none).
  * @returns The new aircraft.
  */
-export function createAircraft(db: WingLogDb, input: NewAircraft): Aircraft {
+export function createAircraft(
+  db: WingLogDb,
+  input: NewAircraft,
+  options: { imported?: boolean } = {}
+): Aircraft {
   const [row] = db
     .insert(aircraft)
-    .values({ ...input, uuid: randomUUID(), updatedAt: new Date().toISOString() })
+    .values({
+      ...input,
+      uuid: randomUUID(),
+      updatedAt: new Date().toISOString(),
+      ...(options.imported ? { fieldTimes: '{}' } : {})
+    })
     .returning()
     .all()
   return toAircraft(row)
@@ -176,8 +188,7 @@ export function updateAircraft(db: WingLogDb, input: AircraftUpdate): Aircraft |
 
 /**
  * Sets an aircraft's operator ICAO, only while it has none. Writes that one column and leaves `updatedAt` alone, so it is not a change that
- * syncs: every device works the same value out of the same bundled airline list, and stamping a possibly stale row as new would let it win
- * last-write-wins over a newer edit made on another device.
+ * syncs: every device works the same value out of the same bundled airline list, so there is nothing to send.
  *
  * @param db The database.
  * @param id The aircraft.
@@ -333,38 +344,23 @@ export function unretireAircraft(db: WingLogDb, id: number): Aircraft {
   return toAircraft({ ...row, retiredAt: null, updatedAt: now })
 }
 
-/** Insert-or-update keyed by uuid, not local id — sync-engine.ts's pull side. There's no
- *  DB-level unique constraint on uuid (schema.ts's comment on why), so this is a plain
- *  select-then-insert-or-update rather than a single onConflictDoUpdate. A registration
- *  collision with a different local uuid (the same tail entered independently on two
- *  machines before they ever synced) surfaces as a thrown unique-constraint error, which
- *  sync-engine.ts catches per row rather than letting it abort the whole table.
+/**
+ * Applies a pulled aircraft row by its sync uuid: merged field by field into the row already here (merge-upsert.ts), or added.
  *
- *  Last-write-wins against a *local* edit, not just the server's own copy: if this device
- *  has its own not-yet-pushed edit to the same uuid and that edit's updatedAt is already
- *  >= the incoming (pulled) row's, the incoming row is discarded and the existing local
- *  row is left untouched — mirroring winglog-backend's UserStore.push exactly. Without
- *  this check, a pull unconditionally overwrote any local row sharing its uuid regardless
- *  of timestamp, so whichever device happened to run "Sync now" *second* always lost its
- *  own edit even when that edit was the chronologically newer one — the opposite of
- *  last-write-wins, and silently so (no push ever happens for a row that already looks
- *  identical to what the pull just wrote). Returns whether the incoming row was actually
- *  applied, so sync-engine.ts can report/log the other outcome instead of counting it as
- *  a normal pull.
+ * A registration collision with a *different* uuid (the same aircraft typed in by hand on two machines before they ever synced) surfaces
+ * as a thrown unique-constraint error, which sync-engine.ts catches per row rather than letting it abort the whole table.
  *
  * @param db The database.
- * @param input The pulled row.
- * @returns False when the local row is as new or newer, so nothing changed.
+ * @param input The pulled row, with `fieldTimes` when the sender keeps them.
+ * @param keep Properties this computer keeps whatever the pulled row says (the registration of an aircraft known by another name there).
+ * @returns What was taken, and whether the row is to be sent on.
  */
 export function upsertAircraftByUuid(
   db: WingLogDb,
-  input: Omit<typeof aircraft.$inferInsert, 'id'> & { uuid: string }
-): boolean {
-  const existing = db.select().from(aircraft).where(eq(aircraft.uuid, input.uuid)).get()
-  if (!shouldApplyPulledRow(existing, input.updatedAt)) return false
-  if (existing) db.update(aircraft).set(input).where(eq(aircraft.uuid, input.uuid)).run()
-  else db.insert(aircraft).values(input).run()
-  return true
+  input: Omit<typeof aircraft.$inferInsert, 'id'> & { uuid: string },
+  keep: readonly string[] = []
+): MergeOutcome {
+  return mergeUpsert(db, aircraft, input, keep)
 }
 
 /**

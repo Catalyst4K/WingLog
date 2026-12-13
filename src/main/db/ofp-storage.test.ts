@@ -101,7 +101,7 @@ describe('OFP storage', () => {
           ofpJson: pulled,
           updatedAt: '2026-10-01T10:00:00.000Z'
         })
-      ).toBe(true)
+      ).toMatchObject({ applied: true })
       const row = handle.sqlite.prepare("SELECT id FROM flight WHERE uuid = 'remote-flight-1'").get() as {
         id: number
       }

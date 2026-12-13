@@ -84,7 +84,11 @@ describe('the sync change counter', () => {
   describe('the guard', () => {
     it('has an insert, an update and a delete trigger on each of the five synced tables', () => {
       const names = (
-        sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' ORDER BY name").all() as {
+        sqlite
+          .prepare(
+            "SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'sync_change%' ORDER BY name"
+          )
+          .all() as {
           name: string
         }[]
       ).map((row) => row.name)

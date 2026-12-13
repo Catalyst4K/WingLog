@@ -237,7 +237,7 @@ describe('landing repo', () => {
         runwaySource: null,
         updatedAt: '2026-09-06T12:00:00.000Z'
       })
-      expect(applied).toBe(true)
+      expect(applied.applied).toBe(true)
       expect(getLandingByFlight(db, flightId)).toBeTruthy()
     })
 
@@ -252,7 +252,7 @@ describe('landing repo', () => {
         updatedAt: '2099-01-01T00:00:00.000Z'
       })
 
-      expect(applied).toBe(true)
+      expect(applied.applied).toBe(true)
       expect(getLandingByFlight(db, flightId)?.verticalSpeedMs).toBe(-9)
     })
 
@@ -267,7 +267,7 @@ describe('landing repo', () => {
         updatedAt: '2000-01-01T00:00:00.000Z'
       })
 
-      expect(applied).toBe(false)
+      expect(applied.applied).toBe(false)
       expect(getLandingByFlight(db, flightId)?.verticalSpeedMs).not.toBe(-9)
     })
   })

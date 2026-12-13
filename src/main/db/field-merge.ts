@@ -1,0 +1,177 @@
+/**
+ * The merge of two copies of one synced row (winglog-backend docs/plans/flight-458-notes.md, step 5a): each unit (field-units.ts) comes
+ * from the copy that changed it later; a unit with no time loses to one with a time; at equal times a filled value beats an empty one, and
+ * two different filled values go to the one whose text sorts later. That last rule has no "keep mine", so both computers reach the same row
+ * from either side and stop sending it to each other. Pure: the database is merge-upsert.ts.
+ */
+
+import { mergeGoAroundsJson } from '@shared/go-arounds'
+import type { FieldUnits } from './field-units'
+
+/** When each unit last changed, as ISO times, by unit name. A unit not listed was never timed. */
+export type FieldTimes = Record<string, string>
+
+/** A row as its properties. */
+export type RowValues = Record<string, unknown>
+
+export interface CopyOfRow {
+  values: RowValues
+  times: FieldTimes
+}
+
+export interface MergeResult {
+  /** The properties that take a new value here. */
+  changes: RowValues
+  times: FieldTimes
+  /** True when the merged row is not the incoming one, so the other side needs it. */
+  differsFromIncoming: boolean
+}
+
+/** A UTC time as `toISOString` writes it, with 0 to 3 fractional digits. */
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/
+
+/**
+ * Field times are external data when they come from another computer or the cloud: only known units with a real time are kept, and none may
+ * be later than its row's own `updatedAt`, which has been checked. The same clamp on every side, so no computer holds a time another cuts.
+ *
+ * @param raw The stored or received times: an object, its JSON text, or anything else.
+ * @param units The table's units.
+ * @param updatedAt The row's time, in `toISOString`'s form.
+ * @returns A fresh object of the times that hold.
+ */
+export function normaliseFieldTimes(raw: unknown, units: FieldUnits, updatedAt: string): FieldTimes {
+  const record = asRecord(raw)
+  const times: FieldTimes = {}
+  if (!record) return times
+  for (const unit of Object.keys(units)) {
+    if (!Object.hasOwn(record, unit)) continue
+    const value = record[unit]
+    if (typeof value !== 'string' || !ISO_TIME.test(value)) continue
+    const time = Date.parse(value)
+    if (!Number.isFinite(time)) continue
+    const iso = new Date(time).toISOString()
+    times[unit] = iso > updatedAt ? updatedAt : iso
+  }
+  return times
+}
+
+/**
+ * @param raw An object, or its JSON text.
+ * @returns The object, or null when it is neither.
+ */
+function asRecord(raw: unknown): Record<string, unknown> | null {
+  let parsed = raw
+  if (typeof raw === 'string') {
+    try {
+      parsed = JSON.parse(raw)
+    } catch {
+      return null
+    }
+  }
+  return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)
+    ? (parsed as Record<string, unknown>)
+    : null
+}
+
+/**
+ * For a row from before there were field times: every filled unit counts as changed when the row last changed.
+ *
+ * @param values The row.
+ * @param units The table's units.
+ * @param updatedAt The row's time.
+ * @returns The times.
+ */
+export function wholeRowTimes(values: RowValues, units: FieldUnits, updatedAt: string): FieldTimes {
+  const times: FieldTimes = {}
+  for (const [unit, properties] of Object.entries(units)) {
+    if (properties.some((property) => values[property] != null)) times[unit] = updatedAt
+  }
+  return times
+}
+
+/**
+ * @param local This computer's copy.
+ * @param incoming The other copy. A property it lacks (an older build's row, or one this computer keeps by rule) is left out of the merge.
+ * @param units The table's units.
+ * @returns What changes here, the merged times, and whether the result differs from the incoming copy.
+ */
+export function mergeRow(local: CopyOfRow, incoming: CopyOfRow, units: FieldUnits): MergeResult {
+  const changes: RowValues = {}
+  const times: FieldTimes = {}
+  let differsFromIncoming = false
+  for (const [unit, all] of Object.entries(units)) {
+    const properties = all.filter((property) => incoming.values[property] !== undefined)
+    const mine = properties.map((property) => local.values[property] ?? null)
+    const theirs = properties.map((property) => incoming.values[property])
+    const localTime = local.times[unit]
+    // Nothing of this unit is being merged, so its time isn't either: a time taken for a value that was not would later beat the real change.
+    if (properties.length === 0) {
+      if (localTime !== undefined) times[unit] = localTime
+      continue
+    }
+    const incomingTime = incoming.times[unit]
+    const isSame = JSON.stringify(mine) === JSON.stringify(theirs)
+    const winner = isSame
+      ? later(localTime, incomingTime)
+      : takesIncoming(mine, theirs, localTime, incomingTime)
+        ? incomingTime
+        : localTime
+    if (winner !== undefined) times[unit] = winner
+    if (isSame) continue
+    if (takesIncoming(mine, theirs, localTime, incomingTime)) {
+      properties.forEach((property) => (changes[property] = incoming.values[property]))
+    } else {
+      differsFromIncoming = true
+    }
+  }
+  const goArounds = uniteGoArounds(local.values, incoming.values)
+  if (goArounds) {
+    if (goArounds.merged !== (local.values.goAroundsJson ?? null)) changes.goAroundsJson = goArounds.merged
+    if (goArounds.merged !== (incoming.values.goAroundsJson ?? null)) differsFromIncoming = true
+  }
+  return { changes, times, differsFromIncoming }
+}
+
+/**
+ * @param a A time, if any.
+ * @param b Another.
+ * @returns The later of the two, or whichever there is.
+ */
+function later(a: string | undefined, b: string | undefined): string | undefined {
+  if (a === undefined) return b
+  return b !== undefined && b > a ? b : a
+}
+
+/**
+ * @param mine This computer's values of a unit.
+ * @param theirs The other copy's, known to differ.
+ * @param localTime When this computer's last changed.
+ * @param incomingTime When the other's did.
+ * @returns True when the other copy's values win.
+ */
+function takesIncoming(
+  mine: unknown[],
+  theirs: unknown[],
+  localTime: string | undefined,
+  incomingTime: string | undefined
+): boolean {
+  if (localTime !== incomingTime) return later(localTime, incomingTime) === incomingTime
+  const filled = (values: unknown[]): number => values.filter((value) => value != null).length
+  if (filled(mine) !== filled(theirs)) return filled(theirs) > filled(mine)
+  return JSON.stringify(theirs) > JSON.stringify(mine)
+}
+
+/**
+ * Go-arounds are never taken away, whichever copy is newer (flight-go-arounds-repo.ts).
+ *
+ * @param local This computer's row.
+ * @param incoming The other copy.
+ * @returns Both copies' go-arounds, or null when the incoming row says nothing of them.
+ */
+function uniteGoArounds(local: RowValues, incoming: RowValues): { merged: string | null } | null {
+  const theirs = incoming.goAroundsJson
+  if (theirs === undefined) return null
+  const mine = local.goAroundsJson as string | null | undefined
+  if ((mine ?? null) === theirs) return null
+  return { merged: mergeGoAroundsJson(mine, theirs as string | null) }
+}

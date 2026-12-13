@@ -521,9 +521,13 @@ describe('DispatchView', () => {
       await user.click(screen.getByRole('button', { name: 'Save this airframe' }))
 
       await waitFor(() =>
-        expect(aircraftUpdate).toHaveBeenCalledWith(
-          expect.objectContaining({ id: 1, simbriefAirframeId: 'CUSTOM99' })
-        )
+        // Only the airframe, so a value sync brought since the list was read isn't put back.
+        expect(aircraftUpdate).toHaveBeenCalledWith({
+          id: 1,
+          registration: 'G-ABCD',
+          icaoType: makeAircraft().icaoType,
+          simbriefAirframeId: 'CUSTOM99'
+        })
       )
       expect(toast.success).toHaveBeenCalledWith('Saved this airframe to G-ABCD.')
       expect(screen.queryByText(/This plan used a custom SimBrief airframe/)).not.toBeInTheDocument()

@@ -24,7 +24,7 @@ const LARGE_TEXT_LIMITS: Record<string, number> = {
 }
 
 /** Columns the sync engine sets itself, so a pulled row's own value for them is ignored. */
-const ENGINE_COLUMNS = ['id', 'uuid', 'updatedAt'] as const
+const ENGINE_COLUMNS = ['id', 'uuid', 'updatedAt', 'fieldTimes'] as const
 
 export type ValidatedRow = { ok: true; fields: Record<string, unknown> } | { ok: false; error: string }
 

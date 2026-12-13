@@ -86,7 +86,7 @@ export async function importAircraft(
       })
       continue
     }
-    createAircraft(db, result.data)
+    createAircraft(db, result.data, { imported: true })
     summary.imported++
   }
   // An export from before the operator ICAO column has the airline and its IATA code but no ICAO.

@@ -22,7 +22,7 @@ import { aircraft, flight, flightInvoice, landing, trackPoint } from './schema'
 // Live in src/shared so the host-side tracking code can use them without importing the database.
 export type { NewFreeFlightInput, PausedInterval } from '@shared/ipc'
 import type { WingLogDb } from './client'
-import { keepGoArounds, shouldApplyPulledRow } from './sync-rows'
+import { mergeUpsert, type MergeOutcome } from './merge-upsert'
 
 /**
  * A database row as a Flight.
@@ -250,6 +250,20 @@ export function createFlight(db: WingLogDb, input: NewFlight): Flight {
 }
 
 /**
+ * Records where an aircraft now is. It stamps the row, so the airport reaches the other computers.
+ *
+ * @param db The database.
+ * @param aircraftId The aircraft.
+ * @param currentIcao The airport.
+ */
+function setCurrentIcao(db: WingLogDb, aircraftId: number, currentIcao: string): void {
+  db.update(aircraft)
+    .set({ currentIcao, updatedAt: new Date().toISOString() })
+    .where(eq(aircraft.id, aircraftId))
+    .run()
+}
+
+/**
  * Creates a flight that skips the 'planned' stage entirely — free-flight-tracking.md:
  * tracking a flight the pilot is already in, with no SimBrief plan and no Dispatch "Fly"
  * press to transition from. Goes straight to 'active' with actualOutUtc/fuelOutKg/simVersion
@@ -344,9 +358,7 @@ export function linkAircraftToFlight(db: WingLogDb, id: number, aircraftId: numb
     .all()
   if (!row) return undefined
 
-  if (existing.arrIcao !== 'ZZZZ') {
-    db.update(aircraft).set({ currentIcao: existing.arrIcao }).where(eq(aircraft.id, aircraftId)).run()
-  }
+  if (existing.arrIcao !== 'ZZZZ') setCurrentIcao(db, aircraftId, existing.arrIcao)
   if (existing.simTitle) rememberAircraftForTitle(db, existing.simTitle, aircraftId)
 
   return toFlight(row)
@@ -394,7 +406,9 @@ export function createHistoricalFlight(db: WingLogDb, input: HistoricalFlightInp
       fuelInKg: input.fuelInKg ?? null,
       fuelBurnKg: input.fuelBurnKg ?? null,
       uuid: randomUUID(),
-      updatedAt: new Date().toISOString()
+      updatedAt: new Date().toISOString(),
+      // An imported flight only fills what another computer's copy lacks: its values have no time, so they replace none.
+      fieldTimes: '{}'
     })
     .returning()
     .all()
@@ -531,11 +545,7 @@ export function completeFlight(
   // since an import isn't guaranteed to process rows in chronological order. Skipped
   // entirely for a free flight tracked with no fleet aircraft (aircraftId null) — there's
   // no aircraft record to update.
-  if (row && existing.aircraftId != null)
-    db.update(aircraft)
-      .set({ currentIcao: existing.arrIcao })
-      .where(eq(aircraft.id, existing.aircraftId))
-      .run()
+  if (row && existing.aircraftId != null) setCurrentIcao(db, existing.aircraftId, existing.arrIcao)
 
   return row ? toFlight(row) : undefined
 }
@@ -809,22 +819,19 @@ export function getFleetStats(db: WingLogDb): FleetStats[] {
   return [...byAircraft.values()].sort((a, b) => a.registration.localeCompare(b.registration))
 }
 
-/** See aircraft-repo.ts's upsertAircraftByUuid for the shape/reasoning this mirrors,
- *  including the last-write-wins-against-a-local-edit check.
+/**
+ * Applies a pulled flight row by its sync uuid: merged field by field into the row already here (merge-upsert.ts), or added. A go-around
+ * either copy has is kept.
  *
  * @param db The database.
- * @param input The pulled row.
- * @returns False when the local row is as new or newer, so nothing changed.
+ * @param input The pulled row, with `fieldTimes` when the sender keeps them.
+ * @returns What was taken, and whether the row is to be sent on.
  */
 export function upsertFlightByUuid(
   db: WingLogDb,
   input: Omit<typeof flight.$inferInsert, 'id'> & { uuid: string }
-): boolean {
-  const existing = db.select().from(flight).where(eq(flight.uuid, input.uuid)).get()
-  if (!shouldApplyPulledRow(existing, input.updatedAt)) return false
-  if (existing) db.update(flight).set(keepGoArounds(existing, input)).where(eq(flight.uuid, input.uuid)).run()
-  else db.insert(flight).values(input).run()
-  return true
+): MergeOutcome {
+  return mergeUpsert(db, flight, input)
 }
 
 /** Local integer id for a flight referenced by its sync uuid — sync-engine.ts resolves a

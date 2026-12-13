@@ -70,6 +70,8 @@ export const aircraft = sqliteTable(
     // `aircraft`'s own type isn't inferred yet while this object literal is still being
     // evaluated, so TS can't resolve `aircraft.id`'s type without the hint).
     replacedByAircraftId: integer('replaced_by_aircraft_id').references((): AnySQLiteColumn => aircraft.id),
+    // When each field last changed, JSON by unit (field-units.ts), stamped by triggers: sync merges field by field on it.
+    fieldTimes: text('field_times'),
     // ISO 8601 UTC. Set by a plain Retire (winglog-backend docs/plans/fleet-retire.md): the
     // aircraft keeps its own flights, unlike replacedByAircraftId above. Retired means either
     // column is set — see src/shared/aircraft.ts's isRetired.
@@ -210,7 +212,9 @@ export const flight = sqliteTable(
     onlineCallsign: text('online_callsign'),
     // The go-arounds flown on this flight, each with its time, kind and airport: a JSON array (shared/go-arounds.ts), null for none or for a
     // flight before this existed. Written by the sim PC while it tracks the flight (winglog-backend docs/plans/approach-phase.md, step 3).
-    goAroundsJson: text('go_arounds_json')
+    goAroundsJson: text('go_arounds_json'),
+    // See aircraft.fieldTimes.
+    fieldTimes: text('field_times')
   },
   (table) => [
     index('flight_aircraft_id_idx').on(table.aircraftId),
@@ -449,7 +453,9 @@ export const landing = sqliteTable(
     updatedAt: text('updated_at'),
     // Soft-delete tombstone, set by deleteFlight cascading from its parent flight — see
     // aircraft.deletedAt's comment for why. No standalone delete path exists for this table.
-    deletedAt: text('deleted_at')
+    deletedAt: text('deleted_at'),
+    // See aircraft.fieldTimes.
+    fieldTimes: text('field_times')
   },
   (table) => [
     uniqueIndex('landing_flight_id_seq_idx').on(table.flightId, table.seq),
