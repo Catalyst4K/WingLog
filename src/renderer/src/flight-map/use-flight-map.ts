@@ -71,7 +71,7 @@ export function useFollowToggle(
   return { followEnabled, setFollowEnabled, followingAircraftRef }
 }
 
-/** Where a map is looking: carried from a map to the one that replaces it for a theme change. */
+/** Where a map is looking: the logbook's is carried from a map to the one that replaces it for a theme change. */
 export interface MapCamera {
   center: [number, number]
   zoom: number
@@ -153,7 +153,7 @@ export function useMapInstance(
         // needed to safely add sources/layers (sim-confirmed: 'load' never fired within 10s
         // in manual testing here, 'style.load' fires almost immediately).
         map.on('style.load', () => {
-          // A theme switch reloads the style and drops these, so re-apply on every load.
+          // A style that loads again comes without these, so they're applied on every load.
           recolourBasemap(map, dark)
           applyLabelStyle(map, mapLanguageRef.current)
           markerRef.current = addFlightLayers(map, dark)
@@ -180,7 +180,8 @@ export function useMapInstance(
           zoom: mapRef.current.getZoom()
         }
       }
-      if (isStyled && mapRef.current) {
+      // The logbook's view is remembered nowhere else, so it goes to the map that replaces this one. Track's is the one above.
+      if (!live && isStyled && mapRef.current) {
         carriedRef.current = {
           center: mapRef.current.getCenter().toArray() as [number, number],
           zoom: mapRef.current.getZoom()
@@ -202,8 +203,8 @@ export function useMapInstance(
 }
 
 /**
- * Puts a replacement map back where the one before it was looking. Called after the other hooks, so it has the last word over their first
- * framing of the route and track.
+ * Puts a replacement logbook map back where the one before it was looking. Called after the other hooks, so it has the last word over
+ * their first framing of the route and track. A live map restores its own view (uiMemory().liveCamera).
  *
  * @param instance The map instance.
  * @param carriedRef The camera left by the map before, if there was one.

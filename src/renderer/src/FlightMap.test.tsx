@@ -1966,6 +1966,28 @@ describe('FlightMap: the theme switches while it is open', () => {
     expect(light.layers[LABELS]?.paint?.['text-color']).toBe('#1c1b19')
   })
 
+  it("starts Track's new map where the old one was, and leaves the follow zoom to the track", async () => {
+    const { map, instances } = await renderReady({ ...props, live: true })
+    await act(async () => {
+      map.handlers['idle']!.forEach((cb) => cb())
+    })
+    map.getCenter = view
+    map.zoom = 14
+
+    const dark = await switchTheme(true, instances)
+
+    expect(dark.style).toBe('https://tiles.openfreemap.org/styles/dark')
+    expect(dark.center).toEqual([113.5, 22.1])
+    expect(dark.zoom).toBe(14)
+    // Following: to the aircraft at the follow zoom, with nothing put back over it.
+    expect(dark.jumpTo).toHaveBeenCalledTimes(1)
+    expect(dark.jumpTo.mock.calls[0]![0]).toMatchObject({ center: [-0.4, expect.any(Number)] })
+    await act(async () => {
+      dark.handlers['idle']!.forEach((cb) => cb())
+    })
+    expect(dark.container).toHaveAttribute('data-framed', 'true')
+  })
+
   it('carries no view from a map that had not drawn its style yet', async () => {
     const { FlightMap, instances } = await loadFlightMap()
     render(<FlightMap {...props} />)
