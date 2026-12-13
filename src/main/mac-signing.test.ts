@@ -38,7 +38,8 @@ describe('Mac signing', () => {
 
   it('fails a package script, rather than building unsigned, when the certificate is missing', () => {
     const { scripts } = JSON.parse(read('package.json')) as { scripts: Record<string, string> }
-    for (const name of ['package:mac', 'package:mac:dev']) {
+    // package:mac:dev numbers the build (scripts/dev-build-number.mjs), then runs the script that packages it.
+    for (const name of ['package:mac', 'package:mac:dev:numbered']) {
       expect(scripts[name]).toContain(' -c.mac.forceCodeSigning=true')
     }
     // In the config it would break CI, which sets the identity to null.
@@ -48,10 +49,13 @@ describe('Mac signing', () => {
   it('builds the manual the package needs, and keeps the dev build name from the shell', () => {
     const { scripts } = JSON.parse(read('package.json')) as { scripts: Record<string, string> }
     expect(scripts['package:mac']).toMatch(/^npm run manual:build && /)
-    expect(scripts['package:mac:dev']).toMatch(/^npm run manual:build && cross-env WINGLOG_DEV_BUILD=1 /)
+    expect(scripts['package:mac:dev']).toBe('node scripts/dev-build-number.mjs package:mac:dev:numbered')
+    expect(scripts['package:mac:dev:numbered']).toMatch(
+      /^npm run manual:build && cross-env WINGLOG_DEV_BUILD=1 /
+    )
     // Single quotes: in double quotes a Mac's shell would empty ${productName} and the rest.
-    expect(scripts['package:mac:dev']).toContain(
-      "'-c.mac.artifactName=${productName}-Dev-${version}-mac-${arch}.${ext}'"
+    expect(scripts['package:mac:dev:numbered']).toContain(
+      "'-c.mac.artifactName=${productName}-Dev-${env.WINGLOG_BUILD_LABEL}-mac-${arch}.${ext}'"
     )
   })
 })
