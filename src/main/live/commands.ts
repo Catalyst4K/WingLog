@@ -8,7 +8,7 @@
  * Commands that only make sense on this machine (settings, file dialogs, the database) are not
  * here: this table is the remote-safe surface, so a security review of it is a review of one file.
  */
-import type { LiveCommand } from '@shared/live'
+import { MAX_FLIGHT_UUID_CHARS, type LiveCommand } from '@shared/live'
 import type { ProcedureSelection } from '@shared/ipc'
 import type { BeyondAtcService } from '../beyondatc/BeyondAtcService'
 import type { GsxRemoteService } from '../gsx-remote/GsxRemoteService'
@@ -51,7 +51,12 @@ export function atcCommands(
   session: () =>
     | Pick<
         BeyondAtcService,
-        'setAction' | 'setFrequency' | 'setFrequencyCom2' | 'setAutoTune' | 'setAutoRespond'
+        | 'setAction'
+        | 'setFrequency'
+        | 'setFrequencyCom2'
+        | 'setAutoTune'
+        | 'setAutoRespond'
+        | 'answerClearance'
       >
     | undefined,
   stepClimb: Pick<StepClimbController, 'setEnabled'>
@@ -62,6 +67,7 @@ export function atcCommands(
     'atc.setFrequencyCom2': (frequency) => session()?.setFrequencyCom2(frequency),
     'atc.setAutoTune': (value) => session()?.setAutoTune(value),
     'atc.setAutoRespond': (value) => session()?.setAutoRespond(value),
+    'atc.answerClearance': (sourceTs) => session()?.answerClearance(sourceTs),
     'atc.setStepClimb': (enabled) => {
       if (typeof enabled === 'boolean') stepClimb.setEnabled(enabled)
     }
@@ -141,11 +147,37 @@ export function parseProcedureSelection(value: unknown): ProcedureSelection {
  * @returns The table.
  */
 export function trackCommands(selection: {
-  setProcedureSelection(selection: ProcedureSelection): void
+  setProcedureSelection(selection: ProcedureSelection, flightUuid?: string): void
 }): CommandTable<TrackCommand> {
   return {
-    'track.setProcedureSelection': (value) => selection.setProcedureSelection(parseProcedureSelection(value))
+    // The flight the device means, when it says: anything but a short text is read as not saying.
+    'track.setProcedureSelection': (value, flightUuid) =>
+      selection.setProcedureSelection(
+        parseProcedureSelection(value),
+        typeof flightUuid === 'string' && flightUuid.length > 0 && flightUuid.length <= MAX_FLIGHT_UUID_CHARS
+          ? flightUuid
+          : undefined
+      )
   }
+}
+
+/** The commands only a phone sends. A twin asks `track.chooseProcedures` instead, a lookup named to its flight, and is refused these. */
+const PHONE_ONLY_COMMANDS: readonly LiveCommand[] = ['track.setProcedureSelection']
+
+/**
+ * @param tables What the devices may send.
+ * @param tables.commands What a phone may send.
+ * @param kind The kind of device that sent the command.
+ * @returns The table to look the command up in: a twin's is the phone's without the phone-only commands.
+ */
+export function commandsFor(
+  tables: { commands: Partial<Record<LiveCommand, CommandFn>> },
+  kind: string | null
+): Partial<Record<LiveCommand, CommandFn>> {
+  if (kind !== 'twin') return tables.commands
+  return Object.fromEntries(
+    Object.entries(tables.commands).filter(([name]) => !PHONE_ONLY_COMMANDS.includes(name as LiveCommand))
+  )
 }
 
 /**

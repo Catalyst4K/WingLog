@@ -6,9 +6,9 @@ import {
   createAircraft,
   deleteAircraft,
   fillMissingOperatorIcao,
-  getAircraftByRegistration,
-  listAircraftForSync
+  getAircraftByRegistration
 } from './aircraft-repo'
+import { highestChangeSeq } from './sync-change-repo'
 import { aircraft } from './schema'
 import { eq } from 'drizzle-orm'
 import { backfillOperatorIcao } from './operator-icao-backfill'
@@ -102,7 +102,7 @@ describe('backfillOperatorIcao', () => {
     expect(updatedAtOf('G-LIVE')).toBe(stamp)
   })
 
-  it('is not a change that syncs: updatedAt stays, so the row is not pushed and cannot outrank a newer edit elsewhere', () => {
+  it('is not a change that syncs: updatedAt and the change counter stay, so the row is not sent and cannot outrank a newer edit elsewhere', () => {
     createAircraft(db, {
       registration: 'G-SYNC',
       icaoType: 'A320',
@@ -112,13 +112,14 @@ describe('backfillOperatorIcao', () => {
     })
     const lastSynced = '2020-01-01T00:00:00.000Z'
     db.update(aircraft).set({ updatedAt: lastSynced }).run()
+    const seq = highestChangeSeq(db)
 
     expect(backfillOperatorIcao(db, findAirlineForOperator)).toEqual(['G-SYNC'])
 
     expect(icaoOf('G-SYNC')).toBe('KAL')
     expect(updatedAtOf('G-SYNC')).toBe(lastSynced)
     expect(getAircraftByRegistration(db, 'G-SYNC')?.simbriefAirframeId).toBe('123_KEPT')
-    expect(listAircraftForSync(db, lastSynced)).toEqual([])
+    expect(highestChangeSeq(db)).toBe(seq)
   })
 })
 

@@ -292,8 +292,71 @@
     {
       "idx": 41,
       "version": "6",
-      "when": 1793750000000,
-      "tag": "0041_lumpy_living_mummy",
+      "when": 1794152233045,
+      "tag": "0041_optimal_doctor_spectrum",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "6",
+      "when": 1794177409326,
+      "tag": "0042_sync_change",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "6",
+      "when": 1794177427249,
+      "tag": "0043_sync_change_triggers",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "6",
+      "when": 1794237812637,
+      "tag": "0044_gsx_routine",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "6",
+      "when": 1794237827764,
+      "tag": "0045_gsx_routine_sync",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "6",
+      "when": 1794571780410,
+      "tag": "0046_sync_deferred_row",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "6",
+      "when": 1794941648300,
+      "tag": "0047_iso_updated_at",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "6",
+      "when": 1795364073213,
+      "tag": "0048_rebuild_navdata_procedure_leg",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "6",
+      "when": 1796083375259,
+      "tag": "0049_flight_go_arounds",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "6",
+      "when": 1796086484402,
+      "tag": "0050_uuid_indexes",
       "breakpoints": true
     }
   ]

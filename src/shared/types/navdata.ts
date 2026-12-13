@@ -46,7 +46,7 @@ export interface NavdataProcedureOption {
 export type NavdataProcedureKind = 'sid' | 'star' | 'approach'
 
 /** One leg of a procedure's own common leg list — not yet split by transition, see
- *  flightdeck's src/main/sim/facility-fields.ts for why. */
+ *  src/main/sim/facility-fields.ts for why. */
 export interface NavdataLeg {
   type: number
   fixIdent: string | null

@@ -8,8 +8,9 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import type { FlightInvoice, GsxNotailCandidate } from '@shared/ipc'
 import { Button } from '@/components/ui/button'
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { useCapabilities } from './app/capabilities-context'
 import { asyncHandler, runAsync } from './report-error'
+import { SectionHeading } from '@/components/SectionHeading'
 
 function serviceGroupLabel(group: FlightInvoice['serviceGroup'], t: TFunction): string {
   return t(`gsxInvoicesCard.serviceGroup.${group}`)
@@ -93,7 +94,7 @@ function InvoiceRow(props: {
   const detail = parseDetail(inv.receiptJson)
 
   return (
-    <details className="group rounded-md border border-border p-2.5 text-sm">
+    <details className="group border-t border-border py-2 text-sm">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
         <span className="flex items-center gap-1.5 text-foreground">
           <ChevronRight
@@ -163,6 +164,7 @@ function InvoiceRow(props: {
  */
 export function GsxInvoicesCard(props: { flightId: number }): React.JSX.Element {
   const { t } = useTranslation()
+  const isClient = useCapabilities().runMode === 'client'
   const [invoices, setInvoices] = useState<FlightInvoice[]>([])
   const [notailCandidates, setNotailCandidates] = useState<GsxNotailCandidate[]>([])
   const [rescanning, setRescanning] = useState(false)
@@ -266,22 +268,31 @@ export function GsxInvoicesCard(props: { flightId: number }): React.JSX.Element 
   }
 
   return (
-    <Card className="min-w-72 max-w-2xl flex-1">
-      <CardHeader>
-        <CardTitle className="text-sm">{t('gsxInvoicesCard.title')}</CardTitle>
-        <CardAction>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={asyncHandler('GsxInvoicesCard handleRescan', handleRescan)}
-            disabled={rescanning}
-          >
-            {rescanning ? t('gsxInvoicesCard.scanning') : t('gsxInvoicesCard.rescan')}
-          </Button>
-        </CardAction>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-2">
+    <section className="min-w-0 @3xl:flex-[1_1_0]" aria-label={t('gsxInvoicesCard.title')}>
+      <SectionHeading
+        level={3}
+        title={t('gsxInvoicesCard.title')}
+        aside={
+          <>
+            {invoices.length > 0 && hasAnyUsdTotal && (
+              <span>{t('gsxInvoicesCard.summary', { count: invoices.length, total: formattedTotal })}</span>
+            )}
+            {/* The receipts are files in this computer's GSX folder, which a client has none of: they arrive by sync. */}
+            {!isClient && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={asyncHandler('GsxInvoicesCard handleRescan', handleRescan)}
+                disabled={rescanning}
+              >
+                {rescanning ? t('gsxInvoicesCard.scanning') : t('gsxInvoicesCard.rescan')}
+              </Button>
+            )}
+          </>
+        }
+      />
+      <div className="flex flex-col">
         {invoices.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('gsxInvoicesCard.empty')}</p>
         ) : (
@@ -320,7 +331,7 @@ export function GsxInvoicesCard(props: { flightId: number }): React.JSX.Element 
             ))}
           </div>
         )}
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   )
 }

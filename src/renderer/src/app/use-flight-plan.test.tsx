@@ -1,8 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook } from '@testing-library/react'
 import type { DispatchOfp, ProcedureSelection, WingLogApi } from '@shared/ipc'
-import { emptyProcedureSelection } from '@shared/procedure-selection'
+import { emptyProcedureSelection, seedProcedureSelectionFromOfp } from '@shared/procedure-selection'
+import { toast } from 'sonner'
 import { useFlightPlan } from './use-app-state'
+
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() } }))
+
+/** A plan whose own SimBrief choice is not empty, to tell a fresh seed from none. */
+const SEEDED_OFP_JSON = JSON.stringify({ general: { star_ident: 'PUCKY1' }, api_params: { destrwy: '31R' } })
 
 const CHOSEN: ProcedureSelection = {
   departureRunway: '27R',
@@ -127,6 +133,17 @@ describe('useFlightPlan: sending a change to the main process', () => {
     expect(result.current.procedureSelection.sidIdent).toBe('DRAFT1A')
   })
 
+  it('keeps the procedure choice when Fly matches the same plan to the aircraft flying it (flight-447-notes step 3)', async () => {
+    withWinglog()
+    const { result } = renderHook(() => useFlightPlan())
+    await act(async () => undefined)
+    act(() => result.current.onDispatchOfpChange({ ...OFP, matchedAircraftId: null }))
+    act(() => result.current.setProcedureSelection({ ...emptyProcedureSelection(), sidIdent: 'DRAFT1A' }))
+    act(() => result.current.onDispatchOfpChange({ ...OFP, matchedAircraftId: 2 }))
+    expect(result.current.procedureSelection.sidIdent).toBe('DRAFT1A')
+    expect(result.current.dispatchOfp?.matchedAircraftId).toBe(2)
+  })
+
   it('sends changes once the plan has been turned into a flight, and follows the flight shown again', async () => {
     const pc = withWinglog()
     const { result } = renderHook(() => useFlightPlan())
@@ -142,13 +159,242 @@ describe('useFlightPlan: sending a change to the main process', () => {
     expect(result.current.procedureSelection).toEqual(CHOSEN)
   })
 
-  it('swallows a failure to send, rather than crashing', async () => {
+  it('reports a failure to send and shows the choice that is really held again, rather than one nobody heard (a Mac whose link to the sim PC is down)', async () => {
     const pc = withWinglog()
-    pc.set.mockRejectedValue(new Error('offline'))
+    const logged = vi.fn().mockResolvedValue(undefined)
+    window.winglog.appLogRendererError = logged
+    pc.set.mockRejectedValue(new Error('Not connected'))
+    const { result } = renderHook(() => useFlightPlan())
+    await act(async () => undefined)
+    const before = result.current.procedureSelection
+    act(() => result.current.setProcedureSelection(CHOSEN))
+    expect(result.current.procedureSelection).toEqual(CHOSEN)
+    await act(async () => undefined)
+    expect(result.current.procedureSelection).toEqual(before)
+    expect(logged).toHaveBeenCalledWith('App trackingSetProcedureSelection', 'Not connected')
+    // And told to the pilot: the message is the one the main process wrote in their language.
+    expect(toast.error).toHaveBeenCalledWith('Not connected')
+  })
+
+  it('keeps a newer choice when an older one fails to send', async () => {
+    const pc = withWinglog()
+    pc.set.mockRejectedValueOnce(new Error('Not connected'))
     const { result } = renderHook(() => useFlightPlan())
     await act(async () => undefined)
     act(() => result.current.setProcedureSelection(CHOSEN))
+    act(() => result.current.setProcedureSelection({ ...CHOSEN, sidIdent: 'NEWER1A' }))
     await act(async () => undefined)
+    expect(result.current.procedureSelection.sidIdent).toBe('NEWER1A')
+  })
+})
+
+describe('useFlightPlan: a flight that reaches this computer after the window opened (the Mac twin)', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  const FLIGHT = { id: 7, ofpId: 'OFP-PC', status: 'active', ofpJson: '{}' }
+  const SYNCED_OFP = { ofpId: 'OFP-PC', ofpJson: '{}' } as unknown as DispatchOfp
+
+  /**
+   * A window.winglog whose database has no flight in progress when the window opens, and one after a sync, as a twin's has when the flight is
+   * dispatched on the sim PC.
+   *
+   * @returns Calls to make the sync land, and the in-progress query.
+   */
+  function withTwin() {
+    let dataChanged: () => void = () => undefined
+    const inProgress = vi.fn().mockResolvedValue(null)
+    window.winglog = {
+      dispatchGetInProgressFlight: inProgress,
+      onTrackingPoint: vi.fn(() => () => undefined),
+      trackingGetProcedureSelection: vi.fn().mockResolvedValue(null),
+      trackingSetProcedureSelection: vi.fn().mockResolvedValue(undefined),
+      onProcedureSelection: vi.fn(() => () => undefined),
+      onDataChanged: vi.fn((listener: () => void) => {
+        dataChanged = listener
+        return () => undefined
+      })
+    } as unknown as WingLogApi
+    return {
+      inProgress,
+      syncLands: async () => {
+        inProgress.mockResolvedValue({ flight: FLIGHT, ofp: SYNCED_OFP })
+        await act(async () => dataChanged())
+      }
+    }
+  }
+
+  it('shows the flight Dispatch had nothing for when the window opened, once a sync brings it in', async () => {
+    const twin = withTwin()
+    const { result } = renderHook(() => useFlightPlan())
+    await act(async () => undefined)
+    expect(result.current.dispatchOfp).toBeNull()
+    await twin.syncLands()
+    expect(result.current.dispatchOfp?.ofpId).toBe('OFP-PC')
+    expect(result.current.dispatchedOfpId).toBe('OFP-PC')
+  })
+
+  it('leaves a plan that is being drafted here alone when a sync lands', async () => {
+    const twin = withTwin()
+    const { result } = renderHook(() => useFlightPlan())
+    await act(async () => undefined)
+    act(() => result.current.onDispatchOfpChange(OFP))
+    await twin.syncLands()
+    expect(result.current.dispatchOfp?.ofpId).toBe('OFP-1')
+  })
+})
+
+describe('useFlightPlan: the flight shown is ended by another WingLog', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('clears the plan and the choice when the flight in progress is gone after a sync or a twin command (a Mac pressing Cancel)', async () => {
+    let dataChanged: () => void = () => undefined
+    const flight = { id: 7, ofpId: 'OFP-PC', status: 'active', ofpJson: '{}' }
+    const inProgress = vi.fn().mockResolvedValue({ flight, ofp: { ofpId: 'OFP-PC', ofpJson: '{}' } })
+    window.winglog = {
+      dispatchGetInProgressFlight: inProgress,
+      onTrackingPoint: vi.fn(() => () => undefined),
+      trackingGetProcedureSelection: vi.fn().mockResolvedValue(null),
+      trackingSetProcedureSelection: vi.fn().mockResolvedValue(undefined),
+      onProcedureSelection: vi.fn(() => () => undefined),
+      onDataChanged: vi.fn((listener: () => void) => {
+        dataChanged = listener
+        return () => undefined
+      })
+    } as unknown as WingLogApi
+    const { result } = renderHook(() => useFlightPlan())
+    await act(async () => undefined)
+    expect(result.current.dispatchOfp?.ofpId).toBe('OFP-PC')
+    inProgress.mockResolvedValue(null)
+    await act(async () => dataChanged())
+    expect(result.current.dispatchOfp).toBeNull()
+    expect(result.current.dispatchedOfpId).toBeNull()
+  })
+})
+
+describe('useFlightPlan: whether the flight’s choice has been read', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it.each([
+    ['answered', () => Promise.resolve(null)],
+    ['refused', () => Promise.reject(new Error('no link'))]
+  ])('says so only once the question is %s', async (_how, answer) => {
+    window.winglog = {
+      dispatchGetInProgressFlight: vi.fn().mockResolvedValue(null),
+      onTrackingPoint: vi.fn(() => () => undefined),
+      trackingGetProcedureSelection: vi.fn(answer),
+      onProcedureSelection: vi.fn(() => () => undefined),
+      onDataChanged: vi.fn(() => () => undefined),
+      appLogRendererError: vi.fn().mockResolvedValue(undefined)
+    } as unknown as WingLogApi
+    const { result } = renderHook(() => useFlightPlan())
+    expect(result.current.selectionRead).toBe(false)
+    await act(async () => undefined)
+    expect(result.current.selectionRead).toBe(true)
+  })
+})
+
+describe('useFlightPlan: a sync or twin command while a flight is already shown', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  const FLIGHT = { id: 7, ofpId: 'OFP-PC', status: 'active', ofpJson: '{}' }
+  const OTHER_FLIGHT = { id: 8, ofpId: 'OFP-NEW', status: 'planned', ofpJson: '{}' }
+
+  /**
+   * A window.winglog with a flight in progress when the window opens, and the means to say what the database holds after the next sync.
+   *
+   * @returns The in-progress query, the selection query, and a call that makes a sync land.
+   */
+  function withFlightShown() {
+    let dataChanged: () => void = () => undefined
+    const inProgress = vi.fn().mockResolvedValue({ flight: FLIGHT, ofp: { ofpId: 'OFP-PC', ofpJson: '{}' } })
+    window.winglog = {
+      dispatchGetInProgressFlight: inProgress,
+      onTrackingPoint: vi.fn(() => () => undefined),
+      trackingGetProcedureSelection: vi.fn().mockResolvedValue(null),
+      trackingSetProcedureSelection: vi.fn().mockResolvedValue(undefined),
+      onProcedureSelection: vi.fn(() => () => undefined),
+      onDataChanged: vi.fn((listener: () => void) => {
+        dataChanged = listener
+        return () => undefined
+      })
+    } as unknown as WingLogApi
+    return { inProgress, syncLands: () => act(async () => dataChanged()) }
+  }
+
+  it('shows the flight’s plan again when a plan not yet flown, shown over it, is discarded', async () => {
+    const world = withFlightShown()
+    const { result } = renderHook(() => useFlightPlan())
+    await act(async () => undefined)
+    act(() => result.current.onDispatchOfpChange({ ofpId: 'DRAFT', ofpJson: '{}' } as DispatchOfp))
+    // A sync meanwhile leaves the draft alone.
+    await world.syncLands()
+    expect(result.current.dispatchOfp?.ofpId).toBe('DRAFT')
+
+    await act(async () => result.current.onDiscardPlan())
+
+    expect(result.current.dispatchOfp?.ofpId).toBe('OFP-PC')
+    expect(result.current.dispatchedOfpId).toBe('OFP-PC')
+  })
+
+  it('shows the choice held for the flight after a discard, over the older one on its row', async () => {
+    withFlightShown()
+    const { result } = renderHook(() => useFlightPlan())
+    await act(async () => undefined)
+    act(() => result.current.onDispatchOfpChange({ ofpId: 'DRAFT', ofpJson: '{}' } as DispatchOfp))
+    vi.mocked(window.winglog.trackingGetProcedureSelection).mockResolvedValue(CHOSEN)
+
+    await act(async () => result.current.onDiscardPlan())
+
     expect(result.current.procedureSelection).toEqual(CHOSEN)
+  })
+
+  it('takes a plan that arrives after the flight ended as a new one, though it was the one shown when asked for', async () => {
+    withFlightShown()
+    const { result } = renderHook(() => useFlightPlan())
+    await act(async () => undefined)
+    act(() => result.current.setProcedureSelection(CHOSEN))
+    // The handler a fetch holds on to: the one from the render the pilot clicked in.
+    const arrives = result.current.onDispatchOfpChange
+    act(() => result.current.onFlightEnded())
+
+    act(() => arrives({ ofpId: 'OFP-PC', ofpJson: SEEDED_OFP_JSON } as DispatchOfp))
+
+    expect(result.current.procedureSelection).toEqual(seedProcedureSelectionFromOfp(SEEDED_OFP_JSON))
+    expect(result.current.procedureSelection).not.toEqual(emptyProcedureSelection())
+  })
+
+  it('leaves Dispatch empty when a plan is discarded and no flight is going', async () => {
+    const world = withFlightShown()
+    world.inProgress.mockResolvedValue(null)
+    const { result } = renderHook(() => useFlightPlan())
+    await act(async () => undefined)
+    act(() => result.current.onDispatchOfpChange({ ofpId: 'DRAFT', ofpJson: '{}' } as DispatchOfp))
+
+    await act(async () => result.current.onDiscardPlan())
+
+    expect(result.current.dispatchOfp).toBeNull()
+  })
+
+  it('leaves the shown flight and its choice alone when a sync finds the same flight in progress', async () => {
+    const world = withFlightShown()
+    const { result } = renderHook(() => useFlightPlan())
+    await act(async () => undefined)
+    act(() => result.current.setProcedureSelection(CHOSEN))
+    const shown = result.current.dispatchOfp
+    world.inProgress.mockClear()
+    await world.syncLands()
+    expect(world.inProgress).toHaveBeenCalled()
+    expect(result.current.dispatchOfp).toBe(shown)
+    expect(result.current.procedureSelection).toEqual(CHOSEN)
+  })
+
+  it("replaces the flight shown with a different one a sync brings in (a twin's Fly, seen on the sim PC)", async () => {
+    const world = withFlightShown()
+    const { result } = renderHook(() => useFlightPlan())
+    await act(async () => undefined)
+    world.inProgress.mockResolvedValue({ flight: OTHER_FLIGHT, ofp: { ofpId: 'OFP-NEW', ofpJson: '{}' } })
+    await world.syncLands()
+    expect(result.current.dispatchOfp?.ofpId).toBe('OFP-NEW')
+    expect(result.current.dispatchedOfpId).toBe('OFP-NEW')
   })
 })

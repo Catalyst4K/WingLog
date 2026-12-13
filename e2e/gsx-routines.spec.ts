@@ -193,7 +193,7 @@ test.describe('GSX routines', () => {
       await phone.screenshot({ path: 'release/sim/gsx-routines/phone-running.png', animations: 'disabled' })
 
       // Cancel from the phone asks what to do with the services under way (Catering and Refueling were requested); leaving them running
-      // stops the routine and clears it from the phone and from the PC window.
+      // stops the routine and clears it from the phone and from the PC window. The question is a pop-up in the middle of the window.
       await progress.getByRole('button', { name: 'Cancel' }).click()
       await phone.getByRole('button', { name: 'Leave them running' }).click()
       await expect(progress).toHaveCount(0)

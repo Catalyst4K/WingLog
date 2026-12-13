@@ -36,12 +36,20 @@ function hasExistingData(db: WingLogDb): boolean {
  * @returns Whether to show the setup, and whether to show what's new.
  */
 export function getSetupState(db: WingLogDb): SetupState {
-  if (getSetting(db, SETUP_COMPLETED_KEY) === '1') return { show: false, whatsNew: false }
+  if (isSetupCompleted(db)) return { show: false, whatsNew: false }
   if (hasExistingData(db)) {
     setSetupCompleted(db)
     return { show: false, whatsNew: true }
   }
   return { show: true, whatsNew: false }
+}
+
+/**
+ * @param db The database.
+ * @returns Whether the setup has been finished or closed (or never applied to this install).
+ */
+export function isSetupCompleted(db: WingLogDb): boolean {
+  return getSetting(db, SETUP_COMPLETED_KEY) === '1'
 }
 
 /**

@@ -26,8 +26,15 @@ export const INITIAL_TAXI_MEMORY: TaxiMemory = {
 }
 
 /** From the takeoff roll until touchdown the departure's taxi route is finished with: otherwise it stays drawn on top of the
- *  flown track at every zoom. Landing isn't in here, so an arrival's "taxi to stand" clearance still draws after touchdown. */
-const DEPARTED_PHASES: ReadonlySet<FlightPhase> = new Set(['takeoff', 'climb', 'cruise', 'descent'])
+ *  flown track at every zoom. Landing isn't in here, so an arrival's "taxi to stand" clearance still draws after touchdown. Approach is: a
+ *  go-around (approach to climb) must not read as "not departed" and clear a taxi clearance read during the approach. */
+const DEPARTED_PHASES: ReadonlySet<FlightPhase> = new Set([
+  'takeoff',
+  'climb',
+  'cruise',
+  'descent',
+  'approach'
+])
 
 /**
  * Whether the flight has left the ground, so the departure's taxi route is finished with.

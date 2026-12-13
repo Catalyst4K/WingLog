@@ -33,7 +33,10 @@ import type {
  * (winglog-backend's docs/plans/lan-sync.md). The screen draws it as it is.
  */
 export interface PlannedRoute {
+  /** The flight's id in the database of the computer that built the route; another computer finds its own id through `flightUuid`. */
   flightId: number
+  /** The flight's uuid, which is the same on every computer: a twin names its own id for the flight by it. Missing when the flight row has no uuid (the column is nullable), and a twin then cannot match it. */
+  flightUuid?: string
   /** Goes up by one each time the PC publishes a different route or choice for this flight, and starts again at 1 for another flight. */
   revision: number
   /** The choice this route was built from. */
@@ -56,6 +59,12 @@ export interface TaxiRoute {
   kind: 'exact' | 'pathfinder' | null
   /** From the aircraft to the end, [lon, lat]; empty when `kind` is null. It shortens as the aircraft taxis. */
   line: [number, number][]
+  /**
+   * True once BeyondATC has cleared the aircraft past the hold-short bar (line up and wait, or cleared for takeoff): the screens draw a
+   * bar at the end of the line while the clearance stops at a holding point or short of a runway and this is not true. The PC decides, so
+   * a phone and the PC window never disagree. Absent is false.
+   */
+  holdShortCleared?: boolean
   /** The clearance it is for. */
   clearance: {
     taxiways: string[]
@@ -114,6 +123,30 @@ export interface LiveTopics {
 
 export type LiveTopic = keyof LiveTopics
 
+/** The longest flight uuid a device may name a choice to (a uuid is 36 characters). */
+export const MAX_FLIGHT_UUID_CHARS = 64
+
+/** The topics whose value type allows null: the host clears these (a finished routine, a cleared route), so null is a real value for them. */
+type ClearableTopic = { [T in LiveTopic]: null extends LiveTopics[T] ? T : never }[LiveTopic]
+
+/**
+ * Every topic typed `| null` above, and no other (the type makes this list exactly them: a topic missing from it, or one that cannot be null,
+ * does not compile). A computer following a sim PC takes a null for these and for no other topic (winglog-backend's
+ * docs/plans/flight-test-findings-2026-11-13.md, steps 8 R5 and R6).
+ */
+const CLEARABLE: Record<ClearableTopic, true> = {
+  procedureSelection: true,
+  plannedRoute: true,
+  taxiRoute: true,
+  gsxRemoteGate: true,
+  gsxRemotePrompt: true,
+  gsxRoutine: true,
+  beyondAtcArrival: true
+}
+
+/** @see CLEARABLE */
+export const CLEARABLE_TOPICS: ReadonlySet<LiveTopic> = new Set(Object.keys(CLEARABLE) as LiveTopic[])
+
 /** The latest payload of each topic that has published at least once. */
 export type LiveSnapshot = Partial<LiveTopics>
 
@@ -130,6 +163,8 @@ export interface LiveCommands {
   'atc.setAutoTune': [value: boolean]
   'atc.setAutoRespond': [value: boolean]
   'atc.setStepClimb': [enabled: boolean]
+  /** A screen answered the ATC clearance read from the boxes of this time (`infoBoxesAt`): the others close their prompt. */
+  'atc.answerClearance': [sourceTs: number]
   'gsx.pickMenu': [index: number]
   'gsx.search': [text: string]
   'gsx.toggleMenu': []
@@ -138,7 +173,8 @@ export interface LiveCommands {
   'gsx.runCommand': [id: GsxRemoteCommandId]
   'gsx.startRoutine': [id: string]
   'gsx.cancelRoutine': [choice?: GsxRoutineCancelChoice]
-  'track.setProcedureSelection': [selection: ProcedureSelection]
+  /** The flight's uuid names the flight the choice is for; the sim PC leaves a choice for any other flight than the one it shows. */
+  'track.setProcedureSelection': [selection: ProcedureSelection, flightUuid?: string | null]
   'traffic.setNetworkOn': [on: boolean]
   'traffic.setSimOn': [on: boolean]
   'traffic.setAtcOn': [on: boolean]

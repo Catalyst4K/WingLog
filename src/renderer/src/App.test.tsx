@@ -64,6 +64,10 @@ vi.mock('maplibre-gl', () => {
     off(): void {}
     addSource(): void {}
     addLayer(): void {}
+    hasImage(): boolean {
+      return false
+    }
+    addImage(): void {}
     getSource(): { setData: () => Promise<void> } {
       return { setData: vi.fn().mockResolvedValue(undefined) }
     }
@@ -197,6 +201,7 @@ function makeFlight(overrides: Partial<Flight> = {}): Flight {
     selectedArrivalIcao: null,
     onlineNetwork: null,
     onlineCallsign: null,
+    goAroundsJson: null,
     ...overrides
   }
 }
@@ -464,6 +469,8 @@ function createWinglog(overrides: Partial<WingLogApi> = {}): WingLogApi {
     aircraftImport: vi.fn().mockResolvedValue(null),
     aircraftExport: vi.fn().mockResolvedValue(false),
     appGetVersion: vi.fn().mockResolvedValue('1.0.0'),
+    appGetCapabilities: vi.fn().mockResolvedValue({ runMode: 'host', canHostSim: true, multiDevice: false }),
+    appTakeOpenConnectOnStart: vi.fn().mockResolvedValue(false),
     settingsGetUpdates: vi.fn().mockResolvedValue({ checkEnabled: true }),
     settingsSetUpdates: vi.fn().mockResolvedValue(undefined),
     settingsGetWindow: vi.fn().mockResolvedValue({ minimizeToTray: false, trayAvailable: true }),
@@ -476,6 +483,15 @@ function createWinglog(overrides: Partial<WingLogApi> = {}): WingLogApi {
       skippedVersion: null
     }),
     onUpdateStatus: vi.fn().mockReturnValue(() => {}),
+    lanGetStatus: vi.fn().mockResolvedValue({
+      settings: { enabled: false, port: 8765 },
+      listening: false,
+      url: null,
+      problem: null,
+      connections: 0,
+      pairing: null,
+      devices: []
+    }),
     onCloseConfirmRequested: vi.fn().mockReturnValue(() => {}),
     closeConfirmAnswer: vi.fn().mockResolvedValue(undefined),
     getStorageStatus: vi.fn().mockResolvedValue({ freeBytes: null, level: 'ok', saveFailing: false }),
@@ -585,7 +601,14 @@ describe('App', () => {
     ]) {
       expect(screen.getByRole('tab', { name })).toBeInTheDocument()
     }
-    expect(screen.getByText('SimConnect: disconnected')).toBeInTheDocument()
+    expect(screen.getByText('Sim: disconnected')).toBeInTheDocument()
+  })
+
+  it('opens Settings → Devices at start when the last run chose to use another PC’s sim', async () => {
+    setWinglog({ appTakeOpenConnectOnStart: vi.fn().mockResolvedValue(true) })
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'Devices' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Settings' })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('hides the GSX Remote Control and BeyondATC tabs until their settings are enabled', async () => {
@@ -690,11 +713,11 @@ describe('App', () => {
     await screen.findByText('Fleet', { selector: 'h1' })
 
     statusListener?.({ state: 'connecting' })
-    expect(await screen.findByText('SimConnect: connecting')).toBeInTheDocument()
+    expect(await screen.findByText('Sim: connecting')).toBeInTheDocument()
 
     statusListener?.({ state: 'connected', simConnectVersion: '12.2' })
-    expect(await screen.findByText('SimConnect: connected')).toBeInTheDocument()
-    expect(screen.getByTitle('Connected (SimConnect 12.2)')).toBeInTheDocument()
+    expect(await screen.findByText('Sim: connected')).toBeInTheDocument()
+    expect(screen.getByTitle('Sim connected (12.2)')).toBeInTheDocument()
 
     // Telemetry only matters visibly once Track is open (its map overlay reads it) — confirm
     // it clears there rather than staying frozen once the sim disconnects.
@@ -704,7 +727,7 @@ describe('App', () => {
     await screen.findByText(/Speed: 194 kt/)
 
     statusListener?.({ state: 'disconnected' })
-    expect(await screen.findByText('SimConnect: disconnected')).toBeInTheDocument()
+    expect(await screen.findByText('Sim: disconnected')).toBeInTheDocument()
     expect(await screen.findByText(/Speed: N\/A/)).toBeInTheDocument()
   })
 
@@ -713,6 +736,29 @@ describe('App', () => {
     render(<App />)
     await screen.findByText('Fleet', { selector: 'h1' })
     await waitFor(() => expect(document.documentElement.classList.contains('dark')).toBe(true))
+  })
+
+  it('reads the units again when a sync has changed the data, as a second computer’s first sync after pairing does', async () => {
+    const listeners: (() => void)[] = []
+    const weightUnit = vi.fn().mockResolvedValue('lb')
+    setWinglog({
+      settingsGetWeightUnit: weightUnit,
+      onDataChanged: vi.fn((listener: () => void) => {
+        listeners.push(listener)
+        return () => {}
+      })
+    })
+    const user = userEvent.setup()
+    render(<App />)
+    await screen.findByText('Fleet', { selector: 'h1' })
+    await clickTab(user, 'Settings')
+    await screen.findByText('Units')
+    expect(screen.getByRole('button', { name: 'lb' })).toHaveAttribute('aria-pressed', 'true')
+    weightUnit.mockResolvedValue('kg')
+    act(() => listeners.forEach((listener) => listener()))
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'kg' })).toHaveAttribute('aria-pressed', 'true')
+    )
   })
 
   it('persists every unit change from Settings, and threads the new value back to every view', async () => {
@@ -837,7 +883,7 @@ describe('App', () => {
 
     await clickTab(user, 'Dispatch')
     expect(
-      await screen.findByText(`${ofp.flightNumber}: ${ofp.depIcao} → ${ofp.arrIcao} (altn ${ofp.altnIcao})`)
+      await screen.findByRole('heading', { name: `${ofp.flightNumber} · ${ofp.depIcao} → ${ofp.arrIcao}` })
     ).toBeInTheDocument()
   })
 
@@ -863,7 +909,7 @@ describe('App', () => {
 
     await clickTab(user, 'Dispatch')
     expect(
-      await screen.findByText(`${ofp.flightNumber}: ${ofp.depIcao} → ${ofp.arrIcao} (altn ${ofp.altnIcao})`)
+      await screen.findByRole('heading', { name: `${ofp.flightNumber} · ${ofp.depIcao} → ${ofp.arrIcao}` })
     ).toBeInTheDocument()
 
     pointListener?.(makeTrackPoint({ phase: 'shutdown', flightId: inProgress.id }))
@@ -882,15 +928,15 @@ describe('App', () => {
 
     await clickTab(user, 'Dispatch')
     await user.click(screen.getByRole('button', { name: 'Fetch latest OFP' }))
-    await screen.findByText('TA100: EGLL → EDDF (altn EDDL)')
+    await screen.findByRole('heading', { name: 'TA100 · EGLL → EDDF' })
 
     await clickTab(user, 'Track')
     // Track's own live-route preview draws the same OFP's route — its Procedures button
     // only appears once an OFP/flight is available to preview.
-    expect(await screen.findByRole('button', { name: 'Procedures…' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Change procedures' })).toBeInTheDocument()
 
     await clickTab(user, 'Dispatch')
-    expect(await screen.findByText('TA100: EGLL → EDDF (altn EDDL)')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'TA100 · EGLL → EDDF' })).toBeInTheDocument()
   })
 
   it('shows a success toast when GSX is auto-enabled on first launch, and an info toast when it is not', async () => {
@@ -963,7 +1009,7 @@ describe('App', () => {
       await clickTab(user, 'Settings')
       // Settings is lazy-loaded; the first load in a cold test worker can take a while.
       await screen.findByText('Units', undefined, { timeout: 10_000 })
-      await user.click(screen.getByRole('tab', { name: 'About' }))
+      await user.click(screen.getByRole('tab', { name: 'About and updates' }))
       await user.click(await screen.findByRole('button', { name: 'Run setup again' }))
       expect(await screen.findByRole('dialog', { name: 'Welcome to WingLog' })).toBeInTheDocument()
     })
@@ -977,7 +1023,7 @@ describe('App', () => {
 
     await clickTab(user, 'Settings')
     await screen.findByText('Units')
-    await user.click(screen.getByRole('tab', { name: 'About' }))
+    await user.click(screen.getByRole('tab', { name: 'About and updates' }))
     await screen.findByText(/WingLog v1\.0\.0/)
 
     await clickTab(user, 'Settings')
@@ -1001,10 +1047,10 @@ describe('App', () => {
     await user.click(screen.getByText('G-ABCD'))
     await user.click(await screen.findByRole('button', { name: /BA900/ }))
 
-    expect(await screen.findByText(/BA900.*EGLL.*KJFK/)).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'BA900' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Back to aircraft' }))
-    expect(await screen.findByText('G-ABCD — A320')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'G-ABCD A320' })).toBeInTheDocument()
   })
 
   describe('GSX important-menu global prompt', () => {
@@ -1138,7 +1184,7 @@ describe('App', () => {
     /** Captures every beyondAtcState listener (the prompt's and the panels'), so a box set can be
      *  pushed the way BeyondAtcService pushes it. */
     function withBoxListener(overrides: Partial<WingLogApi> = {}): {
-      pushBoxes: (boxes: Box[]) => void
+      pushBoxes: (boxes: Box[], clearanceAnsweredAt?: number | null) => void
       winglog: WingLogApi
     } {
       const listeners: ((state: BeyondAtcState) => void)[] = []
@@ -1154,9 +1200,15 @@ describe('App', () => {
         ...overrides
       })
       let at = 1000
-      const pushBoxes = (infoBoxes: Box[]): void => {
-        at += 1000
-        act(() => [...listeners].forEach((l) => l({ ...EMPTY_BEYONDATC_STATE, infoBoxes, infoBoxesAt: at })))
+      const pushBoxes = (infoBoxes: Box[], clearanceAnsweredAt: number | null = null): void => {
+        // The same boxes again keep their time, as BeyondAtcService does; new boxes get a later one.
+        const sameAsLast = clearanceAnsweredAt !== null
+        if (!sameAsLast) at += 1000
+        act(() =>
+          [...listeners].forEach((l) =>
+            l({ ...EMPTY_BEYONDATC_STATE, infoBoxes, infoBoxesAt: at, clearanceAnsweredAt })
+          )
+        )
       }
       return { pushBoxes, winglog }
     }
@@ -1384,7 +1436,9 @@ describe('App', () => {
     })
 
     it('dismissing the prompt leaves the selection unchanged, and the same boxes pushed again ask nothing', async () => {
-      const { pushBoxes, winglog } = withBoxListener()
+      const { pushBoxes, winglog } = withBoxListener({
+        beyondAtcAnswerClearance: vi.fn().mockResolvedValue(undefined)
+      })
       const user = userEvent.setup()
       render(<App />)
       await screen.findByText('Fleet', { selector: 'h1' })
@@ -1400,10 +1454,28 @@ describe('App', () => {
       await user.click(screen.getByRole('button', { name: 'Dismiss' }))
       await waitFor(() => expect(screen.queryByText(PROMPT)).not.toBeInTheDocument())
       expect(vi.mocked(winglog.trackingSetProcedureSelection).mock.calls.length).toBe(callsBefore)
+      // The host is told, so the phone and the Mac close it too.
+      expect(winglog.beyondAtcAnswerClearance).toHaveBeenCalledWith(2000)
 
       // BeyondATC re-sends its state on every message; the same set mustn't ask again.
       pushBoxes([...star])
       await noPrompt()
+    })
+
+    it('closes the prompt when another screen answered that clearance (flight 456: Dismiss on the phone)', async () => {
+      const { pushBoxes } = withBoxListener()
+      const user = userEvent.setup()
+      render(<App />)
+      await screen.findByText('Fleet', { selector: 'h1' })
+      await openTrackTab(user)
+      const star = [
+        { title: 'STAR', info: 'AND1' },
+        { title: 'Arrival Runway', info: '17R' }
+      ]
+      pushBoxes(star)
+      await screen.findByText(PROMPT)
+      pushBoxes(star, 2000)
+      await waitFor(() => expect(screen.queryByText(PROMPT)).not.toBeInTheDocument())
     })
 
     it('never prompts for box sets with no procedure, or for anything ATC only says', async () => {

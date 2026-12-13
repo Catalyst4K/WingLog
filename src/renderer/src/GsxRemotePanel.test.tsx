@@ -12,6 +12,7 @@ import type {
   WingLogApi
 } from '@shared/ipc'
 import { GsxRemotePanel } from './GsxRemotePanel'
+import { CapabilitiesContext } from './app/capabilities-context'
 
 function makeSettings(overrides: Partial<GsxRemoteSettings> = {}): GsxRemoteSettings {
   return { enabled: true, host: 'localhost', port: 8744, ...overrides }
@@ -63,6 +64,43 @@ function withWinglog(overrides: Partial<WingLogApi> = {}): void {
     ...overrides
   } as unknown as WingLogApi
 }
+
+/** Matches a progress line: the span holding the whole text, with the target (in the mono face) inside it. */
+function progressLine(text: string) {
+  return (_content: string, element: Element | null): boolean =>
+    element?.tagName === 'SPAN' &&
+    element.textContent === text &&
+    element.querySelector(':scope > .font-mono') !== null
+}
+
+describe('GsxRemotePanel on a client', () => {
+  const routine = { id: 'departure', name: 'Departure', stages: [], builtIn: 'departure' }
+
+  it('lists this computer’s own routines (synced with the sim PC) and offers the routine editor, as on the host', async () => {
+    withWinglog({ gsxRoutinesList: vi.fn().mockResolvedValue([routine]) } as Partial<WingLogApi>)
+    render(
+      <CapabilitiesContext.Provider value={{ runMode: 'client', canHostSim: false, multiDevice: true }}>
+        <GsxRemotePanel />
+      </CapabilitiesContext.Provider>
+    )
+    expect(await screen.findByRole('button', { name: 'Departure' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'New routine' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeInTheDocument()
+  })
+
+  it('offers no editor on a phone, which has no routines of its own', async () => {
+    withWinglog({ gsxRoutinesList: vi.fn().mockResolvedValue([routine]) } as Partial<WingLogApi>)
+    render(<GsxRemotePanel canEditRoutines={false} />)
+    expect(await screen.findByRole('button', { name: 'Departure' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'New routine' })).not.toBeInTheDocument()
+  })
+
+  it('offers the editor on the host', async () => {
+    withWinglog({ gsxRoutinesList: vi.fn().mockResolvedValue([routine]) } as Partial<WingLogApi>)
+    render(<GsxRemotePanel />)
+    expect(await screen.findByRole('button', { name: 'New routine' })).toBeInTheDocument()
+  })
+})
 
 describe('GsxRemotePanel', () => {
   it('shows a not-configured message when GSX Remote is disabled', async () => {
@@ -294,7 +332,7 @@ describe('GsxRemotePanel', () => {
     expect(gsxRemoteSearch.mock.calls).toEqual([['7'], ['73']])
 
     // Padding rows aren't rendered as buttons, and real rows keep their original index.
-    expect(screen.getAllByRole('button').filter((b) => b.textContent === '')).toHaveLength(0)
+    expect(screen.queryAllByRole('button', { name: '' })).toHaveLength(0)
     await user.click(screen.getByRole('button', { name: 'Back' }))
     expect(gsxRemotePickMenu).toHaveBeenCalledWith(3)
 
@@ -336,6 +374,42 @@ describe('GsxRemotePanel', () => {
     // Labelled explicitly ("Provider: X") rather than the bare name alone, so it isn't
     // mistaken for the service's own status — Callum's call after seeing an early build.
     expect(screen.getByText('Provider: World Fuel Services')).toBeInTheDocument()
+  })
+
+  it('puts a light on each service: amber while it is requested or under way', async () => {
+    let servicesListener: (services: GsxRemoteServiceStatus[]) => void = () => {}
+    withWinglog({
+      onGsxRemoteServices: vi.fn((listener) => {
+        servicesListener = listener
+        return () => {}
+      })
+    })
+    render(<GsxRemotePanel />)
+    await screen.findByText('Tap to open')
+    const service = (id: string, displayName: string, state: string): GsxRemoteServiceStatus => ({
+      id,
+      displayName,
+      state,
+      stateText: '',
+      icon: '',
+      canTrigger: false,
+      canBypass: false,
+      statusText: '',
+      progressText: ''
+    })
+    servicesListener([
+      service('Refueling', 'Refuel', 'performing'),
+      service('Catering', 'Catering', 'completed'),
+      service('Boarding', 'Boarding', 'available')
+    ])
+    const lightOf = async (name: string): Promise<string | null | undefined> =>
+      (await screen.findByText(name))
+        .closest('li')
+        ?.querySelector('[data-slot="status-light"]')
+        ?.getAttribute('data-state')
+    expect(await lightOf('Refuel')).toBe('amber')
+    expect(await lightOf('Catering')).toBe('green')
+    expect(await lightOf('Boarding')).toBe('off')
   })
 
   it('shows a text prompt and submits the typed answer', async () => {
@@ -437,9 +511,8 @@ describe('GsxRemotePanel', () => {
 
     expect(await screen.findByText('Gate N6')).toBeInTheDocument()
     expect(screen.getByText('VHHH · Hong Kong Intl · (N) T1 North')).toBeInTheDocument()
-    // gateProperties is GSX's own free-text amenity-tag list, rendered as plain badges.
-    expect(screen.getByText('Gate Heavy')).toBeInTheDocument()
-    expect(screen.getByText('jetway')).toBeInTheDocument()
+    // gateProperties is GSX's own free-text amenity-tag list, rendered as one quiet line.
+    expect(screen.getByText('Gate Heavy · jetway')).toBeInTheDocument()
   })
 
   it('shows no amenity badges when GSX reports none for the gate', async () => {
@@ -602,7 +675,10 @@ describe('GsxRemotePanel', () => {
       }
     ])
 
-    expect(await screen.findByText('15,357 / 81,488 kg')).toBeInTheDocument()
+    expect(await screen.findByText(progressLine('15,357 / 81,488 kg'))).toBeInTheDocument()
+    // The target is the plan's: in the mono face, never magenta text.
+    expect(screen.getByText('81,488 kg')).toHaveClass('font-mono')
+    expect(screen.getByText('81,488 kg')).not.toHaveClass('text-plan')
     expect(screen.getByText(/24,272/)).toBeInTheDocument()
     expect(screen.queryByText(/pumping\\nfuel/)).not.toBeInTheDocument()
   })
@@ -640,9 +716,9 @@ describe('GsxRemotePanel', () => {
       }
     ])
 
-    expect(await screen.findByText('0 / 344')).toBeInTheDocument()
-    expect(screen.getByText('Front: 0 / 7 ULDs')).toBeInTheDocument()
-    expect(screen.getByText('Rear: 0 / 6 ULDs')).toBeInTheDocument()
+    expect(await screen.findByText(progressLine('0 / 344'))).toBeInTheDocument()
+    expect(screen.getByText(progressLine('Front: 0 / 7 ULDs'))).toBeInTheDocument()
+    expect(screen.getByText(progressLine('Rear: 0 / 6 ULDs'))).toBeInTheDocument()
   })
 
   it('shows why a service is stuck alongside its real progress, not instead of it', async () => {
@@ -681,7 +757,7 @@ describe('GsxRemotePanel', () => {
     ])
 
     expect(await screen.findByText('Waiting: BaggageTrainEmptyFront to clear the way')).toBeInTheDocument()
-    expect(screen.getByText('0 / 367')).toBeInTheDocument()
+    expect(screen.getByText(progressLine('0 / 367'))).toBeInTheDocument()
   })
 
   it('shows why a service is stuck even with no structured detail to fall back on', async () => {

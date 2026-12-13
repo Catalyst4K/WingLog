@@ -7,8 +7,15 @@ import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import type { MetarReport, WindSpeedUnit } from '@shared/ipc'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { Card, CardContent } from '@/components/ui/card'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import {
+  FolderTabs as Tabs,
+  FolderTabsContent as TabsContent,
+  FolderTabsList,
+  FolderTabsTrigger
+} from '@/components/FolderTabs'
+import { StatusLight, type LightState } from '@/components/StatusLight'
 import { AirportSearch } from './AirportSearch'
 import { AtisLine } from './online/WeatherAtis'
 import { atisFor, useWeatherAtis } from './online/use-weather-atis'
@@ -17,11 +24,12 @@ import { runAsync } from './report-error'
 
 type Slot = 'departure' | 'destination' | 'alternate' | 'custom'
 
-const FLIGHT_CATEGORY_CLASS: Record<NonNullable<MetarReport['flightCategory']>, string> = {
-  VFR: 'text-success',
-  MVFR: 'text-primary',
-  IFR: 'text-destructive',
-  LIFR: 'text-destructive font-semibold'
+/** The light beside the flight category: clear to see green, marginal amber, instrument red. */
+const FLIGHT_CATEGORY_LIGHT: Record<NonNullable<MetarReport['flightCategory']>, LightState> = {
+  VFR: 'green',
+  MVFR: 'amber',
+  IFR: 'red',
+  LIFR: 'red'
 }
 
 function formatObservedAgo(observedUtc: string, t: TFunction): string {
@@ -57,20 +65,70 @@ function MetarBody(props: {
   // never rewritten in place (docs/plans/flight-test-findings-2026-09-06.md #5).
   const wind = parseWindGroup(props.report.rawText)
   return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-center gap-1.5">
-        <span className="text-xs font-medium text-foreground">{props.icao}</span>
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1.5">
+        <span className="font-display text-[17px] font-bold tracking-[-0.01em]">{props.icao}</span>
         {props.report.flightCategory && (
-          <span className={`text-xs font-semibold ${FLIGHT_CATEGORY_CLASS[props.report.flightCategory]}`}>
+          <span className="inline-flex items-center gap-1.5 text-sm font-medium">
+            <StatusLight state={FLIGHT_CATEGORY_LIGHT[props.report.flightCategory]} />
             {props.report.flightCategory}
           </span>
         )}
-        <span className="text-xs text-muted-foreground">
+        <span className="text-sm text-muted-foreground">
           {formatObservedAgo(props.report.observedUtc, t)}
         </span>
+        {wind && (
+          <>
+            <span aria-hidden="true" className="-mx-2 text-sm text-muted-foreground">
+              ·
+            </span>
+            <span className="text-sm text-muted-foreground">{formatWind(wind, props.windSpeedUnit)}</span>
+          </>
+        )}
       </div>
-      {wind && <p className="text-xs text-foreground">{formatWind(wind, props.windSpeedUnit)}</p>}
-      <p className="font-mono text-xs break-words text-foreground">{props.report.rawText}</p>
+      <p className="m-0 font-mono text-[13px] leading-relaxed break-words text-muted-foreground">
+        {props.report.rawText}
+      </p>
+    </div>
+  )
+}
+
+/**
+ * The row of tabs, one for each airport, and the refresh button at its end. On a phone the words are shortened and the buttons made
+ * smaller so that all four fit on one line.
+ *
+ * @param props Whether it is the phone's, and what refreshing does.
+ * @returns The element.
+ */
+function SlotTabs(props: { compact?: boolean; onRefresh: () => void }): React.JSX.Element {
+  const { t } = useTranslation()
+  const { compact } = props
+  const tabClass = compact ? 'px-2 py-3 text-sm' : 'px-3 py-3 text-sm'
+  const slots: [Slot, string, string][] = [
+    ['departure', 'metarPanel.dep', 'metarPanel.depShort'],
+    ['destination', 'metarPanel.dest', 'metarPanel.destShort'],
+    ['alternate', 'metarPanel.altn', 'metarPanel.altnShort'],
+    ['custom', 'metarPanel.custom', 'metarPanel.customShort']
+  ]
+  return (
+    <div className="flex items-center justify-between gap-2 border-b border-border">
+      <FolderTabsList className={cn('w-auto flex-wrap border-b-0', compact && 'gap-0.5')}>
+        {slots.map(([slot, full, short]) => (
+          <FolderTabsTrigger key={slot} value={slot} className={tabClass}>
+            {t(compact ? short : full)}
+          </FolderTabsTrigger>
+        ))}
+      </FolderTabsList>
+      <Button
+        type="button"
+        variant="ghost"
+        size={compact ? 'icon-sm' : 'icon'}
+        onClick={props.onRefresh}
+        title={t('metarPanel.refreshMetar')}
+        aria-label={t('metarPanel.refreshMetar')}
+      >
+        <RefreshCw className="text-muted-foreground" />
+      </Button>
     </div>
   )
 }
@@ -83,10 +141,12 @@ function MetarBody(props: {
  * one batched call rather than one request per tab, and
  * only for slots that actually have a real 4-letter code.
  *
- * @param props The airports to show weather for.
+ * @param props The airports to show weather for; `compact` for a phone, where the four tabs and the refresh button are fitted onto one
+ *   line.
  * @returns The element.
  */
 export function MetarPanel(props: {
+  compact?: boolean
   depIcao: string | null
   arrIcao: string | null
   altnIcao: string | null
@@ -152,34 +212,15 @@ export function MetarPanel(props: {
   }
 
   return (
-    <Card size="sm">
+    <Card
+      className={cn(
+        'rounded-md',
+        props.compact ? '[--card-spacing:--spacing(4)]' : '[--card-spacing:--spacing(5)]'
+      )}
+    >
       <CardContent>
-        <Tabs value={tab} onValueChange={(v) => setTab(v as Slot)} className="gap-2">
-          <div className="flex items-center gap-2">
-            <TabsList className="w-full flex-1">
-              <TabsTrigger value="departure" className="px-1.5 text-xs">
-                {t('metarPanel.dep')}
-              </TabsTrigger>
-              <TabsTrigger value="destination" className="px-1.5 text-xs">
-                {t('metarPanel.dest')}
-              </TabsTrigger>
-              <TabsTrigger value="alternate" className="px-1.5 text-xs">
-                {t('metarPanel.altn')}
-              </TabsTrigger>
-              <TabsTrigger value="custom" className="px-1.5 text-xs">
-                {t('metarPanel.custom')}
-              </TabsTrigger>
-            </TabsList>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              onClick={() => setRefreshKey((k) => k + 1)}
-              title={t('metarPanel.refreshMetar')}
-            >
-              <RefreshCw />
-            </Button>
-          </div>
+        <Tabs value={tab} onValueChange={(v) => setTab(v as Slot)} className="gap-3">
+          <SlotTabs compact={props.compact} onRefresh={() => setRefreshKey((k) => k + 1)} />
           <TabsContent value="departure">
             <MetarBody
               icao={props.depIcao}

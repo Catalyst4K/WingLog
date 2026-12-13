@@ -4,6 +4,7 @@ import {
   dispatchCommand,
   gsxCommands,
   parseProcedureSelection,
+  commandsFor,
   trackCommands,
   trafficCommands
 } from './commands'
@@ -14,7 +15,8 @@ function fakeSession() {
     setFrequency: vi.fn(),
     setFrequencyCom2: vi.fn(),
     setAutoTune: vi.fn(),
-    setAutoRespond: vi.fn()
+    setAutoRespond: vi.fn(),
+    answerClearance: vi.fn()
   }
 }
 
@@ -39,11 +41,13 @@ describe('atcCommands', () => {
     dispatchCommand(table, 'atc.setFrequencyCom2', ['118.500'])
     dispatchCommand(table, 'atc.setAutoTune', [true])
     dispatchCommand(table, 'atc.setAutoRespond', [false])
+    dispatchCommand(table, 'atc.answerClearance', [1765500000000])
     expect(session.setAction).toHaveBeenCalledWith('Request descent')
     expect(session.setFrequency).toHaveBeenCalledWith('121.900')
     expect(session.setFrequencyCom2).toHaveBeenCalledWith('118.500')
     expect(session.setAutoTune).toHaveBeenCalledWith(true)
     expect(session.setAutoRespond).toHaveBeenCalledWith(false)
+    expect(session.answerClearance).toHaveBeenCalledWith(1765500000000)
   })
 
   it('does nothing while BeyondATC is off, and reads the session afresh on every call', () => {
@@ -176,7 +180,18 @@ describe('trackCommands', () => {
     const controller = { setProcedureSelection: vi.fn() }
     const table = trackCommands(controller)
     dispatchCommand(table, 'track.setProcedureSelection', [SELECTION])
-    expect(controller.setProcedureSelection).toHaveBeenCalledWith(SELECTION)
+    expect(controller.setProcedureSelection).toHaveBeenCalledWith(SELECTION, undefined)
+  })
+
+  it('passes on the flight the choice is for, when the device names one as a short text, and reads anything else as none named', () => {
+    const controller = { setProcedureSelection: vi.fn() }
+    const table = trackCommands(controller)
+    dispatchCommand(table, 'track.setProcedureSelection', [SELECTION, 'flight-uuid'])
+    expect(controller.setProcedureSelection).toHaveBeenLastCalledWith(SELECTION, 'flight-uuid')
+    for (const odd of [null, 7, '', 'x'.repeat(65), {}]) {
+      dispatchCommand(table, 'track.setProcedureSelection', [SELECTION, odd])
+      expect(controller.setProcedureSelection).toHaveBeenLastCalledWith(SELECTION, undefined)
+    }
   })
 
   it('refuses a selection that is not valid, and does not reach the controller', () => {
@@ -191,6 +206,32 @@ describe('trackCommands', () => {
     expect(Object.keys(trackCommands({ setProcedureSelection: vi.fn() }))).toEqual([
       'track.setProcedureSelection'
     ])
+  })
+})
+
+describe('commandsFor', () => {
+  const commands = {
+    'track.setProcedureSelection': vi.fn(),
+    'gsx.toggleMenu': vi.fn()
+  }
+
+  it('gives a phone every command, and a twin all but the phone-only ones (it asks track.chooseProcedures instead)', () => {
+    expect(Object.keys(commandsFor({ commands }, 'screen'))).toEqual([
+      'track.setProcedureSelection',
+      'gsx.toggleMenu'
+    ])
+    expect(Object.keys(commandsFor({ commands }, null))).toEqual([
+      'track.setProcedureSelection',
+      'gsx.toggleMenu'
+    ])
+    expect(Object.keys(commandsFor({ commands }, 'twin'))).toEqual(['gsx.toggleMenu'])
+  })
+
+  it("refuses a twin's track.setProcedureSelection when dispatched", () => {
+    expect(() =>
+      dispatchCommand(commandsFor({ commands }, 'twin'), 'track.setProcedureSelection', [{}])
+    ).toThrow('Unknown command')
+    expect(commands['track.setProcedureSelection']).not.toHaveBeenCalled()
   })
 })
 

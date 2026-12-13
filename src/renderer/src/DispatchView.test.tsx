@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import type { Aircraft, DispatchOfp, FleetStats, Flight, ProcedureSelection } from '@shared/ipc'
 import i18n from './i18n'
 import { DispatchView } from './DispatchView'
+import { useFlightPlan } from './app/use-app-state'
 import { emptyProcedureSelection } from '@shared/procedure-selection'
 
 vi.mock('sonner', () => ({
@@ -93,6 +94,7 @@ function makeFlight(overrides: Partial<Flight> = {}): Flight {
     selectedArrivalIcao: null,
     onlineNetwork: null,
     onlineCallsign: null,
+    goAroundsJson: null,
     ...overrides
   }
 }
@@ -213,8 +215,28 @@ function Harness(props: {
         props.onDispatchedOfpIdChangeSpy?.(id)
         setDispatchedOfpId(id)
       }}
+      onDiscardPlan={() => setOfp(null)}
       selection={selection}
       onSelectionChange={setSelection}
+    />
+  )
+}
+
+/** Dispatch on the app's own flight plan hook, for what the two do together. */
+function WiredHarness(): React.JSX.Element {
+  const plan = useFlightPlan()
+  return (
+    <DispatchView
+      weightUnit="kg"
+      altitudeUnit="ft"
+      windSpeedUnit="kt"
+      ofp={plan.dispatchOfp}
+      onOfpChange={plan.onDispatchOfpChange}
+      dispatchedOfpId={plan.dispatchedOfpId}
+      onDispatchedOfpIdChange={plan.setDispatchedOfpId}
+      onDiscardPlan={plan.onDiscardPlan}
+      selection={plan.procedureSelection}
+      onSelectionChange={plan.setProcedureSelection}
     />
   )
 }
@@ -223,7 +245,10 @@ function Harness(props: {
  *  with the several other Selects ProcedureSelector renders once an OFP is loaded. */
 function selectTriggerNear(labelText: string): HTMLElement {
   const label = screen.getByText(labelText, { selector: 'label' })
-  return within(label.parentElement as HTMLElement).getByRole('combobox')
+  // The label's own row may hold more than the label (a note beside it), so climb to the block that holds the select.
+  let block = label.parentElement as HTMLElement
+  while (within(block).queryByRole('combobox') === null) block = block.parentElement as HTMLElement
+  return within(block).getByRole('combobox')
 }
 
 describe('DispatchView', () => {
@@ -447,7 +472,7 @@ describe('DispatchView', () => {
 
       resolveFetch(makeOfp({ matchedAircraftId: null }))
 
-      expect(await screen.findByText('TA100: EGLL → EDDF (altn EDDL)')).toBeInTheDocument()
+      expect(await screen.findByRole('heading', { name: 'TA100 · EGLL → EDDF' })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Fetch latest OFP' })).toBeEnabled()
     })
 
@@ -540,7 +565,7 @@ describe('DispatchView', () => {
 
       await waitFor(() =>
         expect(toast.warning).toHaveBeenCalledWith(
-          "This plan used SimBrief's default airframe, not G-ABCD's saved profile (SAVED1) — the saved ID may be wrong."
+          'This plan used SimBrief’s default airframe, not G-ABCD’s saved profile (SAVED1). The saved ID may be wrong.'
         )
       )
     })
@@ -561,16 +586,15 @@ describe('DispatchView', () => {
       await user.click(await screen.findByRole('option', { name: /G-ABCD/ }))
       await user.click(screen.getByRole('button', { name: 'Fetch latest OFP' }))
 
-      await screen.findByText('TA100: EGLL → EDDF (altn EDDL)')
+      await screen.findByRole('heading', { name: 'TA100 · EGLL → EDDF' })
       const fleetSelect = selectTriggerNear('Fleet aircraft')
       // The pre-chosen G-ABCD (id 1) stays selected rather than switching to the OFP's own
-      // registration match (id 2) — shown as "(matched)" only against G-EFGH's option.
+      // registration match (id 2) — the "Matches" light shows only once G-EFGH is the one chosen.
+      expect(screen.queryByText('Matches')).not.toBeInTheDocument()
       await user.click(fleetSelect)
-      const matchedOption = await screen.findByRole('option', { name: /G-EFGH.*\(matched\)/ })
-      expect(matchedOption).toBeInTheDocument()
-
-      await user.click(matchedOption)
+      await user.click(await screen.findByRole('option', { name: /G-EFGH/ }))
       expect(await within(fleetSelect).findByText(/G-EFGH/)).toBeInTheDocument()
+      expect(screen.getByText('Matches')).toBeInTheDocument()
     })
   })
 
@@ -657,7 +681,7 @@ describe('DispatchView', () => {
       render(<Harness />)
       await user.click(screen.getByRole('button', { name: 'Fetch latest OFP' }))
 
-      await screen.findByText('TA100: EGLL → EDDF (altn EDDL)')
+      await screen.findByRole('heading', { name: 'TA100 · EGLL → EDDF' })
       // Scoped to the "Steps" field specifically — the Procedures dropdowns elsewhere on
       // this page also render placeholder "None" text, making a bare getByText ambiguous.
       const stepsField = screen.getByText('Steps').parentElement as HTMLElement
@@ -665,14 +689,47 @@ describe('DispatchView', () => {
       expect(screen.getByText('—')).toBeInTheDocument()
     })
 
-    it('renders step climb badges when present', async () => {
+    it('renders the step climbs as one line when present', async () => {
       window.winglog = createWinglog({ dispatchFetchOfp: vi.fn().mockResolvedValue(makeOfp()) })
       const user = userEvent.setup()
       render(<Harness />)
       await user.click(screen.getByRole('button', { name: 'Fetch latest OFP' }))
 
-      await screen.findByText('TA100: EGLL → EDDF (altn EDDL)')
-      expect(screen.getByText('ABCDE')).toBeInTheDocument()
+      await screen.findByRole('heading', { name: 'TA100 · EGLL → EDDF' })
+      expect(screen.getByText(/ABCDE/)).toBeInTheDocument()
+    })
+
+    it('shows the OFP’s figures as hairline rows, under the weather', async () => {
+      window.winglog = createWinglog({ dispatchFetchOfp: vi.fn().mockResolvedValue(makeOfp()) })
+      const user = userEvent.setup()
+      render(<Harness />)
+      await user.click(screen.getByRole('button', { name: 'Fetch latest OFP' }))
+      await screen.findByRole('heading', { name: 'TA100 · EGLL → EDDF' })
+      const figures = screen.getByText('Cost index').closest('dl') as HTMLElement
+      expect([...figures.querySelectorAll('dt')].map((label) => label.textContent)).toContain('Planned fuel')
+      expect(figures).toHaveClass('grid')
+      // The weather panel comes first on the right, then the plan.
+      const weather = screen.getByRole('tab', { name: 'Departure' })
+      expect(weather.compareDocumentPosition(figures) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+
+    it('marks the plan with a magenta rule, never magenta text, and draws the figures in the mono face', async () => {
+      window.winglog = createWinglog({ dispatchFetchOfp: vi.fn().mockResolvedValue(makeOfp()) })
+      const user = userEvent.setup()
+      render(<Harness />)
+      await user.click(screen.getByRole('button', { name: 'Fetch latest OFP' }))
+
+      await screen.findByRole('heading', { name: 'TA100 · EGLL → EDDF' })
+      // Callum, 2026-11-06: the text on Dispatch is not coloured; the step climbs and the route carry a rule at their left
+      // in the plan's colour; nothing says "from the OFP", the whole page is the OFP.
+      const stepClimbs = screen.getByText(/ABCDE/)
+      const route = screen.getByText('Route').nextElementSibling as HTMLElement
+      for (const marked of [stepClimbs, route]) {
+        expect(marked).toHaveClass('border-l-[3px]', 'border-plan')
+        expect(marked).not.toHaveClass('text-plan')
+      }
+      expect(screen.queryByText(/from the OFP/)).not.toBeInTheDocument()
+      expect(screen.getByText('Cost index').nextElementSibling).toHaveClass('font-mono')
     })
 
     it('reminds which stand the aircraft last parked at when departing from that airport (stand-positions.md)', async () => {
@@ -699,7 +756,7 @@ describe('DispatchView', () => {
       const user = userEvent.setup()
       render(<Harness />)
       await user.click(screen.getByRole('button', { name: 'Fetch latest OFP' }))
-      await screen.findByText('TA100: EGLL → EDDF (altn EDDL)')
+      await screen.findByRole('heading', { name: 'TA100 · EGLL → EDDF' })
       expect(screen.queryByText(/Last parked here/)).not.toBeInTheDocument()
     })
 
@@ -719,7 +776,7 @@ describe('DispatchView', () => {
       const user = userEvent.setup()
       render(<Harness />)
       await user.click(screen.getByRole('button', { name: 'Fetch latest OFP' }))
-      await screen.findByText('TA100: EGLL → EDDF (altn EDDL)')
+      await screen.findByRole('heading', { name: 'TA100 · EGLL → EDDF' })
 
       await user.click(screen.getByRole('button', { name: 'Discard plan' }))
       const dialog = screen.getByRole('alertdialog')
@@ -735,12 +792,12 @@ describe('DispatchView', () => {
       const user = userEvent.setup()
       render(<Harness />)
       await user.click(screen.getByRole('button', { name: 'Fetch latest OFP' }))
-      await screen.findByText('TA100: EGLL → EDDF (altn EDDL)')
+      await screen.findByRole('heading', { name: 'TA100 · EGLL → EDDF' })
 
       await user.click(screen.getByRole('button', { name: 'Discard plan' }))
       await user.click(screen.getByRole('button', { name: 'Back' }))
 
-      expect(screen.getByText('TA100: EGLL → EDDF (altn EDDL)')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'TA100 · EGLL → EDDF' })).toBeInTheDocument()
     })
 
     it('opens the OFP PDF and shows nothing extra when one is available', async () => {
@@ -752,7 +809,7 @@ describe('DispatchView', () => {
       const user = userEvent.setup()
       render(<Harness />)
       await user.click(screen.getByRole('button', { name: 'Fetch latest OFP' }))
-      await screen.findByText('TA100: EGLL → EDDF (altn EDDL)')
+      await screen.findByRole('heading', { name: 'TA100 · EGLL → EDDF' })
 
       await user.click(screen.getByRole('button', { name: 'View OFP PDF' }))
 
@@ -776,7 +833,7 @@ describe('DispatchView', () => {
       const user = userEvent.setup()
       render(<Harness />)
       await user.click(screen.getByRole('button', { name: 'Fetch latest OFP' }))
-      await screen.findByText('TA100: EGLL → EDDF (altn EDDL)')
+      await screen.findByRole('heading', { name: 'TA100 · EGLL → EDDF' })
 
       await user.click(await screen.findByRole('button', { name: 'File on IVAO' }))
 
@@ -798,7 +855,7 @@ describe('DispatchView', () => {
       const user = userEvent.setup()
       render(<Harness />)
       await user.click(screen.getByRole('button', { name: 'Fetch latest OFP' }))
-      await screen.findByText('TA100: EGLL → EDDF (altn EDDL)')
+      await screen.findByRole('heading', { name: 'TA100 · EGLL → EDDF' })
       await waitFor(() => expect(settingsGetOnlineNetwork).toHaveBeenCalled())
       expect(screen.queryByRole('button', { name: /File on/ })).not.toBeInTheDocument()
     })
@@ -811,7 +868,7 @@ describe('DispatchView', () => {
       const user = userEvent.setup()
       render(<Harness />)
       await user.click(screen.getByRole('button', { name: 'Fetch latest OFP' }))
-      await screen.findByText('TA100: EGLL → EDDF (altn EDDL)')
+      await screen.findByRole('heading', { name: 'TA100 · EGLL → EDDF' })
 
       await user.click(screen.getByRole('button', { name: 'View OFP PDF' }))
 
@@ -819,11 +876,90 @@ describe('DispatchView', () => {
     })
   })
 
+  // desk-test-2026-12-07.md step 4: during a flight, Dispatch keeps the flight's plan whatever is tried over it.
+  describe('a flight going, and another plan tried', () => {
+    const flying = makeOfp({ ofpId: 'flying' })
+    const heading = (): HTMLElement => screen.getByRole('heading', { name: 'TA100 · EGLL → EDDF' })
+
+    it('keeps the flight’s plan when a fetch fails', async () => {
+      window.winglog = createWinglog({ dispatchFetchOfp: vi.fn().mockRejectedValue(new Error('no network')) })
+      const user = userEvent.setup()
+      render(<Harness initialOfp={flying} initialDispatchedOfpId="flying" />)
+
+      await user.click(screen.getByRole('button', { name: 'Fetch latest OFP' }))
+
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith('no network'))
+      expect(heading()).toBeInTheDocument()
+      expect(screen.getByText('Flying')).toBeInTheDocument()
+    })
+
+    it('keeps the flight’s plan when Generate fails', async () => {
+      window.winglog = createWinglog({
+        aircraftList: vi.fn().mockResolvedValue([makeAircraft()]),
+        dispatchGenerateOfp: vi.fn().mockRejectedValue(new Error('generation failed'))
+      })
+      const user = userEvent.setup()
+      render(<Harness initialOfp={flying} initialDispatchedOfpId="flying" />)
+      await user.click(selectTriggerNear('Aircraft'))
+      await user.click(await screen.findByRole('option', { name: /G-ABCD/ }))
+      const destination = screen.getByText('Destination', { selector: 'label' }).parentElement as HTMLElement
+      await user.type(within(destination).getByRole('textbox'), 'EDDF')
+
+      await user.click(screen.getByRole('button', { name: 'Generate…' }))
+
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith('generation failed'))
+      expect(heading()).toBeInTheDocument()
+      expect(screen.getByText('Flying')).toBeInTheDocument()
+    })
+
+    it('leaves the plan up while the next one is being fetched, but not to be flown or discarded', async () => {
+      window.winglog = createWinglog({
+        aircraftList: vi.fn().mockResolvedValue([makeAircraft()]),
+        dispatchFetchOfp: vi
+          .fn()
+          .mockResolvedValueOnce(makeOfp({ matchedAircraftId: 1 }))
+          .mockReturnValue(new Promise(() => undefined))
+      })
+      const user = userEvent.setup()
+      render(<Harness />)
+      await user.click(screen.getByRole('button', { name: 'Fetch latest OFP' }))
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Fly' })).toBeEnabled())
+
+      await user.click(screen.getByRole('button', { name: 'Fetch latest OFP' }))
+
+      expect(heading()).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Fly' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Discard plan' })).toBeDisabled()
+    })
+
+    it('shows the flight’s plan again when a plan fetched over it is discarded', async () => {
+      window.winglog = createWinglog({
+        dispatchGetInProgressFlight: vi.fn().mockResolvedValue({ flight: makeFlight(), ofp: flying }),
+        dispatchFetchOfp: vi.fn().mockResolvedValue(makeOfp({ ofpId: 'next', arrIcao: 'LFPG' })),
+        onTrackingPoint: vi.fn(() => () => undefined),
+        trackingGetProcedureSelection: vi.fn().mockResolvedValue(null),
+        onProcedureSelection: vi.fn(() => () => undefined),
+        onDataChanged: vi.fn(() => () => undefined)
+      })
+      const user = userEvent.setup()
+      render(<WiredHarness />)
+      expect(await screen.findByText('Flying')).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Fetch latest OFP' }))
+      await screen.findByRole('heading', { name: 'TA100 · EGLL → LFPG' })
+
+      await user.click(screen.getByRole('button', { name: 'Discard plan' }))
+      await user.click(within(screen.getByRole('alertdialog')).getByText('Discard plan'))
+
+      expect(await screen.findByText('Flying')).toBeInTheDocument()
+      expect(heading()).toBeInTheDocument()
+    })
+  })
+
   describe('flying a plan', () => {
     async function loadOfpAndPickAircraft(): Promise<void> {
       const user = userEvent.setup()
       await user.click(screen.getByRole('button', { name: 'Fetch latest OFP' }))
-      await screen.findByText('TA100: EGLL → EDDF (altn EDDL)')
+      await screen.findByRole('heading', { name: 'TA100 · EGLL → EDDF' })
     }
 
     it('flies immediately (no confirmation) when nothing else is in progress', async () => {
@@ -868,11 +1004,121 @@ describe('DispatchView', () => {
       const user = userEvent.setup()
       render(<Harness />)
       await loadOfpAndPickAircraft()
+      expect(screen.getByRole('button', { name: 'Discard plan' })).toBeInTheDocument()
       await user.click(screen.getByRole('button', { name: 'Fly' }))
 
       expect(await screen.findByText('Flying')).toBeInTheDocument()
       expect(screen.queryByText('Fleet aircraft')).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Fly' })).toBeDisabled()
+      // The flight is cancelled with Cancel flight; discarding the plan would only have hidden it here.
+      expect(screen.queryByRole('button', { name: 'Discard plan' })).not.toBeInTheDocument()
+    })
+
+    it('offers no Discard plan on a flight already going when Dispatch opens, and offers it again for the next plan fetched', async () => {
+      window.winglog = createWinglog({
+        dispatchFetchOfp: vi.fn().mockResolvedValue(makeOfp({ ofpId: 'next-plan' }))
+      })
+      const user = userEvent.setup()
+      render(<Harness initialOfp={makeOfp({ ofpId: 'flying' })} initialDispatchedOfpId="flying" />)
+      expect(screen.getByRole('heading', { name: 'TA100 · EGLL → EDDF' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Discard plan' })).not.toBeInTheDocument()
+
+      await user.click(screen.getByRole('button', { name: 'Fetch latest OFP' }))
+      expect(await screen.findByRole('button', { name: 'Discard plan' })).toBeInTheDocument()
+    })
+
+    // The logo beside the flight number once the plan is a flight (flight-447-notes step 3).
+    const logoBeside = (heading: string): HTMLImageElement | null | undefined =>
+      screen.getByRole('heading', { name: heading }).parentElement?.querySelector('img')
+
+    it("keeps the airline's logo beside the flight number once the plan is flying (flight-447-notes step 3)", async () => {
+      window.winglog = createWinglog({
+        aircraftList: vi.fn().mockResolvedValue([makeAircraft()]),
+        dispatchFetchOfp: vi.fn().mockResolvedValue(makeOfp({ matchedAircraftId: 1 })),
+        flightCreate: vi.fn().mockResolvedValue(makeFlight())
+      })
+      const user = userEvent.setup()
+      render(<Harness />)
+      await loadOfpAndPickAircraft()
+      expect(logoBeside('TA100 · EGLL → EDDF')).toHaveAttribute(
+        'src',
+        'https://images.kiwi.com/airlines/32/TA.png'
+      )
+      await user.click(screen.getByRole('button', { name: 'Fly' }))
+
+      expect(await screen.findByText('Flying')).toBeInTheDocument()
+      expect(logoBeside('TA100 · EGLL → EDDF')).toHaveAttribute(
+        'src',
+        'https://images.kiwi.com/airlines/32/TA.png'
+      )
+    })
+
+    it("keeps the logo of the aircraft chosen, not the OFP's registration match, once flying", async () => {
+      const chosen = makeAircraft({ id: 2, registration: 'G-EFGH', operatorIata: 'BA' })
+      window.winglog = createWinglog({
+        aircraftList: vi.fn().mockResolvedValue([makeAircraft(), chosen]),
+        dispatchFetchOfp: vi.fn().mockResolvedValue(makeOfp({ matchedAircraftId: 1 })),
+        flightCreate: vi.fn().mockResolvedValue(makeFlight({ aircraftId: 2 }))
+      })
+      const user = userEvent.setup()
+      render(<Harness />)
+      await loadOfpAndPickAircraft()
+      await user.click(selectTriggerNear('Fleet aircraft'))
+      await user.click(await screen.findByRole('option', { name: /G-EFGH/ }))
+      await user.click(screen.getByRole('button', { name: 'Fly' }))
+
+      expect(await screen.findByText('Flying')).toBeInTheDocument()
+      expect(logoBeside('TA100 · EGLL → EDDF')).toHaveAttribute(
+        'src',
+        'https://images.kiwi.com/airlines/32/BA.png'
+      )
+    })
+
+    it('shows the logo for a flying plan the page opens on (another tab and back, a restart, the twin)', async () => {
+      window.winglog = createWinglog({ aircraftList: vi.fn().mockResolvedValue([makeAircraft()]) })
+      const ofp = makeOfp({ matchedAircraftId: 1 })
+      render(<Harness initialOfp={ofp} initialDispatchedOfpId={ofp.ofpId} />)
+
+      await waitFor(() =>
+        expect(logoBeside('TA100 · EGLL → EDDF')).toHaveAttribute(
+          'src',
+          'https://images.kiwi.com/airlines/32/TA.png'
+        )
+      )
+    })
+
+    it("keeps the flying plan's logo while the next plan's aircraft is chosen above it", async () => {
+      const next = makeAircraft({ id: 2, registration: 'G-EFGH', operatorIata: 'KL' })
+      window.winglog = createWinglog({ aircraftList: vi.fn().mockResolvedValue([makeAircraft(), next]) })
+      const ofp = makeOfp({ matchedAircraftId: 1 })
+      const user = userEvent.setup()
+      render(<Harness initialOfp={ofp} initialDispatchedOfpId={ofp.ofpId} />)
+      await user.click(selectTriggerNear('Aircraft'))
+      await user.click(await screen.findByRole('option', { name: /G-EFGH/ }))
+
+      expect(logoBeside('TA100 · EGLL → EDDF')).toHaveAttribute(
+        'src',
+        'https://images.kiwi.com/airlines/32/TA.png'
+      )
+    })
+
+    it('offers no other plan while Fly is saving the one shown', async () => {
+      let saved: (flight: unknown) => void = () => undefined
+      window.winglog = createWinglog({
+        aircraftList: vi.fn().mockResolvedValue([makeAircraft()]),
+        dispatchFetchOfp: vi.fn().mockResolvedValue(makeOfp({ matchedAircraftId: 1 })),
+        flightCreate: vi.fn().mockReturnValue(new Promise((resolve) => (saved = resolve)))
+      })
+      const user = userEvent.setup()
+      render(<Harness />)
+      await loadOfpAndPickAircraft()
+      await user.click(screen.getByRole('button', { name: 'Fly' }))
+
+      expect(screen.getByRole('button', { name: 'Fetch latest OFP' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Generate…' })).toBeDisabled()
+      saved(makeFlight())
+      expect(await screen.findByText('Flying')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Fetch latest OFP' })).toBeEnabled()
     })
 
     it('confirms before abandoning the flight currently being tracked', async () => {

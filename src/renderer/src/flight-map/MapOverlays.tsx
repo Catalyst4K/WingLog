@@ -1,6 +1,8 @@
 /** What FlightMap draws over the map: its control buttons and its readout pills. */
 
 import {
+  Globe,
+  Layers,
   Locate,
   LocateFixed,
   Plane,
@@ -21,8 +23,10 @@ import type {
   TrafficLayers
 } from '@shared/ipc'
 import { Button } from '@/components/ui/button'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { displayAltitude } from '../display-altitude'
 import type { TransitionAltitudes } from '@shared/route'
+import { cn } from '@/lib/utils'
 import { uiMemory } from '../ui-memory'
 import { msToKt } from '../units'
 
@@ -134,6 +138,30 @@ function NetworkTrafficButton(props: {
 }
 
 /**
+ * The switch for the network traffic's area, beside the traffic button and only while that layer draws: the whole network (on),
+ * or the aircraft near the pilot (off, "Nearby"). The choice is this screen's own, remembered on this device: `whole` and the press come
+ * from the map's traffic hook.
+ *
+ * @param props The layers, this screen's choice and the toggle.
+ * @returns The element, or nothing while the network's traffic is not drawn.
+ */
+function NetworkAreaButton(props: {
+  layers: TrafficLayers | null
+  whole: boolean
+  onToggle: () => void
+}): React.JSX.Element | null {
+  const { t } = useTranslation()
+  if (props.layers?.drawNetwork !== true) return null
+  const whole = props.whole
+  const label = whole ? t('flightMap.showNearbyTraffic') : t('flightMap.showWholeNetwork')
+  return (
+    <ToggleControl on={whole} label={label} title={label} onClick={props.onToggle}>
+      <Globe />
+    </ToggleControl>
+  )
+}
+
+/**
  * The shared switch for the ATC layer: the staffed centre and approach areas and airports of the chosen network. Hidden while no network
  * is chosen; disabled for IVAO until a VID is entered, as the traffic button is. It has a switch of its own: traffic and ATC can show
  * together.
@@ -184,47 +212,36 @@ function SimTrafficButton(props: { layers: TrafficLayers | null; onToggle: () =>
   )
 }
 
-/**
- * The column of buttons at the map's top right: follow and VFR (live only), taxi chart, and zoom.
- *
- * @param props Whether live; each toggle's state and handler; and the zoom handlers.
- * @returns The element.
- */
-export function MapControls(props: {
+/** What the layer buttons need (the layers part of MapControls' props). */
+interface LayerControlProps {
   live: boolean
-  followEnabled: boolean
-  onToggleFollow: () => void
   vfrEnabled: boolean
   onToggleVfr: () => void
-  /** The shared network-traffic switch's state; omitted (no button) on a map that is not live. */
   networkTraffic?: {
     layers: TrafficLayers | null
     traffic: NetworkTraffic | null
-    /** The ATC layer's topic, for its button (null before it arrives). */
     atc: NetworkAtc | null
     onToggle: () => void
     onToggleSim: () => void
     onToggleAtc: () => void
+    /** Whether this screen shows the whole network. */
+    whole: boolean
+    onToggleWhole: () => void
   }
   taxiChartEnabled: boolean
   onToggleTaxiChart: () => void
-  onZoomIn: () => void
-  onZoomOut: () => void
-}): React.JSX.Element {
+}
+
+/**
+ * The buttons that switch layers on the map: VFR, the network's traffic, the sim's own traffic, ATC and the taxi chart.
+ *
+ * @param props Whether live and each toggle's state and handler.
+ * @returns The buttons, to go in the column or behind the one Layers button.
+ */
+function LayerControls(props: LayerControlProps): React.JSX.Element {
   const { t } = useTranslation()
-  const followLabel = props.followEnabled ? t('flightMap.stopCentering') : t('flightMap.centerOnAircraft')
   return (
-    <div className="absolute top-3 right-3 flex flex-col gap-1.5">
-      {props.live && (
-        <ToggleControl
-          on={props.followEnabled}
-          label={followLabel}
-          title={followLabel}
-          onClick={props.onToggleFollow}
-        >
-          {props.followEnabled ? <LocateFixed /> : <Locate />}
-        </ToggleControl>
-      )}
+    <>
       {props.live && (
         <ToggleControl
           on={props.vfrEnabled}
@@ -238,6 +255,11 @@ export function MapControls(props: {
       {props.live && props.networkTraffic && (
         <>
           <NetworkTrafficButton {...props.networkTraffic} />
+          <NetworkAreaButton
+            layers={props.networkTraffic.layers}
+            whole={props.networkTraffic.whole}
+            onToggle={props.networkTraffic.onToggleWhole}
+          />
           {/* Offered unless switched off in Settings; like the network's button, not before the topics arrive. */}
           {props.networkTraffic.layers?.simOffered && (
             <SimTrafficButton
@@ -260,6 +282,92 @@ export function MapControls(props: {
       >
         <Waypoints />
       </ToggleControl>
+    </>
+  )
+}
+
+/**
+ * One Layers button that opens the layer buttons in a row, for a small screen (the phone): the column stays short.
+ *
+ * @param props The layer buttons' props.
+ * @returns The element.
+ */
+function LayersMenu(props: LayerControlProps): React.JSX.Element {
+  const { t } = useTranslation()
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon-sm"
+          className={MAP_CONTROL_BUTTON_CLASS_NAME}
+          aria-label={t('flightMap.layers')}
+          title={t('flightMap.layers')}
+        >
+          <Layers />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent side="left" align="start" className="flex w-auto flex-wrap gap-1.5 p-1.5">
+        <LayerControls {...props} />
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+/**
+ * The column of buttons at the map's top right: follow, the layers (each its own button, or all behind one on a small screen), and zoom.
+ *
+ * @param props Whether live; each toggle's state and handler; and the zoom handlers.
+ * @returns The element.
+ */
+export function MapControls(props: {
+  live: boolean
+  /** Fold the layer buttons behind one Layers button (the phone). */
+  foldLayers?: boolean
+  followEnabled: boolean
+  onToggleFollow: () => void
+  vfrEnabled: boolean
+  onToggleVfr: () => void
+  /** The shared network-traffic switch's state; omitted (no button) on a map that is not live. */
+  networkTraffic?: {
+    layers: TrafficLayers | null
+    traffic: NetworkTraffic | null
+    /** The ATC layer's topic, for its button (null before it arrives). */
+    atc: NetworkAtc | null
+    onToggle: () => void
+    onToggleSim: () => void
+    onToggleAtc: () => void
+    /** Whether this screen shows the whole network. */
+    whole: boolean
+    onToggleWhole: () => void
+  }
+  taxiChartEnabled: boolean
+  onToggleTaxiChart: () => void
+  onZoomIn: () => void
+  onZoomOut: () => void
+}): React.JSX.Element {
+  const { t } = useTranslation()
+  const followLabel = props.followEnabled ? t('flightMap.stopCentering') : t('flightMap.centerOnAircraft')
+  return (
+    // On the phone (folded layers) the buttons are finger-sized; the zoom buttons stay, as pinching is not always the easier way.
+    <div
+      className={cn(
+        'absolute top-3 right-3 flex flex-col gap-1.5',
+        props.foldLayers && 'gap-2 [&_button]:size-11'
+      )}
+    >
+      {props.live && (
+        <ToggleControl
+          on={props.followEnabled}
+          label={followLabel}
+          title={followLabel}
+          onClick={props.onToggleFollow}
+        >
+          {props.followEnabled ? <LocateFixed /> : <Locate />}
+        </ToggleControl>
+      )}
+      {props.foldLayers ? <LayersMenu {...props} /> : <LayerControls {...props} />}
       <ZoomControl label={t('flightMap.zoomIn')} onZoom={props.onZoomIn}>
         <ZoomIn />
       </ZoomControl>
@@ -282,6 +390,8 @@ function TelemetryReadout(props: {
   telemetry: SimTelemetry | null | undefined
   phase: FlightPhase | undefined
   transition: TransitionAltitudes | null
+  /** On the phone: just the three figures, in a small panel, with no words between them. */
+  compact?: boolean
 }): React.JSX.Element {
   const { t } = useTranslation()
   const { telemetry } = props
@@ -300,6 +410,13 @@ function TelemetryReadout(props: {
       ).toLocaleString()} ft`
     : na
   const heading = telemetry ? `${Math.round(telemetry.headingTrueDeg)}°` : na
+  if (props.compact) {
+    return (
+      <div className="absolute bottom-3 left-3 rounded-lg bg-popover/90 px-3 py-1.5 font-mono text-[13px] text-popover-foreground backdrop-blur-sm">
+        {speed} · {altitude} · {heading}
+      </div>
+    )
+  }
   return (
     <div className={`absolute bottom-3 left-3 ${PILL_CLASS_NAME}`}>
       {t('flightMap.speed')} {speed} · {t('flightMap.altitude')} {altitude} · {t('flightMap.heading')}{' '}
@@ -392,6 +509,8 @@ function AtcPill(props: {
  */
 function TopLeftPills(props: {
   live: boolean
+  /** On the phone the Procedures chip sits at the very top left, so the pills start under it. */
+  belowChip?: boolean
   vfr: { enabled: boolean; nearestText: string | null }
   traffic?: NetworkTraffic | null
   simTraffic?: { layers: TrafficLayers | null; traffic: SimTraffic | null }
@@ -401,7 +520,12 @@ function TopLeftPills(props: {
   if (!props.live) return null
   const trafficProblem = trafficProblemKey(props.traffic)
   return (
-    <div className="absolute top-3 left-3 flex max-w-[calc(100%-4.5rem)] flex-col items-start gap-1.5">
+    <div
+      className={cn(
+        'absolute left-3 flex max-w-[calc(100%-4.5rem)] flex-col items-start gap-1.5',
+        props.belowChip ? 'top-[4.25rem]' : 'top-12'
+      )}
+    >
       {props.vfr.enabled && props.vfr.nearestText && <NearestAirfieldPill text={props.vfr.nearestText} />}
       {trafficProblem && props.traffic?.network && (
         <div className={PILL_CLASS_NAME}>
@@ -430,6 +554,8 @@ export function MapPills(props: {
   vfr: { enabled: boolean; nearestText: string | null }
   taxiChart: { enabled: boolean; loadingIcao: string | null }
   routeIsApproximate: boolean
+  /** The phone's map: the readout is the three figures alone, and the top-left pills start under the Procedures chip. */
+  phone?: boolean
   /** The network traffic's state, for the pill that says it cannot be shown. */
   traffic?: NetworkTraffic | null
   /** The sim traffic's state and the layers, for the pill that says the sim cannot be read. */
@@ -442,10 +568,16 @@ export function MapPills(props: {
   return (
     <>
       {live && (
-        <TelemetryReadout telemetry={props.telemetry} phase={props.phase} transition={props.transition} />
+        <TelemetryReadout
+          telemetry={props.telemetry}
+          phase={props.phase}
+          transition={props.transition}
+          compact={props.phone}
+        />
       )}
       <TopLeftPills
         live={live}
+        belowChip={props.phone}
         vfr={vfr}
         traffic={props.traffic}
         simTraffic={props.simTraffic}

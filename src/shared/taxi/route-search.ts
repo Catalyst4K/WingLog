@@ -120,7 +120,8 @@ function nodeAt(graph: Graph, point: { lat: number; lon: number } | null | undef
  * @param request The clearance.
  * @param graph The network's graph.
  * @param strictEnd Whether a holding-point route must end at a hold short or dead end.
- * @returns The search, or null when the stand has no link to the network.
+ * @returns The search, or null when the stand has no link to the network, or when the route must end at the holding point's hold short or
+ *   dead end and its taxiway has neither.
  */
 export function newSearch(request: TaxiTraceRequest, graph: Graph, strictEnd: boolean): TraceSearch | null {
   const { taxiways, holdingPoint, stand } = request
@@ -146,7 +147,30 @@ export function newSearch(request: TaxiTraceRequest, graph: Graph, strictEnd: bo
     previous: new Map(),
     queue: new MinQueue()
   }
+  // A search with nowhere to end reaches every state it can before it gives up, and spends the budget the trace's later searches share:
+  // WSSS's T (flight 447) has no hold short and no dead end, and that search took all 60,000 states, so nothing was drawn.
+  if (strictEnd && !canEndStrictly(search)) return null
   return search
+}
+
+/**
+ * Whether a strict holding-point search has anywhere to end (isRouteEnd): a hold short on the holding point's taxiway, a real far end of
+ * it, or, when the runway chooses, a flagged hold short near its threshold. A forced end, a hold short the runway picked on the taxiway, a
+ * hold-short clearance and a stand clearance always may.
+ *
+ * @param search The search, empty.
+ * @returns False only when no point of the network could end it.
+ */
+function canEndStrictly(search: TraceSearch): boolean {
+  const { graph, holdingPoint, threshold } = search
+  if (!holdingPoint || search.holdNode >= 0 || search.forcedEnd >= 0 || search.holdShortRunway) return true
+  return graph.nodes.some((node, i) => {
+    if (threshold && isHoldShortNear(graph, i, threshold)) return true
+    const edges = edgesOf(graph, i)
+    if (!edges.some((e) => e.name === holdingPoint)) return false
+    // Edges go both ways (buildGraph), so a far end is a point whose every edge leads back to the one point it was reached from.
+    return node.holdShort || edges.every((e) => e.to === edges[0]?.to)
+  })
 }
 
 /**

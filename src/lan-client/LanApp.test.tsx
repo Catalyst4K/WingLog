@@ -4,7 +4,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { FlightMapProps } from '@/FlightMap'
 import { LanApp } from './LanApp'
-import { LanConnection, type LinkSocket, type TokenStore } from './lan-connection'
+import { LanConnection, type LinkSocket, type TokenStore } from '@shared/lan-connection'
 
 // The choice is sent again after CONFIRM_MS and the notice goes after NOTICE_MS: shortened so the tests need not wait.
 vi.mock('./selection-sync', async (original) => ({
@@ -87,6 +87,7 @@ function stubNavdata(overrides: Record<string, unknown> = {}): void {
 const FLIGHT_WITH_SELECTION = {
   flight: {
     flightId: 7,
+    uuid: 'flight-7-uuid',
     depIcao: 'WSSS',
     arrIcao: 'EGLL',
     flightNumber: null,
@@ -122,8 +123,13 @@ describe('the Procedures button', () => {
       sockets[0].onopen?.()
       sockets[0].say({ t: 'snapshot', topics: {}, flight: FLIGHT_WITH_SELECTION })
     })
-    expect(screen.getByRole('button', { name: 'Procedures…' })).toBeInTheDocument()
-    expect(screen.getByText('KAMI2A · SIER7B · ILS 27L')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Change procedures' })).toBeInTheDocument()
+    // A chip on the map; the procedures are the plan, so plain text with the plan's rule before it; its name stays Procedures…, whatever it
+    // shows.
+    expect(screen.getByRole('button', { name: 'Change procedures' })).toHaveClass('rounded-lg')
+    const names = screen.getByText('KAMI2A · SIER7B · ILS 27L')
+    expect(names).not.toHaveClass('text-plan')
+    expect(names.previousElementSibling).toHaveClass('bg-plan')
   })
 
   it("follows a change made on the PC's own window, and ignores an announcement of nothing", () => {
@@ -153,7 +159,7 @@ describe('the Procedures button', () => {
       sockets[0].onopen?.()
       sockets[0].say({ t: 'snapshot', topics: {}, flight: null })
     })
-    expect(screen.queryByRole('button', { name: 'Procedures…' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Change procedures' })).not.toBeInTheDocument()
   })
 
   it('opens the same dialog as the Track screen, and sends a choice to the PC', async () => {
@@ -180,7 +186,7 @@ describe('the Procedures button', () => {
       })
     })
     expect(screen.getByText('Nothing selected yet')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Procedures…' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Change procedures' }))
     const dialog = await screen.findByRole('dialog')
     expect(within(dialog).getByRole('tab', { name: 'Departure' })).toBeInTheDocument()
     expect(within(dialog).getByRole('tab', { name: 'Arrival' })).toBeInTheDocument()
@@ -189,7 +195,7 @@ describe('the Procedures button', () => {
     expect(sockets[0].sent.at(-1)).toEqual({
       t: 'cmd',
       name: 'track.setProcedureSelection',
-      args: [expect.objectContaining({ departureRunway: '02C' })]
+      args: [expect.objectContaining({ departureRunway: '02C' }), 'flight-7-uuid']
     })
   })
 
@@ -202,7 +208,7 @@ describe('the Procedures button', () => {
       sockets[0].say({ t: 'snapshot', topics: {}, flight: FLIGHT_WITH_SELECTION })
     })
     act(() => sockets[0].onclose?.())
-    await userEvent.click(screen.getByRole('button', { name: 'Procedures…' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Change procedures' }))
     const dialog = await screen.findByRole('dialog')
     const runway = await within(dialog).findByLabelText('Departure runway')
     await userEvent.selectOptions(runway, '02L')
@@ -223,7 +229,7 @@ describe('keeping the choice in step with the PC (docs/plans/lan-sync.md)', () =
       sockets[0].say({ t: 'snapshot', topics: {}, flight: FLIGHT_WITH_SELECTION })
       sockets[0].say(pcRoute(1, FLIGHT_WITH_SELECTION.flight.selection))
     })
-    await userEvent.click(screen.getByRole('button', { name: 'Procedures…' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Change procedures' }))
     const dialog = await screen.findByRole('dialog')
     await userEvent.selectOptions(await within(dialog).findByLabelText('Departure runway'), '02C')
     await userEvent.keyboard('{Escape}')
@@ -321,7 +327,7 @@ describe('pop-ups from the other apps (docs/plans/lan-popups.md)', () => {
     expect(sockets[0].sent.at(-1)).toEqual({
       t: 'cmd',
       name: 'track.setProcedureSelection',
-      args: [expect.objectContaining({ starIdent: 'LOGA2H', approachIdent: 'ILS 27L' })]
+      args: [expect.objectContaining({ starIdent: 'LOGA2H', approachIdent: 'ILS 27L' }), 'flight-7-uuid']
     })
     expect(screen.getByText('KAMI2A · LOGA2H · ILS 27L')).toBeInTheDocument()
   })
@@ -337,6 +343,41 @@ describe('pop-ups from the other apps (docs/plans/lan-popups.md)', () => {
     act(() => sockets[0].say({ t: 'topic', name: 'beyondAtcState', payload: STAR_CLEARANCE }))
     await screen.findByRole('dialog')
     act(() => sockets[0].say(pcRoute(2, { ...FLIGHT_WITH_SELECTION.flight.selection, starIdent: 'LOGA2H' })))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('tells the PC when the phone dismisses a clearance, so the PC closes it too (flight 456)', async () => {
+    stubNavdata()
+    const { link, sockets } = setup('tok')
+    render(<LanApp link={link} />)
+    act(() => {
+      sockets[0].onopen?.()
+      sockets[0].say({ t: 'snapshot', topics: {}, flight: FLIGHT_WITH_SELECTION })
+    })
+    act(() => sockets[0].say({ t: 'topic', name: 'beyondAtcState', payload: STAR_CLEARANCE }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Dismiss' }))
+    expect(sockets[0].sent.at(-1)).toEqual({ t: 'cmd', name: 'atc.answerClearance', args: [1_000] })
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('closes the phone’s prompt when the PC dismissed the clearance, which changes no selection (flight 456)', async () => {
+    stubNavdata()
+    const { link, sockets } = setup('tok')
+    render(<LanApp link={link} />)
+    act(() => {
+      sockets[0].onopen?.()
+      sockets[0].say({ t: 'snapshot', topics: {}, flight: FLIGHT_WITH_SELECTION })
+    })
+    act(() => sockets[0].say({ t: 'topic', name: 'beyondAtcState', payload: STAR_CLEARANCE }))
+    await screen.findByRole('dialog')
+    act(() =>
+      sockets[0].say({
+        t: 'topic',
+        name: 'beyondAtcState',
+        payload: { ...STAR_CLEARANCE, clearanceAnsweredAt: 1_000 }
+      })
+    )
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 })
@@ -375,7 +416,7 @@ describe('LanApp', () => {
     })
     expect(mapProps.current?.mapLanguage).toBe('fr')
     expect(document.documentElement.classList.contains('dark')).toBe(true)
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Verfahren…' })).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Verfahren ändern' })).toBeInTheDocument())
     // The page is global state: leave it as the other tests expect it.
     await i18n.changeLanguage('en')
     document.documentElement.classList.remove('dark')
@@ -477,8 +518,8 @@ describe('LanApp', () => {
       })
     })
     expect(screen.queryByText('No flight is being tracked on the PC yet.')).not.toBeInTheDocument()
-    expect(screen.getByText('SIA321 · WSSS → EGLL')).toBeInTheDocument()
-    expect(screen.getByText('9V-SKA · A388')).toBeInTheDocument()
+    expect(screen.getByText('SIA321')).toBeInTheDocument()
+    expect(screen.getByText('WSSS → EGLL')).toBeInTheDocument()
     expect(mapProps.current?.route).toEqual([
       [103.9915, 1.3644],
       [-0.4614, 51.4775]
@@ -495,6 +536,94 @@ describe('LanApp', () => {
 
     act(() => sockets[0].say({ t: 'topic', name: 'trackingPointsUpdated', payload: [point(2)] }))
     expect(mapProps.current?.trackPoints.map((p) => p.id)).toEqual([1, 2, 3])
+  })
+
+  it('shows the phone’s phase strip in Approach, with its own light between Descent and Landing', () => {
+    const { link, sockets } = setup('tok')
+    render(<LanApp link={link} />)
+    act(() => {
+      sockets[0].onopen?.()
+      sockets[0].say({
+        t: 'snapshot',
+        topics: {},
+        flight: {
+          flight: {
+            flightId: 7,
+            depIcao: 'WSSS',
+            arrIcao: 'EGLL',
+            flightNumber: 'SIA321',
+            schedInUtc: null,
+            actualOnUtc: null,
+            registration: '9V-SKA',
+            icaoType: 'A388',
+            ofpJson: OFP
+          },
+          trackPoints: [{ id: 1, flightId: 7, latitude: 11, longitude: 20, phase: 'approach' }]
+        }
+      })
+    })
+    expect(screen.getByText('Approach')).not.toHaveClass('sr-only')
+    expect(screen.getByText('Descent')).toHaveClass('sr-only')
+    expect(screen.getByText('Landing')).toHaveClass('sr-only')
+  })
+
+  it('names the phone’s phase strip light "Taxi out" before takeoff and "Taxi in" after a landing', () => {
+    const { link, sockets } = setup('tok')
+    render(<LanApp link={link} />)
+    const point = (id: number, phase: string) => ({
+      id,
+      flightId: 7,
+      latitude: 10 + id,
+      longitude: 20,
+      phase
+    })
+    act(() => {
+      sockets[0].onopen?.()
+      sockets[0].say({
+        t: 'snapshot',
+        topics: {},
+        flight: {
+          flight: {
+            flightId: 7,
+            depIcao: 'WSSS',
+            arrIcao: 'EGLL',
+            flightNumber: 'SIA321',
+            schedInUtc: null,
+            actualOnUtc: null,
+            registration: '9V-SKA',
+            icaoType: 'A388',
+            ofpJson: OFP
+          },
+          trackPoints: [point(1, 'taxi')]
+        }
+      })
+    })
+    expect(screen.getByText('Taxi out')).not.toHaveClass('sr-only')
+    expect(screen.getByText('Taxi in')).toHaveClass('sr-only')
+
+    // After the landing the PC sends the flight again with its stored touchdown time.
+    act(() => {
+      sockets[0].say({ t: 'topic', name: 'trackingPoint', payload: point(2, 'taxi') })
+      sockets[0].say({
+        t: 'flight',
+        flight: {
+          flight: {
+            flightId: 7,
+            depIcao: 'WSSS',
+            arrIcao: 'EGLL',
+            flightNumber: 'SIA321',
+            schedInUtc: null,
+            actualOnUtc: '2026-01-01T01:00:00.000Z',
+            registration: '9V-SKA',
+            icaoType: 'A388',
+            ofpJson: OFP
+          },
+          trackPoints: [point(1, 'taxi'), point(2, 'taxi')]
+        }
+      })
+    })
+    expect(screen.getByText('Taxi in')).not.toHaveClass('sr-only')
+    expect(screen.getByText('Taxi out')).toHaveClass('sr-only')
   })
 
   it('says the sim is not connected, and gives the map no readings, while the PC has no sim: a phone that joins late is sent the last reading of one that has gone', () => {
@@ -525,6 +654,11 @@ describe('LanApp', () => {
       })
     })
     expect(screen.getByText("The sim isn't connected to WingLog on the PC.")).toBeInTheDocument()
+    // Amber: connected to the PC, but the PC has no sim.
+    const simLight = (): HTMLElement => screen.getByText('Sim').closest('[data-state]') as HTMLElement
+    expect(simLight()).toHaveAttribute('data-state', 'no-sim')
+    expect(simLight().querySelector('[data-slot="status-light"]')).toHaveAttribute('data-state', 'amber')
+    expect(simLight()).toHaveAttribute('title', "Connected to the sim PC; its sim isn't running")
     expect(mapProps.current?.telemetry).toBeNull()
 
     // It comes back: the banner goes and the readings return.
@@ -536,12 +670,22 @@ describe('LanApp', () => {
       })
     )
     expect(screen.queryByText("The sim isn't connected to WingLog on the PC.")).not.toBeInTheDocument()
+    expect(simLight()).toHaveAttribute('data-state', 'ready')
+    expect(simLight().querySelector('[data-slot="status-light"]')).toHaveAttribute('data-state', 'green')
+    expect(simLight()).toHaveAttribute('title', 'Connected to the sim PC and its sim')
     expect(mapProps.current?.telemetry).toMatchObject({ latitude: 11 })
 
     // And it goes again.
     act(() => sockets[0].say({ t: 'topic', name: 'simConnectionStatus', payload: { state: 'connecting' } }))
     expect(screen.getByText("The sim isn't connected to WingLog on the PC.")).toBeInTheDocument()
     expect(mapProps.current?.telemetry).toBeNull()
+    expect(simLight()).toHaveAttribute('data-state', 'no-sim')
+
+    // The phone loses the PC (its WingLog is closed): red, whatever the sim last said.
+    act(() => sockets[0].onclose?.())
+    expect(simLight()).toHaveAttribute('data-state', 'no-pc')
+    expect(simLight().querySelector('[data-slot="status-light"]')).toHaveAttribute('data-state', 'red')
+    expect(simLight()).toHaveAttribute('title', 'Not connected to the sim PC')
   })
 
   it('draws the route the PC builds and pushes, follows each new one, and ignores one for another flight', () => {

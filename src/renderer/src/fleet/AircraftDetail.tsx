@@ -5,16 +5,10 @@ import { useTranslation } from 'react-i18next'
 import { isRetired } from '@shared/aircraft'
 import type { Aircraft, AircraftLastParked, FleetStats } from '@shared/ipc'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { photoSourcesOf } from '@shared/aircraft-photo'
 import { AircraftPhoto } from '../AircraftPhoto'
-import {
-  AircraftFlightsCard,
-  AirlineLabel,
-  DetailField,
-  LandingHistoryCard,
-  SimBriefProfileCard
-} from './DetailCards'
+import { AircraftFlightsCard, LandingHistoryCard, SimBriefProfileCard } from './DetailCards'
+import { AirlineLogo } from '../AirlineLogo'
 import { formatDate, useLocationLabel } from './fleet-format'
 
 /**
@@ -118,8 +112,24 @@ function RetirementNote(props: {
 }
 
 /**
- * An aircraft's detail page: actions, the retired / replaced note, the identity card opening with its
- * large photo, then its totals, the SimBrief profile, its flights and its landing history.
+ * One figure under the registration: a quiet label over a value in the mono face, as large as a heading of its own.
+ *
+ * @param props The label and the value.
+ * @returns The element.
+ */
+function Figure(props: { label: string; children: React.ReactNode }): React.JSX.Element {
+  return (
+    <div>
+      <dt className="text-[13px] text-muted-foreground">{props.label}</dt>
+      <dd className="m-0 mt-0.5 font-mono text-xl">{props.children}</dd>
+    </div>
+  )
+}
+
+/**
+ * An aircraft's detail page, as on the design canvas (r3-fleet): the actions, the retired / replaced note, then two columns. On the left
+ * the photo, the registration large with its type and airline, four figures between hairlines, and the SimBrief profile row; on the right
+ * its flights and its landing history as plain lists.
  *
  * @param props The aircraft, its stats, where it last parked, what replaced it, and the handlers.
  * @returns The element.
@@ -144,7 +154,7 @@ export function AircraftDetail(props: {
   const currentIcao = a.currentIcao ?? s?.lastArrIcao ?? null
   const locationLabel = useLocationLabel()
   return (
-    <div className="flex flex-col gap-4">
+    <div className="@container flex flex-col gap-4">
       <DetailActions
         retired={isRetired(a)}
         replaced={a.replacedByAircraftId !== null}
@@ -158,43 +168,40 @@ export function AircraftDetail(props: {
 
       <RetirementNote aircraft={a} replacedBy={props.replacedBy} onViewAircraft={props.onViewAircraft} />
 
-      <div className="flex flex-wrap gap-4">
-        <div className="flex min-w-72 flex-1 flex-col gap-4">
-          <Card>
-            <AircraftPhoto sources={photoSourcesOf(a)} alt={`${a.registration} ${a.icaoType}`} />
-            <CardHeader>
-              <CardTitle className="text-xl">
-                {a.registration} — {a.icaoType}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
-              <dl className="grid grid-cols-2 gap-x-6 gap-y-1.5 text-sm">
-                <DetailField
-                  label={t('fleetView.detail.fields.airline')}
-                  value={<AirlineLabel operator={a.operator} operatorIata={a.operatorIata} />}
-                />
-                <DetailField
-                  label={t('fleetView.detail.fields.currentAirport')}
-                  value={locationLabel(currentIcao, props.lastParked)}
-                />
-                <DetailField
-                  label={t('fleetView.detail.fields.totalHours')}
-                  value={s ? s.totalHours.toFixed(1) : '0.0'}
-                />
-                <DetailField label={t('fleetView.detail.fields.flights')} value={s?.totalCycles ?? 0} />
-                <DetailField
-                  label={t('fleetView.detail.fields.lastFlight')}
-                  value={formatDate(s?.lastFlightInUtc ?? null)}
-                />
-              </dl>
-            </CardContent>
-          </Card>
+      <div className="flex flex-col gap-7 @3xl:flex-row @3xl:items-start">
+        <section className="@container min-w-0 @3xl:flex-[1.25_1_0]" aria-label={a.registration}>
+          <AircraftPhoto sources={photoSourcesOf(a)} alt={`${a.registration} ${a.icaoType}`} />
+          <div className="mt-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+            <h2 className="m-0 flex flex-wrap items-center gap-x-3">
+              <AirlineLogo iata={a.operatorIata} size={30} />
+              <span className="font-display text-4xl leading-[1.1] font-bold tracking-[-0.02em]">
+                {a.registration}
+              </span>{' '}
+              <span className="text-[17px] font-normal text-muted-foreground">{a.icaoType}</span>
+            </h2>
+            <span className="text-[15px]">{a.operator}</span>
+          </div>
+          <dl className="mt-4 mb-0 grid grid-cols-2 gap-x-5 gap-y-3 border-y border-border py-3.5 @lg:grid-cols-4">
+            <Figure label={t('fleetView.detail.fields.currentAirport')}>
+              {locationLabel(currentIcao, props.lastParked)}
+            </Figure>
+            <Figure label={t('fleetView.detail.fields.totalHours')}>
+              {s ? s.totalHours.toFixed(1) : '0.0'}
+            </Figure>
+            <Figure label={t('fleetView.detail.fields.flights')}>{s?.totalCycles ?? 0}</Figure>
+            <Figure label={t('fleetView.detail.fields.lastFlight')}>
+              {formatDate(s?.lastFlightInUtc ?? null)}
+            </Figure>
+          </dl>
           <SimBriefProfileCard aircraft={a} />
-        </div>
-        <div className="flex min-w-72 flex-1 flex-col gap-4">
+        </section>
+        <section
+          className="flex min-w-0 flex-col gap-6 @3xl:flex-[1_1_0]"
+          aria-label={t('fleetView.flights.cardTitle')}
+        >
           <AircraftFlightsCard aircraftId={a.id} onOpenFlight={props.onOpenFlight} />
           <LandingHistoryCard aircraftId={a.id} />
-        </div>
+        </section>
       </div>
     </div>
   )

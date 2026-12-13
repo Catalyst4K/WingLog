@@ -37,7 +37,8 @@ jobs:
         run: npx electron-builder --win --publish=never
       - name: Package (macOS)
         if: runner.os == 'macOS'
-        run: npx electron-builder --mac dir --publish=never
+        # CI has no signing certificate, so signing is turned off here rather than left to fail with a warning.
+        run: npx electron-builder --mac dir --publish=never -c.mac.identity=null
 
       - name: Smoke test (Windows)
         if: runner.os == 'Windows'

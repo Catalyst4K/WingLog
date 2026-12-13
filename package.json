@@ -1,6 +1,6 @@
 {
   "name": "winglog",
-  "version": "1.7.3",
+  "version": "2.0.0",
   "description": "Local-first fleet, dispatch, tracking and logbook companion for MSFS 2024.",
   "private": true,
   "author": "Callum Jones",
@@ -15,6 +15,7 @@
     "test:watch": "cross-env ELECTRON_RUN_AS_NODE=1 electron ./node_modules/vitest/vitest.mjs --config config/vitest.config.ts",
     "test:coverage": "cross-env ELECTRON_RUN_AS_NODE=1 electron ./node_modules/vitest/vitest.mjs run --coverage --config config/vitest.config.ts",
     "test:e2e": "npm run build && playwright test -c config/playwright.config.ts",
+    "test:e2e:multi": "cross-env WINGLOG_MULTI_DEVICE=1 electron-vite build && npm run build:lan && cross-env WINGLOG_E2E_MULTI=1 playwright test -c config/playwright.config.ts e2e/multi-device.spec.ts e2e/multi-device-link.spec.ts e2e/multi-device-live-pages.spec.ts e2e/multi-device-clearance.spec.ts",
     "lint": "eslint . && prettier --check .",
     "lint:report": "eslint . -f json -o release/lint/eslint.json && tsx scripts/lint-report.ts",
     "dup": "jscpd src --threshold 0.3 --min-lines 8 --min-tokens 70 --ignore \"**/*.test.ts,**/*.test.tsx,**/components/ui/**,**/locales/**,**/__fixtures__/**\" --reporters console,json --output release/jscpd --silent",
@@ -27,6 +28,7 @@
     "spike:simconnect": "tsx scripts/spike-simconnect.ts",
     "spike:landing": "tsx scripts/spike-landing.ts",
     "spike:altitude": "tsx scripts/spike-altitude.ts",
+    "make-icons": "node scripts/run-make-icons.mjs",
     "logo-health": "cross-env ELECTRON_RUN_AS_NODE=1 electron ./node_modules/tsx/dist/cli.mjs --tsconfig tsconfig.node.json scripts/logo-health.ts",
     "spike:runway-thresholds": "cross-env ELECTRON_RUN_AS_NODE=1 electron ./node_modules/tsx/dist/cli.mjs --tsconfig tsconfig.node.json scripts/spike-runway-thresholds.ts",
     "spike:airac": "cross-env ELECTRON_RUN_AS_NODE=1 electron ./node_modules/tsx/dist/cli.mjs --tsconfig tsconfig.node.json scripts/spike-airac-refresh.ts",
@@ -42,6 +44,8 @@
     "spike:route-simplify": "cross-env ELECTRON_RUN_AS_NODE=1 electron ./node_modules/tsx/dist/cli.mjs scripts/spike-route-simplify.ts",
     "vendor:runways": "tsx scripts/vendor-runways.ts",
     "perf:tabs": "tsx --tsconfig tsconfig.node.json e2e/tab-timing.perf.ts",
+    "perf:sync": "tsx --tsconfig tsconfig.node.json e2e/sync-stalls.perf.ts",
+    "perf:host": "tsx --tsconfig tsconfig.node.json e2e/host-resources.perf.ts",
     "perf:profile": "tsx --tsconfig tsconfig.node.json e2e/tab-profile.perf.ts",
     "test:airports": "cross-env ELECTRON_RUN_AS_NODE=1 electron ./node_modules/vitest/vitest.mjs run --config scripts/sim/vitest.config.ts airports",
     "cache:airports": "cross-env ELECTRON_RUN_AS_NODE=1 electron ./node_modules/tsx/dist/cli.mjs --tsconfig tsconfig.node.json scripts/cache-airports.ts",
@@ -57,7 +61,8 @@
     "manual:build": "esbuild scripts/manual/build.ts --bundle --platform=node --format=cjs --external:electron --outfile=out-manual/build.cjs --log-level=warning && electron out-manual/build.cjs",
     "package:win": "npm run manual:build && electron-vite build && npm run build:lan && electron-builder --win --publish=never",
     "package:win:dev": "npm run manual:build && cross-env WINGLOG_DEV_BUILD=1 electron-vite build && npm run build:lan && electron-builder --win --publish=never \"-c.win.artifactName=${productName}-Dev-${version}-win-${arch}.${ext}\"",
-    "package:mac": "electron-vite build && npm run build:lan && electron-builder --mac --publish=never",
+    "package:mac": "npm run manual:build && electron-vite build && npm run build:lan && electron-builder --mac --publish=never -c.mac.forceCodeSigning=true",
+    "package:mac:dev": "npm run manual:build && cross-env WINGLOG_DEV_BUILD=1 electron-vite build && npm run build:lan && electron-builder --mac --publish=never -c.mac.forceCodeSigning=true '-c.mac.artifactName=${productName}-Dev-${version}-mac-${arch}.${ext}'",
     "postinstall": "electron-rebuild -f -w better-sqlite3"
   },
   "prettier": {
@@ -87,7 +92,7 @@
     "recharts": "^3.10.1",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.0",
-    "ws": "^8.22.0"
+    "ws": "8.23.0"
   },
   "devDependencies": {
     "@electron/rebuild": "4.2.1",

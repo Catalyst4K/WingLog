@@ -45,6 +45,15 @@ describe('displayAltitude', () => {
     expect(result.valueFt).toBeCloseTo(10000, 0)
   })
 
+  it('reads the approach phase as descent-side too: the destination transition level, true altitude below it', () => {
+    const result = displayAltitude(
+      { altitudeM: 5000 / 3.28084, pressureAltitudeM: 4800 / 3.28084, phase: 'approach' },
+      VHHH_TRANSITION
+    )
+    expect(result.label).toBe('Altitude')
+    expect(result.valueFt).toBeCloseTo(5000, 0)
+  })
+
   it('falls back to a fixed 18,000 ft transition when the flight has no OFP', () => {
     const belowDefault = displayAltitude(
       { altitudeM: 15000 / 3.28084, pressureAltitudeM: 14900 / 3.28084, phase: 'climb' },

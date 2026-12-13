@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "d978b736-1f86-4c98-9fe3-101edd32c725",
+  "id": "9cc0eed2-462a-44ae-aa13-fb4b3326d8e8",
   "prevId": "bedf3871-68a3-4515-bcbf-8f5e49030936",
   "tables": {
     "aircraft": {
@@ -781,6 +781,14 @@
           "notNull": true,
           "autoincrement": false
         },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'screen'"
+        },
         "created_at": {
           "name": "created_at",
           "type": "text",
@@ -1224,27 +1232,6 @@
           "notNull": true,
           "autoincrement": false,
           "default": 0
-        },
-        "origin_ident": {
-          "name": "origin_ident",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "origin_latitude": {
-          "name": "origin_latitude",
-          "type": "real",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "origin_longitude": {
-          "name": "origin_longitude",
-          "type": "real",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
         }
       },
       "indexes": {

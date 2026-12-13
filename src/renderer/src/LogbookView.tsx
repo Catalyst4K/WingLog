@@ -2,6 +2,7 @@
 
 import { winglogApi } from './data/winglog-api'
 import { useEffect, useState } from 'react'
+import { useDataChanged } from './app/use-data-changed'
 import { Button } from '@/components/ui/button'
 import { useTranslation } from 'react-i18next'
 import type {
@@ -54,6 +55,8 @@ export function LogbookView(props: {
    *  Distinct from onInitialFlightConsumed above: that's a remount-time concern (arriving
    *  from elsewhere), this is a same-mount concern (already here). See useResetSignal. */
   resetSignal?: number
+  /** Opens Connect to a sim PC, offered by a client that has none while its logbook is empty. */
+  onConnect?: () => void
 }): React.JSX.Element {
   const { t } = useTranslation()
   const [flights, setFlights] = useState<LogbookFlight[]>([])
@@ -102,6 +105,7 @@ export function LogbookView(props: {
       reload().finally(() => setLoading(false))
     )
   }, [])
+  useDataChanged(() => runAsync('LogbookView reload', reload()))
 
   /**
    * A free flight tracked with no fleet aircraft has no aircraftId to look up — falls back
@@ -115,6 +119,10 @@ export function LogbookView(props: {
       return aircraft.find((a) => a.id === flight.aircraftId)?.registration ?? `#${flight.aircraftId}`
     }
     return flight.simRegistration ?? '—'
+  }
+
+  function operatorIataFor(flight: LogbookFlight): string | null {
+    return aircraft.find((a) => a.id === flight.aircraftId)?.operatorIata ?? null
   }
 
   function scoreFor(flightId: number): number | null {
@@ -183,16 +191,18 @@ export function LogbookView(props: {
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <h1 className="font-heading text-2xl font-semibold text-foreground">{t('logbookView.title')}</h1>
-
-      {!loading && flights.length > 0 && <LogbookStatsStrip stats={stats} flightCount={flights.length} />}
+    <div className="@container flex flex-col gap-6">
+      <h1 className="sr-only">{t('logbookView.title')}</h1>
 
       <FolderTabs defaultValue="flights" className="gap-0">
-        <FolderTabsList>
-          <FolderTabsTrigger value="flights">{t('logbookView.tabs.flights')}</FolderTabsTrigger>
-          <FolderTabsTrigger value="landings">{t('logbookView.tabs.landings')}</FolderTabsTrigger>
-        </FolderTabsList>
+        {/* As on the canvas (r3-logbook): the tabs on the left, the totals quiet on the right of the same row. */}
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <FolderTabsList className="w-auto">
+            <FolderTabsTrigger value="flights">{t('logbookView.tabs.flights')}</FolderTabsTrigger>
+            <FolderTabsTrigger value="landings">{t('logbookView.tabs.landings')}</FolderTabsTrigger>
+          </FolderTabsList>
+          {!loading && flights.length > 0 && <LogbookStatsStrip stats={stats} flightCount={flights.length} />}
+        </div>
 
         <FolderTabsContent value="flights" className="pt-4">
           {hasOnlineFlights(flights) && (
@@ -226,10 +236,12 @@ export function LogbookView(props: {
             sortDir={sortDir}
             onSort={handleSort}
             registrationFor={registrationFor}
+            operatorIataFor={operatorIataFor}
             scoreFor={scoreFor}
             landingCountFor={landingCountFor}
             weightUnit={props.weightUnit}
             onOpen={(id) => setView({ kind: 'detail', id })}
+            onConnect={props.onConnect}
           />
         </FolderTabsContent>
 

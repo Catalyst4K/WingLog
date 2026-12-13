@@ -5,12 +5,7 @@
  */
 import { eq } from 'drizzle-orm'
 import { APP_LANGUAGE_OPTIONS } from '@shared/app-language'
-import {
-  parseHiddenBuiltIns,
-  parseStoredRoutines,
-  type GsxRoutine,
-  type StoredRoutines
-} from '@shared/gsx-routines'
+import { parseRunMode, type RunMode } from '@shared/run-mode'
 import type {
   AltitudeUnit,
   AppLanguage,
@@ -42,6 +37,7 @@ const MAP_LANGUAGES: readonly MapLanguage[] = ['local', 'en', 'de', 'es', 'fr', 
 const APP_LANGUAGES: readonly AppLanguage[] = APP_LANGUAGE_OPTIONS.map((option) => option.value)
 const LANDING_DISTANCE_UNIT_KEY = 'landingDistanceUnit'
 const THEME_KEY = 'theme'
+const RUN_MODE_KEY = 'runMode'
 const TRACKING_AUTO_START_KEY = 'trackingAutoStart'
 const TRACKING_AUTO_FINISH_KEY = 'trackingAutoFinish'
 const GSX_ENABLED_KEY = 'gsxEnabled'
@@ -53,14 +49,22 @@ const GSX_FIRST_LAUNCH_CHECKED_KEY = 'gsxFirstLaunchChecked'
 const GSX_REMOTE_ENABLED_KEY = 'gsxRemoteEnabled'
 const GSX_REMOTE_HOST_KEY = 'gsxRemoteHost'
 const GSX_REMOTE_PORT_KEY = 'gsxRemotePort'
-// The pilot's own GSX routines (docs/plans/gsx-service-presets.md), one JSON list. The built-ins are code, not stored.
-const GSX_ROUTINES_KEY = 'gsxRoutines'
-const GSX_HIDDEN_BUILT_INS_KEY = 'gsxRoutinesHidden'
 const BEYONDATC_ENABLED_KEY = 'beyondAtcEnabled'
 const BEYONDATC_HOST_KEY = 'beyondAtcHost'
 const UPDATE_CHECK_ENABLED_KEY = 'updateCheckEnabled'
 const MINIMIZE_TO_TRAY_KEY = 'minimizeToTray'
+const HOST_ONLY_KEY = 'hostOnly'
+const START_WITH_WINDOWS_KEY = 'startWithWindows'
 const UPDATE_SKIPPED_VERSION_KEY = 'updateSkippedVersion'
+
+/** Where the settings a second computer takes from the sim PC when it pairs are kept, by the name each has in the sim PC's answer. */
+export const TWIN_SETTING_KEYS = {
+  simbriefUsername: SIMBRIEF_USERNAME_KEY,
+  weightUnit: WEIGHT_UNIT_KEY,
+  altitudeUnit: ALTITUDE_UNIT_KEY,
+  windSpeedUnit: WIND_SPEED_UNIT_KEY,
+  landingDistanceUnit: LANDING_DISTANCE_UNIT_KEY
+} as const
 
 /**
  * Reads one raw setting.
@@ -85,6 +89,16 @@ export function setSetting(db: WingLogDb, key: string, value: string): void {
     .values({ key, value })
     .onConflictDoUpdate({ target: appSetting.key, set: { value } })
     .run()
+}
+
+/**
+ * Removes one raw setting, so `getSetting` finds nothing for it again. Nothing happens when it was never set.
+ *
+ * @param db The database.
+ * @param key The setting's key.
+ */
+export function deleteSetting(db: WingLogDb, key: string): void {
+  db.delete(appSetting).where(eq(appSetting.key, key)).run()
 }
 
 /**
@@ -256,6 +270,50 @@ export function setTheme(db: WingLogDb, theme: Theme): void {
 }
 
 /**
+ * The run mode chosen for the next launch (winglog-backend's docs/plans/multi-device.md, Part 1).
+ *
+ * @param db The database.
+ * @returns 'host' or 'client', or null when none was chosen yet.
+ */
+export function getRunMode(db: WingLogDb): RunMode | null {
+  return parseRunMode(getSetting(db, RUN_MODE_KEY))
+}
+
+/**
+ * Stores the run mode for the next launch.
+ *
+ * @param db The database.
+ * @param mode The run mode.
+ */
+export function setRunMode(db: WingLogDb, mode: RunMode): void {
+  setSetting(db, RUN_MODE_KEY, mode)
+}
+
+/** Set when this PC chose "Use another PC's sim": the next launch opens Settings → Devices on Connect to a sim PC, once. */
+const OPEN_CONNECT_ON_START_KEY = 'openConnectOnStart'
+
+/**
+ * Asks the next launch to open Settings → Devices with Add a device on its address-and-code step.
+ *
+ * @param db The database.
+ */
+export function setOpenConnectOnStart(db: WingLogDb): void {
+  setSetting(db, OPEN_CONNECT_ON_START_KEY, '1')
+}
+
+/**
+ * Reads and clears the request `setOpenConnectOnStart` left, so it is acted on once.
+ *
+ * @param db The database.
+ * @returns True when this launch should open Connect to a sim PC.
+ */
+export function takeOpenConnectOnStart(db: WingLogDb): boolean {
+  const asked = getSetting(db, OPEN_CONNECT_ON_START_KEY) === '1'
+  if (asked) deleteSetting(db, OPEN_CONNECT_ON_START_KEY)
+  return asked
+}
+
+/**
  * Both default on — only an explicit '0' switches either off.
  *
  * @param db The database.
@@ -357,46 +415,6 @@ export function setGsxRemoteSettings(db: WingLogDb, settings: GsxRemoteSettings)
   setSetting(db, GSX_REMOTE_PORT_KEY, settings.port ? String(settings.port) : '')
 }
 
-/**
- * The pilot's own GSX routines. A bad row, or a bad routine in it, is dropped rather than thrown: the caller logs `problem`.
- *
- * @param db The database.
- * @returns The valid routines, and why anything was dropped.
- */
-export function getGsxRoutines(db: WingLogDb): StoredRoutines {
-  return parseStoredRoutines(getSetting(db, GSX_ROUTINES_KEY))
-}
-
-/**
- * Stores the pilot's own GSX routines. The caller has checked each one (`checkRoutine`).
- *
- * @param db The database.
- * @param routines The routines to keep, built-ins not included.
- */
-export function setGsxRoutines(db: WingLogDb, routines: readonly GsxRoutine[]): void {
-  setSetting(db, GSX_ROUTINES_KEY, JSON.stringify(routines))
-}
-
-/**
- * The built-in GSX routines the pilot has deleted. They stay in the app, only out of the list.
- *
- * @param db The database.
- * @returns The ids of the built-ins to leave out.
- */
-export function getHiddenBuiltInRoutines(db: WingLogDb): string[] {
-  return parseHiddenBuiltIns(getSetting(db, GSX_HIDDEN_BUILT_INS_KEY))
-}
-
-/**
- * Stores which built-in GSX routines the pilot has deleted.
- *
- * @param db The database.
- * @param ids The ids of the built-ins to leave out.
- */
-export function setHiddenBuiltInRoutines(db: WingLogDb, ids: readonly string[]): void {
-  setSetting(db, GSX_HIDDEN_BUILT_INS_KEY, JSON.stringify(ids))
-}
-
 /** Default off, localhost — unlike GSX's Remote Client, BeyondATC's own local WebSocket
  *  server port (41716, BeyondAtcService's BEYONDATC_PORT) isn't user-configurable on
  *  BeyondATC's own side (confirmed live, winglog-backend's docs/beyondatc-notes.md), so
@@ -423,35 +441,10 @@ export function setBeyondAtcSettings(db: WingLogDb, settings: BeyondAtcSettings)
   setSetting(db, BEYONDATC_HOST_KEY, settings.host || 'localhost')
 }
 
-/** Per-table sync cursor (winglog-backend/docs/plans/cloud-sync.md's pull-then-push
- *  protocol) — null means "never synced", so a pull fetches everything and a push sends
- *  every local row. Updated only after both directions succeed for a sync run, so a
- *  failed sync retries cleanly rather than marking partial progress as done.
- *
- * @param db The database.
- * @param table The synced table.
- * @returns The cursor as an ISO time, or null.
- */
-export function getLastSyncedAt(db: WingLogDb, table: string): string | null {
-  return getSetting(db, `lastSyncedAt:${table}`) ?? null
-}
-
-/**
- * Moves one table's sync cursor.
- *
- * @param db The database.
- * @param table The synced table.
- * @param isoTimestamp The new cursor.
- */
-export function setLastSyncedAt(db: WingLogDb, table: string, isoTimestamp: string): void {
-  setSetting(db, `lastSyncedAt:${table}`, isoTimestamp)
-}
-
 const LAST_SYNC_COMPLETED_KEY = 'lastSyncCompletedAt'
 
 /** The single timestamp Settings' "Last synced" line shows — distinct from
- *  getLastSyncedAt's per-table cursor above (an internal sync-protocol detail that exists
- *  even mid-sync, per table). This is only ever set once a full sync run has actually
+ *  a sync's per-table cursors (an internal sync-protocol detail that exists even mid-sync, per table). This is only ever set once a full sync run has actually
  *  finished, and persists across a restart — CloudSyncController's status was previously
  *  in-memory only, so "Never synced yet." kept showing on every launch regardless of sync
  *  history. Empty string (from clearing on logout) reads back as null, same convention as
@@ -476,7 +469,7 @@ export function setLastSyncCompletedAt(db: WingLogDb, isoTimestamp: string): voi
 
 /** A remembered `title` -> fleet aircraft mapping (free-flight-tracking.md's aircraft-
  *  resolution step 2: "I've seen this aircraft before, it's my G-EUYY") — namespaced
- *  app_setting rows, same pattern as getLastSyncedAt's per-table cursor above, rather than
+ *  app_setting rows, same pattern as the per-table sync cursors, rather than
  *  a new table for what's a small map keyed by an add-on's own title string.
  *
  * @param title The sim aircraft's title.
@@ -552,6 +545,40 @@ export function setMinimizeToTray(db: WingLogDb, minimizeToTray: boolean): void 
 }
 
 /**
+ * Whether WingLog runs in the background: it starts in the tray with no window.
+ *
+ * @param db The database.
+ * @returns True when it does. Off unless the pilot chose it.
+ */
+export function getHostOnly(db: WingLogDb): boolean {
+  return getSetting(db, HOST_ONLY_KEY) === '1'
+}
+
+/**
+ * @param db The database.
+ * @param hostOnly True to start in the tray with no window.
+ */
+export function setHostOnly(db: WingLogDb, hostOnly: boolean): void {
+  setSetting(db, HOST_ONLY_KEY, hostOnly ? '1' : '0')
+}
+
+/**
+ * @param db The database.
+ * @returns Whether WingLog is to start when the user signs in to Windows. Off unless the pilot chose it.
+ */
+export function getStartWithWindows(db: WingLogDb): boolean {
+  return getSetting(db, START_WITH_WINDOWS_KEY) === '1'
+}
+
+/**
+ * @param db The database.
+ * @param startWithWindows True to start WingLog at sign-in.
+ */
+export function setStartWithWindows(db: WingLogDb, startWithWindows: boolean): void {
+  setSetting(db, START_WITH_WINDOWS_KEY, startWithWindows ? '1' : '0')
+}
+
+/**
  * The release the pilot chose to skip.
  *
  * @param db The database.
@@ -573,6 +600,7 @@ export function setSkippedUpdateVersion(db: WingLogDb, version: string): void {
 
 const LAN_ENABLED_KEY = 'lanEnabled'
 const LAN_PORT_KEY = 'lanPort'
+const LAN_TWIN_ENABLED_KEY = 'lanTwinEnabled'
 
 /** The port the second-screen server listens on unless the pilot changes it. */
 export const DEFAULT_LAN_PORT = 8765
@@ -595,7 +623,8 @@ export function getLanSettings(db: WingLogDb): LanSettings {
   const port = Number(getSetting(db, LAN_PORT_KEY))
   return {
     enabled: getSetting(db, LAN_ENABLED_KEY) === '1',
-    port: isValidLanPort(port) ? port : DEFAULT_LAN_PORT
+    port: isValidLanPort(port) ? port : DEFAULT_LAN_PORT,
+    twinEnabled: getSetting(db, LAN_TWIN_ENABLED_KEY) === '1'
   }
 }
 
@@ -608,4 +637,5 @@ export function getLanSettings(db: WingLogDb): LanSettings {
 export function setLanSettings(db: WingLogDb, settings: LanSettings): void {
   setSetting(db, LAN_ENABLED_KEY, settings.enabled ? '1' : '0')
   setSetting(db, LAN_PORT_KEY, String(settings.port))
+  setSetting(db, LAN_TWIN_ENABLED_KEY, settings.twinEnabled ? '1' : '0')
 }

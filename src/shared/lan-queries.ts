@@ -22,11 +22,19 @@ export const LAN_QUERY_KINDS: Record<string, LanQueryKind> = {
   'settings.display': FAST,
   'settings.gsxRemote': FAST,
   'settings.beyondAtc': FAST,
+  'settings.tracking': FAST,
+  'settings.onlineNetwork': FAST,
   'gsx.routines': FAST,
   // Reaches the internet.
   'weather.metars': SLOW,
   // Waits for a read of the network's feed when the PC's is too old.
   'online.atis': SLOW,
+  // Waits up to a few seconds for BeyondATC to answer. Twin only.
+  'beyondatc.atis': SLOW,
+  // The whole network's traffic, up to about 600 kB, built once per feed read and cached. The lane only keeps it apart from the quick
+  // lookups: the PC frees the slot once the answer is handed to the socket, so the slots do not limit what queues on a slow link. The page
+  // itself keeps one ask in flight.
+  'online.trafficWhole': SLOW,
   'taxi.has': FAST,
   // Does nothing now: the PC fetches the shown flight's chart itself (flight-navdata-fetcher.ts). Kept, and left in this lane,
   // for pages that still ask.
@@ -40,8 +48,49 @@ export const LAN_QUERY_KINDS: Record<string, LanQueryKind> = {
   'navdata.listSids': FAST_KEPT,
   'navdata.listStars': FAST_KEPT,
   'navdata.listApproaches': FAST_KEPT,
-  'navdata.procedureWaypoints': FAST_KEPT
+  'navdata.procedureWaypoints': FAST_KEPT,
+  // A twin's sync (multi-device Part 4): they read and write the database, so they sit in the slow lane and are never kept.
+  'sync.pull': SLOW,
+  'sync.push': SLOW,
+  // Which completed flights have a recorded track: one cheap question, so it never waits behind the pages of a track.
+  'sync.trackedFlights': FAST,
+  // The recorded track of a completed flight, in pages.
+  'sync.trackPoints': SLOW,
+  // Asked once by a twin that has just paired (multi-device step 4).
+  'settings.atPairing': FAST,
+  // A twin's flight commands (multi-device Part 3): quick, and the answer says whether the sim PC took them.
+  'flight.fly': FAST,
+  'flight.start': FAST,
+  'flight.finish': FAST,
+  'flight.stop': FAST,
+  'flight.cancel': FAST,
+  // The airports of the free flight being tracked: flight data, not settings, so a twin may set them.
+  'flight.setDestination': FAST,
+  'flight.setDeparture': FAST,
+  // A twin's procedure choice, named to the flight it is for: the answer says whether the sim PC took it (twin-gaps step 8, edges 1 and 2).
+  'track.chooseProcedures': FAST
 }
+
+/** The lookups only a twin (another WingLog) may ask: a phone or tablet is refused them as if they did not exist. */
+export const TWIN_ONLY_QUERIES: readonly string[] = [
+  'sync.version',
+  'sync.pull',
+  'sync.push',
+  'sync.trackedFlights',
+  'sync.trackPoints',
+  'settings.tracking',
+  'settings.onlineNetwork',
+  'settings.atPairing',
+  'beyondatc.atis',
+  'flight.fly',
+  'flight.start',
+  'flight.finish',
+  'flight.stop',
+  'flight.cancel',
+  'flight.setDestination',
+  'flight.setDeparture',
+  'track.chooseProcedures'
+]
 
 /**
  * @param name A lookup's name.

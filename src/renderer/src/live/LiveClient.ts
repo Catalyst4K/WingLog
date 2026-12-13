@@ -116,6 +116,7 @@ export const electronLiveClient: LiveClient = {
       'atc.setAutoTune': (value) => w.beyondAtcSetAutoTune(value),
       'atc.setAutoRespond': (value) => w.beyondAtcSetAutoRespond(value),
       'atc.setStepClimb': (enabled) => w.beyondAtcSetStepClimb(enabled),
+      'atc.answerClearance': (sourceTs) => w.beyondAtcAnswerClearance(sourceTs),
       'gsx.pickMenu': (index) => w.gsxRemotePickMenu(index),
       'gsx.search': (text) => w.gsxRemoteSearch(text),
       'gsx.toggleMenu': () => w.gsxRemoteToggleMenu(),

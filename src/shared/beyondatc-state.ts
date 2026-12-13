@@ -16,5 +16,6 @@ export const EMPTY_BEYONDATC_STATE: BeyondAtcState = {
   frequencies: [],
   infoBoxes: [],
   infoBoxesAt: null,
+  clearanceAnsweredAt: null,
   assignedGate: null
 }

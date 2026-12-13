@@ -17,15 +17,22 @@ export interface FakeIpc {
 }
 
 /**
- * An ipcMain that records handlers.
+ * An ipcMain that records handlers, and throws on a second handler for a channel as Electron does.
  *
  * @returns The fake, with `invoke` to call a channel.
  */
 export function fakeIpc(): FakeIpc {
   const handlers = new Map<string, Handler>()
-  const ipcMain = { handle: (channel: string, handler: Handler) => handlers.set(channel, handler) }
+  const ipcMain = {
+    handle: (channel: string, handler: Handler) => {
+      // Electron refuses a second handler for a channel, so the double does too: a start-up that registers one twice must fail in a test.
+      if (handlers.has(channel)) throw new Error(`Attempted to register a second handler for '${channel}'`)
+      handlers.set(channel, handler)
+    },
+    removeHandler: (channel: string) => handlers.delete(channel)
+  }
   return {
-    // eslint-disable-next-line no-restricted-syntax -- a test double that only has handle()
+    // eslint-disable-next-line no-restricted-syntax -- a test double that only has handle() and removeHandler()
     ipcMain: ipcMain as unknown as IpcMain,
     invoke: (channel, ...args) => {
       const handler = handlers.get(channel)

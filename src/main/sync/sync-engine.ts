@@ -1,10 +1,8 @@
 /**
- * Implements the pull-then-push protocol from winglog-backend/docs/plans/cloud-sync.md
- * against the local DB, table by table, in FK dependency order (aircraft, then flight,
- * then landing/flightInvoice — both reference flight). Talks to the backend only through
- * the SyncClient interface, not sync-client.ts directly, so this is unit-testable against
- * a mock (CLAUDE.md's "sits behind an interface, tested against a mock" pattern, already
- * used for SimConnectService).
+ * What a row means on the wire, for the four synced tables (aircraft, flight, landing, flight invoice): turning a local row into a sync row
+ * (serializeChange) and applying one that came from a peer (applyPulledRow: last write wins, with aliases for a row another device holds under
+ * a different uuid). When rows move, and in which order, is cursor-sync.ts: the cloud and the LAN link both use it, each talking to its peer
+ * through the PagedSyncClient interface, so it is unit-testable against a mock.
  *
  * Each table's local rows are stored with a real integer id/FK for everything else in the
  * app to join on, but synced as an opaque {uuid, updatedAt, data} blob — the parent-table
@@ -13,37 +11,33 @@
  */
 import { appendFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { eq } from 'drizzle-orm'
 import {
   getAircraftIdByUuid,
   getAircraftUuidByRegistration,
   getAircraftUuidById,
   linkReplacedAircraftByUuid,
-  listAircraftForSync,
   upsertAircraftByUuid
 } from '../db/aircraft-repo'
 import type { WingLogDb } from '../db/client'
-import { listFlightInvoicesForSync, upsertFlightInvoiceByUuid } from '../db/flight-invoice-repo'
-import {
-  getFlightIdByUuid,
-  getFlightUuidById,
-  listFlightsForSync,
-  upsertFlightByUuid
-} from '../db/flight-repo'
-import { listLandingsForSync, upsertLandingByUuid } from '../db/landing-repo'
-import { getLastSyncedAt, getSetting, setLastSyncedAt, setSetting } from '../db/settings-repo'
-import { SYNC_TABLES, type SyncRow, type SyncTable } from '../backend/sync-client'
-import { aircraft, flight, flightInvoice, landing } from '../db/schema'
+import { hasInvoiceUnderOtherUuid, upsertFlightInvoiceByUuid } from '../db/flight-invoice-repo'
+import { getAircraftRegistrationByUuid, mergeEmptyAircraft } from '../db/aircraft-merge-repo'
+import { findLiveFlightByContent } from '../db/flight-match-repo'
+import { getFlightIdByUuid, getFlightUuidById, upsertFlightByUuid } from '../db/flight-repo'
+import { localGoAroundsJson } from '../db/flight-go-arounds-repo'
+import { hasLocalOnlyGoArounds } from '@shared/go-arounds'
+import { hasLandingUnderOtherUuid, upsertLandingByUuid } from '../db/landing-repo'
+import { markOrigin } from '../db/sync-change-repo'
+import { deferRow } from '../db/sync-deferred-repo'
+import { checkedPeerTime, isoSendTime, isPeerTimeAhead } from '../db/sync-rows'
+import { getSetting, setSetting } from '../db/settings-repo'
+import type { SyncRow, SyncTable } from '../backend/sync-client'
+import { aircraft, flight, flightInvoice, gsxRoutine, landing } from '../db/schema'
+import { getGsxRoutineByUuid, upsertGsxRoutineByUuid } from '../db/gsx-routine-repo'
+import { BUILT_IN_ROUTINES, checkRoutine } from '@shared/gsx-routines'
+import { ofpFromWire, ofpToWire } from './ofp-wire'
+import { timeSlicer } from './time-slice'
 import { validateSyncFields } from './sync-row-validation'
-
-export interface SyncClient {
-  syncPull(email: string, token: string, table: SyncTable, since: string | null): Promise<SyncRow[]>
-  syncPush(
-    email: string,
-    token: string,
-    table: SyncTable,
-    rows: SyncRow[]
-  ): Promise<{ upserted: string[]; rejected: string[] }>
-}
 
 export interface SyncSession {
   email: string
@@ -73,7 +67,13 @@ function conflictLogPath(dbPath: string): string {
   return join(dirname(dbPath), 'sync-conflicts.log')
 }
 
-function logSyncEvent(dbPath: string, event: Record<string, unknown>): void {
+/**
+ * Appends one line to sync-conflicts.log, next to the database: a row that lost, was refused, or could not be applied or sent.
+ *
+ * @param dbPath The database file's path.
+ * @param event What happened, as fields.
+ */
+export function logSyncEvent(dbPath: string, event: Record<string, unknown>): void {
   appendFileSync(
     conflictLogPath(dbPath),
     JSON.stringify({ loggedAt: new Date().toISOString(), ...event }) + '\n'
@@ -120,8 +120,12 @@ function omit<T extends Record<string, unknown>>(obj: T, keys: string[]): Record
 /** Outcome of applying one pulled row locally. `applied: false` means the row was a
  *  legitimate last-write-wins loser against this device's own not-yet-pushed local edit
  *  (see upsertAircraftByUuid's comment) — distinct from `ok: false`, which means the row
- *  itself couldn't be applied at all (malformed data, unresolved parent reference). */
-type ApplyResult = { ok: true; applied: boolean } | { ok: false; error: string }
+ *  itself couldn't be applied at all (malformed data, unresolved parent reference). `uuid` is the local uuid the row was written under: the one its alias points to when it
+ *  was merged into a row this device already had, which is the row a sync mark has to go on. */
+/** How applying a row went. `isAheadOfClock` marks a row refused only because its time is more than a day ahead of this computer's clock. */
+export type ApplyResult =
+  | { ok: true; applied: boolean; uuid: string; keptLocal?: boolean }
+  | { ok: false; error: string; isAheadOfClock?: boolean }
 
 // --- aircraft ---------------------------------------------------------------------------
 
@@ -133,7 +137,7 @@ type ApplyResult = { ok: true; applied: boolean } | { ok: false; error: string }
  * @param row The aircraft row.
  * @returns The row to push.
  */
-function serializeAircraft(db: WingLogDb, row: ReturnType<typeof listAircraftForSync>[number]): SyncRow {
+function serializeAircraft(db: WingLogDb, row: typeof aircraft.$inferSelect): SyncRow {
   const replacedByAircraftUuid =
     row.replacedByAircraftId == null ? null : (getAircraftUuidById(db, row.replacedByAircraftId) ?? null)
   return {
@@ -174,13 +178,18 @@ function applyAircraft(db: WingLogDb, row: SyncRow): ApplyResult {
       uuid = sameRegistration
     }
   }
+  // A row reached through an alias is another device's name for an aircraft this device already has. Its other fields can win by last write,
+  // but not the registration: the other device's name for it (an old registration) must not rename the aircraft back.
+  const registration =
+    uuid === row.uuid ? data.registration : (getAircraftRegistrationByUuid(db, uuid) ?? data.registration)
   try {
     const applied = upsertAircraftByUuid(db, {
       ...checked.fields,
+      registration,
       uuid,
       updatedAt: row.updatedAt
     } as Parameters<typeof upsertAircraftByUuid>[1])
-    return { ok: true, applied }
+    return { ok: true, applied, uuid }
   } catch (err) {
     /* v8 ignore start -- better-sqlite3 always throws real Error instances; the String(err)
      * arm exists only for TypeScript's sake (a catch variable is typed `unknown`), not a
@@ -194,33 +203,88 @@ function applyAircraft(db: WingLogDb, row: SyncRow): ApplyResult {
  * Points each pulled aircraft at the one that replaced it. Done after the whole pull because the
  * replacing aircraft may come later in the same batch; one that never arrives leaves the link empty.
  *
+ * A row that lost to a newer or equal one here still counts, but only where this device has no link yet. A replacement is never undone, and
+ * a device that set up its own copy of the fleet (a Mac with its own import) holds a newer row for an aircraft that the other device had
+ * already replaced: that row wins, carries no link, and without this the replaced aircraft stays in the normal list with no flights.
+ *
  * @param db The database.
- * @param applied The aircraft rows that were applied this pull.
+ * @param rows The aircraft rows pulled, and whether each was applied (won) or lost to a row already here.
  */
-function linkPulledReplacements(db: WingLogDb, applied: SyncRow[]): void {
-  for (const row of applied) {
+export function linkPulledReplacements(db: WingLogDb, rows: { row: SyncRow; applied: boolean }[]): void {
+  for (const { row, applied } of rows) {
     const replacedBy = parseRowData(row.data)?.replacedByAircraftUuid
     if (typeof replacedBy === 'string') {
-      linkReplacedAircraftByUuid(db, resolveAircraftUuid(db, row.uuid), resolveAircraftUuid(db, replacedBy))
+      linkReplacedAircraftByUuid(
+        db,
+        resolveAircraftUuid(db, row.uuid),
+        resolveAircraftUuid(db, replacedBy),
+        !applied
+      )
     }
   }
 }
 
 // --- flight -----------------------------------------------------------------------------
 
-function serializeFlight(db: WingLogDb, row: ReturnType<typeof listFlightsForSync>[number]): SyncRow | null {
-  // A free flight tracked with no fleet aircraft (free-flight-tracking.md's "don't add to
-  // fleet" option) has no aircraftId at all, and cloud-sync.md's row shape has no field for
-  // that case yet — stays local-only for now, same as the "no uuid" case below, rather than
-  // widening the sync payload without a matching decision recorded.
-  if (row.aircraftId == null) return null
-  const aircraftUuid = getAircraftUuidById(db, row.aircraftId)
-  if (!aircraftUuid) return null // parent aircraft has no uuid yet — shouldn't happen, see schema.ts
+/**
+ * The local uuid of a flight that another device holds under a different uuid: the same route and the same out-time. Landings and
+ * receipts refer to a flight by uuid, so they follow the alias too.
+ *
+ * @param db The database.
+ * @param uuid The uuid on the incoming flight, or on a landing's or receipt's reference to it.
+ * @returns The local uuid it stands for, or the same uuid when it has no alias.
+ */
+function resolveFlightUuid(db: WingLogDb, uuid: string): string {
+  return getSetting(db, `flightAlias:${uuid}`) ?? uuid
+}
+
+function serializeFlight(db: WingLogDb, row: typeof flight.$inferSelect): SyncRow | null {
+  // A free flight tracked with no fleet aircraft (free-flight-tracking.md's "don't add to fleet" option) has no aircraftId. It syncs with a
+  // null aircraftUuid: the flight's own simRegistration and simIcaoType already say which aircraft it was.
+  const aircraftUuid = row.aircraftId == null ? null : getAircraftUuidById(db, row.aircraftId)
+  if (row.aircraftId != null && !aircraftUuid) return null // parent aircraft has no uuid yet — shouldn't happen, see schema.ts
   return {
     uuid: row.uuid as string,
     updatedAt: row.updatedAt as string,
-    data: JSON.stringify({ ...omit(row, ['id', 'uuid', 'updatedAt', 'aircraftId']), aircraftUuid })
+    data: JSON.stringify({
+      ...omit(row, ['id', 'uuid', 'updatedAt', 'aircraftId', 'ofpJson']),
+      aircraftUuid,
+      ofpJsonZ: ofpToWire(row.ofpJson)
+    })
   }
+}
+
+/**
+ * Looks for the same real flight under another uuid: this device was set up from the same history. If there is one, it is remembered as an
+ * alias, so the pulled row is applied onto it, and it keeps its own aircraft: the incoming aircraft may be the same one under an old
+ * registration, which this device never matched. One flight cannot be on two aircraft, so an incoming aircraft that is only an empty copy of
+ * the one the flight is really on is folded into it, and the fleet doesn't keep an empty extra. A real aircraft with flights is left alone.
+ *
+ * @param db The database.
+ * @param incomingUuid The pulled flight's uuid.
+ * @param data The pulled flight's fields.
+ * @param incomingAircraftId The local aircraft the pulled flight names, when it names one.
+ * @returns The local flight's uuid and aircraft to apply the row onto, or undefined when no local flight is the same flight.
+ */
+function mergeIntoMatchingFlight(
+  db: WingLogDb,
+  incomingUuid: string,
+  data: Record<string, unknown>,
+  incomingAircraftId: number | null
+): { uuid: string; aircraftId: number | null } | undefined {
+  // Only a live copy is the same flight as a live one here. A deleted copy (a duplicate someone removed) must stay its own deleted row:
+  // merged into the live original, its deletion would delete the original, and then sync it back to every device.
+  if ((data.deletedAt ?? null) !== null) return undefined
+  const { depIcao, arrIcao, actualOutUtc, aircraftUuid } = data
+  if (typeof depIcao !== 'string' || typeof arrIcao !== 'string' || typeof actualOutUtc !== 'string')
+    return undefined
+  const same = findLiveFlightByContent(db, depIcao, arrIcao, actualOutUtc)
+  if (!same) return undefined
+  setSetting(db, `flightAlias:${incomingUuid}`, same.uuid)
+  if (incomingAircraftId !== null && same.aircraftId !== null && typeof aircraftUuid === 'string') {
+    mergeEmptyAircraft(db, incomingAircraftId, same.aircraftId, aircraftUuid)
+  }
+  return same
 }
 
 /**
@@ -235,24 +299,47 @@ function applyFlight(db: WingLogDb, row: SyncRow): ApplyResult {
   const data = parseRowData(row.data)
   if (
     !data ||
-    typeof data.aircraftUuid !== 'string' ||
+    !(data.aircraftUuid === null || typeof data.aircraftUuid === 'string') ||
     typeof data.depIcao !== 'string' ||
     typeof data.arrIcao !== 'string'
   ) {
     return { ok: false, error: 'malformed flight data' }
   }
-  const aircraftId = getAircraftIdByUuid(db, resolveAircraftUuid(db, data.aircraftUuid))
-  if (aircraftId === undefined) return { ok: false, error: `unknown aircraft ${data.aircraftUuid}` }
+  // A null aircraftUuid is a free flight with no fleet aircraft.
+  let aircraftId: number | null = null
+  let incomingAircraftId: number | null = null
+  if (data.aircraftUuid !== null) {
+    const found = getAircraftIdByUuid(db, resolveAircraftUuid(db, data.aircraftUuid))
+    if (found === undefined) return { ok: false, error: `unknown aircraft ${data.aircraftUuid}` }
+    aircraftId = found
+    incomingAircraftId = found
+  }
   const checked = validateSyncFields(flight, data, ['aircraftId'])
   if (!checked.ok) return checked
+  const ofp = ofpFromWire(data)
+  if (!ofp.ok) return ofp
+  let uuid = resolveFlightUuid(db, row.uuid)
+  if (getFlightIdByUuid(db, uuid) === undefined) {
+    const same = mergeIntoMatchingFlight(db, row.uuid, data, incomingAircraftId)
+    if (same) {
+      uuid = same.uuid
+      aircraftId = same.aircraftId
+    }
+  }
   try {
+    // A go-around only this computer has is kept, and the row goes back to the sender as a new change: it must not be marked as the sender's.
+    const kept = hasLocalOnlyGoArounds(
+      localGoAroundsJson(db, uuid),
+      checked.fields.goAroundsJson as string | null
+    )
     const applied = upsertFlightByUuid(db, {
       ...checked.fields,
+      ...ofp.fields,
       aircraftId,
-      uuid: row.uuid,
+      uuid,
       updatedAt: row.updatedAt
     } as Parameters<typeof upsertFlightByUuid>[1])
-    return { ok: true, applied }
+    return { ok: true, applied, uuid, keptLocal: applied && kept }
   } catch (err) {
     /* v8 ignore start -- unlike aircraft (unique registration) or landing/flightInvoice
      * (required fields the malformed-data check above doesn't cover), the flight table has
@@ -264,10 +351,7 @@ function applyFlight(db: WingLogDb, row: SyncRow): ApplyResult {
 
 // --- landing ----------------------------------------------------------------------------
 
-function serializeLanding(
-  db: WingLogDb,
-  row: ReturnType<typeof listLandingsForSync>[number]
-): SyncRow | null {
+function serializeLanding(db: WingLogDb, row: typeof landing.$inferSelect): SyncRow | null {
   const flightUuid = getFlightUuidById(db, row.flightId)
   if (!flightUuid) return null // parent flight not yet pulled/created here — retried next sync
   return {
@@ -280,8 +364,12 @@ function serializeLanding(
 function applyLanding(db: WingLogDb, row: SyncRow): ApplyResult {
   const data = parseRowData(row.data)
   if (!data || typeof data.flightUuid !== 'string') return { ok: false, error: 'malformed landing data' }
-  const flightId = getFlightIdByUuid(db, data.flightUuid)
+  const flightId = getFlightIdByUuid(db, resolveFlightUuid(db, data.flightUuid))
   if (flightId === undefined) return { ok: false, error: `unknown flight ${data.flightUuid}` }
+  // The flight is one that both devices already had: a landing it already has under another uuid is the same touchdown.
+  if (hasLandingUnderOtherUuid(db, flightId, typeof data.seq === 'number' ? data.seq : 1, row.uuid)) {
+    return { ok: true, applied: false, uuid: row.uuid }
+  }
   const checked = validateSyncFields(landing, data, ['flightId'])
   if (!checked.ok) return checked
   try {
@@ -291,7 +379,7 @@ function applyLanding(db: WingLogDb, row: SyncRow): ApplyResult {
       uuid: row.uuid,
       updatedAt: row.updatedAt
     } as Parameters<typeof upsertLandingByUuid>[1])
-    return { ok: true, applied }
+    return { ok: true, applied, uuid: row.uuid }
   } catch (err) {
     /* v8 ignore start -- see applyAircraft's identical catch for why the String(err) arm is
      * excluded. */
@@ -302,10 +390,7 @@ function applyLanding(db: WingLogDb, row: SyncRow): ApplyResult {
 
 // --- flightInvoice ------------------------------------------------------------------------
 
-function serializeFlightInvoice(
-  db: WingLogDb,
-  row: ReturnType<typeof listFlightInvoicesForSync>[number]
-): SyncRow | null {
+function serializeFlightInvoice(db: WingLogDb, row: typeof flightInvoice.$inferSelect): SyncRow | null {
   const flightUuid = getFlightUuidById(db, row.flightId)
   if (!flightUuid) return null
   return {
@@ -328,8 +413,10 @@ function applyFlightInvoice(db: WingLogDb, row: SyncRow): ApplyResult {
   if (!data || typeof data.flightUuid !== 'string' || typeof data.receiptId !== 'string') {
     return { ok: false, error: 'malformed flightInvoice data' }
   }
-  const flightId = getFlightIdByUuid(db, data.flightUuid)
+  const flightId = getFlightIdByUuid(db, resolveFlightUuid(db, data.flightUuid))
   if (flightId === undefined) return { ok: false, error: `unknown flight ${data.flightUuid}` }
+  if (hasInvoiceUnderOtherUuid(db, flightId, data.receiptId, row.uuid))
+    return { ok: true, applied: false, uuid: row.uuid }
   const checked = validateSyncFields(flightInvoice, data, ['flightId'])
   if (!checked.ok) return checked
   try {
@@ -339,7 +426,7 @@ function applyFlightInvoice(db: WingLogDb, row: SyncRow): ApplyResult {
       uuid: row.uuid,
       updatedAt: row.updatedAt
     } as Parameters<typeof upsertFlightInvoiceByUuid>[1])
-    return { ok: true, applied }
+    return { ok: true, applied, uuid: row.uuid }
   } catch (err) {
     /* v8 ignore start -- see applyAircraft's identical catch for why the String(err) arm is
      * excluded. */
@@ -348,28 +435,127 @@ function applyFlightInvoice(db: WingLogDb, row: SyncRow): ApplyResult {
   }
 }
 
-// --- dispatch -----------------------------------------------------------------------------
+// --- gsxRoutine ---------------------------------------------------------------------------
 
-function listAndSerializeForPush(db: WingLogDb, table: SyncTable, since: string | null): SyncRow[] {
-  switch (table) {
-    case 'aircraft':
-      return listAircraftForSync(db, since).map((row) => serializeAircraft(db, row))
-    case 'flight':
-      return listFlightsForSync(db, since)
-        .map((row) => serializeFlight(db, row))
-        .filter((row): row is SyncRow => row !== null)
-    case 'landing':
-      return listLandingsForSync(db, since)
-        .map((row) => serializeLanding(db, row))
-        .filter((row): row is SyncRow => row !== null)
-    case 'flightInvoice':
-      return listFlightInvoicesForSync(db, since)
-        .map((row) => serializeFlightInvoice(db, row))
-        .filter((row): row is SyncRow => row !== null)
+function serializeGsxRoutine(row: typeof gsxRoutine.$inferSelect): SyncRow {
+  return {
+    uuid: row.uuid,
+    updatedAt: row.updatedAt,
+    data: JSON.stringify({ kind: row.kind, data: row.data, deletedAt: row.deletedAt })
   }
 }
 
-function applyPulledRow(db: WingLogDb, table: SyncTable, row: SyncRow): ApplyResult {
+/**
+ * Applies one pulled GSX routine row. External data, so it is checked as a routine is checked when the pilot saves one: a row that is not
+ * a valid routine, or whose key is not the routine's own id, is refused and never run.
+ *
+ * @param db The database.
+ * @param row The pulled row.
+ * @returns Whether it applied, or the reason it didn't.
+ */
+function applyGsxRoutine(db: WingLogDb, row: SyncRow): ApplyResult {
+  const data = parseRowData(row.data)
+  if (!data || (data.kind !== 'routine' && data.kind !== 'hidden') || typeof data.data !== 'string') {
+    return { ok: false, error: 'malformed gsxRoutine data' }
+  }
+  const deletedAt = data.deletedAt ?? null
+  if (deletedAt !== null && (typeof deletedAt !== 'string' || deletedAt.length > 40)) {
+    return { ok: false, error: 'malformed gsxRoutine deletedAt' }
+  }
+  let stored = '{}'
+  if (data.kind === 'hidden') {
+    if (!BUILT_IN_ROUTINES.some((routine) => `hidden-${routine.id}` === row.uuid)) {
+      return { ok: false, error: 'a hidden routine that is not a built-in' }
+    }
+  } else if (deletedAt === null) {
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(data.data)
+    } catch {
+      return { ok: false, error: 'the routine is not valid JSON' }
+    }
+    const checked = checkRoutine(parsed)
+    if (!checked.ok) return { ok: false, error: `not a valid routine: ${checked.reason}` }
+    if (checked.routine.id !== row.uuid) return { ok: false, error: 'the routine id is not the row key' }
+    stored = JSON.stringify(checked.routine)
+  }
+  const applied = upsertGsxRoutineByUuid(db, {
+    uuid: row.uuid,
+    kind: data.kind,
+    data: stored,
+    deletedAt,
+    updatedAt: row.updatedAt
+  })
+  return { ok: true, applied, uuid: row.uuid }
+}
+
+// --- dispatch -----------------------------------------------------------------------------
+
+/**
+ * One local row as a sync row, looked up by its uuid: what a counted change is sent as.
+ *
+ * @param db The database.
+ * @param table The table the row is in.
+ * @param uuid The row's uuid.
+ * @returns The row, or null when it is gone or cannot be sent yet (its parent has no uuid).
+ */
+export function serializeChange(db: WingLogDb, table: SyncTable, uuid: string): SyncRow | null {
+  const row = serializeStoredRow(db, table, uuid)
+  // A row from before migration 0010 may still carry SQLite's own time form; the receivers accept only the ISO one (migration 0047 rewrites them, this is the net under it).
+  return row ? { ...row, updatedAt: isoSendTime(row.updatedAt) } : null
+}
+
+/**
+ * @param db The database.
+ * @param table The table the row is in.
+ * @param uuid The row's uuid.
+ * @returns The row with its `updatedAt` as stored, or null when it is gone or cannot be sent yet.
+ */
+function serializeStoredRow(db: WingLogDb, table: SyncTable, uuid: string): SyncRow | null {
+  switch (table) {
+    case 'aircraft': {
+      const row = db.select().from(aircraft).where(eq(aircraft.uuid, uuid)).get()
+      return row ? serializeAircraft(db, row) : null
+    }
+    case 'flight': {
+      const row = db.select().from(flight).where(eq(flight.uuid, uuid)).get()
+      return row ? serializeFlight(db, row) : null
+    }
+    case 'landing': {
+      const row = db.select().from(landing).where(eq(landing.uuid, uuid)).get()
+      return row ? serializeLanding(db, row) : null
+    }
+    case 'flightInvoice': {
+      const row = db.select().from(flightInvoice).where(eq(flightInvoice.uuid, uuid)).get()
+      return row ? serializeFlightInvoice(db, row) : null
+    }
+    case 'gsxRoutine': {
+      const row = getGsxRoutineByUuid(db, uuid)
+      return row ? serializeGsxRoutine(row) : null
+    }
+  }
+}
+
+/**
+ * Applies one row that came from another device, by uuid, with last write wins. Its time is checked first (`checkedPeerTime`): a time that is not real, or is more than a day ahead, refuses the row, and a valid one is stored in `toISOString`'s form.
+ *
+ * @param db The database.
+ * @param table The table the row is for.
+ * @param pulled The row, as it came.
+ * @returns Whether it applied, lost to a newer local row, or could not be applied.
+ */
+export function applyPulledRow(db: WingLogDb, table: SyncTable, pulled: SyncRow): ApplyResult {
+  // Every row from outside goes through here (the cloud pull, a twin's pull, a twin's push), so this is the one place its time is checked.
+  const now = Date.now()
+  const updatedAt = checkedPeerTime(pulled.updatedAt, now)
+  if (updatedAt === null) {
+    return {
+      ok: false,
+      error: `updatedAt is not a real time within a day of this computer's clock: ${JSON.stringify(pulled.updatedAt).slice(0, 80)}`,
+      ...(isPeerTimeAhead(pulled.updatedAt, now) ? { isAheadOfClock: true } : {})
+    }
+  }
+  const row = { ...pulled, updatedAt }
   switch (table) {
     case 'aircraft':
       return applyAircraft(db, row)
@@ -379,7 +565,38 @@ function applyPulledRow(db: WingLogDb, table: SyncTable, row: SyncRow): ApplyRes
       return applyLanding(db, row)
     case 'flightInvoice':
       return applyFlightInvoice(db, row)
+    case 'gsxRoutine':
+      return applyGsxRoutine(db, row)
   }
+}
+
+/**
+ * Keeps a row that was refused only for being ahead of this computer's clock, and logs what was done with it.
+ *
+ * @param db The database.
+ * @param dbPath The database file's path, which says where sync-conflicts.log goes.
+ * @param peer Who the row came from.
+ * @param table The table.
+ * @param row The row as it came.
+ * @param direction Which way it came, for the log: a pull, or a twin's push to the sim PC.
+ */
+export function keepRowAhead(
+  db: WingLogDb,
+  dbPath: string,
+  peer: string,
+  table: SyncTable,
+  row: SyncRow,
+  direction: 'pull' | 'twin-push'
+): void {
+  const isKept = deferRow(db, peer, table, row)
+  logSyncEvent(dbPath, {
+    direction,
+    table,
+    uuid: row.uuid,
+    reason: isKept
+      ? "its time is more than a day ahead of this computer's clock: kept, and tried again at each sync until the clock catches up"
+      : "its time is more than a day ahead of this computer's clock, and either more than a month ahead or too much is already kept for this peer: passed over"
+  })
 }
 
 /** The backend's push limits (winglog-backend `routes/sync.ts`): rows per request, one row's data, and
@@ -401,7 +618,8 @@ export function splitPushBatches(rows: SyncRow[]): { batches: SyncRow[][]; overs
   let current: SyncRow[] = []
   let currentBytes = 0
   for (const row of rows) {
-    const bytes = Buffer.byteLength(row.data) + Buffer.byteLength(row.uuid) + Buffer.byteLength(row.updatedAt)
+    // The row as it goes on the wire, with the quotes and backslashes of its data doubled, and the comma between rows.
+    const bytes = Buffer.byteLength(JSON.stringify(row)) + 1
     if (Buffer.byteLength(row.data) > MAX_ROW_DATA_BYTES) {
       oversize.push(row.uuid)
       continue
@@ -419,86 +637,50 @@ export function splitPushBatches(rows: SyncRow[]): { batches: SyncRow[][]; overs
 }
 
 /**
- * Runs one full pull-then-push cycle across all four synced tables, in dependency order.
- * `dbPath` is only used to place sync-conflicts.log next to the database file, per the
- * plan's "next to the DB, not a new table" — never opened directly here.
+ * The host's side of a twin's push: applies each row as a pull would, which is last write wins by `updatedAt`, with every row validated.
  *
  * @param db The database.
- * @param client The backend sync client.
- * @param session The signed-in session.
- * @param dbPath The database file's path.
- * @returns What was pulled, pushed and skipped.
+ * @param table The table the rows are for.
+ * @param rows The rows the twin pushed.
+ * @param dbPath The database file's path, which says where sync-conflicts.log goes.
+ * @param origin Who the rows came from (a twin), recorded so they are not sent back to it.
+ * @returns The uuids applied, and those not (a newer row here, or a row that could not be applied: both are logged).
  */
-export async function runSync(
+export async function applyPushedRows(
   db: WingLogDb,
-  client: SyncClient,
-  session: SyncSession,
-  dbPath: string
-): Promise<SyncResult> {
-  // Captured once, before any table is touched — a local write that lands in the exact
-  // window between this and a table's own read is simply picked up on the *next* sync
-  // rather than this one; not lost, just delayed one cycle. Not worth engineering around
-  // for a solo, low-frequency sync.
-  const syncedAt = new Date().toISOString()
-  const tables = {} as Record<SyncTable, SyncTableResult>
-
-  for (const table of SYNC_TABLES) {
-    const result: SyncTableResult = { pulled: 0, pushed: 0, rejected: [], skipped: [] }
-    const since = getLastSyncedAt(db, table)
-
-    const pulledRows = await client.syncPull(session.email, session.token, table, since)
-    const appliedRows: SyncRow[] = []
-    for (const row of pulledRows) {
-      const outcome = applyPulledRow(db, table, row)
-      if (!outcome.ok) {
-        result.skipped.push(row.uuid)
-        logSyncEvent(dbPath, { direction: 'pull', table, uuid: row.uuid, reason: outcome.error })
-      } else if (outcome.applied) {
-        result.pulled++
-        appliedRows.push(row)
-      } else {
-        // This device's own not-yet-pushed local edit to the same uuid was already the
-        // same age or newer — the incoming row lost the last-write-wins comparison, and
-        // the *local* row (which will be considered for push below, per usual) is kept.
-        result.rejected.push(row.uuid)
-        logSyncEvent(dbPath, {
-          direction: 'pull',
-          table,
-          uuid: row.uuid,
-          reason: 'local already had a newer or equal updatedAt (last-write-wins)'
-        })
-      }
+  table: SyncTable,
+  rows: SyncRow[],
+  dbPath: string,
+  origin?: string
+): Promise<{ upserted: string[]; rejected: string[] }> {
+  const upserted: string[] = []
+  const rejected: string[] = []
+  const pulled: { row: SyncRow; applied: boolean }[] = []
+  // A push can be hundreds of rows: the window gets the thread back between rows.
+  const slice = timeSlicer()
+  for (const row of rows) {
+    await slice()
+    const outcome = applyPulledRow(db, table, row)
+    if (outcome.ok) pulled.push({ row, applied: outcome.applied })
+    if (outcome.ok && outcome.applied) {
+      upserted.push(row.uuid)
+      // Marked on the uuid the row was written under, so a row from this twin is not handed back to it, while one from another peer still goes on.
+      if (origin !== undefined && !outcome.keptLocal) markOrigin(db, table, outcome.uuid, origin)
+      continue
     }
-
-    if (table === 'aircraft') linkPulledReplacements(db, appliedRows)
-
-    const { batches, oversize } = splitPushBatches(listAndSerializeForPush(db, table, since))
-    for (const uuid of oversize) {
-      result.skipped.push(uuid)
-      logSyncEvent(dbPath, { direction: 'push', table, uuid, reason: 'row data too large for the backend' })
+    rejected.push(row.uuid)
+    // A row refused only for a time ahead of this computer's clock is kept and tried again (security-audit-v2, step 23).
+    if (!outcome.ok && outcome.isAheadOfClock && origin !== undefined) {
+      keepRowAhead(db, dbPath, origin, table, row, 'twin-push')
+      continue
     }
-    for (const batch of batches) {
-      const { upserted, rejected } = await client.syncPush(session.email, session.token, table, batch)
-      result.pushed += upserted.length
-      // Appended, not assigned — a pull-side rejection above must not be clobbered by an
-      // empty push-side rejected list.
-      result.rejected.push(...rejected)
-      for (const uuid of rejected) {
-        logSyncEvent(dbPath, {
-          direction: 'push',
-          table,
-          uuid,
-          reason: 'server already had a newer updatedAt (last-write-wins)'
-        })
-      }
-    }
-
-    // Only advance the cursor once both directions for this table have returned without
-    // throwing — a mid-sync failure (network drop, 401) leaves it unmoved, so the retry
-    // naturally re-covers whatever this attempt didn't finish.
-    setLastSyncedAt(db, table, syncedAt)
-    tables[table] = result
+    logSyncEvent(dbPath, {
+      direction: 'twin-push',
+      table,
+      uuid: row.uuid,
+      reason: outcome.ok ? 'this PC already had a newer or equal updatedAt (last-write-wins)' : outcome.error
+    })
   }
-
-  return { syncedAt, tables }
+  if (table === 'aircraft') linkPulledReplacements(db, pulled)
+  return { upserted, rejected }
 }

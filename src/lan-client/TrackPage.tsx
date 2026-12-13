@@ -1,8 +1,10 @@
-/** The Track page: the live map of the flight, with its banners and the Procedures button. */
+/** The Track page: the live map of the flight, under one slim header: the flight, its times and the procedures as a chip. */
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
+import { ChevronDown } from 'lucide-react'
 import type {
+  FlightPhase,
   LanFlight,
   LanFlightSnapshot,
   MapLanguage,
@@ -11,6 +13,7 @@ import type {
   TrackPoint
 } from '@shared/ipc'
 import { Button } from '@/components/ui/button'
+import { StatusLight } from '@/components/StatusLight'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { FlightMap } from '@/FlightMap'
 import { realIcao } from '@/display-icao'
@@ -22,6 +25,9 @@ import {
   type TrackTimes
 } from '@/track-times'
 import { ProcedureSelector } from '@/ProcedureSelector'
+import { PhaseLights } from '@/track/PhaseLights'
+import { PlanMark } from '@/components/PlanMark'
+import { AirlineLogo } from '@/AirlineLogo'
 import { AtcClearanceDialog } from '@/app/AppDialogs'
 import { useAtcClearancePrompt } from '@/app/use-prompts'
 import { AutoTuneOnlineWarning } from '@/online/AutoTuneOnlineWarning'
@@ -29,8 +35,9 @@ import { OnlineAtcSection } from '@/online/OnlineAtc'
 import { OnlineBadge } from '@/online/OnlineBadge'
 import type { ProcedureAirports } from '@shared/procedure-selection'
 import { parseTransitionAltitudes } from '@shared/route'
-import type { LanConnection } from './lan-connection'
-import { useTopic } from './use-link'
+import type { LanConnection, LanLinkState } from '@shared/lan-connection'
+import { SIM_REACH_TEXT, simReach, simReachLight } from '@/components/sim-reach'
+import { useLinkState, useTopic } from './use-link'
 import { usePlannedWaypoints } from './use-planned-route'
 import { useProcedureChoice } from './use-procedure-choice'
 import { useReportTaxiRoute } from './use-reports'
@@ -60,24 +67,89 @@ function useCollapsedAttribution(): void {
 }
 
 /**
- * The flight at a glance along the top: its number, the route, the aircraft, and the online badge while the pilot is online.
+ * The flight's route as the header writes it.
  *
- * @param props The flight being tracked.
+ * @param flight The flight being tracked.
+ * @returns "EGLL → VHHH", with a dash for an end that is not a real airport.
+ */
+function routeText(flight: LanFlight): string {
+  return `${realIcao(flight.depIcao) ?? '—'} → ${realIcao(flight.arrIcao) ?? '—'}`
+}
+
+/**
+ * The route in the header's mono face, never cut short.
+ *
+ * @param props The route.
  * @returns The element.
  */
-function FlightBanner({ flight }: { flight: LanFlight }): React.JSX.Element {
-  const route = `${realIcao(flight.depIcao) ?? '—'} → ${realIcao(flight.arrIcao) ?? '—'}`
-  const aircraft = [flight.registration, flight.icaoType].filter(Boolean).join(' · ')
+function RouteText({ route }: { route: string }): React.JSX.Element {
+  return <span className="font-mono text-[13px] font-medium whitespace-nowrap text-foreground">{route}</span>
+}
+
+/**
+ * The flight at a glance along the top: the airline's logo and the flight number in Golos (or, for a flight with no number, the route),
+ * then the phase as dots and its name, and the online badge while the pilot is online. A flight number puts the route on the line below
+ * (`FlightHeader`), so a long number or the online badge never cuts it short; the aircraft's type is left to the PC. When the two groups
+ * don't fit side by side, the second wraps whole.
+ *
+ * @param props The flight being tracked, its phase, whether it is past its landing (the second taxi light), and its number (null when it
+ * has none, and then the route leads).
+ * @returns The element.
+ */
+function FlightBanner({
+  flight,
+  phase,
+  pastLanding,
+  flightNumber
+}: {
+  flight: LanFlight
+  phase: FlightPhase | undefined
+  pastLanding: boolean
+  flightNumber: string | null
+}): React.JSX.Element {
   return (
-    <div className="flex items-center justify-between gap-3 border-b border-border bg-card px-3 py-1.5 text-xs">
-      <span className="truncate font-mono font-medium">
-        {[flight.flightNumber, route].filter(Boolean).join(' · ')}
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+      <span className="flex items-center gap-2.5">
+        <AirlineLogo iata={flight.operatorIata} size={22} />
+        {flightNumber !== null ? (
+          <span className="font-display text-[22px] leading-none font-bold tracking-[-0.02em] whitespace-nowrap">
+            {flightNumber}
+          </span>
+        ) : (
+          <RouteText route={routeText(flight)} />
+        )}
       </span>
       <span className="flex shrink-0 items-center gap-2">
-        {aircraft && <span className="text-muted-foreground">{aircraft}</span>}
         <OnlineBadge />
+        {phase && <PhaseLights phase={phase} pastLanding={pastLanding} compact />}
       </span>
     </div>
+  )
+}
+
+/**
+ * How far the sim can be reached from the phone, as three dots and the word: red when the phone is not connected to the PC, amber when
+ * it is but the PC has no sim connected, green when both are. The same lights as the twin's header.
+ *
+ * @param props The state of the phone's link to the PC, and the state of the PC's sim connection (undefined until the PC has said).
+ * @returns The element.
+ */
+function SimLink({
+  linkState,
+  simState
+}: {
+  linkState: LanLinkState
+  simState: string | undefined
+}): React.JSX.Element {
+  const { t } = useTranslation()
+  const reach = simReach(linkState, simState)
+  const sentence = t(SIM_REACH_TEXT[reach])
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1.5" data-state={reach} title={sentence}>
+      <StatusLight state={simReachLight(linkState, simState)} count={3} />
+      {t('lanPage.sim')}
+      <span className="sr-only">{sentence}</span>
+    </span>
   )
 }
 
@@ -91,18 +163,22 @@ function TimesBanner({ times }: { times: TrackTimes }): React.JSX.Element | null
   const { t } = useTranslation()
   if (times.elapsedMs === null && times.remainingMs === null && times.etaMs === null) return null
   return (
-    <div className="flex items-center justify-between gap-2 border-b border-border bg-card px-3 py-1 text-xs text-muted-foreground">
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2 text-xs whitespace-nowrap text-muted-foreground">
       <span>
         {t('trackView.times.et')}{' '}
         <span className="font-mono text-foreground">{formatElapsed(times.elapsedMs)}</span>
       </span>
+      <span aria-hidden="true">·</span>
       <span>
         {t('trackView.times.remaining')}{' '}
         <span className="font-mono text-foreground">{formatDuration(times.remainingMs)}</span>
       </span>
+      <span aria-hidden="true">·</span>
       <span>
         {t(times.etaIsPlanned ? 'trackView.times.etaPlanned' : 'trackView.times.eta')}{' '}
-        <span className="font-mono text-foreground">{formatUtcTime(times.etaMs)}</span>
+        <span className="font-display text-[15px] font-bold tracking-[-0.01em] text-foreground">
+          {formatUtcTime(times.etaMs)}
+        </span>
       </span>
     </div>
   )
@@ -163,7 +239,8 @@ export function TrackPage({
 }
 
 /**
- * The Procedures button and what is chosen, as on the Track screen: the SID, STAR and approach, which the PC saves with the flight.
+ * The procedures as a chip: what is chosen (the plan, so magenta), or "Nothing selected yet", and a tap opens the choice. The SID, STAR and
+ * approach are saved with the flight by the PC.
  *
  * @param props The flight's airports, the choice, and what to do when it changes.
  * @returns The element.
@@ -172,41 +249,37 @@ function ProceduresBar(props: {
   airports: ProcedureAirports
   selection: ProcedureSelection
   onSelectionChange: (next: ProcedureSelection) => void
-  /** The last choice made here could not be confirmed by the PC. */
-  unconfirmed: boolean
 }): React.JSX.Element {
   const { t } = useTranslation()
-  const { unconfirmed, ...selectorProps } = props
+  const selectorProps = props
   const { selection } = selectorProps
   const chosen = [selection.sidIdent, selection.starIdent, selection.approachIdent]
     .filter(Boolean)
     .join(' · ')
   return (
-    <>
-      <div className="flex items-center gap-2 border-b border-border bg-card px-3 py-1">
-        <Dialog>
-          <DialogTrigger asChild>
-            <Button type="button" variant="outline" size="sm" className="h-8">
-              {t('trackView.proceduresEllipsis')}
-            </Button>
-          </DialogTrigger>
-          <DialogContent className="max-h-[88dvh] overflow-y-auto sm:max-w-2xl">
-            <DialogHeader>
-              <DialogTitle>{t('trackView.procedures')}</DialogTitle>
-            </DialogHeader>
-            <ProcedureSelector {...selectorProps} compact />
-          </DialogContent>
-        </Dialog>
-        <span className="truncate text-xs text-muted-foreground">
-          {chosen || t('trackView.nothingSelectedYet')}
-        </span>
-      </div>
-      {unconfirmed && (
-        <p role="alert" className="border-b border-border bg-muted px-3 py-1.5 text-xs text-foreground">
-          {t('trackView.choiceNotConfirmed')}
-        </p>
-      )}
-    </>
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          aria-label={t('trackView.proceduresEllipsis')}
+          className="absolute top-3 left-3 z-10 h-11 max-w-[calc(100%-5.5rem)] gap-2 rounded-lg bg-popover/90 px-3 font-mono text-[13px] font-normal backdrop-blur-sm hover:bg-popover"
+        >
+          {chosen ? (
+            <PlanMark className="truncate font-mono text-[13px]">{chosen}</PlanMark>
+          ) : (
+            <span className="truncate text-muted-foreground">{t('trackView.nothingSelectedYet')}</span>
+          )}
+          <ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[88dvh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>{t('trackView.procedures')}</DialogTitle>
+        </DialogHeader>
+        <ProcedureSelector {...selectorProps} compact />
+      </DialogContent>
+    </Dialog>
   )
 }
 
@@ -215,13 +288,18 @@ function ProceduresBar(props: {
  * connects later: while the sim is not connected there are no readings to show.
  *
  * @param link The link to the PC.
- * @returns The readings (undefined while there are none to show), and whether the sim is not connected.
+ * @returns The readings (undefined while there are none to show), whether the sim is not connected, and the sim's state (undefined until
+ *   the PC has said).
  */
-function useLiveTelemetry(link: LanConnection): { telemetry: SimTelemetry | undefined; simGone: boolean } {
+function useLiveTelemetry(link: LanConnection): {
+  telemetry: SimTelemetry | undefined
+  simGone: boolean
+  simState: string | undefined
+} {
   const status = useTopic(link, 'simConnectionStatus')
   const latest = useTopic(link, 'simTelemetry') as SimTelemetry | undefined
   const simGone = status !== undefined && status.state !== 'connected'
-  return { telemetry: simGone ? undefined : latest, simGone }
+  return { telemetry: simGone ? undefined : latest, simGone, simState: status?.state }
 }
 
 /**
@@ -241,7 +319,8 @@ function FlightView(props: {
     (notify) => link.onTrack(notify),
     () => link.track
   )
-  const { telemetry, simGone } = useLiveTelemetry(link)
+  const { telemetry, simGone, simState } = useLiveTelemetry(link)
+  const linkState = useLinkState(link)
   const ofpJson = snapshot?.flight.ofpJson ?? null
   const depIcao = snapshot?.flight.depIcao
   const arrIcao = snapshot?.flight.arrIcao
@@ -252,6 +331,11 @@ function FlightView(props: {
   const waypoints = usePlannedWaypoints(link, snapshot)
   useReportTaxiRoute(link)
   const route = useMemo<[number, number][]>(() => waypoints.map((w) => [w.lon, w.lat]), [waypoints])
+  const { sidIdent, starIdent, approachIdent } = selection
+  const procedureNames = useMemo(
+    () => ({ sid: sidIdent, star: starIdent, approach: approachIdent }),
+    [sidIdent, starIdent, approachIdent]
+  )
   const transition = useMemo(() => parseTransitionAltitudes(ofpJson), [ofpJson])
   const phase = trackPoints.at(-1)?.phase
   const times = useFlightTimes({
@@ -284,14 +368,22 @@ function FlightView(props: {
       <FlightHeader
         snapshot={snapshot}
         times={times}
-        procedures={airports ? { airports, selection, onSelectionChange: choose, unconfirmed } : null}
+        phase={phase}
+        linkState={linkState}
+        simState={simState}
+        unconfirmed={unconfirmed}
       />
-      <div className="min-h-0 flex-1">
+      <div className="relative min-h-0 flex-1">
+        {snapshot && airports && (
+          <ProceduresBar airports={airports} selection={selection} onSelectionChange={choose} />
+        )}
         <FlightMap
           mapLanguage={mapLanguage}
+          foldLayers
           live
           route={route}
           waypoints={waypoints}
+          procedureNames={procedureNames}
           trackPoints={trackPoints}
           telemetry={snapshot ? (telemetry ?? null) : null}
           telemetryPhase={phase}
@@ -313,10 +405,15 @@ function FlightView(props: {
 function FlightHeader(props: {
   snapshot: LanFlightSnapshot | null
   times: TrackTimes
-  procedures: Parameters<typeof ProceduresBar>[0] | null
+  phase: FlightPhase | undefined
+  linkState: LanLinkState
+  simState: string | undefined
+  unconfirmed: boolean
 }): React.JSX.Element {
-  const { snapshot, times, procedures } = props
+  const { snapshot, times } = props
   const { t } = useTranslation()
+  // A flight number leads the header and sends the route to the line below; with none, the route leads.
+  const flightNumber = snapshot?.flight.flightNumber || null
   return (
     <>
       {!snapshot && (
@@ -324,11 +421,38 @@ function FlightHeader(props: {
           {t('lanPage.noFlight')}
         </p>
       )}
-      {snapshot && <FlightBanner flight={snapshot.flight} />}
+      {snapshot && (
+        <div className="flex flex-col gap-1.5 border-b-[3px] border-foreground bg-card px-3.5 pt-3 pb-2">
+          <FlightBanner
+            flight={snapshot.flight}
+            phase={props.phase}
+            // The PC's stored touchdown time (`actualOnUtc`, written at every touchdown), not worked out from the track.
+            pastLanding={snapshot.flight.actualOnUtc != null}
+            flightNumber={flightNumber}
+          />
+          {flightNumber !== null ? (
+            <>
+              <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+                <RouteText route={routeText(snapshot.flight)} />
+                <SimLink linkState={props.linkState} simState={props.simState} />
+              </div>
+              <TimesBanner times={times} />
+            </>
+          ) : (
+            <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+              <TimesBanner times={times} />
+              <SimLink linkState={props.linkState} simState={props.simState} />
+            </div>
+          )}
+        </div>
+      )}
       <AutoTuneOnlineWarning />
       <OnlineAtcSection />
-      {snapshot && <TimesBanner times={times} />}
-      {snapshot && procedures && <ProceduresBar {...procedures} />}
+      {snapshot && props.unconfirmed && (
+        <p role="alert" className="border-b border-border bg-muted px-3 py-1.5 text-xs text-foreground">
+          {t('trackView.choiceNotConfirmed')}
+        </p>
+      )}
     </>
   )
 }

@@ -1,4 +1,4 @@
-/** Settings → 3rd party: the SimBrief credentials, GSX, GSX Remote and BeyondATC cards. */
+/** Settings → SimBrief and Navigraph, GSX and ATC: the SimBrief credentials, GSX, GSX Remote and BeyondATC cards. */
 
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -286,11 +286,7 @@ export function BeyondAtcCard(props: { beyondAtc: BeyondAtcSettingsState }): Rea
           onChange={asyncHandler('SettingsView handleBeyondAtcToggle', b.toggle)}
         />
       </SettingRow>
-      <SettingRow
-        label={t('settingsView.beyondAtc.host')}
-        note={t('settingsView.beyondAtc.hostHint')}
-        controlId={hostId}
-      >
+      <SettingRow label={t('settingsView.beyondAtc.host')} controlId={hostId}>
         <Input
           id={hostId}
           type="text"

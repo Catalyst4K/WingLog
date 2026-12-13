@@ -45,6 +45,21 @@ export interface ScenarioSetup {
   seed?: (db: WingLogDb) => void
   /** Sets the test's fake clock; see replayCapture's setClock. */
   setClock?: (epochMs: number) => void
+  /**
+   * Called once everything is wired and before the capture plays, to attach more of the app to the same replay (the step climb's
+   * simulation hangs its controller on the sim's telemetry here).
+   */
+  attach?: (parts: ScenarioParts) => void
+}
+
+/** The wired pieces a scenario's `attach` can hang more of the app on. */
+export interface ScenarioParts {
+  sim: ReturnType<typeof replayCapture>['sim']
+  beyondAtc: BeyondAtcService
+  controller: TrackingController
+  flightId: number
+  /** The scenario's own database (not the user's). */
+  db: WingLogDb
 }
 
 export interface ScenarioResult {
@@ -118,6 +133,7 @@ export async function runScenario(
     if (event.direction === 'in') sample(offset, event.type)
   })
 
+  setup.attach?.({ sim: replay.sim, beyondAtc, controller, flightId, db })
   beyondAtc.start()
   gsx.start()
   await nextTurn()

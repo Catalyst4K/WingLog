@@ -51,4 +51,14 @@ export class FakeServiceSocket implements ServiceSocket {
     for (const listener of this.listeners.get('message') ?? [])
       (listener as (e: { data: unknown }) => void)(event)
   }
+
+  /**
+   * Delivers a plain-text frame, as BeyondATC's `Key: value` lines arrive.
+   *
+   * @param text What the server sent, as it is.
+   */
+  receiveText(text: string): void {
+    for (const listener of this.listeners.get('message') ?? [])
+      (listener as (e: { data: unknown }) => void)({ data: text })
+  }
 }

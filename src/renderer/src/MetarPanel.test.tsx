@@ -35,6 +35,14 @@ describe('MetarPanel', () => {
     expect(screen.getByRole('tab', { name: 'Ziel' })).toBeInTheDocument()
   })
 
+  it('shortens the tabs on a phone so all four fit on one line', async () => {
+    withWinglog()
+    render(<MetarPanel compact depIcao={null} arrIcao={null} altnIcao={null} windSpeedUnit="kt" />)
+    for (const name of ['Dep', 'Dest', 'Altn', 'Custom'])
+      expect(await screen.findByRole('tab', { name })).toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'Departure' })).not.toBeInTheDocument()
+  })
+
   it('shows "No airport set." for a slot with no ICAO, and does not fetch at all', async () => {
     const weatherGetMetars = vi.fn().mockResolvedValue([])
     withWinglog({ weatherGetMetars })
@@ -178,10 +186,10 @@ describe('MetarPanel', () => {
     await waitFor(() => expect(weatherGetMetars).toHaveBeenCalled())
     expect(await screen.findByText(/METAR EGLL/, {}, { timeout: 2000 })).toBeInTheDocument()
 
-    await user.click(screen.getByRole('tab', { name: 'Dest' }))
+    await user.click(screen.getByRole('tab', { name: 'Destination' }))
     expect(await screen.findByText(/METAR KJFK/, {}, { timeout: 2000 })).toBeInTheDocument()
 
-    await user.click(screen.getByRole('tab', { name: 'Altn' }))
+    await user.click(screen.getByRole('tab', { name: 'Alternate' }))
     expect(await screen.findByText(/METAR EGKK/, {}, { timeout: 2000 })).toBeInTheDocument()
 
     await user.click(screen.getByRole('tab', { name: 'Custom' }))
@@ -311,7 +319,7 @@ describe('MetarPanel: the live ATIS', () => {
       onlineAtisGet: vi.fn().mockResolvedValue(answer([shown('EGLL', 'destination', [arrival])]))
     })
     render(<MetarPanel depIcao={null} arrIcao="EGLL" altnIcao={null} windSpeedUnit="kt" />)
-    await userEvent.click(screen.getByRole('tab', { name: 'Dest' }))
+    await userEvent.click(screen.getByRole('tab', { name: 'Destination' }))
     expect(await screen.findByText('VATSIM arrival ATIS M')).toBeInTheDocument()
   })
 
@@ -335,7 +343,7 @@ describe('MetarPanel: the live ATIS', () => {
     })
     render(<MetarPanel depIcao="EGLL" arrIcao="LFPG" altnIcao={null} windSpeedUnit="kt" />)
     expect(await screen.findByText('No VATSIM ATIS')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('tab', { name: 'Dest' }))
+    await userEvent.click(screen.getByRole('tab', { name: 'Destination' }))
     expect(await screen.findByText('VATSIM ATIS unavailable')).toBeInTheDocument()
   })
 
@@ -407,7 +415,7 @@ describe('MetarPanel: the live ATIS', () => {
     withWinglog({ onlineAtisGet, weatherGetMetars: vi.fn().mockResolvedValue([]) })
     render(<MetarPanel depIcao="WSSS" arrIcao="EGLL" altnIcao={null} windSpeedUnit="kt" />)
     expect(await screen.findByText('BeyondATC ATIS R · departure runway 20C')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('tab', { name: 'Dest' }))
+    await userEvent.click(screen.getByRole('tab', { name: 'Destination' }))
     expect(await screen.findByText('BeyondATC ATIS R · arrival runway 27R')).toBeInTheDocument()
     expect(onlineAtisGet).toHaveBeenCalledTimes(1)
     await userEvent.click(screen.getByRole('button', { name: /Refresh/ }))

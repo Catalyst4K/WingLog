@@ -1,8 +1,10 @@
 /** The Fleet tab: the aircraft list, one aircraft's detail page, and the add / edit / replace flows. */
 
 import { winglogApi } from './data/winglog-api'
+import { useDataChanged } from './app/use-data-changed'
+import { useClientPairing } from './app/use-host-link'
+import { ClientEmpty } from './ClientEmpty'
 import { useEffect, useState } from 'react'
-import { Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import { isRetired } from '@shared/aircraft'
@@ -12,6 +14,7 @@ import { AircraftForm } from './AircraftForm'
 import { FolderTabs, FolderTabsContent, FolderTabsList, FolderTabsTrigger } from './components/FolderTabs'
 import { AircraftDetail } from './fleet/AircraftDetail'
 import { ActiveFleetTable, RetiredFleetTable, type FleetSortKey } from './fleet/FleetTables'
+import { airportAndStand } from './fleet/fleet-format'
 import { ReplaceAircraftDialog } from './fleet/ReplaceAircraftDialog'
 import { useConfirm } from './hooks/use-confirm'
 import { useResetSignal } from './hooks/use-reset-signal'
@@ -37,8 +40,11 @@ export function FleetView(props: {
   /** Bumped by App.tsx when the Fleet tab is clicked while already active — returns to
    *  the aircraft list (docs/plans/navigation-tab-behaviour.md). See useResetSignal. */
   resetSignal?: number
+  /** Opens Connect to a sim PC, offered by a client that has none while its fleet is empty. */
+  onConnect?: () => void
 }): React.JSX.Element {
   const { t } = useTranslation()
+  const pairing = useClientPairing()
   const [aircraft, setAircraft] = useState<Aircraft[]>([])
   const [stats, setStats] = useState<FleetStats[]>([])
   const [lastParked, setLastParked] = useState<AircraftLastParked[]>([])
@@ -64,14 +70,37 @@ export function FleetView(props: {
     return stats.find((s) => s.aircraftId === aircraftId)
   }
 
+  /**
+   * An aircraft's airport and stand as text to sort by: an unknown one sorts as empty.
+   *
+   * @param a The aircraft.
+   * @returns Its airport and stand.
+   */
+  function whereIs(a: Aircraft): { airport: string; stand: string } {
+    const icao = a.currentIcao ?? statsFor(a.id)?.lastArrIcao ?? null
+    const where = airportAndStand(
+      icao,
+      lastParked.find((p) => p.aircraftId === a.id)
+    )
+    return { airport: where.airport ?? '', stand: where.stand ?? '' }
+  }
+
   const fleetComparators: Record<FleetSortKey, (a: Aircraft, b: Aircraft) => number> = {
     registration: (a, b) => a.registration.localeCompare(b.registration),
     type: (a, b) => a.icaoType.localeCompare(b.icaoType),
     airline: (a, b) => (a.operator ?? '').localeCompare(b.operator ?? ''),
-    location: (a, b) =>
-      (a.currentIcao ?? statsFor(a.id)?.lastArrIcao ?? '').localeCompare(
-        b.currentIcao ?? statsFor(b.id)?.lastArrIcao ?? ''
-      ),
+    location: (a, b) => {
+      const [wa, wb] = [whereIs(a), whereIs(b)]
+      return (
+        wa.airport.localeCompare(wb.airport) || wa.stand.localeCompare(wb.stand, undefined, { numeric: true })
+      )
+    },
+    stand: (a, b) => {
+      const [wa, wb] = [whereIs(a), whereIs(b)]
+      return (
+        wa.stand.localeCompare(wb.stand, undefined, { numeric: true }) || wa.airport.localeCompare(wb.airport)
+      )
+    },
     hours: (a, b) => (statsFor(a.id)?.totalHours ?? 0) - (statsFor(b.id)?.totalHours ?? 0),
     flights: (a, b) => (statsFor(a.id)?.totalCycles ?? 0) - (statsFor(b.id)?.totalCycles ?? 0)
   }
@@ -97,6 +126,7 @@ export function FleetView(props: {
   useEffect(() => {
     runAsync('FleetView reload', reload())
   }, [])
+  useDataChanged(() => runAsync('FleetView reload', reload()))
 
   async function handleCreate(data: NewAircraft): Promise<void> {
     await winglogApi().aircraftCreate(data)
@@ -251,9 +281,15 @@ export function FleetView(props: {
     )
   }
 
+  const emptyList =
+    pairing === 'host' ? (
+      <p className="text-sm text-muted-foreground">{t('fleetView.noActiveAircraft')}</p>
+    ) : (
+      <ClientEmpty pairing={pairing} pairedMessage={t('clientEmpty.fleet')} onConnect={props.onConnect} />
+    )
   const activeList =
     activeAircraft.length === 0 ? (
-      <p className="text-sm text-muted-foreground">{t('fleetView.noActiveAircraft')}</p>
+      emptyList
     ) : (
       <ActiveFleetTable
         rows={sortedActiveAircraft}
@@ -274,28 +310,35 @@ export function FleetView(props: {
     />
   )
 
-  return (
-    <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between">
-        <h1 className="font-heading text-2xl font-semibold text-foreground">{t('fleetView.title')}</h1>
-        <Button type="button" size="sm" onClick={() => setView({ kind: 'new' })}>
-          <Plus />
-          {t('fleetView.newAircraft')}
-        </Button>
-      </div>
+  // A client with no sim PC yet adds nothing of its own: the sim PC's aircraft would arrive beside it with another id.
+  const newAircraftButton = (pairing === 'host' || pairing === 'paired') && (
+    // The filled button as on the canvas (r3-fleet-list), like Fly and Finish and save: the words, semibold, no icon.
+    <Button type="button" className="font-semibold" onClick={() => setView({ kind: 'new' })}>
+      {t('fleetView.newAircraft')}
+    </Button>
+  )
 
+  return (
+    <div className="@container flex flex-col gap-6">
+      <h1 className="sr-only">{t('fleetView.title')}</h1>
       {retiredAircraft.length === 0 ? (
-        activeList
+        <>
+          {newAircraftButton && <div className="flex justify-end">{newAircraftButton}</div>}
+          {activeList}
+        </>
       ) : (
         <FolderTabs defaultValue="active" className="gap-0">
-          <FolderTabsList>
-            <FolderTabsTrigger value="active">
-              {t('fleetView.activeTab', { count: activeAircraft.length })}
-            </FolderTabsTrigger>
-            <FolderTabsTrigger value="retired">
-              {t('fleetView.retiredTab', { count: retiredAircraft.length })}
-            </FolderTabsTrigger>
-          </FolderTabsList>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <FolderTabsList className="w-auto">
+              <FolderTabsTrigger value="active">
+                {t('fleetView.activeTab', { count: activeAircraft.length })}
+              </FolderTabsTrigger>
+              <FolderTabsTrigger value="retired">
+                {t('fleetView.retiredTab', { count: retiredAircraft.length })}
+              </FolderTabsTrigger>
+            </FolderTabsList>
+            {newAircraftButton}
+          </div>
           <FolderTabsContent value="active" className="pt-4">
             {activeList}
           </FolderTabsContent>

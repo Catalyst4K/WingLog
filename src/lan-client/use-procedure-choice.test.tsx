@@ -3,14 +3,14 @@ import { act, renderHook } from '@testing-library/react'
 import type { LanFlightSnapshot, ProcedureSelection } from '@shared/ipc'
 import type { LiveTopic, PlannedRoute } from '@shared/live'
 import { emptyProcedureSelection } from '@shared/procedure-selection'
-import type { LanConnection, LanLinkState } from './lan-connection'
+import type { LanConnection, LanLinkState } from '@shared/lan-connection'
 import { CONFIRM_MS, MAX_ATTEMPTS } from './selection-sync'
 import { useProcedureChoice } from './use-procedure-choice'
 
 const sel = (sidIdent: string | null): ProcedureSelection => ({ ...emptyProcedureSelection(), sidIdent })
 
 const SNAPSHOT = {
-  flight: { flightId: 7, selection: sel('OLD1A') },
+  flight: { flightId: 7, uuid: 'flight-7', selection: sel('OLD1A') },
   trackPoints: []
 } as unknown as LanFlightSnapshot
 
@@ -75,7 +75,8 @@ describe('useProcedureChoice', () => {
     expect(t.command).toHaveBeenCalledTimes(1)
     act(() => t.linkBecomes('connected'))
     expect(t.command).toHaveBeenCalledTimes(2)
-    expect(t.command).toHaveBeenLastCalledWith('track.setProcedureSelection', sel('NEW1Z'))
+    // Named to the flight the page shows, so the PC can leave it out if that flight has moved on (twin-gaps step 8, edge 1).
+    expect(t.command).toHaveBeenLastCalledWith('track.setProcedureSelection', sel('NEW1Z'), 'flight-7')
     // The restarted PC confirms at revision 1: heard, though below the 9 seen before.
     act(() => t.pcSends({ flightId: 7, revision: 1, selection: sel('NEW1Z'), waypoints: [] }))
     expect(result.current.selection.sidIdent).toBe('NEW1Z')

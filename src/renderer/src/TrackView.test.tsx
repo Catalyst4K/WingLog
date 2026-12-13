@@ -14,6 +14,7 @@ import type {
 import i18n from './i18n'
 import { EMPTY_BEYONDATC_STATE } from '@shared/beyondatc-state'
 import { emptyProcedureSelection } from '@shared/procedure-selection'
+import { CapabilitiesContext } from './app/capabilities-context'
 import { TrackView } from './TrackView'
 
 // sonner's real toast has nothing to render into in these tests (no <Toaster/> mounted)
@@ -51,6 +52,8 @@ vi.mock('maplibre-gl', () => {
     remove = vi.fn()
     addSource = vi.fn()
     addLayer = vi.fn()
+    hasImage = vi.fn(() => false)
+    addImage = vi.fn()
     getSource = vi.fn(() => ({ setData: vi.fn().mockResolvedValue(undefined) }))
     setLayoutProperty = vi.fn()
     fitBounds = vi.fn()
@@ -179,6 +182,7 @@ function fullFlight(overrides: Partial<Flight> = {}): Flight {
     selectedArrivalIcao: null,
     onlineNetwork: null,
     onlineCallsign: null,
+    goAroundsJson: null,
     ...overrides
   }
 }
@@ -381,7 +385,10 @@ describe('TrackView', () => {
 
   describe('ET, time remaining and ETA (track-time-readouts.md)', () => {
     /** The value shown after a readout's label (the label's own monospaced child). */
-    const readout = (label: string): Element | null => screen.getByText(label).querySelector('.font-mono')
+    const readout = (label: string): Element | null => {
+      const element = screen.getByText(label)
+      return element.querySelector('.font-mono, .font-display') ?? element.nextElementSibling
+    }
 
     it('on the ground before takeoff: no ET or time remaining, and the planned arrival as the ETA', async () => {
       setWinglog({
@@ -397,8 +404,8 @@ describe('TrackView', () => {
 
       expect(await screen.findByText('ETA (planned)')).toBeInTheDocument()
       expect(screen.getByText('07:15Z')).toBeInTheDocument()
-      expect(readout('ET')).toHaveTextContent('--:--:--')
-      expect(readout('Remaining')).toHaveTextContent('--:--')
+      expect(readout('Flown')).toHaveTextContent('--:--:--')
+      expect(readout('To go')).toHaveTextContent('--:--')
     })
 
     it('offers to file the tracked flight on the chosen network, by its id, and not for a flight with no OFP', async () => {
@@ -533,10 +540,10 @@ describe('TrackView', () => {
         telemetry: makeTelemetry({ onGround: false, groundSpeedMs: 250, latitude: 42, longitude: 50 })
       })
 
-      await waitFor(() => expect(readout('Remaining')).not.toHaveTextContent('--:--'))
+      await waitFor(() => expect(readout('To go')).not.toHaveTextContent('--:--'))
       expect(logbookGreatCircleRoute).toHaveBeenCalledWith('VHHH', 'EGLL')
-      expect(readout('ET')?.textContent).toMatch(/^2:05:3\d$/)
-      expect(readout('Remaining')?.textContent).toMatch(/^\d+:\d\d$/)
+      expect(readout('Flown')?.textContent).toMatch(/^2:05:3\d$/)
+      expect(readout('To go')?.textContent).toMatch(/^\d+:\d\d$/)
       expect(readout('ETA')?.textContent).toMatch(/^\d\d:\d\dZ$/)
       expect(screen.queryByText('ETA (planned)')).not.toBeInTheDocument()
     })
@@ -557,7 +564,7 @@ describe('TrackView', () => {
     expect(await screen.findByText('Flying something already?')).toBeInTheDocument()
     expect(screen.getByText('Free flight')).toBeInTheDocument()
     // Nothing planned/active/preview — no Procedures affordance either.
-    expect(screen.queryByText('Procedures…')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Change procedures' })).not.toBeInTheDocument()
   })
 
   describe('free-flight destination while tracking (v1.1.1)', () => {
@@ -643,7 +650,7 @@ describe('TrackView', () => {
         trackingGetActive: vi.fn().mockResolvedValue({ flightId: 5, phase: 'cruise' })
       })
       renderTrack()
-      await screen.findByText('Phase:')
+      await screen.findByTestId('phase-lights')
       expect(screen.queryByText('Destination')).not.toBeInTheDocument()
     })
 
@@ -675,8 +682,8 @@ describe('TrackView', () => {
       await waitFor(() =>
         expect(weatherGetMetars).toHaveBeenCalledWith(expect.arrayContaining(['VHHH', 'VHHX']))
       )
-      expect(screen.getByRole('tab', { name: 'Dep' })).toBeInTheDocument()
-      expect(screen.getByRole('tab', { name: 'Dest' })).toBeInTheDocument()
+      expect(screen.getByRole('tab', { name: 'Departure' })).toBeInTheDocument()
+      expect(screen.getByRole('tab', { name: 'Destination' })).toBeInTheDocument()
       expect(screen.getByRole('tab', { name: 'Custom' })).toBeInTheDocument()
     })
 
@@ -700,7 +707,7 @@ describe('TrackView', () => {
       })
       renderTrack()
       await screen.findByText('Destination')
-      expect(screen.queryByRole('button', { name: 'Procedures…' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Change procedures' })).not.toBeInTheDocument()
     })
   })
 
@@ -711,6 +718,21 @@ describe('TrackView', () => {
       renderTrack({ telemetry: makeTelemetry() })
       await user.click(await screen.findByText('Free flight'))
       expect(await screen.findByText('Start a free flight')).toBeInTheDocument()
+    })
+
+    it('offers no way to start a free flight on a client, whose sim is on the sim PC', async () => {
+      const api = setWinglog()
+      const selection = emptyProcedureSelection()
+      render(
+        <CapabilitiesContext.Provider value={{ runMode: 'client', canHostSim: false, multiDevice: true }}>
+          <TrackView telemetry={makeTelemetry()} selection={selection} onSelectionChange={vi.fn()} />
+        </CapabilitiesContext.Provider>
+      )
+      // The page has loaded once its planned-flight list has been read; the card and banner are never there.
+      await waitFor(() => expect(api.flightList).toHaveBeenCalled())
+      expect(screen.queryByText('Free flight')).not.toBeInTheDocument()
+      expect(screen.queryByText('Flying something already?')).not.toBeInTheDocument()
+      expect(screen.queryByText('Start a free flight')).not.toBeInTheDocument()
     })
 
     it('shows a toast instead of opening the dialog when the sim is not connected', async () => {
@@ -771,7 +793,7 @@ describe('TrackView', () => {
         trackingGetActive: vi.fn().mockResolvedValue({ flightId: 1, phase: 'cruise' })
       })
       renderTrack({ telemetry: makeTelemetry({ onGround: false }) })
-      await screen.findByText('cruise') // wait for the active-flight card to settle
+      await screen.findByText('Cruise') // wait for the active-flight card to settle
       expect(screen.queryByText(/start tracking\?/)).not.toBeInTheDocument()
     })
 
@@ -885,7 +907,7 @@ describe('TrackView', () => {
         arrIcao: null,
         flightNumber: null
       })
-      expect(await screen.findByText('Phase:')).toBeInTheDocument()
+      expect(await screen.findByTestId('phase-lights')).toBeInTheDocument()
     })
 
     it("shows the flight's own sim-reported identity in the active card when tracking with no fleet aircraft — not mandatory to add one", async () => {
@@ -924,7 +946,7 @@ describe('TrackView', () => {
       await user.click(await screen.findByRole('option', { name: 'None' }))
       await user.click(screen.getByText('Start tracking'))
 
-      expect(await screen.findByText('Phase:')).toBeInTheDocument()
+      expect(await screen.findByTestId('phase-lights')).toBeInTheDocument()
       expect(screen.getByText('C172 · G-TEST')).toBeInTheDocument()
     })
   })
@@ -938,7 +960,7 @@ describe('TrackView', () => {
     expect(await screen.findByText('BAW31')).toBeInTheDocument()
     expect(screen.getByText('A35K · G-XWBS')).toBeInTheDocument()
     expect(screen.getByText('Start tracking')).toBeInTheDocument()
-    expect(screen.getByText('Procedures…')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Change procedures' })).toBeInTheDocument()
     expect(screen.getByText('Nothing selected yet')).toBeInTheDocument()
   })
 
@@ -956,7 +978,7 @@ describe('TrackView', () => {
       })
     })
     renderTrack()
-    await userEvent.click(await screen.findByRole('button', { name: 'Procedures…' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Change procedures' }))
     expect(await screen.findByText(/Navigraph AIRAC 2610, but 2611 is the current cycle/)).toBeInTheDocument()
   })
 
@@ -972,7 +994,13 @@ describe('TrackView', () => {
     }
     renderTrack({ selection })
     await screen.findByText('Start tracking')
-    expect(screen.getByText('DET2G · ABC1')).toBeInTheDocument()
+    // The chosen procedures are the plan: plain text in the mono face with the plan's rule before it, never magenta text. Nothing chosen is
+    // quiet text instead.
+    const names = screen.getByText('DET2G · ABC1')
+    expect(names).toHaveClass('font-mono')
+    expect(names).not.toHaveClass('text-plan')
+    expect(names.parentElement).toHaveAttribute('data-testid', 'plan-mark')
+    expect(names.previousElementSibling).toHaveClass('bg-plan')
   })
 
   it('opens the Procedures dialog showing the live procedure selectors', async () => {
@@ -983,7 +1011,7 @@ describe('TrackView', () => {
     const user = userEvent.setup()
     renderTrack()
     await screen.findByText('Start tracking')
-    await user.click(screen.getByText('Procedures…'))
+    await user.click(screen.getByRole('button', { name: 'Change procedures' }))
     expect(await screen.findByText('Departure runway')).toBeInTheDocument()
     expect(screen.getByText('SID')).toBeInTheDocument()
     expect(screen.getByText('STAR')).toBeInTheDocument()
@@ -1011,7 +1039,7 @@ describe('TrackView', () => {
     await screen.findByText('Start tracking')
     await user.click(screen.getByText('Start tracking'))
     expect(winglog.trackingStart).toHaveBeenCalledWith(1)
-    expect(await screen.findByText('Phase:')).toBeInTheDocument()
+    expect(await screen.findByTestId('phase-lights')).toBeInTheDocument()
   })
 
   it('shows a toast when starting tracking fails', async () => {
@@ -1049,7 +1077,7 @@ describe('TrackView', () => {
       trackingGetActive: vi.fn().mockResolvedValue({ flightId: 1, phase: 'cruise' })
     })
     renderTrack()
-    expect(await screen.findByText('cruise')).toBeInTheDocument()
+    expect(await screen.findByText('Cruise')).toBeInTheDocument()
     expect(screen.getByText('Cancel flight')).toBeInTheDocument()
     expect(screen.getByText('Finish & save')).toBeInTheDocument()
   })
@@ -1257,7 +1285,7 @@ describe('TrackView', () => {
       trackingGetActive: vi.fn().mockResolvedValue({ flightId: 1, phase: 'cruise' })
     })
     renderTrack({ selection: { ...emptyProcedureSelection(), sidIdent: 'DET2G' } })
-    await screen.findByText('cruise')
+    await screen.findByText('Cruise')
     expect(winglog.trackingSetProcedureSelection).not.toHaveBeenCalled()
   })
 
@@ -1282,7 +1310,7 @@ describe('TrackView', () => {
         onSelectionChange={onSelectionChange}
       />
     )
-    await screen.findByText('cruise')
+    await screen.findByText('Cruise')
     expect(screen.getByText('Nothing selected yet')).toBeInTheDocument()
 
     isSimUp = true
@@ -1324,7 +1352,7 @@ describe('TrackView', () => {
       })
     })
     renderTrack({ onFlightEnded })
-    await screen.findByText('landing')
+    await screen.findByText('Landing')
 
     pointListener?.(makeTrackPoint({ phase: 'shutdown', flightId: 1 }))
 
@@ -1365,15 +1393,15 @@ describe('TrackView', () => {
       })
     })
     renderTrack()
-    await screen.findByText('taxi')
+    await screen.findByText('Taxi out')
 
     pointListener?.(makeTrackPoint({ phase: 'takeoff', flightId: 1 }))
-    expect(await screen.findByText('takeoff')).toBeInTheDocument()
+    expect(await screen.findByText('Takeoff')).toBeInTheDocument()
 
     // A point for a different flight id replaces the accumulated trail rather than
     // appending to it.
     pointListener?.(makeTrackPoint({ phase: 'climb', flightId: 2, id: 2 }))
-    expect(await screen.findByText('climb')).toBeInTheDocument()
+    expect(await screen.findByText('Climb')).toBeInTheDocument()
   })
 
   it('unsubscribes the tracking-point listener on unmount', async () => {
@@ -1412,14 +1440,14 @@ describe('TrackView', () => {
     renderTrack({ previewOfp })
     await screen.findByText('Flying something already?')
     // The Dispatch preview still counts as "airports" for the Procedures affordance.
-    expect(screen.getByText('Procedures…')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Change procedures' })).toBeInTheDocument()
   })
 
   it('has no Procedures affordance without a planned/active flight or a Dispatch preview', async () => {
     setWinglog()
     renderTrack({ previewOfp: null })
     await screen.findByText('Flying something already?')
-    expect(screen.queryByText('Procedures…')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Change procedures' })).not.toBeInTheDocument()
   })
 
   const OVERLAY_TELEMETRY: SimTelemetry = {
@@ -1468,7 +1496,7 @@ describe('TrackView', () => {
       trackingGetActive: vi.fn().mockResolvedValue({ flightId: 1, phase: 'taxi' })
     })
     renderTrack({ telemetry: OVERLAY_TELEMETRY })
-    await screen.findByText('taxi')
+    await screen.findByText('Taxi out')
     expect(screen.getByText(/Heading: 270°/)).toBeInTheDocument()
     expect(screen.getByText(/Speed: 233 kt/)).toBeInTheDocument()
   })
@@ -1481,7 +1509,65 @@ describe('TrackView', () => {
       trackPointList: vi.fn().mockResolvedValue([makeTrackPoint()])
     })
     renderTrack()
-    await screen.findByText('cruise')
+    await screen.findByText('Cruise')
     expect(winglog.trackPointList).toHaveBeenCalledWith(1)
+  })
+
+  it('shows "Taxi in" from the first render when the tab opens during the taxi in, before the track has loaded, and never "Taxi out"', async () => {
+    setWinglog({
+      aircraftList: vi.fn().mockResolvedValue([AIRCRAFT]),
+      flightList: vi
+        .fn()
+        .mockResolvedValue([makeFlight({ status: 'active', actualOnUtc: '2026-01-01T01:00:00.000Z' })]),
+      trackingGetActive: vi.fn().mockResolvedValue({ flightId: 1, phase: 'taxi' }),
+      // The track never arrives: the strip must not depend on it.
+      trackPointList: vi.fn().mockReturnValue(new Promise(() => {}))
+    })
+    const { container } = renderTrack()
+    const current: string[] = []
+    const note = (): void => {
+      const text = container.querySelector('[data-testid="phase-lights"] [aria-current]')?.textContent
+      if (text && current.at(-1) !== text) current.push(text)
+    }
+    new MutationObserver(note).observe(container, { childList: true, subtree: true, attributes: true })
+    expect(await screen.findByText('Taxi in')).not.toHaveClass('sr-only')
+    note()
+    expect(current).toEqual(['Taxi in'])
+  })
+
+  it('reads the flight again at each new phase and not at each point, and shows "Taxi in" once the landing is stored', async () => {
+    let pointListener: ((point: TrackPoint) => void) | undefined
+    let landed = false
+    const flightList = vi.fn(async () => [
+      makeFlight({ status: 'active', actualOnUtc: landed ? '2026-01-01T01:00:00.000Z' : null })
+    ])
+    setWinglog({
+      aircraftList: vi.fn().mockResolvedValue([AIRCRAFT]),
+      flightList,
+      trackingGetActive: vi.fn().mockResolvedValue({ flightId: 1, phase: 'taxi' }),
+      onTrackingPoint: vi.fn((listener) => {
+        pointListener = listener
+        return () => {}
+      })
+    })
+    renderTrack()
+    expect(await screen.findByText('Taxi out')).not.toHaveClass('sr-only')
+    const send = (phase: TrackPoint['phase']): void =>
+      pointListener?.(makeTrackPoint({ phase, flightId: 1, id: flightList.mock.calls.length + 100 }))
+    await waitFor(() => expect(flightList).toHaveBeenCalled())
+    const reads = (): number => flightList.mock.calls.length
+    const before = reads()
+    for (const phase of ['takeoff', 'takeoff', 'climb', 'climb', 'descent', 'descent'] as const) send(phase)
+    expect(reads()).toBe(before + 3)
+    // The touchdown is stored just before the 'landing' point arrives.
+    landed = true
+    send('landing')
+    send('landing')
+    expect(reads()).toBe(before + 4)
+    send('taxi')
+    send('taxi')
+    expect(reads()).toBe(before + 5)
+    expect(await screen.findByText('Taxi in')).not.toHaveClass('sr-only')
+    expect(screen.getByText('Taxi out')).toHaveClass('sr-only')
   })
 })

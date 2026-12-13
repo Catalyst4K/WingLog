@@ -5,13 +5,13 @@ import { useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { parseOfp } from '@shared/simbrief-ofp'
 import type { DispatchOfp, LanFlight } from '@shared/ipc'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { OfpDetails } from '@/dispatch/DispatchCards'
+import { Card, CardContent } from '@/components/ui/card'
+import { OfpDetails, OfpHeading } from '@/dispatch/DispatchCards'
 import { MetarPanel } from '@/MetarPanel'
 import { GsxRemotePanel } from '@/GsxRemotePanel'
 import { BeyondAtcPanel } from '@/BeyondAtcPanel'
 import { realIcao } from '@/display-icao'
-import type { LanConnection } from './lan-connection'
+import type { LanConnection } from '@shared/lan-connection'
 import type { PageId } from './NavBar'
 import type { PcSettings } from './use-pc-settings'
 
@@ -59,26 +59,20 @@ function DispatchPage({
   const ofp = useMemo(() => readOfp(flight?.ofpJson ?? null), [flight?.ofpJson])
   return (
     <div className="flex flex-col gap-3 p-3">
-      <h1 className="font-heading text-xl font-semibold">{t('app.tabs.dispatch')}</h1>
+      <h1 className="font-display text-[28px] leading-[1.1] font-bold tracking-[-0.02em]">
+        {t('app.tabs.dispatch')}
+      </h1>
       <MetarPanel
+        compact
         depIcao={realIcao(flight?.depIcao)}
         arrIcao={realIcao(flight?.arrIcao)}
         altnIcao={realIcao(ofp?.altnIcao)}
         windSpeedUnit={settings.windSpeedUnit}
       />
       {ofp ? (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">
-              {t('dispatchView.ofpTitle', {
-                flightNumber: ofp.flightNumber,
-                dep: ofp.depIcao,
-                arr: ofp.arrIcao,
-                altn: ofp.altnIcao
-              })}
-            </CardTitle>
-          </CardHeader>
+        <Card className="rounded-b-md [--card-spacing:--spacing(5)]">
           <CardContent className="flex flex-col gap-4">
+            <OfpHeading ofp={ofp} iata={flight?.operatorIata ?? null} />
             <OfpDetails ofp={ofp} weightUnit={settings.weightUnit} altitudeUnit={settings.altitudeUnit} />
           </CardContent>
         </Card>
@@ -104,14 +98,18 @@ export function InfoPage(props: {
   if (props.page === 'gsx') {
     return (
       <div className="flex flex-col gap-3 p-3">
-        <h1 className="font-heading text-xl font-semibold">{t('gsxRemoteView.title')}</h1>
+        <h1 className="font-display text-[28px] leading-[1.1] font-bold tracking-[-0.02em]">
+          {t('gsxRemoteView.title')}
+        </h1>
         <GsxRemotePanel canEditRoutines={false} />
       </div>
     )
   }
   return (
     <div className="flex min-h-full flex-col gap-3 p-3" data-testid="beyondatc-page">
-      <h1 className="font-heading text-xl font-semibold">{t('beyondAtcView.title')}</h1>
+      <h1 className="font-display text-[28px] leading-[1.1] font-bold tracking-[-0.02em]">
+        {t('beyondAtcView.title')}
+      </h1>
       <BeyondAtcPanel compact />
     </div>
   )

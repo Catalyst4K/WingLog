@@ -28,7 +28,7 @@ export function initLogger(): void {
   log.errorHandler.startCatching({ showDialog: false })
 
   // Replaces the global console with electron-log's, so existing console.log/warn/error
-  // call sites throughout src/main (e.g. index.ts's legacy-userdata migration notice)
+  // call sites throughout src/main
   // start writing to the log file automatically, without hunting them down individually.
   Object.assign(console, log.functions)
 }

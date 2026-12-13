@@ -7,6 +7,7 @@
  * `@shared/ipc` stays the one import for all of it.
  */
 
+import type { AppCapabilities, RunMode } from './run-mode'
 import type {
   Aircraft,
   AircraftImportSummary,
@@ -29,7 +30,7 @@ import type {
   BeyondAtcStepClimbStatus,
   BeyondAtcTranscriptEntry
 } from './types/beyondatc'
-import type { LanSettings, LanStatus } from './types/lan'
+import type { HostLinkStatus, LanDeviceKind, LanSettings, LanStatus } from './types/lan'
 import type { DispatchOfp, DispatchOpenSimBriefParams } from './types/dispatch'
 import type {
   ActiveTracking,
@@ -105,6 +106,7 @@ import type {
   UpdateSettings,
   UpdateStatus,
   WindowSettings,
+  WindowSettingsPatch,
   WeightUnit,
   WindSpeedUnit
 } from './types/settings'
@@ -130,9 +132,19 @@ export type * from './types/navdata'
 export type * from './gsx-routine-progress'
 export type { GsxRoutine, GsxRoutineBuiltIn, GsxRoutineService, GsxRoutineStage } from './gsx-routines'
 export { IpcChannels } from './ipc-channels'
+export type { AppCapabilities, RunMode } from './run-mode'
 
 /** What saving a routine answers: the list as it is now, or why the routine was refused. */
 export type GsxRoutinesResult = { ok: true; routines: GsxRoutine[] } | { ok: false; reason: string }
+
+/** The tags a screen may write an info line to main.log under (`appLogRendererInfo`); anything else is dropped by main. */
+export const RENDERER_INFO_TAGS = ['atc-prompt'] as const
+
+/** One of `RENDERER_INFO_TAGS`. */
+export type RendererInfoTag = (typeof RENDERER_INFO_TAGS)[number]
+
+/** What "Use another PC's sim" → Restart now did: restarting now, or nothing because a flight is being tracked. */
+export type UseAnotherPcSimResult = 'restarting' | 'flight-active'
 
 export interface WingLogApi {
   aircraftList: () => Promise<Aircraft[]>
@@ -267,6 +279,17 @@ export interface WingLogApi {
   settingsSetLandingDistanceUnit: (unit: LandingDistanceUnit) => Promise<void>
   settingsGetTheme: () => Promise<Theme>
   settingsSetTheme: (theme: Theme) => Promise<void>
+  /** The run mode chosen for the next launch (multi-device builds only): null when none was chosen yet. */
+  settingsGetRunMode: () => Promise<RunMode | null>
+  /** Chooses the run mode for the next launch. Refused when multi-device is not built in. */
+  settingsSetRunMode: (mode: RunMode) => Promise<void>
+  /**
+   * A sim PC uses another PC's sim: the run mode becomes client, the next launch opens Connect to a sim PC, and WingLog restarts now.
+   * Nothing changes, and `'flight-active'` comes back, while a flight is being tracked.
+   */
+  appUseAnotherPcSimAndRestart: () => Promise<UseAnotherPcSimResult>
+  /** Whether this launch should open Settings → Devices on Connect to a sim PC; true once, then false. */
+  appTakeOpenConnectOnStart: () => Promise<boolean>
   /** Begins tracking a planned flight. Throws if the sim isn't connected or another flight is already tracked. */
   trackingStart: (flightId: number) => Promise<void>
   /** Creates and starts tracking a free flight (free-flight-tracking.md) — no planned
@@ -308,6 +331,8 @@ export interface WingLogApi {
   onPlannedRoute: (listener: (route: PlannedRoute | null) => void) => () => void
   /** The chosen network's traffic near the aircraft, for a window that opens mid-flight. */
   getNetworkTraffic: () => Promise<NetworkTraffic>
+  /** The whole network's traffic (at most 3,000 aircraft), asked for by a screen set to "Whole network"; the pushed topic stays the nearby set. */
+  getNetworkTrafficWhole: () => Promise<NetworkTraffic>
   /** Pushed each time main has a new set of aircraft (or a new state). */
   onNetworkTraffic: (listener: (traffic: NetworkTraffic) => void) => () => void
   /** The aircraft the sim lists around the pilot, for a window that opens mid-flight. */
@@ -379,7 +404,8 @@ export interface WingLogApi {
    *  gsx-invoices entry) — snapshotted at completion, not read live from disk. Empty for
    *  any flight with no matched receipts, which is the normal case. */
   logbookListInvoices: (flightId: number) => Promise<FlightInvoice[]>
-  settingsGetTracking: () => Promise<TrackingSettings>
+  /** The tracking switches; on a client, the sim PC's (read only), or null while the sim PC cannot be asked. */
+  settingsGetTracking: () => Promise<TrackingSettings | null>
   settingsSetTracking: (settings: TrackingSettings) => Promise<void>
   settingsGetGsx: () => Promise<GsxSettings>
   settingsSetGsx: (settings: GsxSettings) => Promise<void>
@@ -475,6 +501,12 @@ export interface WingLogApi {
   /** "Log out this device" — the stored session is cleared locally regardless of whether
    *  the backend round-trip to invalidate it server-side succeeds. */
   authLogout: () => Promise<SyncStatus>
+  /** Deletes the cloud account and everything stored in it, for the right password; the data on this computer stays. Rejects for a wrong password. */
+  authDeleteAccount: (password: string) => Promise<SyncStatus>
+  /** Asks the service to email a password reset code to the account's address. Answers the same for an address with no account. */
+  authForgotPassword: (email: string) => Promise<void>
+  /** Sets a new password with the emailed code. Rejects for a wrong, used or out-of-date code. */
+  authResetPassword: (email: string, code: string, password: string) => Promise<SyncStatus>
   /** Triggers one pull-then-push cycle across all synced tables and returns the resulting
    *  status. Throws only if not logged in; a network/server failure during the sync
    *  itself surfaces via the returned status's lastError instead, so a single try/catch
@@ -484,9 +516,27 @@ export interface WingLogApi {
   /** The packaged app's version (package.json's, via Electron's app.getVersion()) —
    *  Settings' About card, so a bug report can include which build it's from. */
   appGetVersion: () => Promise<string>
+  /** A client's link to the sim PC's WingLog: where it stands (multi-device builds, client mode). */
+  hostLinkGetStatus: () => Promise<HostLinkStatus>
+  /**
+   * Pairs with the sim PC at `address` (`host:port`, a home-network address) using the code its Add a device step shows. The connection
+   * takes the certificate the sim PC shows on this one pairing and pins it from then on.
+   */
+  hostLinkPair: (address: string, code: string) => Promise<HostLinkStatus>
+  /** Forgets the sim PC: closes the link and deletes the stored token. */
+  hostLinkForget: () => Promise<void>
+  /** Called after a sync with the sim PC changed this computer's fleet or logbook, so a screen showing a list can read it again. */
+  onDataChanged: (listener: () => void) => () => void
+  /** Called whenever the link's status changes. */
+  onHostLinkStatus: (listener: (status: HostLinkStatus) => void) => () => void
+  /** What this run of the app is: the host that talks to the sim, or a client of the sim PC's WingLog, and what that allows. */
+  appGetCapabilities: () => Promise<AppCapabilities>
   /** Writes a renderer failure to main.log as a warning: what was being done, and the error's
    *  message. The renderer has no log of its own (coding-standards.md §6). */
   appLogRendererError: (context: string, message: string) => Promise<void>
+  /** Writes one line to main.log at info level under a fixed tag (`[atc-prompt] ...`), for what a screen decided and nobody saw. The tag
+   *  must be one of `RENDERER_INFO_TAGS`; main drops anything else, and drops lines past a small rate. */
+  appLogRendererInfo: (tag: RendererInfoTag, message: string) => Promise<void>
   /** Dev build only: one line to `diag.log` (category 'map', etc.). Does nothing in a normal
    *  build; validated in main like every other channel. */
   diagLog: (category: string, message: string) => Promise<void>
@@ -660,7 +710,7 @@ export interface WingLogApi {
   onCloseConfirmRequested: (listener: () => void) => () => void
   closeConfirmAnswer: (close: boolean) => Promise<void>
   settingsGetWindow: () => Promise<WindowSettings>
-  settingsSetWindow: (settings: Pick<WindowSettings, 'minimizeToTray'>) => Promise<void>
+  settingsSetWindow: (settings: WindowSettingsPatch) => Promise<void>
   /** The room left on the drive holding WingLog's data, and whether saving is failing: for the first render of the low-disk warning. */
   getStorageStatus: () => Promise<StorageStatus>
   /** Pushed when the free space crosses a warning level, or saving starts or stops failing. */
@@ -680,16 +730,21 @@ export interface WingLogApi {
   beyondAtcGetStepClimb: () => Promise<BeyondAtcStepClimbStatus>
   onBeyondAtcStepClimb: (listener: (status: BeyondAtcStepClimbStatus) => void) => () => void
   beyondAtcSetStepClimb: (enabled: boolean) => Promise<void>
+  beyondAtcAnswerClearance: (sourceTs: number) => Promise<void>
   beyondAtcGetArrival: () => Promise<BeyondAtcArrivalClearance | null>
   onBeyondAtcArrival: (listener: (clearance: BeyondAtcArrivalClearance | null) => void) => () => void
   setupGetState: () => Promise<SetupState>
   setupGetContext: () => Promise<SetupContext>
   /** Finished or closed: never shown again unless reopened from Settings → About. */
   setupComplete: () => Promise<void>
-  /** The second-screen server (Settings → Second screen). Each call returns the new status. */
+  /** The device server (Settings → Devices). Each call returns the new status. */
   lanGetStatus: () => Promise<LanStatus>
-  lanSetSettings: (settings: LanSettings) => Promise<LanStatus>
-  lanStartPairing: () => Promise<LanStatus>
-  lanStopPairing: () => Promise<LanStatus>
+  /** Changes the server's settings; a field left out keeps its stored value, so each card changes only its own switch. */
+  lanSetSettings: (settings: Partial<LanSettings>) => Promise<LanStatus>
+  /** Opens a pairing code: a second screen's by default, or a twin's (another WingLog), which has its own. */
+  lanStartPairing: (kind?: LanDeviceKind) => Promise<LanStatus>
+  lanStopPairing: (kind?: LanDeviceKind) => Promise<LanStatus>
   lanRevokeDevice: (id: number) => Promise<LanStatus>
+  /** Renames a paired device (trimmed, 1 to 40 characters, no control characters; refused otherwise). */
+  lanRenameDevice: (id: number, name: string) => Promise<LanStatus>
 }

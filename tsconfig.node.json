@@ -15,6 +15,8 @@
     "skipLibCheck": true,
     "resolveJsonModule": true,
     "isolatedModules": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
     "baseUrl": ".",
     "paths": {
       "@shared/*": ["src/shared/*"]
@@ -25,6 +27,8 @@
     "config/drizzle.config.ts",
     "config/vitest.config.ts",
     "config/vitest.setup.renderer.ts",
+    "config/vitest.setup.unit.ts",
+    "config/vite.lan.config.ts",
     "config/playwright.config.ts",
     "config/playwright.screenshots.config.ts",
     "src/main/**/*",

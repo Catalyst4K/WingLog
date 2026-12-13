@@ -52,6 +52,7 @@ const baseFlight: LogbookFlight = {
   selectedArrivalIcao: null,
   onlineNetwork: null,
   onlineCallsign: null,
+  goAroundsJson: null,
   hasOfp: true
 }
 

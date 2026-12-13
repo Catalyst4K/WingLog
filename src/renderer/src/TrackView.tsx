@@ -4,7 +4,9 @@ import { winglogApi } from './data/winglog-api'
 import { useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
+import { useCapabilities } from './app/capabilities-context'
 import type {
+  AltitudeUnit,
   DispatchOfp,
   LogbookFlight,
   MapLanguage,
@@ -23,6 +25,8 @@ import { parseTransitionAltitudes } from '@shared/route'
 import { StartFreeFlightDialog } from './StartFreeFlightDialog'
 import { runAsync } from './report-error'
 import { AutoTuneOnlineWarning } from './online/AutoTuneOnlineWarning'
+import { useProfileAircraft } from './track/use-profile-aircraft'
+import { RouteProfile } from './track/RouteProfile'
 import { ActiveFlightCard, FlightEndedDialog, FlightToolbar, NotTrackingCards } from './track/TrackCards'
 import { useFlightOfp, useFreeFlightBanner, useTrackedFlights, useTrackTimes } from './track/use-track-state'
 
@@ -77,8 +81,10 @@ export function TrackView(props: {
   onFlightEnded?: () => void
   /** Wind unit for the Weather dialog's METARs (Settings). */
   windSpeedUnit?: WindSpeedUnit
+  altitudeUnit?: AltitudeUnit
 }): React.JSX.Element {
   const { t } = useTranslation()
+  const capabilities = useCapabilities()
   const tracked = useTrackedFlights(props.onFlightEnded)
   const { aircraft, flights, active, setActive, trackPoints, setTrackPoints, reload } = tracked
   const [starting, setStarting] = useState(false)
@@ -196,6 +202,12 @@ export function TrackView(props: {
   // A saved flight's route is the one the main process built, as on a second screen; a plan that is not a flight yet is assembled here
   // with the current selection spliced in, by the function Dispatch's preview uses (docs/plans/navdata-without-navigraph.md, Phase 5).
   const liveWaypoints = useShownRoute(previewFlight, airports, props.selection)
+  const profileAircraft = useProfileAircraft(props.telemetry, Boolean(active))
+  const { sidIdent, starIdent, approachIdent } = props.selection
+  const procedureNames = useMemo(
+    () => ({ sid: sidIdent, star: starIdent, approach: approachIdent }),
+    [sidIdent, starIdent, approachIdent]
+  )
   // The approach is suggested here only for a plan that is not a flight yet (Dispatch's fetched OFP, previewed): for a saved flight the
   // main process suggests it, with its navdata, whichever page is open. Telemetry only arrives while the sim is connected, so this also
   // retries navdata that couldn't be fetched before it was.
@@ -225,7 +237,7 @@ export function TrackView(props: {
   return (
     // Nothing shrinks: when the cards and the map don't fit, the page scrolls rather than clipping a card or squeezing the map.
     <div className="flex h-full flex-col gap-4 [&>*]:shrink-0">
-      <h1 className="font-heading text-2xl font-semibold text-foreground">{t('trackView.title')}</h1>
+      <h1 className="sr-only">{t('trackView.title')}</h1>
       <AutoTuneOnlineWarning />
 
       {active ? (
@@ -246,6 +258,7 @@ export function TrackView(props: {
           plannedFlights={plannedFlights}
           aircraft={aircraft}
           starting={starting}
+          canStartFreeFlight={capabilities.runMode !== 'client'}
           onOpenFreeFlight={handleOpenFreeFlight}
           onStart={handleStart}
           onCancelPlanned={handleCancelPlanned}
@@ -258,6 +271,8 @@ export function TrackView(props: {
           selection={props.selection}
           onSelectionChange={props.onSelectionChange}
           windSpeedUnit={props.windSpeedUnit ?? 'kt'}
+          times={times}
+          tracking={Boolean(active)}
         />
       )}
 
@@ -270,6 +285,7 @@ export function TrackView(props: {
           live
           route={route}
           waypoints={liveWaypoints}
+          procedureNames={procedureNames}
           trackPoints={trackPoints}
           // Only shown once tracking has officially started — before that the sim can hold
           // stale values from a previous session.
@@ -283,8 +299,12 @@ export function TrackView(props: {
         />
       </div>
 
+      {/* The plan's altitude along the route, with the aircraft on it once it is flying. */}
+      <RouteProfile waypoints={liveWaypoints} aircraft={profileAircraft} altitudeUnit={props.altitudeUnit} />
+
       {confirmDialog}
 
+      {/* Opened only from the free-flight card and banner, which a client does not show. */}
       <StartFreeFlightDialog
         open={freeFlightDialogOpen}
         onOpenChange={setFreeFlightDialogOpen}

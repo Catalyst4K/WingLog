@@ -12,7 +12,7 @@ describe('backupDatabaseOnLaunch', () => {
     const sqlite = new Database(dbPath)
     sqlite.pragma('journal_mode = WAL')
     // Never checkpoint automatically, so committed rows stay in the -wal file — the case
-    // VACUUM INTO has to handle correctly (matches legacy-userdata.test.ts's rationale).
+    // VACUUM INTO has to handle correctly.
     sqlite.pragma('wal_autocheckpoint = 0')
     sqlite.exec('create table flight (id integer primary key, origin text not null)')
     for (const origin of rows) {

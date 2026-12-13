@@ -4,7 +4,7 @@ import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import type { SimTelemetry } from '@shared/ipc'
 import { createDb, type WingLogDb } from '../db/client'
 import { createAircraft } from '../db/aircraft-repo'
-import { createFlight, getFlight, getInProgressFlight, listFlights } from '../db/flight-repo'
+import { abandonFlight, createFlight, getFlight, getInProgressFlight, listFlights } from '../db/flight-repo'
 import { getLandingByFlight, listLandingsByFlight } from '../db/landing-repo'
 import { getAircraftIdForTitle } from '../db/settings-repo'
 import { createTrackPoint, listTrackPoints } from '../db/track-point-repo'
@@ -138,6 +138,32 @@ describe('TrackingController', () => {
     sim.setLastTelemetry(telemetry({}))
     const controller = new TrackingController(dbFlightStore(db), sim)
     expect(() => controller.start(99999)).toThrow('not found')
+  })
+
+  it('refuses to start a flight that was deleted (a delete that reached this computer by sync), and leaves it deleted', () => {
+    sim.setLastTelemetry(telemetry({}))
+    abandonFlight(db, flightId)
+    const controller = new TrackingController(dbFlightStore(db), sim)
+
+    expect(() => controller.start(flightId)).toThrow('not found')
+    expect(getFlight(db, flightId)?.status).toBe('planned')
+    expect(controller.getActive()).toBeUndefined()
+  })
+
+  it('starting a deleted flight does not first retire the stale flight being tracked', () => {
+    sim.setLastTelemetry(telemetry({}))
+    const controller = new TrackingController(dbFlightStore(db), sim)
+    controller.start(flightId)
+    const other = createFlight(db, {
+      aircraftId: getFlight(db, flightId)?.aircraftId as number,
+      depIcao: 'EGLL',
+      arrIcao: 'EGCC'
+    })
+    abandonFlight(db, other.id)
+
+    expect(() => controller.start(other.id)).toThrow('not found')
+    expect(controller.getActive()?.flightId).toBe(flightId)
+    expect(getFlight(db, flightId)?.status).toBe('active')
   })
 
   it('marks the flight active and snapshots fuel on start', () => {
@@ -378,6 +404,51 @@ describe('TrackingController', () => {
     sim.emit('paused', false)
     sim.emit('telemetry', telemetry({ engineCombustion1: true }))
     expect(controller.getActive()?.phase).toBe('pushback')
+  })
+
+  describe('the OFF time and a climb from cruise (flight-447-notes D1: cruise goes back to climb on a step climb)', () => {
+    const air = (verticalSpeedMs: number): SimTelemetry =>
+      telemetry({
+        engineCombustion1: true,
+        onGround: false,
+        altitudeAglM: 10_000,
+        groundSpeedMs: 230,
+        verticalSpeedMs
+      })
+    const ticks = (count: number, verticalSpeedMs: number): void => {
+      for (let i = 0; i < count; i++) sim.emit('telemetry', air(verticalSpeedMs))
+    }
+
+    it('does not stamp OFF on the first step climb of a flight started while already level in the air', () => {
+      sim.setLastTelemetry(air(0))
+      const controller = new TrackingController(dbFlightStore(db), sim)
+      controller.start(flightId)
+      ticks(10, 0)
+      expect(controller.getActive()?.phase).toBe('cruise')
+      ticks(30, 7)
+      expect(controller.getActive()?.phase).toBe('climb')
+      expect(getFlight(db, flightId)?.actualOffUtc).toBeNull()
+    })
+
+    it('still records OFF at the takeoff, and keeps it through a step climb hours later', () => {
+      vi.useFakeTimers()
+      vi.setSystemTime(new Date('2026-09-01T12:00:00.000Z'))
+      sim.setLastTelemetry(telemetry({}))
+      const controller = new TrackingController(dbFlightStore(db), sim)
+      controller.start(flightId)
+      sim.emit('telemetry', telemetry({ engineCombustion1: true }))
+      sim.emit('telemetry', telemetry({ engineCombustion1: true, groundSpeedMs: 5 }))
+      sim.emit('telemetry', telemetry({ engineCombustion1: true, groundSpeedMs: 40 }))
+      vi.setSystemTime(new Date('2026-09-01T12:10:00.000Z'))
+      sim.emit('telemetry', air(12))
+      expect(getFlight(db, flightId)?.actualOffUtc).toBe('2026-09-01T12:10:00.000Z')
+      ticks(10, 0)
+      expect(controller.getActive()?.phase).toBe('cruise')
+      vi.setSystemTime(new Date('2026-09-01T15:00:00.000Z'))
+      ticks(30, 7)
+      expect(controller.getActive()?.phase).toBe('climb')
+      expect(getFlight(db, flightId)?.actualOffUtc).toBe('2026-09-01T12:10:00.000Z')
+    })
   })
 
   it(

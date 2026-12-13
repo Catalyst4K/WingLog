@@ -19,6 +19,7 @@ import {
   type NavdataProcedureOption
 } from '@shared/ipc'
 import { ArrivalClearanceTracker } from '../beyondatc/arrival-clearance'
+import { ClearedApproachEpisodes } from '../beyondatc/cleared-approach-episode'
 import { readBeyondAtcAtis } from '../beyondatc/read-beyondatc-atis'
 import { BeyondAtcService } from '../beyondatc/BeyondAtcService'
 import { StepClimbController } from '../beyondatc/step-climb'
@@ -37,7 +38,7 @@ export interface BeyondAtcHandlerDeps {
   db: WingLogDb
   liveHub: Pick<LiveHub, 'publish' | 'snapshot'>
   /** The active flight (its arrival airport and OFP), and each point's phase. */
-  trackingController: Pick<TrackingController, 'on' | 'getActive'>
+  trackingController: Pick<TrackingController, 'on' | 'getActive' | 'setClearedApproachEpisode'>
   /** Telemetry, for step climb. */
   sim: Pick<SimConnectSource, 'on'>
   /** The arrival airport's approaches, from navdata. */
@@ -66,6 +67,8 @@ export function registerBeyondAtcHandlers(
   commands: CommandTable<AtcCommand>
   /** BeyondATC's ATIS read fresh, for the weather panel: 'off' while BeyondATC is not connected, or hidden because the pilot is online. */
   readAtis: () => Promise<BeyondAtcAtisList>
+  /** BeyondATC's ATIS read fresh for the BeyondATC page's own button, which is not held back by the pilot being online. */
+  readAtisNow: () => Promise<BeyondAtcAtisList>
 } {
   const { db, liveHub, trackingController, devDiagnostics, socketCtor, port } = deps
   let beyondAtcService: BeyondAtcService | undefined
@@ -83,6 +86,8 @@ export function registerBeyondAtcHandlers(
   })
   arrivalClearance.on('clearance', (clearance) => liveHub.publish('beyondAtcArrival', clearance))
   trackingController.on('point', (point) => arrivalClearance.onPhase(point.phase))
+  // The "Cleared Approach" box, as episodes: one of the approach phase's signals, heard by the flight being tracked.
+  const clearedEpisodes = new ClearedApproachEpisodes()
   ipcMain.handle(IpcChannels.beyondAtcGetArrival, () => arrivalClearance.getClearance())
 
   const startBeyondAtcIfConfigured = (): void => {
@@ -96,6 +101,8 @@ export function registerBeyondAtcHandlers(
     beyondAtcService.on('state', (state) => {
       liveHub.publish('beyondAtcState', state)
       arrivalClearance.onInfoBoxes(state.infoBoxes)
+      const episodeAtMs = clearedEpisodes.onInfoBoxes(state.infoBoxes, Date.now())
+      if (episodeAtMs !== null) trackingController.setClearedApproachEpisode(episodeAtMs)
     })
     beyondAtcService.on('transcript', (transcript) => liveHub.publish('beyondAtcTranscript', transcript))
     beyondAtcService.start()
@@ -115,6 +122,7 @@ export function registerBeyondAtcHandlers(
   return {
     stop: () => beyondAtcService?.stop(),
     commands,
+    readAtisNow: () => readBeyondAtcAtis(beyondAtcService, false),
     readAtis: () =>
       readBeyondAtcAtis(beyondAtcService, liveHub.snapshot().onlineStatus?.hidesBeyondAtc === true)
   }
@@ -173,5 +181,6 @@ function registerStepClimb(
   ipcMain.handle(IpcChannels.beyondAtcSetAutoTune, command('atc.setAutoTune'))
   ipcMain.handle(IpcChannels.beyondAtcSetAutoRespond, command('atc.setAutoRespond'))
   ipcMain.handle(IpcChannels.beyondAtcSetStepClimb, command('atc.setStepClimb'))
+  ipcMain.handle(IpcChannels.beyondAtcAnswerClearance, command('atc.answerClearance'))
   return commands
 }

@@ -9,41 +9,61 @@ import { createAircraft, deleteAircraft, listAircraft, replaceAircraft } from '.
 import { createDb, type WingLogDb } from '../db/client'
 import { addInvoicesForFlight, listInvoicesForFlight } from '../db/flight-invoice-repo'
 import { createFlight } from '../db/flight-repo'
+import { addGoAround } from '../db/flight-go-arounds-repo'
+import { parseGoArounds } from '@shared/go-arounds'
 import { createLanding, getLandingByFlight } from '../db/landing-repo'
-import { getLastSyncedAt } from '../db/settings-repo'
-import { aircraft, flight, flightInvoice } from '../db/schema'
+import { aircraft, flight, flightInvoice, landing } from '../db/schema'
 import type { SyncRow, SyncTable } from '../backend/sync-client'
-import { MAX_PUSH_ROWS, MAX_ROW_DATA_BYTES, runSync, splitPushBatches, type SyncClient } from './sync-engine'
+import { setPullCursor } from '../db/sync-change-repo'
+import { runCursorSync, type PagedSyncClient } from './cursor-sync'
+import { setSetting } from '../db/settings-repo'
+import {
+  applyPulledRow,
+  MAX_PUSH_ROWS,
+  MAX_ROW_DATA_BYTES,
+  serializeChange,
+  splitPushBatches
+} from './sync-engine'
 
-/** A high-fidelity fake of winglog-backend's real UserStore.push/pull semantics
- *  (last-write-wins on updatedAt, filter-by-since on pull) — see winglog-backend's
- *  src/user-store.ts, which this deliberately mirrors rather than reinventing. */
-class FakeSyncServer implements SyncClient {
-  private rows = new Map<SyncTable, Map<string, SyncRow>>()
+/** Later than any row made while the tests run, yet inside the day a peer's row time may be ahead of the clock (`checkedPeerTime`). */
+const SOON = new Date(Date.now() + 3_600_000).toISOString()
+const SOON_AFTER = new Date(Date.now() + 7_200_000).toISOString()
 
-  async syncPull(_email: string, _token: string, table: SyncTable, since: string | null): Promise<SyncRow[]> {
-    const rows = [...(this.rows.get(table)?.values() ?? [])]
-    return rows
-      .filter((r) => since === null || r.updatedAt > since)
-      .sort((a, b) => a.updatedAt.localeCompare(b.updatedAt))
+/** A high-fidelity fake of winglog-backend's real UserStore.push/pullPage semantics (last-write-wins on updatedAt, every write takes the
+ *  next number, a pull is a page after a cursor) — see winglog-backend's src/user-store.ts, which this deliberately mirrors rather than
+ *  reinventing. */
+class FakeSyncServer implements PagedSyncClient {
+  private rows = new Map<SyncTable, Map<string, { row: SyncRow; seq: number }>>()
+  private counter = 0
+
+  async syncPullPage(_email: string, _token: string, table: SyncTable, cursor: number | null) {
+    const after = [...(this.rows.get(table)?.values() ?? [])]
+      .filter((entry) => entry.seq > (cursor ?? 0))
+      .sort((a, b) => a.seq - b.seq)
+    const page = after.slice(0, 200)
+    return {
+      rows: page.map((entry) => entry.row),
+      cursor: page.at(-1)?.seq ?? cursor ?? 0,
+      more: after.length > page.length
+    }
   }
 
-  async syncPush(
-    _email: string,
-    _token: string,
-    table: SyncTable,
-    rows: SyncRow[]
-  ): Promise<{ upserted: string[]; rejected: string[] }> {
-    const store = this.rows.get(table) ?? new Map<string, SyncRow>()
+  /** Test helper: everything the server holds for a table, oldest write first. */
+  async held(table: SyncTable): Promise<SyncRow[]> {
+    return [...(this.rows.get(table)?.values() ?? [])].sort((a, b) => a.seq - b.seq).map((entry) => entry.row)
+  }
+
+  async syncPush(_email: string, _token: string, table: SyncTable, rows: SyncRow[]) {
+    const store = this.rows.get(table) ?? new Map<string, { row: SyncRow; seq: number }>()
     const upserted: string[] = []
     const rejected: string[] = []
     for (const row of rows) {
       const existing = store.get(row.uuid)
-      if (existing && existing.updatedAt >= row.updatedAt) {
+      if (existing && existing.row.updatedAt >= row.updatedAt) {
         rejected.push(row.uuid)
         continue
       }
-      store.set(row.uuid, row)
+      store.set(row.uuid, { row, seq: ++this.counter })
       upserted.push(row.uuid)
     }
     this.rows.set(table, store)
@@ -52,11 +72,19 @@ class FakeSyncServer implements SyncClient {
 
   /** Test helper: seed a row directly, as if another device already pushed it. */
   seed(table: SyncTable, row: SyncRow): void {
-    const store = this.rows.get(table) ?? new Map<string, SyncRow>()
-    store.set(row.uuid, row)
+    const store = this.rows.get(table) ?? new Map<string, { row: SyncRow; seq: number }>()
+    store.set(row.uuid, { row, seq: ++this.counter })
     this.rows.set(table, store)
   }
 }
+
+/** One cycle with the fake peer, as the cloud controller runs it. */
+const runSync = (
+  db: WingLogDb,
+  peer: PagedSyncClient,
+  session: { email: string; token: string },
+  dbPath: string
+) => runCursorSync(db, peer, session, dbPath, 'cloud')
 
 const SESSION = { email: 'callum@example.com', token: 'test-token' }
 
@@ -79,13 +107,36 @@ describe('sync-engine', () => {
     rmSync(tempDir, { recursive: true, force: true })
   })
 
+  it('hands a go-around only this computer has back to the peer that sent a newer copy of the flight without it', async () => {
+    const aircraftId = createAircraft(db, { registration: 'G-ABCD', icaoType: 'A320' }).id
+    const created = createFlight(db, { aircraftId, depIcao: 'VHHH', arrIcao: 'ZJSY' })
+    addGoAround(db, created.id, { atUtc: '2026-11-21T12:56:32.000Z', kind: 'approach', icao: 'ZJSY' })
+    await runSync(db, server, SESSION, dbPath)
+    const flightUuid = db.select().from(flight).where(eq(flight.id, created.id)).get()!.uuid as string
+    const held = (await server.held('flight')).find((r) => r.uuid === flightUuid)!
+    expect(JSON.parse(held.data).goAroundsJson).toContain('ZJSY')
+
+    // Another computer writes the flight again (a newer time) from a copy that never had the go-around.
+    const without = { ...JSON.parse(held.data), goAroundsJson: null, flightNumber: 'EDITED' }
+    server.seed('flight', { uuid: flightUuid, updatedAt: SOON, data: JSON.stringify(without) })
+    await runSync(db, server, SESSION, dbPath)
+
+    // This computer kept the go-around, took the other's edit, and sent the row back at a time the other will accept.
+    const row = db.select().from(flight).where(eq(flight.uuid, flightUuid)).get()!
+    expect(row.flightNumber).toBe('EDITED')
+    expect(parseGoArounds(row.goAroundsJson)).toHaveLength(1)
+    const back = (await server.held('flight')).find((r) => r.uuid === flightUuid)!
+    expect(Date.parse(back.updatedAt)).toBeGreaterThan(Date.parse(SOON))
+    expect(parseGoArounds(JSON.parse(back.data).goAroundsJson)).toHaveLength(1)
+  })
+
   it('pushes a newly created local aircraft to the server', async () => {
     createAircraft(db, { registration: 'G-ABCD', icaoType: 'A320' })
 
     const result = await runSync(db, server, SESSION, dbPath)
 
     expect(result.tables.aircraft.pushed).toBe(1)
-    const pulled = await server.syncPull(SESSION.email, SESSION.token, 'aircraft', null)
+    const pulled = await server.held('aircraft')
     expect(pulled).toHaveLength(1)
     expect(JSON.parse(pulled[0].data)).toMatchObject({ registration: 'G-ABCD', icaoType: 'A320' })
   })
@@ -114,20 +165,15 @@ describe('sync-engine', () => {
     expect(row).toBeDefined()
   })
 
-  it('advances lastSyncedAt only after a table syncs cleanly', async () => {
-    expect(getLastSyncedAt(db, 'aircraft')).toBeNull()
-    await runSync(db, server, SESSION, dbPath)
-    expect(getLastSyncedAt(db, 'aircraft')).not.toBeNull()
-  })
-
   it('logs a rejected (last-write-wins loser) push to sync-conflicts.log instead of dropping it silently', async () => {
     // Seed the server with a *newer* version of the same uuid the local push will use —
-    // simulates another device having already won this row's last edit.
+    // simulates another device having already won this row's last edit, between this device's pull and its push (so the pull did not see it).
+    setPullCursor(db, 'cloud', 'aircraft', 1000)
     const created = createAircraft(db, { registration: 'G-ABCD', icaoType: 'A320' })
     const localRow = db.select().from(aircraft).where(eq(aircraft.id, created.id)).get()!
     server.seed('aircraft', {
       uuid: localRow.uuid as string,
-      updatedAt: '2099-01-01T00:00:00.000Z', // far in the future — always wins
+      updatedAt: SOON, // far in the future — always wins
       data: JSON.stringify({ registration: 'G-ABCD', icaoType: 'A320' })
     })
 
@@ -163,7 +209,7 @@ describe('sync-engine', () => {
 
     await runSync(db, server, SESSION, dbPath)
 
-    const pushedInvoices = await server.syncPull(SESSION.email, SESSION.token, 'flightInvoice', null)
+    const pushedInvoices = await server.held('flightInvoice')
     expect(pushedInvoices).toHaveLength(1)
     const data = JSON.parse(pushedInvoices[0].data) as Record<string, unknown>
     expect(data.flightUuid).toBeTypeOf('string')
@@ -250,7 +296,7 @@ describe('sync-engine', () => {
 
     // Profile B's genuinely-newer edit must actually reach the server, not just survive
     // locally — otherwise the next device to sync would never see it.
-    const serverRows = await server.syncPull(SESSION.email, SESSION.token, 'aircraft', null)
+    const serverRows = await server.held('aircraft')
     const serverRow = serverRows.find((r) => r.uuid === syncedUuid)
     expect(serverRow).toBeDefined()
     expect(JSON.parse(serverRow!.data)).toMatchObject({ registration: 'G-FROM-B' })
@@ -380,7 +426,7 @@ describe('sync-engine', () => {
     const result = await runSync(db, server, SESSION, dbPath)
 
     expect(result.tables.flight.pushed).toBe(0)
-    expect(await server.syncPull(SESSION.email, SESSION.token, 'flight', null)).toEqual([])
+    expect(await server.held('flight')).toEqual([])
   })
 
   it('reports a real DB failure (unique constraint) applying a pulled row as skipped, not a crash', async () => {
@@ -391,7 +437,7 @@ describe('sync-engine', () => {
     const otherUuid = db.select().from(aircraft).where(eq(aircraft.id, other.id)).get()!.uuid as string
     server.seed('aircraft', {
       uuid: otherUuid,
-      updatedAt: '2099-01-01T00:00:00.000Z',
+      updatedAt: SOON,
       data: JSON.stringify({ registration: 'G-DUPE', icaoType: 'B738' })
     })
 
@@ -424,7 +470,7 @@ describe('sync-engine', () => {
       // After the uuid-establishing sync above, this table's cursor has already advanced —
       // a fixed past timestamp would be filtered out by the fake server's own since-filter,
       // same as a real one would.
-      updatedAt: '2099-01-01T00:00:00.000Z',
+      updatedAt: SOON,
       data: JSON.stringify({ flightUuid }) // every other NOT NULL landing field is missing
     })
 
@@ -468,7 +514,7 @@ describe('sync-engine', () => {
     const result = await runSync(db, server, SESSION, dbPath)
 
     expect(result.tables.landing.pushed).toBe(1)
-    const pushed = await server.syncPull(SESSION.email, SESSION.token, 'landing', null)
+    const pushed = await server.held('landing')
     expect(pushed).toHaveLength(1)
     const data = JSON.parse(pushed[0].data) as Record<string, unknown>
     expect(data.flightUuid).toBeTypeOf('string')
@@ -531,7 +577,7 @@ describe('sync-engine', () => {
 
     expect(result.tables.landing.pushed).toBe(0)
     expect(result.tables.flightInvoice.pushed).toBe(0)
-    expect(await server.syncPull(SESSION.email, SESSION.token, 'landing', null)).toEqual([])
+    expect(await server.held('landing')).toEqual([])
     expect(listInvoicesForFlight(db, createdFlight.id)).toHaveLength(1) // still there locally
   })
 
@@ -551,7 +597,7 @@ describe('sync-engine', () => {
 
     server.seed('flightInvoice', {
       uuid: 'incomplete-invoice',
-      updatedAt: '2099-01-01T00:00:00.000Z', // see the landing test above for why not a past date
+      updatedAt: SOON, // see the landing test above for why not a past date
       data: JSON.stringify({ flightUuid, receiptId: 'RCPT-INCOMPLETE' }) // sourceHtmlPath etc. missing
     })
 
@@ -571,12 +617,61 @@ describe('sync-engine', () => {
 
     expect(result.tables.flightInvoice.skipped).toEqual(['invoice-for-unknown-flight'])
   })
+  describe('a pulled row’s time is checked before the row is written (audit M2)', () => {
+    const aircraftRow = (uuid: string, updatedAt: string): SyncRow => ({
+      uuid,
+      updatedAt,
+      data: JSON.stringify({ registration: 'G-TIME', icaoType: 'A320' })
+    })
+
+    it.each([
+      ['text that is not a time', 'zzzz'],
+      ['a time two days ahead of this computer’s clock', new Date(Date.now() + 2 * 86_400_000).toISOString()],
+      ['the last time there is', '9999-12-31T23:59:59.999Z'],
+      ['a date that does not exist', '2026-02-31T10:00:00.000Z']
+    ])('refuses a row timed with %s, and writes nothing', (_name, updatedAt) => {
+      const outcome = applyPulledRow(db, 'aircraft', aircraftRow('timed-row', updatedAt))
+      expect(outcome).toMatchObject({ ok: false })
+      expect(db.select().from(aircraft).all()).toHaveLength(0)
+    })
+
+    it('stores a time without milliseconds the way toISOString writes it', () => {
+      expect(applyPulledRow(db, 'aircraft', aircraftRow('short-time', '2026-11-11T10:00:00Z'))).toMatchObject(
+        {
+          ok: true,
+          applied: true
+        }
+      )
+      expect(db.select().from(aircraft).get()?.updatedAt).toBe('2026-11-11T10:00:00.000Z')
+    })
+
+    it('skips and logs a bad-time row in a pull, and carries on with the rest', async () => {
+      server.seed('aircraft', aircraftRow('bad-time', 'zzzz'))
+      server.seed('aircraft', {
+        ...aircraftRow('good-time', '2026-11-11T10:00:00.000Z'),
+        data: JSON.stringify({ registration: 'G-GOOD', icaoType: 'A320' })
+      })
+
+      const result = await runSync(db, server, SESSION, dbPath)
+
+      expect(result.tables.aircraft.skipped).toEqual(['bad-time'])
+      expect(
+        db
+          .select()
+          .from(aircraft)
+          .all()
+          .map((a) => a.registration)
+      ).toEqual(['G-GOOD'])
+      expect(readFileSync(dbPath.replace('winglog.db', 'sync-conflicts.log'), 'utf8')).toContain('bad-time')
+    })
+  })
+
   describe('a pulled row is checked against its table before it is written', () => {
     it('never lets a pulled row choose its own local id', async () => {
       const mine = createAircraft(db, { registration: 'G-MINE', icaoType: 'A320' })
       server.seed('aircraft', {
         uuid: 'planted-id',
-        updatedAt: '2099-01-01T00:00:00.000Z',
+        updatedAt: SOON,
         data: JSON.stringify({ id: mine.id, registration: 'G-PLNT', icaoType: 'B738' })
       })
 
@@ -600,7 +695,7 @@ describe('sync-engine', () => {
         .get()!.uuid as string
       server.seed('flight', {
         uuid: 'bad-fuel',
-        updatedAt: '2099-01-01T00:00:00.000Z',
+        updatedAt: SOON,
         data: JSON.stringify({ aircraftUuid, depIcao: 'EGLL', arrIcao: 'EGKK', fuelOutKg: 'lots' })
       })
 
@@ -621,7 +716,7 @@ describe('sync-engine', () => {
         .uuid as string
       server.seed('flightInvoice', {
         uuid: 'bad-path',
-        updatedAt: '2099-01-01T00:00:00.000Z',
+        updatedAt: SOON,
         data: JSON.stringify({
           flightUuid,
           serviceGroup: 'fuel',
@@ -642,7 +737,7 @@ describe('sync-engine', () => {
     it('ignores a field the table does not have rather than failing the row', async () => {
       server.seed('aircraft', {
         uuid: 'newer-app',
-        updatedAt: '2099-01-01T00:00:00.000Z',
+        updatedAt: SOON,
         data: JSON.stringify({ registration: 'G-NEWR', icaoType: 'A21N', fieldFromTheFuture: true })
       })
 
@@ -658,9 +753,7 @@ describe('sync-engine', () => {
       const next = createAircraft(db, { registration: 'G-NEW1', icaoType: 'A320' })
       replaceAircraft(db, { retiredId: old.id, replacementId: next.id })
       await runSync(db, server, SESSION, dbPath)
-      const pushed = (await server.syncPull(SESSION.email, SESSION.token, 'aircraft', null)).map(
-        (r) => JSON.parse(r.data) as Record<string, unknown>
-      )
+      const pushed = (await server.held('aircraft')).map((r) => JSON.parse(r.data) as Record<string, unknown>)
       expect(pushed.every((d) => d.replacedByAircraftId === undefined)).toBe(true)
 
       const second = createDb(':memory:')
@@ -677,10 +770,49 @@ describe('sync-engine', () => {
       expect(newRow?.id).toBeGreaterThan(2)
     })
 
+    it('is linked on a device whose own copy of the aircraft is newer, so the row loses (a Mac set up from its own import)', async () => {
+      const old = createAircraft(db, { registration: 'G-OLD1', icaoType: 'A320' })
+      const next = createAircraft(db, { registration: 'G-NEW1', icaoType: 'A320' })
+      replaceAircraft(db, { retiredId: old.id, replacementId: next.id })
+      await runSync(db, server, SESSION, dbPath)
+
+      const second = createDb(':memory:')
+      migrate(second.db, { migrationsFolder: 'drizzle' })
+      createAircraft(second.db, { registration: 'G-OLD1', icaoType: 'A320' })
+      createAircraft(second.db, { registration: 'G-NEW1', icaoType: 'A320' })
+      second.db.update(aircraft).set({ updatedAt: SOON }).run()
+      await runSync(second.db, server, SESSION, join(tempDir, 'second.db'))
+
+      const rows = second.db.select().from(aircraft).all()
+      const oldRow = rows.find((r) => r.registration === 'G-OLD1')
+      const newRow = rows.find((r) => r.registration === 'G-NEW1')
+      expect(oldRow?.replacedByAircraftId).toBe(newRow?.id)
+      expect(newRow?.replacedByAircraftId).toBeNull()
+    })
+
+    it('does not change a replacement this device already has because an older row names another', async () => {
+      const old = createAircraft(db, { registration: 'G-OLD1', icaoType: 'A320' })
+      const next = createAircraft(db, { registration: 'G-NEW1', icaoType: 'A320' })
+      replaceAircraft(db, { retiredId: old.id, replacementId: next.id })
+      await runSync(db, server, SESSION, dbPath)
+
+      const second = createDb(':memory:')
+      migrate(second.db, { migrationsFolder: 'drizzle' })
+      const localOld = createAircraft(second.db, { registration: 'G-OLD1', icaoType: 'A320' })
+      createAircraft(second.db, { registration: 'G-NEW1', icaoType: 'A320' })
+      const other = createAircraft(second.db, { registration: 'G-OTH1', icaoType: 'A320' })
+      replaceAircraft(second.db, { retiredId: localOld.id, replacementId: other.id })
+      second.db.update(aircraft).set({ updatedAt: SOON }).run()
+      await runSync(second.db, server, SESSION, join(tempDir, 'second.db'))
+
+      const row = second.db.select().from(aircraft).where(eq(aircraft.registration, 'G-OLD1')).get()
+      expect(row?.replacedByAircraftId).toBe(other.id)
+    })
+
     it('links even when the replacement comes later in the same pull', async () => {
       server.seed('aircraft', {
         uuid: 'retired',
-        updatedAt: '2099-01-01T00:00:00.000Z',
+        updatedAt: SOON,
         data: JSON.stringify({
           registration: 'G-RET1',
           icaoType: 'A320',
@@ -689,7 +821,7 @@ describe('sync-engine', () => {
       })
       server.seed('aircraft', {
         uuid: 'successor',
-        updatedAt: '2099-01-02T00:00:00.000Z',
+        updatedAt: SOON_AFTER,
         data: JSON.stringify({ registration: 'G-SUC1', icaoType: 'A320' })
       })
 
@@ -705,7 +837,7 @@ describe('sync-engine', () => {
       const mine = createAircraft(db, { registration: 'G-MINE', icaoType: 'A320' })
       server.seed('aircraft', {
         uuid: 'forged',
-        updatedAt: '2099-01-01T00:00:00.000Z',
+        updatedAt: SOON,
         data: JSON.stringify({
           registration: 'G-FRG1',
           icaoType: 'A320',
@@ -746,6 +878,17 @@ describe('sync-engine', () => {
       expect(batches.flat()).toHaveLength(12)
     })
 
+    it('counts rows as they go on the wire, so quote-heavy data cannot take a batch past the Worker’s 25 MiB (audit A1)', () => {
+      // Every quote doubles to \" in the JSON, so this data is a million bytes held and two million sent.
+      const quoted = (n: number): SyncRow => ({ ...row(n), data: '"'.repeat(1_000_000) })
+      const { batches } = splitPushBatches(Array.from({ length: 24 }, (_, i) => quoted(i)))
+      expect(batches.length).toBeGreaterThan(1)
+      for (const b of batches) {
+        expect(Buffer.byteLength(JSON.stringify({ rows: b }))).toBeLessThanOrEqual(25 * 1024 * 1024)
+      }
+      expect(batches.flat()).toHaveLength(24)
+    })
+
     it('sets aside a row whose data is over the per-row limit instead of sending it', () => {
       const { batches, oversize } = splitPushBatches([row(1), row(2, MAX_ROW_DATA_BYTES + 1), row(3)])
       expect(oversize).toEqual(['u2'])
@@ -784,10 +927,10 @@ describe('sync-engine', () => {
     it('merges into the local aircraft instead of skipping it, and attaches its flights', async () => {
       const mine = createAircraft(db, { registration: 'G-ABCD', icaoType: 'A320' })
       await runSync(db, server, SESSION, dbPath)
-      server.seed('aircraft', remoteAircraft('2099-01-01T00:00:00.000Z', 'A321'))
+      server.seed('aircraft', remoteAircraft(SOON, 'A321'))
       server.seed('flight', {
         uuid: 'remote-flight',
-        updatedAt: '2099-01-01T00:00:00.000Z',
+        updatedAt: SOON,
         data: JSON.stringify({ aircraftUuid: 'other-device-uuid', depIcao: 'EGLL', arrIcao: 'EGCC' })
       })
 
@@ -810,6 +953,477 @@ describe('sync-engine', () => {
       const rows = db.select().from(aircraft).all()
       expect(rows).toHaveLength(1)
       expect(rows[0]).toMatchObject({ id: mine.id, icaoType: 'A320' })
+    })
+  })
+
+  describe('the same flight held by two devices under different uuids', () => {
+    const OUT = '2026-04-12T22:52:00.000Z'
+    const LATER = SOON
+    const LANDING = {
+      seq: 1,
+      icao: null,
+      touchdownTsUtc: '2026-04-12T23:30:00.000Z',
+      verticalSpeedMs: -1.2,
+      gForce: 1.3,
+      pitchDeg: 2,
+      bankDeg: 0.5,
+      headingTrueDeg: 270,
+      indicatedAirspeedMs: 70,
+      groundSpeedMs: 68,
+      windSpeedMs: 5,
+      windDirectionDeg: 260,
+      touchdownSource: 'derived'
+    } as const
+
+    /** The flight another device has: the same route and out-time, its own uuid. */
+    const theirFlight = (aircraftUuid: string | null, fields: Record<string, unknown> = {}): SyncRow => ({
+      uuid: 'their-flight',
+      updatedAt: LATER,
+      data: JSON.stringify({
+        aircraftUuid,
+        depIcao: 'EGLL',
+        arrIcao: 'ZBAA',
+        status: 'completed',
+        actualOutUtc: OUT,
+        ...fields
+      })
+    })
+
+    /** A completed flight on this device, out at OUT. */
+    function myFlight(): { aircraftId: number; flightId: number } {
+      const plane = createAircraft(db, { registration: 'G-ABCD', icaoType: 'A320' })
+      const created = createFlight(db, { aircraftId: plane.id, depIcao: 'EGLL', arrIcao: 'ZBAA' })
+      db.update(flight).set({ status: 'completed', actualOutUtc: OUT }).where(eq(flight.id, created.id)).run()
+      return { aircraftId: plane.id, flightId: created.id }
+    }
+
+    it('merges the other device’s copy into this one, keeps this device’s aircraft, and does not add a second flight', async () => {
+      const mine = myFlight()
+      // The other device calls the aircraft something else (it was renamed there), so it never matched G-ABCD.
+      server.seed('aircraft', {
+        uuid: 'their-aircraft',
+        updatedAt: LATER,
+        data: JSON.stringify({ registration: 'G-OLDX', icaoType: 'A320' })
+      })
+      server.seed('flight', theirFlight('their-aircraft', { fuelBurnKg: 1234 }))
+
+      const result = await runSync(db, server, SESSION, dbPath)
+      await runSync(db, server, SESSION, dbPath)
+
+      expect(result.tables.flight.skipped).toEqual([])
+      const flights = db.select().from(flight).all()
+      expect(flights).toHaveLength(1)
+      // The newer content is applied; the aircraft stays the one this device already had.
+      expect(flights[0]).toMatchObject({ id: mine.flightId, aircraftId: mine.aircraftId, fuelBurnKg: 1234 })
+    })
+
+    it('does not let a deleted copy from the other device delete this device’s live flight', async () => {
+      const mine = myFlight()
+      // The other device removed a duplicate of this flight (same route and out-time, another uuid) and now sends the deletion.
+      server.seed('aircraft', {
+        uuid: 'their-aircraft',
+        updatedAt: LATER,
+        data: JSON.stringify({ registration: 'G-OLDX', icaoType: 'A320' })
+      })
+      server.seed('flight', theirFlight('their-aircraft', { deletedAt: LATER }))
+
+      await runSync(db, server, SESSION, dbPath)
+      await runSync(db, server, SESSION, dbPath)
+
+      // This device's flight is still live; the deleted copy is kept as its own deleted row, and nothing is sent back to delete the original.
+      const mineNow = db.select().from(flight).where(eq(flight.id, mine.flightId)).get()
+      expect(mineNow?.deletedAt).toBeNull()
+      expect(
+        db
+          .select()
+          .from(flight)
+          .all()
+          .filter((f) => f.deletedAt === null)
+      ).toHaveLength(1)
+      const sent = (await server.held('flight')).filter((r) => r.uuid !== 'their-flight')
+      expect(sent.every((r) => JSON.parse(r.data).deletedAt == null)).toBe(true)
+    })
+
+    it('leaves this device’s own newer edit alone', async () => {
+      const mine = myFlight()
+      db.update(flight)
+        .set({ fuelBurnKg: 999, updatedAt: '2100-01-01T00:00:00.000Z' })
+        .where(eq(flight.id, mine.flightId))
+        .run()
+      server.seed('flight', theirFlight('unused', { fuelBurnKg: 1234 }))
+      server.seed('aircraft', {
+        uuid: 'unused',
+        updatedAt: LATER,
+        data: JSON.stringify({ registration: 'G-OLDX', icaoType: 'A320' })
+      })
+
+      await runSync(db, server, SESSION, dbPath)
+
+      const flights = db.select().from(flight).all()
+      expect(flights).toHaveLength(1)
+      expect(flights[0]?.fuelBurnKg).toBe(999)
+    })
+
+    it('folds an aircraft renamed on the other device into the one the flight is on, so no empty extra is left, and later flights follow', async () => {
+      const mine = myFlight()
+      server.seed('aircraft', {
+        uuid: 'their-aircraft',
+        updatedAt: LATER,
+        data: JSON.stringify({ registration: 'G-OLDX', icaoType: 'A320' })
+      })
+      server.seed('flight', { ...theirFlight('their-aircraft'), updatedAt: SOON })
+      // A second flight that only the other device has, on its name for the aircraft.
+      server.seed('flight', {
+        ...theirFlight('their-aircraft', { actualOutUtc: '2026-04-20T10:00:00.000Z' }),
+        uuid: 'their-other-flight',
+        updatedAt: SOON_AFTER
+      })
+
+      const result = await runSync(db, server, SESSION, dbPath)
+      await runSync(db, server, SESSION, dbPath)
+
+      expect(result.tables.flight.skipped).toEqual([])
+      expect(
+        db
+          .select()
+          .from(aircraft)
+          .all()
+          .map((a) => a.registration)
+      ).toEqual(['G-ABCD'])
+      const flights = db.select().from(flight).all()
+      expect(flights).toHaveLength(2)
+      expect(flights.every((f) => f.aircraftId === mine.aircraftId)).toBe(true)
+    })
+
+    it('does not fold an aircraft that has flights of its own', async () => {
+      myFlight()
+      const own = createAircraft(db, { registration: 'G-OWN', icaoType: 'A320' })
+      createFlight(db, { aircraftId: own.id, depIcao: 'EGLL', arrIcao: 'EGCC' })
+      server.seed('aircraft', {
+        uuid: 'their-aircraft',
+        updatedAt: LATER,
+        data: JSON.stringify({ registration: 'G-OWN', icaoType: 'A320' })
+      })
+      server.seed('flight', theirFlight('their-aircraft'))
+
+      await runSync(db, server, SESSION, dbPath)
+
+      expect(
+        db
+          .select()
+          .from(aircraft)
+          .all()
+          .map((a) => a.registration)
+          .sort()
+      ).toEqual(['G-ABCD', 'G-OWN'])
+    })
+
+    it('does not merge flights that went out at different times, or that have not gone out yet', async () => {
+      myFlight()
+      server.seed('flight', theirFlight(null, { actualOutUtc: '2026-04-13T22:52:00.000Z' }))
+      server.seed('flight', {
+        ...theirFlight(null, { actualOutUtc: null, status: 'planned' }),
+        uuid: 'their-planned'
+      })
+
+      await runSync(db, server, SESSION, dbPath)
+
+      expect(db.select().from(flight).all()).toHaveLength(3)
+    })
+
+    it('does not merge into a flight this device deleted', async () => {
+      const mine = myFlight()
+      db.update(flight)
+        .set({ deletedAt: '2026-11-01T00:00:00.000Z' })
+        .where(eq(flight.id, mine.flightId))
+        .run()
+      server.seed('flight', theirFlight(null))
+
+      await runSync(db, server, SESSION, dbPath)
+
+      expect(
+        db
+          .select()
+          .from(flight)
+          .all()
+          .filter((f) => f.deletedAt === null)
+      ).toHaveLength(1)
+    })
+
+    it('attaches the other device’s landing and receipt to the merged flight', async () => {
+      const mine = myFlight()
+      server.seed('flight', theirFlight(null))
+      server.seed('landing', {
+        uuid: 'their-landing',
+        updatedAt: LATER,
+        data: JSON.stringify({ ...LANDING, flightUuid: 'their-flight' })
+      })
+      server.seed('flightInvoice', {
+        uuid: 'their-invoice',
+        updatedAt: LATER,
+        data: JSON.stringify({
+          flightUuid: 'their-flight',
+          serviceGroup: 'fuel',
+          receiptId: 'r1',
+          issuedUtc: '2026-04-12T22:00:00Z',
+          icao: 'EGLL',
+          tail: 'G-ABCD',
+          sourceHtmlPath: '/tmp/r1.html',
+          receiptJson: '{}'
+        })
+      })
+
+      const result = await runSync(db, server, SESSION, dbPath)
+
+      expect(result.tables.landing.skipped).toEqual([])
+      expect(result.tables.flightInvoice.skipped).toEqual([])
+      expect(getLandingByFlight(db, mine.flightId)).toBeDefined()
+      expect(listInvoicesForFlight(db, mine.flightId)).toHaveLength(1)
+    })
+
+    it('does not add a second landing or receipt the merged flight already has', async () => {
+      const mine = myFlight()
+      createLanding(db, {
+        flightId: mine.flightId,
+        ...LANDING,
+        headwindMs: null,
+        crosswindMs: null,
+        crabDeg: null,
+        runwayIdent: null,
+        distanceFromThresholdM: null,
+        centrelineOffsetM: null,
+        flapSetting: null,
+        runwaySource: null
+      })
+      addInvoicesForFlight(db, mine.flightId, [
+        {
+          serviceGroup: 'fuel',
+          receiptId: 'r1',
+          issuedUtc: '2026-04-12T22:00:00Z',
+          icao: 'EGLL',
+          tail: 'G-ABCD',
+          operator: null,
+          totalUsd: 1,
+          totalText: '£1',
+          sourceHtmlPath: '/tmp/r1.html',
+          receiptJson: '{}'
+        }
+      ])
+      server.seed('flight', theirFlight(null))
+      server.seed('landing', {
+        uuid: 'their-landing',
+        updatedAt: LATER,
+        data: JSON.stringify({ ...LANDING, flightUuid: 'their-flight' })
+      })
+      server.seed('flightInvoice', {
+        uuid: 'their-invoice',
+        updatedAt: LATER,
+        data: JSON.stringify({
+          flightUuid: 'their-flight',
+          serviceGroup: 'fuel',
+          receiptId: 'r1',
+          issuedUtc: '2026-04-12T22:00:00Z',
+          icao: 'EGLL',
+          tail: 'G-ABCD',
+          sourceHtmlPath: '/tmp/r1.html',
+          receiptJson: '{}'
+        })
+      })
+
+      const result = await runSync(db, server, SESSION, dbPath)
+
+      expect(result.tables.landing.skipped).toEqual([])
+      expect(result.tables.flightInvoice.skipped).toEqual([])
+      expect(db.select().from(landing).all()).toHaveLength(1)
+      expect(listInvoicesForFlight(db, mine.flightId)).toHaveLength(1)
+    })
+  })
+
+  describe('a free flight with no fleet aircraft', () => {
+    it('syncs to another device with no aircraft, keeping the registration and type the sim reported', async () => {
+      const plane = createAircraft(db, { registration: 'G-ABCD', icaoType: 'A320' })
+      const created = createFlight(db, { aircraftId: plane.id, depIcao: 'VHHH', arrIcao: 'VHHH' })
+      db.update(flight)
+        .set({
+          aircraftId: null,
+          simRegistration: 'B-456',
+          simIcaoType: 'SF50',
+          status: 'completed',
+          actualOutUtc: '2026-09-18T20:36:54.508Z'
+        })
+        .where(eq(flight.id, created.id))
+        .run()
+
+      const pushed = await runSync(db, server, SESSION, dbPath)
+
+      expect(pushed.tables.flight.pushed).toBe(1)
+      const wire = JSON.parse((await server.held('flight'))[0].data) as Record<string, unknown>
+      expect(wire.aircraftUuid).toBeNull()
+      const other = createDb(':memory:')
+      migrate(other.db, { migrationsFolder: 'drizzle' })
+      const result = await runSync(other.db, server, SESSION, join(tempDir, 'other.db'))
+      expect(result.tables.flight.skipped).toEqual([])
+      expect(other.db.select().from(flight).get()).toMatchObject({
+        aircraftId: null,
+        simRegistration: 'B-456',
+        simIcaoType: 'SF50',
+        depIcao: 'VHHH'
+      })
+    })
+
+    it('still skips a flight whose aircraftUuid is missing altogether', async () => {
+      server.seed('flight', {
+        uuid: 'broken',
+        updatedAt: SOON,
+        data: JSON.stringify({ depIcao: 'EGLL', arrIcao: 'EGCC' })
+      })
+
+      const result = await runSync(db, server, SESSION, dbPath)
+
+      expect(result.tables.flight.skipped).toEqual(['broken'])
+    })
+  })
+
+  describe('a flight with a SimBrief OFP', () => {
+    /** About the size and shape of a real OFP: 1.2 MB of JSON with many strings, which escapes badly inside another JSON string. */
+    const bigOfp = (): string =>
+      JSON.stringify({
+        navlog: Array.from({ length: 6000 }, (_, i) => ({
+          ident: `FIX${i}`,
+          name: `Waypoint "${i}" / sector`,
+          via_airway: 'N' + (i % 90),
+          pos_lat: (i * 0.0137).toFixed(6),
+          pos_long: (i * 0.0291).toFixed(6),
+          wind_dir: String(i % 360),
+          note: 'a\\b\\c ' + 'x'.repeat(60)
+        }))
+      })
+
+    function flightWithOfp(ofp: string): number {
+      const plane = createAircraft(db, { registration: 'G-ABCD', icaoType: 'A320' })
+      const created = createFlight(db, { aircraftId: plane.id, depIcao: 'EGLL', arrIcao: 'EGCC' })
+      db.update(flight).set({ ofpJson: ofp }).where(eq(flight.id, created.id)).run()
+      return created.id
+    }
+
+    it('sends it compressed, so a 1.2 MB OFP fits the backend’s row limit, and the other device gets the same text back', async () => {
+      const ofp = bigOfp()
+      expect(ofp.length).toBeGreaterThan(1_000_000)
+      flightWithOfp(ofp)
+
+      const pushed = await runSync(db, server, SESSION, dbPath)
+
+      expect(pushed.tables.flight.pushed).toBe(1)
+      expect(pushed.tables.flight.skipped).toEqual([])
+      const wire = (await server.held('flight'))[0]
+      expect(Buffer.byteLength(wire.data)).toBeLessThan(MAX_ROW_DATA_BYTES)
+      expect(Buffer.byteLength(wire.data)).toBeLessThan(ofp.length / 2)
+      const fields = JSON.parse(wire.data) as Record<string, unknown>
+      expect(fields.ofpJson).toBeUndefined()
+      expect(fields.ofpJsonZ).toBeTypeOf('string')
+
+      const other = createDb(':memory:')
+      migrate(other.db, { migrationsFolder: 'drizzle' })
+      const pulled = await runSync(other.db, server, SESSION, join(tempDir, 'other.db'))
+      expect(pulled.tables.flight.skipped).toEqual([])
+      expect(other.db.select().from(flight).get()?.ofpJson).toBe(ofp)
+    })
+
+    it('sends a flight with no OFP as null, and clears the other device’s copy when the OFP is removed', async () => {
+      const id = flightWithOfp('{"a":1}')
+      await runSync(db, server, SESSION, dbPath)
+      const other = createDb(':memory:')
+      migrate(other.db, { migrationsFolder: 'drizzle' })
+      const otherPath = join(tempDir, 'other.db')
+      await runSync(other.db, server, SESSION, otherPath)
+      expect(other.db.select().from(flight).get()?.ofpJson).toBe('{"a":1}')
+
+      db.update(flight).set({ ofpJson: null, updatedAt: SOON }).where(eq(flight.id, id)).run()
+      await runSync(db, server, SESSION, dbPath)
+      await runSync(other.db, server, SESSION, otherPath)
+
+      expect(other.db.select().from(flight).get()?.ofpJson).toBeNull()
+    })
+
+    it('still applies a row from before ofpJsonZ that carries a plain ofpJson', async () => {
+      server.seed('aircraft', {
+        uuid: 'a1',
+        updatedAt: SOON,
+        data: JSON.stringify({ registration: 'G-OLD1', icaoType: 'A320' })
+      })
+      server.seed('flight', {
+        uuid: 'old-flight',
+        updatedAt: SOON,
+        data: JSON.stringify({
+          aircraftUuid: 'a1',
+          depIcao: 'EGLL',
+          arrIcao: 'EGCC',
+          ofpJson: '{"plain":true}'
+        })
+      })
+
+      await runSync(db, server, SESSION, dbPath)
+
+      expect(db.select().from(flight).get()?.ofpJson).toBe('{"plain":true}')
+    })
+
+    it('skips a row whose OFP cannot be read, and carries on with the rest', async () => {
+      server.seed('aircraft', {
+        uuid: 'a1',
+        updatedAt: SOON,
+        data: JSON.stringify({ registration: 'G-OLD1', icaoType: 'A320' })
+      })
+      server.seed('flight', {
+        uuid: 'broken-ofp',
+        updatedAt: SOON,
+        data: JSON.stringify({ aircraftUuid: 'a1', depIcao: 'EGLL', arrIcao: 'EGCC', ofpJsonZ: 'AAAA' })
+      })
+      server.seed('flight', {
+        uuid: 'fine',
+        updatedAt: SOON_AFTER,
+        data: JSON.stringify({ aircraftUuid: 'a1', depIcao: 'EGCC', arrIcao: 'EGLL' })
+      })
+
+      const result = await runSync(db, server, SESSION, dbPath)
+
+      expect(result.tables.flight.skipped).toEqual(['broken-ofp'])
+      expect(db.select().from(flight).all()).toHaveLength(1)
+    })
+  })
+  describe('rows that cannot be applied or found', () => {
+    it('skips a pulled aircraft or landing whose fields are the wrong type, and says why', async () => {
+      server.seed('aircraft', {
+        uuid: 'bad-aircraft',
+        updatedAt: SOON,
+        data: JSON.stringify({ registration: 'G-BAD1', icaoType: 'A320', operator: 5 })
+      })
+      server.seed('landing', {
+        uuid: 'bad-landing',
+        updatedAt: SOON,
+        data: JSON.stringify({ flightUuid: 'whatever', verticalSpeedMs: 'hard' })
+      })
+
+      const result = await runSync(db, server, SESSION, dbPath)
+
+      expect(result.tables.aircraft.skipped).toEqual(['bad-aircraft'])
+      expect(result.tables.landing.skipped).toEqual(['bad-landing'])
+    })
+
+    it('finds nothing to send for a uuid that is not in the table, in any of the four', () => {
+      for (const table of ['aircraft', 'flight', 'landing', 'flightInvoice'] as const) {
+        expect(serializeChange(db, table, 'no-such-uuid')).toBeNull()
+      }
+    })
+
+    it('takes the pulled registration when the aircraft an alias points to is no longer here', () => {
+      setSetting(db, 'aircraftAlias:other-device', 'gone-from-here')
+      const outcome = applyPulledRow(db, 'aircraft', {
+        uuid: 'other-device',
+        updatedAt: SOON,
+        data: JSON.stringify({ registration: 'G-NEWR', icaoType: 'A320' })
+      })
+      expect(outcome).toMatchObject({ ok: true, applied: true, uuid: 'gone-from-here' })
+      expect(db.select().from(aircraft).get()?.registration).toBe('G-NEWR')
     })
   })
 })

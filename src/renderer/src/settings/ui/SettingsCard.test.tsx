@@ -18,7 +18,7 @@ describe('SettingsCard', () => {
       </SettingsCard>
     )
     const card = screen.getByText('GSX Remote Control').closest('[data-slot="card"]') as HTMLElement
-    expect(card).toHaveClass('w-full', 'max-w-2xl')
+    expect(card).toHaveClass('w-full', 'max-w-[760px]')
     const header = within(card)
     expect(header.getByText('Connected')).toBeInTheDocument()
     expect(header.getByText('Live ground-service control.')).toBeInTheDocument()
@@ -108,6 +108,41 @@ describe('StatusBadge', () => {
     for (const state of ['connected', 'connecting', 'disconnected', 'error']) {
       expect(screen.getByText(state)).toBeInTheDocument()
     }
+  })
+})
+
+describe('a section in v2', () => {
+  it('is a heading, a hint and rows divided by hairlines, not a box', () => {
+    render(
+      <SettingsCard title="Units" description="One line.">
+        <SettingRow label="Weights">
+          <span>kg</span>
+        </SettingRow>
+      </SettingsCard>
+    )
+    const section = screen
+      .getByRole('heading', { name: 'Units' })
+      .closest('[data-slot="card"]') as HTMLElement
+    expect(section.tagName).toBe('SECTION')
+    // The rows carry the hairlines (one above each), and the section itself is no box.
+    expect(section.querySelector('[data-slot="card-content"]')).toHaveClass('[&>*]:border-t')
+    expect(section).not.toHaveClass('border')
+    expect(section).not.toHaveClass('bg-card')
+  })
+
+  it('shows a connection as a light and the word: green connected, amber waiting, red for an error', () => {
+    const { container } = render(
+      <>
+        {(['connected', 'connecting', 'disconnected', 'error'] as const).map((state) => (
+          <StatusBadge key={state} state={state} label={state} />
+        ))}
+      </>
+    )
+    expect(
+      [...container.querySelectorAll('[data-slot="status-light"]')].map((light) =>
+        light.getAttribute('data-state')
+      )
+    ).toEqual(['green', 'amber', 'amber', 'red'])
   })
 })
 

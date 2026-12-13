@@ -3,7 +3,7 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { EMPTY_BEYONDATC_STATE } from '@shared/beyondatc-state'
 import { LanApp } from './LanApp'
-import { LanConnection, type LinkSocket, type TokenStore } from './lan-connection'
+import { LanConnection, type LinkSocket, type TokenStore } from '@shared/lan-connection'
 import { LiveClientContext } from '@/live/LiveClient'
 import { lanLiveClient } from './lan-live-client'
 
@@ -204,6 +204,43 @@ describe('the Track page while the pilot is online', () => {
     expect(screen.queryByText(/BeyondATC is hidden/)).not.toBeInTheDocument()
     expect(screen.getByRole('alert')).toHaveTextContent("BeyondATC's auto-tune is on")
   })
+
+  it('keeps the whole route on its own line, apart from a long flight number and the online badge', async () => {
+    stubWinglog()
+    const { socket } = open({ flight: { ...FLIGHT, flight: { ...FLIGHT.flight, flightNumber: 'BAW1438' } } })
+    act(() => {
+      socket.say({
+        t: 'topic',
+        name: 'onlineStatus',
+        payload: {
+          network: 'vatsim',
+          state: 'online',
+          callsign: 'TSTPIL1',
+          filedPlan: null,
+          hidesBeyondAtc: true
+        }
+      })
+    })
+    const badge = await screen.findByText('VATSIM · TSTPIL1')
+    const route = screen.getByText('EGLL → VHHH')
+    expect(route).toHaveClass('whitespace-nowrap')
+    expect(route).not.toHaveClass('truncate')
+    // The flight number's line (with the badge) and the route's are different rows of the header.
+    const flightLine = screen.getByText('BAW1438').closest('div')
+    expect(flightLine).toContainElement(badge)
+    expect(flightLine).not.toContainElement(route)
+    expect(route.closest('div')).toHaveTextContent('Sim')
+  })
+
+  it('leads with the route on a flight with no number, so the top line is never empty', async () => {
+    stubWinglog()
+    open({ flight: { ...FLIGHT, flight: { ...FLIGHT.flight, flightNumber: null } } })
+    const route = await screen.findByText('EGLL → VHHH')
+    expect(route).toHaveClass('whitespace-nowrap')
+    // The route is on the top line, apart from the line that says whether the sim is connected.
+    expect(route.closest('div')).not.toHaveTextContent('Sim')
+    expect(screen.getByText('Sim').closest('div')).not.toContainElement(route)
+  })
 })
 
 describe('the Dispatch page', () => {
@@ -211,13 +248,24 @@ describe('the Dispatch page', () => {
     stubWinglog()
     open({ weightUnit: 'lb' })
     await userEvent.click(screen.getByRole('button', { name: 'Dispatch' }))
-    expect(await screen.findByText(/BAW31: EGLL → VHHH \(altn VMMC\)/)).toBeInTheDocument()
-    expect(screen.getByText('A35K G-XWBS')).toBeInTheDocument()
+    expect((await screen.findAllByText(/BAW31 · EGLL → VHHH/))[0]).toBeInTheDocument()
+    expect(screen.getByText('A35K · G-XWBS')).toBeInTheDocument()
     // 189,112 kg ZFW in pounds, once the PC has said its unit is lb.
     await waitFor(() =>
       expect(screen.getByText(/416,9\d\d lb \/ 603,\d{3} lb \/ 438,\d{3} lb/)).toBeInTheDocument()
     )
     expect(screen.getByText('328 / 8,200 kg'.replace('8,200 kg', '18,078 lb'))).toBeInTheDocument()
+  })
+
+  it("shows the airline's logo beside the flight number, from the flight's aircraft (flight-447-notes step 3)", async () => {
+    stubWinglog()
+    open({ flight: { ...FLIGHT, flight: { ...FLIGHT.flight, operatorIata: 'BA' } } })
+    await userEvent.click(screen.getByRole('button', { name: 'Dispatch' }))
+    const heading = (await screen.findAllByRole('heading', { name: /BAW31 · EGLL → VHHH/ }))[0]
+    expect(heading.parentElement?.querySelector('img')).toHaveAttribute(
+      'src',
+      'https://images.kiwi.com/airlines/32/BA.png'
+    )
   })
 
   it('says there is no plan when the PC has none, or its OFP cannot be read', async () => {
@@ -241,7 +289,7 @@ describe('the weather on the Dispatch page', () => {
     open()
     await userEvent.click(screen.getByRole('button', { name: 'Dispatch' }))
     const weather = await screen.findByRole('tab', { name: 'Dep' })
-    const plan = await screen.findByText(/BAW31: EGLL → VHHH/)
+    const plan = (await screen.findAllByText(/BAW31 · EGLL → VHHH/)).at(-1) as HTMLElement
     expect(weather.compareDocumentPosition(plan) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 

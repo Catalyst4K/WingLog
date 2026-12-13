@@ -3,6 +3,7 @@
  * follows each local change, and the account and sync IPC. Every channel is a query
  * (coding-standards.md §9) between this device's database and the backend.
  */
+import { localWriteHappened } from '../sync/local-write-hints'
 import { runLogged } from '../logging/run-logged'
 import type { IpcMain } from 'electron'
 import { IpcChannels } from '@shared/ipc'
@@ -10,6 +11,27 @@ import type { CloudSyncController } from '../sync/cloud-sync-controller'
 
 /** How long after the last local change the background sync runs, in milliseconds. */
 export const BACKGROUND_SYNC_DELAY_MS = 2000
+
+/** The longest password sent to the service, as its own limit (1024) has it. */
+const MAX_PASSWORD_CHARS = 1024
+/** As the service has them: an address up to 254 characters, a code typed from an email up to 32. */
+const MAX_EMAIL_CHARS = 254
+const MAX_CODE_CHARS = 32
+/** The invite code is the service's provisioning secret, which has no limit of its own; this is well past any real one and under what a header can carry. */
+const MAX_INVITE_CHARS = 512
+
+/**
+ * @param value Something from the window.
+ * @param max The longest allowed.
+ * @param what Named in the error.
+ * @returns The text.
+ * @throws When it is not a non-empty text within the limit.
+ */
+function boundedText(value: unknown, max: number, what: string): string {
+  if (typeof value !== 'string' || value.length === 0 || value.length > max)
+    throw new Error(`Invalid ${what}`)
+  return value
+}
 
 /**
  * The push-on-mutation half of cloud sync (winglog-backend/docs/plans/cloud-sync-v2.md #3).
@@ -31,6 +53,8 @@ export function createBackgroundSync(
 ): () => void {
   let timer: NodeJS.Timeout | null = null
   return () => {
+    // The twin link wants to know about every write, signed in to the cloud or not.
+    localWriteHappened()
     if (!cloudSync.getStatus().loggedIn) return
     if (timer) clearTimeout(timer)
     timer = setTimeout(() => runLogged('background sync', cloudSync.syncNow()), BACKGROUND_SYNC_DELAY_MS)
@@ -71,13 +95,33 @@ export function registerSyncHandlers(
   { cloudSync, enabled }: { cloudSync: CloudSyncController; enabled: boolean }
 ): void {
   if (!enabled) return
-  ipcMain.handle(IpcChannels.authLogin, (_event, email: string, password: string) =>
-    cloudSync.login(email, password)
+  ipcMain.handle(IpcChannels.authLogin, (_event, email: unknown, password: unknown) =>
+    cloudSync.login(
+      boundedText(email, MAX_EMAIL_CHARS, 'email'),
+      boundedText(password, MAX_PASSWORD_CHARS, 'password')
+    )
   )
-  ipcMain.handle(IpcChannels.authSignup, (_event, email: string, password: string, inviteCode: string) =>
-    cloudSync.signup(email, password, inviteCode)
+  ipcMain.handle(IpcChannels.authSignup, (_event, email: unknown, password: unknown, inviteCode: unknown) =>
+    cloudSync.signup(
+      boundedText(email, MAX_EMAIL_CHARS, 'email'),
+      boundedText(password, MAX_PASSWORD_CHARS, 'password'),
+      boundedText(inviteCode, MAX_INVITE_CHARS, 'invite code')
+    )
   )
   ipcMain.handle(IpcChannels.authLogout, () => cloudSync.logout())
-  ipcMain.handle(IpcChannels.syncNow, () => cloudSync.syncNow())
+  ipcMain.handle(IpcChannels.authDeleteAccount, (_event, password: unknown) =>
+    cloudSync.deleteAccount(boundedText(password, MAX_PASSWORD_CHARS, 'password'))
+  )
+  ipcMain.handle(IpcChannels.authForgotPassword, (_event, email: unknown) =>
+    cloudSync.forgotPassword(boundedText(email, MAX_EMAIL_CHARS, 'email'))
+  )
+  ipcMain.handle(IpcChannels.authResetPassword, (_event, email: unknown, code: unknown, password: unknown) =>
+    cloudSync.resetPassword(
+      boundedText(email, MAX_EMAIL_CHARS, 'email'),
+      boundedText(code, MAX_CODE_CHARS, 'code'),
+      boundedText(password, MAX_PASSWORD_CHARS, 'password')
+    )
+  )
+  ipcMain.handle(IpcChannels.syncNow, () => cloudSync.syncNow({ manual: true }))
   ipcMain.handle(IpcChannels.syncStatus, () => cloudSync.getStatus())
 }

@@ -3,12 +3,12 @@
  * flight and never edited, and deleting the flight soft-deletes them.
  */
 import { randomUUID } from 'node:crypto'
-import { and, eq, isNull } from 'drizzle-orm'
+import { and, eq, isNull, ne } from 'drizzle-orm'
 import type { FlightInvoice } from '@shared/ipc'
 import type { StoredInvoiceInput } from '../gsx/scan'
 import { flightInvoice } from './schema'
 import type { WingLogDb } from './client'
-import { rowsChangedSince, shouldApplyPulledRow } from './sync-rows'
+import { shouldApplyPulledRow } from './sync-rows'
 
 /**
  * A database row as a FlightInvoice.
@@ -98,20 +98,6 @@ export function addInvoicesForFlight(
   return listInvoicesForFlight(db, flightId)
 }
 
-/**
- * See aircraft-repo.ts's listAircraftForSync for the shape/reasoning this mirrors.
- *
- * @param db The database.
- * @param since The sync cursor, or null for every row.
- * @returns The rows, oldest change first.
- */
-export function listFlightInvoicesForSync(
-  db: WingLogDb,
-  since: string | null
-): (typeof flightInvoice.$inferSelect)[] {
-  return rowsChangedSince(db.select().from(flightInvoice).all(), since)
-}
-
 /** See aircraft-repo.ts's upsertAircraftByUuid for the shape/reasoning this mirrors. This
  *  table has no local update path outside sync (addInvoicesForFlight only ever inserts),
  *  so a pulled row that already exists locally by uuid is still handled — a second
@@ -130,4 +116,35 @@ export function upsertFlightInvoiceByUuid(
   if (existing) db.update(flightInvoice).set(input).where(eq(flightInvoice.uuid, input.uuid)).run()
   else db.insert(flightInvoice).values(input).run()
   return true
+}
+
+/**
+ * Whether the flight already has this receipt under a different uuid: the same GSX receipt, read in on two devices.
+ *
+ * @param db The database.
+ * @param flightId The local flight.
+ * @param receiptId GSX's id for the receipt.
+ * @param uuid The uuid of the incoming receipt.
+ * @returns True when another live row holds that receipt.
+ */
+export function hasInvoiceUnderOtherUuid(
+  db: WingLogDb,
+  flightId: number,
+  receiptId: string,
+  uuid: string
+): boolean {
+  return (
+    db
+      .select({ id: flightInvoice.id })
+      .from(flightInvoice)
+      .where(
+        and(
+          eq(flightInvoice.flightId, flightId),
+          eq(flightInvoice.receiptId, receiptId),
+          isNull(flightInvoice.deletedAt),
+          ne(flightInvoice.uuid, uuid)
+        )
+      )
+      .get() !== undefined
+  )
 }

@@ -3,8 +3,8 @@ import { sql } from 'drizzle-orm'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { createDb } from '../db/client'
 import { createAircraft } from '../db/aircraft-repo'
-import { createFlight } from '../db/flight-repo'
-import { lanFlightKey, lanFlightSnapshot } from './lan-flight'
+import { createFlight, getFlightUuidById, recordOn } from '../db/flight-repo'
+import { flightForDevice, lanFlightKey, lanFlightSnapshot } from './lan-flight'
 
 function freshDb() {
   const { db } = createDb(':memory:')
@@ -80,12 +80,16 @@ describe('lanFlightSnapshot', () => {
     const snapshot = lanFlightSnapshot(db, flight.id)
     expect(snapshot?.flight).toEqual({
       flightId: flight.id,
+      uuid: expect.stringMatching(/^[0-9a-f-]{36}$/),
+      tracking: true,
       depIcao: 'WSSS',
       arrIcao: 'EGLL',
       flightNumber: 'SIA321',
       schedInUtc: null,
+      actualOnUtc: null,
       registration: '9V-SKA',
       icaoType: 'A388',
+      operatorIata: null,
       ofpJson: '{"general":{}}',
       selection: {
         departureRunway: null,
@@ -99,6 +103,40 @@ describe('lanFlightSnapshot', () => {
       }
     })
     expect(snapshot?.trackPoints).toEqual([])
+  })
+
+  it('says whether the flight shown is the one being tracked, and gives its uuid, which is how a twin finds its own row', () => {
+    const db = freshDb()
+    const aircraftId = createAircraft(db, { registration: '9V-SKA', icaoType: 'A388' }).id
+    const planned = createFlight(db, { aircraftId, depIcao: 'WSSS', arrIcao: 'EGLL', status: 'planned' })
+    const shown = lanFlightSnapshot(db, undefined)?.flight
+    expect(shown).toMatchObject({ flightId: planned.id, tracking: false })
+    expect(shown?.uuid).toBe(getFlightUuidById(db, planned.id))
+    expect(lanFlightSnapshot(db, planned.id)?.flight.tracking).toBe(true)
+  })
+
+  it('carries the flights stored touchdown time, and its key changes when one is recorded', () => {
+    const db = freshDb()
+    const aircraftId = createAircraft(db, { registration: '9V-SKA', icaoType: 'A388' }).id
+    const flight = createFlight(db, { aircraftId, depIcao: 'WSSS', arrIcao: 'EGLL', status: 'active' })
+    expect(lanFlightSnapshot(db, flight.id)?.flight.actualOnUtc).toBeNull()
+    const before = lanFlightKey(db, flight.id)
+    const landed = recordOn(db, flight.id)
+    expect(landed?.actualOnUtc).not.toBeNull()
+    expect(lanFlightSnapshot(db, flight.id)?.flight.actualOnUtc).toBe(landed?.actualOnUtc)
+    expect(lanFlightKey(db, flight.id)).not.toBe(before)
+  })
+
+  it('gives the airline of the fleet aircraft, for the logo beside the flight number', () => {
+    const db = freshDb()
+    const aircraftId = createAircraft(db, {
+      registration: '9V-SKA',
+      icaoType: 'A388',
+      operator: 'Singapore Airlines',
+      operatorIata: 'SQ'
+    }).id
+    const flight = createFlight(db, { aircraftId, depIcao: 'WSSS', arrIcao: 'EGLL', flightNumber: 'SIA321' })
+    expect(lanFlightSnapshot(db, flight.id)?.flight.operatorIata).toBe('SQ')
   })
 
   it('gives the flight’s saved procedures, or the ones the PC’s window chose when it has chosen', () => {
@@ -132,5 +170,37 @@ describe('lanFlightSnapshot', () => {
       arrivalIcao: null
     }
     expect(lanFlightSnapshot(db, flight.id, chosen)?.flight.selection).toEqual(chosen)
+  })
+})
+
+describe('flightForDevice', () => {
+  const ofpJson = JSON.stringify({ general: { route: 'DCT' }, notams: ['one'] })
+  const snapshot = { flight: { flightId: 4, ofpJson }, trackPoints: [{ id: 1 }] }
+
+  it('sends another WingLog the flight and its track without the OFP', () => {
+    expect(flightForDevice(snapshot, 'twin')).toEqual({
+      flight: { flightId: 4, ofpJson: null },
+      trackPoints: [{ id: 1 }]
+    })
+  })
+
+  it('sends a phone only the sections of the OFP its pages read', () => {
+    expect(flightForDevice(snapshot, 'screen')).toEqual({
+      flight: { flightId: 4, ofpJson: JSON.stringify({ general: { route: 'DCT' } }) },
+      trackPoints: [{ id: 1 }]
+    })
+  })
+
+  it('leaves the snapshot it was given as it was', () => {
+    flightForDevice(snapshot, 'twin')
+
+    expect(snapshot.flight.ofpJson).toBe(ofpJson)
+  })
+
+  it('passes on no flight, and a flight with no OFP, as they are', () => {
+    const free = { flight: { flightId: 5, ofpJson: null }, trackPoints: [] }
+
+    expect(flightForDevice(null, 'screen')).toBeNull()
+    expect(flightForDevice(free, 'screen')).toBe(free)
   })
 })

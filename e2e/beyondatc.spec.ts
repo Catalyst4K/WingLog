@@ -22,7 +22,7 @@ test.describe('BeyondATC integration', () => {
     const { window: page, cleanup } = await launchApp({ env: server.env })
     try {
       await page.getByRole('tab', { name: 'Settings' }).click()
-      await page.getByRole('tab', { name: '3rd party' }).click()
+      await page.getByRole('tab', { name: 'ATC', exact: true }).click()
 
       // Scoped to this card specifically — the GSX Remote Control card above it has its own,
       // identically-labelled "Off"/"On" toggle (same collision settings.spec.ts already
@@ -73,19 +73,23 @@ test.describe('BeyondATC integration', () => {
       // Picker moved from a Select dropdown to a centered dialog (Callum's own call)
       // — every button leads with its real category, not just BeyondATC's own
       // station name (docs/plans/beyondatc-panel-redesign.md).
-      await page.getByRole('button', { name: 'Frequencies' }).first().click()
+      await page.getByRole('button', { name: 'Frequencies', exact: true }).first().click()
       await page.getByRole('button', { name: /Singapore Approach.*RWY 02L.*124\.050/ }).click()
       await expect.poll(() => server.receivedCommands.at(-1)).toBe('set_frequency: 124.050')
 
-      await page.getByRole('button', { name: 'Auto-tune: On' }).click()
+      // The switches are behind the Automation button in the radios strip.
+      await page.getByRole('button', { name: /Automation/ }).click()
+      await page.getByRole('group', { name: 'Auto-tune' }).getByRole('button', { name: 'Off' }).click()
       await expect.poll(() => server.receivedCommands.at(-1)).toBe('set_autotune: false')
 
       // WingLog's own auto step climb (docs/plans/beyondatc-auto-step-climb.md) — a WingLog
       // toggle, not a BeyondATC setting, so nothing is sent to BeyondATC by switching it on;
       // the round trip is renderer → main StepClimbController → status event → renderer.
       const commandsBefore = server.receivedCommands.length
-      await page.getByRole('button', { name: 'Auto step climb: Off' }).click()
-      await expect(page.getByRole('button', { name: 'Auto step climb: On' })).toBeVisible()
+      await page.getByRole('group', { name: 'Auto step climb' }).getByRole('button', { name: 'On' }).click()
+      await expect(
+        page.getByRole('group', { name: 'Auto step climb' }).getByRole('button', { name: 'On' })
+      ).toHaveAttribute('aria-pressed', 'true')
       await expect(page.getByText('Watching for a step climb (SimBrief plan or FCU).')).toBeVisible()
       expect(server.receivedCommands.length).toBe(commandsBefore)
     } finally {
@@ -103,7 +107,7 @@ test.describe('BeyondATC integration', () => {
     const { window: page, cleanup } = await launchApp({ env: server.env })
     try {
       await page.getByRole('tab', { name: 'Settings' }).click()
-      await page.getByRole('tab', { name: '3rd party' }).click()
+      await page.getByRole('tab', { name: 'ATC', exact: true }).click()
       const beyondAtcCard = page
         .locator('[data-slot="card"]')
         .filter({ hasText: 'BeyondATC' })
@@ -135,7 +139,7 @@ test.describe('BeyondATC integration', () => {
     const { window: page, cleanup } = await launchApp({ env: server.env })
     try {
       await page.getByRole('tab', { name: 'Settings' }).click()
-      await page.getByRole('tab', { name: '3rd party' }).click()
+      await page.getByRole('tab', { name: 'ATC', exact: true }).click()
       const beyondAtcCard = page
         .locator('[data-slot="card"]')
         .filter({ hasText: 'BeyondATC' })

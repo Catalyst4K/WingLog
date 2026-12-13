@@ -8,7 +8,7 @@ import type { Aircraft, AircraftUpdate, NewAircraft } from '@shared/ipc'
 import { t } from '../i18n'
 import { aircraft, flight } from './schema'
 import type { WingLogDb } from './client'
-import { rowsChangedSince, shouldApplyPulledRow } from './sync-rows'
+import { shouldApplyPulledRow } from './sync-rows'
 
 /**
  * A database row as an Aircraft.
@@ -333,18 +333,6 @@ export function unretireAircraft(db: WingLogDb, id: number): Aircraft {
   return toAircraft({ ...row, retiredAt: null, updatedAt: now })
 }
 
-/** Rows with uuid/updatedAt set (every row written by this app version — see the
- *  uuid comment above) whose updatedAt is after `since`, oldest first — sync-engine.ts's
- *  push side. `since: null` means "never synced", i.e. every row.
- *
- * @param db The database.
- * @param since The sync cursor, or null for every row.
- * @returns The rows, oldest change first.
- */
-export function listAircraftForSync(db: WingLogDb, since: string | null): (typeof aircraft.$inferSelect)[] {
-  return rowsChangedSince(db.select().from(aircraft).all(), since)
-}
-
 /** Insert-or-update keyed by uuid, not local id — sync-engine.ts's pull side. There's no
  *  DB-level unique constraint on uuid (schema.ts's comment on why), so this is a plain
  *  select-then-insert-or-update rather than a single onConflictDoUpdate. A registration
@@ -386,11 +374,20 @@ export function upsertAircraftByUuid(
  * @param db The database.
  * @param uuid The retired aircraft's sync uuid.
  * @param replacedByUuid The replacing aircraft's sync uuid.
- * @returns False when either aircraft isn't here, so nothing changed.
+ * @param onlyIfUnlinked Leave an aircraft that already has a replacement as it is: used for a row that lost to a newer one here, which may
+ *   still know something this device doesn't.
+ * @returns False when either aircraft isn't here or the link was left as it was, so nothing changed.
  */
-export function linkReplacedAircraftByUuid(db: WingLogDb, uuid: string, replacedByUuid: string): boolean {
+export function linkReplacedAircraftByUuid(
+  db: WingLogDb,
+  uuid: string,
+  replacedByUuid: string,
+  onlyIfUnlinked = false
+): boolean {
   const replacedById = getAircraftIdByUuid(db, replacedByUuid)
   if (replacedById === undefined || getAircraftIdByUuid(db, uuid) === undefined) return false
-  db.update(aircraft).set({ replacedByAircraftId: replacedById }).where(eq(aircraft.uuid, uuid)).run()
-  return true
+  const where = onlyIfUnlinked
+    ? and(eq(aircraft.uuid, uuid), isNull(aircraft.replacedByAircraftId))
+    : eq(aircraft.uuid, uuid)
+  return db.update(aircraft).set({ replacedByAircraftId: replacedById }).where(where).run().changes > 0
 }

@@ -11,11 +11,13 @@ import { useEffect, useRef, useState, type MutableRefObject } from 'react'
 import type { GeoJSONSourceSpecification, Map as MapLibreMap, MapGeoJSONFeature } from 'maplibre-gl'
 import { useTranslation } from 'react-i18next'
 import type { NetworkTraffic, SimTraffic, TrafficAircraft, TrafficLayers } from '@shared/ipc'
-import { useLiveClient } from './live/LiveClient'
-import { reportError } from './report-error'
+import { useLiveClient, type LiveClient } from './live/LiveClient'
+import { winglogApi } from './data/winglog-api'
+import { reportError, runAsync } from './report-error'
 import { setSourceData } from './map-source'
 import { openTextPopup } from './flight-map/map-popup'
 import { addTrafficIcon, TRAFFIC_ICON_ID } from './flight-map/traffic-icon'
+import { mapPalette } from './flight-map/map-palette'
 import { popupLines, trafficFeatures, type TrafficFeatureProperties } from './flight-map/traffic-features'
 
 /** How often the aircraft are moved on, milliseconds. A source update per frame would cost more than it shows. */
@@ -24,26 +26,15 @@ export const GLIDE_INTERVAL_MS = 1000
 /** How one traffic layer looks: its source, its colour and the colour of its labels in each theme. */
 interface LayerStyle {
   sourceId: string
-  color: string
-  labelLight: string
-  labelDark: string
+  /** How solid its icons are: the sim's own traffic is fainter than the network's pilots. */
+  opacity: number
 }
 
-/** The network's colour: amber, which contrasts with the own aircraft's blue in both themes. */
-const NETWORK_STYLE: LayerStyle = {
-  sourceId: 'network-traffic',
-  color: '#f59f00',
-  labelLight: '#7a4a00',
-  labelDark: '#ffd8a8'
-}
+/** The network's pilots: grey, like all traffic (v2: ink is you, the rest is quiet). */
+const NETWORK_STYLE: LayerStyle = { sourceId: 'network-traffic', opacity: 1 }
 
-/** The sim's own traffic: teal, which is told apart from the network's amber and the own aircraft's blue. */
-const SIM_STYLE: LayerStyle = {
-  sourceId: 'sim-traffic',
-  color: '#12b886',
-  labelLight: '#087f5b',
-  labelDark: '#96f2d7'
-}
+/** The sim's own traffic: the same grey, fainter, so it is told apart from the network's pilots. */
+const SIM_STYLE: LayerStyle = { sourceId: 'sim-traffic', opacity: 0.6 }
 
 const airLayerId = (style: LayerStyle): string => `${style.sourceId}-air`
 const groundLayerId = (style: LayerStyle): string => `${style.sourceId}-ground`
@@ -63,8 +54,38 @@ type GeoData = GeoJSONSourceSpecification['data']
 /** What the overlay hands the map's controls and pills. */
 export interface NetworkTrafficOverlay {
   layers: TrafficLayers | null
+  /** The network's traffic this screen shows: the whole network when this screen is set to it, else the pushed set. */
   traffic: NetworkTraffic | null
   simTraffic: SimTraffic | null
+  /** Whether this screen shows the whole network (its own choice, remembered on this device). */
+  whole: boolean
+  /** Switches this screen between "Nearby" and "Whole network". */
+  toggleWhole: () => void
+}
+
+/** Where this device remembers its choice of area: a view setting, never synced and never sent to the sim PC. */
+export const WHOLE_NETWORK_STORAGE_KEY = 'winglog.map.trafficWholeNetwork'
+
+/**
+ * @returns This device's remembered choice (false, "Nearby", when there is none or storage cannot be read).
+ */
+function readWholeChoice(): boolean {
+  try {
+    return window.localStorage.getItem(WHOLE_NETWORK_STORAGE_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+/**
+ * @param whole The choice to remember on this device.
+ */
+function writeWholeChoice(whole: boolean): void {
+  try {
+    window.localStorage.setItem(WHOLE_NETWORK_STORAGE_KEY, whole ? '1' : '0')
+  } catch {
+    // Not remembered (private window or storage blocked): the choice still holds until the page closes.
+  }
 }
 
 export interface UseNetworkTrafficOverlayArgs {
@@ -91,9 +112,10 @@ function ensureTrafficLayers(
   addTrafficIcon(map)
   map.addSource(sourceId, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } })
   const dark = document.documentElement.classList.contains('dark')
+  const palette = mapPalette(dark)
   const textPaint = {
-    'text-color': dark ? style.labelDark : style.labelLight,
-    'text-halo-color': dark ? '#0b0f14' : '#ffffff',
+    'text-color': palette.quiet,
+    'text-halo-color': palette.halo,
     'text-halo-width': 1.2
   }
   // A layer's minzoom would hide the icon as well, so the label is faded out by zoom inside its text size instead.
@@ -115,7 +137,7 @@ function ensureTrafficLayers(
     source: sourceId,
     filter: ['!', ['get', 'onGround']],
     layout: layout(AIR_ICON_SIZE, AIR_LABEL_MINZOOM) as never,
-    paint: { 'icon-color': style.color, ...textPaint }
+    paint: { 'icon-color': palette.quiet, 'icon-opacity': style.opacity, ...textPaint }
   })
   map.addLayer({
     id: groundLayerId(style),
@@ -124,8 +146,8 @@ function ensureTrafficLayers(
     filter: ['get', 'onGround'],
     layout: layout(GROUND_ICON_SIZE, GROUND_LABEL_MINZOOM) as never,
     paint: {
-      'icon-color': style.color,
-      'icon-opacity': GROUND_OPACITY,
+      'icon-color': palette.quiet,
+      'icon-opacity': GROUND_OPACITY * style.opacity,
       'text-opacity': GROUND_OPACITY,
       ...textPaint
     }
@@ -208,6 +230,101 @@ function useDrawnLayer({
 }
 
 /**
+ * @param live Whether the map is live.
+ * @param draws Whether main says the layer draws.
+ * @param traffic The layer's traffic.
+ * @returns The aircraft to draw, or null while the layer is hidden (not live, not drawing, or not in the shown state).
+ */
+function drawnAircraft(
+  live: boolean,
+  draws: boolean | undefined,
+  traffic: { state: string; aircraft: TrafficAircraft[] } | null
+): TrafficAircraft[] | null {
+  return live && draws === true && traffic?.state === 'shown' ? traffic.aircraft : null
+}
+
+/**
+ * This screen's own choice between "Nearby" and "Whole network", remembered on this device. Set to Whole network while the layer draws,
+ * it asks the sim PC for the whole set now and again each time the pushed set arrives (each feed read), so a screen set to Nearby never
+ * receives it. It does not ask while the pushed set already is the whole network (no position), and keeps one ask in flight: a push that
+ * arrives meanwhile is answered once the ask returns, so a slow link never queues two whole sets.
+ *
+ * @param args The live client, whether the network layer draws, the pushed traffic and the ref stamped when it arrives (the glide).
+ * @returns The choice, its toggle, the traffic this screen shows, and the ref its glide counts from (the whole set has its own).
+ */
+function useWholeNetwork({
+  client,
+  asks,
+  traffic,
+  pushedReceivedAtRef
+}: {
+  client: LiveClient
+  asks: boolean
+  traffic: NetworkTraffic | null
+  pushedReceivedAtRef: MutableRefObject<number>
+}): {
+  whole: boolean
+  toggleWhole: () => void
+  shownTraffic: NetworkTraffic | null
+  receivedAtRef: MutableRefObject<number>
+} {
+  const [whole, setWhole] = useState(readWholeChoice)
+  const [wholeTraffic, setWholeTraffic] = useState<NetworkTraffic | null>(null)
+  const wholeReceivedAtRef = useRef(0)
+  // Only once the pushed set for the layer as it is now has arrived (the layers topic can come first, with the old set still held).
+  const asksWhole = asks && whole && traffic?.state === 'shown' && traffic.whole !== true
+  useEffect(() => {
+    if (!asksWhole) return
+    let current = true
+    let pending = false
+    let askAgain = false
+    const ask = (): void => {
+      if (pending) {
+        askAgain = true
+        return
+      }
+      pending = true
+      runAsync(
+        'map: whole network traffic',
+        winglogApi()
+          .getNetworkTrafficWhole()
+          .then((value) => {
+            if (!current) return
+            wholeReceivedAtRef.current = performance.now()
+            setWholeTraffic(value)
+          })
+          .finally(() => {
+            pending = false
+            if (askAgain && current) {
+              askAgain = false
+              ask()
+            }
+          })
+      )
+    }
+    ask()
+    const unsubscribe = client.subscribe('networkTraffic', ask)
+    return () => {
+      current = false
+      unsubscribe()
+      // An old set (another network, or from before the layer was off) is never drawn again.
+      setWholeTraffic(null)
+    }
+  }, [asksWhole, client])
+  const toggleWhole = (): void => {
+    writeWholeChoice(!whole)
+    setWhole(!whole)
+  }
+  const showsWhole = asksWhole && wholeTraffic !== null
+  return {
+    whole,
+    toggleWhole,
+    shownTraffic: showsWhole ? wholeTraffic : traffic,
+    receivedAtRef: showsWhole ? wholeReceivedAtRef : pushedReceivedAtRef
+  }
+}
+
+/**
  * Follows the traffic topics and draws the network's aircraft (amber) and the sim's own (teal) while main says to.
  *
  * @param args The map, whether it is ready, and whether it is live.
@@ -267,24 +384,34 @@ export function useNetworkTrafficOverlay({
     }
   }, [client, live])
 
-  const networkDrawing = live && layers?.drawNetwork === true && traffic?.state === 'shown'
-  const simDrawing = live && layers?.drawSim === true && simTraffic?.state === 'shown'
+  const {
+    whole,
+    toggleWhole,
+    shownTraffic,
+    receivedAtRef: drawnReceivedAtRef
+  } = useWholeNetwork({
+    client,
+    asks: live && layers?.drawNetwork === true,
+    traffic,
+    pushedReceivedAtRef: networkReceivedAtRef
+  })
+
   useDrawnLayer({
     mapRef,
     mapReady,
     style: NETWORK_STYLE,
-    aircraft: networkDrawing ? (traffic?.aircraft ?? []) : null,
-    receivedAtMsRef: networkReceivedAtRef,
+    aircraft: drawnAircraft(live, layers?.drawNetwork, shownTraffic),
+    receivedAtMsRef: drawnReceivedAtRef,
     onGroundText
   })
   useDrawnLayer({
     mapRef,
     mapReady,
     style: SIM_STYLE,
-    aircraft: simDrawing ? (simTraffic?.aircraft ?? []) : null,
+    aircraft: drawnAircraft(live, layers?.drawSim, simTraffic),
     receivedAtMsRef: simReceivedAtRef,
     onGroundText
   })
 
-  return { layers, traffic, simTraffic }
+  return { layers, traffic: shownTraffic, simTraffic, whole, toggleWhole }
 }

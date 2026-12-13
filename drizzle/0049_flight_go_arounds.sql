@@ -1,0 +1,1 @@
+ALTER TABLE `flight` ADD `go_arounds_json` text;

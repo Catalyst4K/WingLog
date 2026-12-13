@@ -36,6 +36,10 @@ class FakeBeyondAtc extends EventEmitter {
   state: BeyondAtcState = { ...EMPTY_BEYONDATC_STATE, actions: CRUISE_ACTIONS }
   sent: string[] = []
   respond = true
+  /** The title of the cleared-level box after the request. */
+  boxTitle = 'Climb'
+  /** The level list BeyondATC offers after "Request Altitude Change". */
+  levels = LEVEL_ACTIONS
   /** The cleared level BeyondATC's box shows after the request. */
   answer = (label: string): string => label
 
@@ -47,13 +51,13 @@ class FakeBeyondAtc extends EventEmitter {
     if (!this.respond) return
     setTimeout(() => {
       if (label === 'Request Altitude Change') {
-        this.setState({ actions: LEVEL_ACTIONS })
+        this.setState({ actions: this.levels })
       } else if (label === 'Cancel Altitude Change') {
         this.setState({ actions: CRUISE_ACTIONS })
       } else {
         this.setState({
           actions: CRUISE_ACTIONS,
-          infoBoxes: [{ title: 'Climb', info: this.answer(label) }],
+          infoBoxes: [{ title: this.boxTitle, info: this.answer(label) }],
           infoBoxesAt: Date.now()
         })
       }
@@ -70,6 +74,8 @@ describe('levelLabelToFeet / pickLevelLabel / boxConfirmsLevel', () => {
     expect(levelLabelToFeet('FL380')).toBe(38000)
     expect(levelLabelToFeet('11300m')).toBeCloseTo(37073, 0)
     expect(levelLabelToFeet('11,300 m')).toBeCloseTo(37073, 0)
+    expect(levelLabelToFeet('11 300m')).toBeCloseTo(37073, 0)
+    expect(levelLabelToFeet('9500m')).toBeCloseTo(31168, 0)
     expect(levelLabelToFeet('Say Again')).toBeNull()
   })
 
@@ -210,6 +216,47 @@ describe('requestAltitude', () => {
     await vi.advanceTimersByTimeAsync(3000)
     expect(await second).toEqual({ outcome: 'granted', label: 'FL360' })
     expect(atc.sent).toEqual(['Request Altitude Change', 'FL360'])
+  })
+
+  it('takes the Climb To Altitude "11,300m" box as the answer to a metric request (flight 456)', async () => {
+    const atc = new FakeBeyondAtc()
+    atc.state = { ...atc.state, actions: [...CRUISE_ACTIONS] }
+    atc.answer = () => '11,300m'
+    atc.boxTitle = 'Climb To Altitude'
+    // BeyondATC's level list over China (flight 456's capture): metric labels without a comma, the box with one.
+    atc.levels = ['Cancel', '10100m', '11300m', '11900m', '12500m']
+    const result = requestAltitude(atc, 11300 / 0.3048)
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(await result).toEqual({ outcome: 'granted', label: '11300m' })
+    expect(atc.sent).toEqual(['Request Altitude Change', '11300m'])
+  })
+
+  it('ends as granted, without asking, when the retry finds the level already cleared (flight 456, 08:33)', async () => {
+    const atc = new FakeBeyondAtc()
+    // The menu of 08:33:20: no altitude request offered; the cleared-level box shows the level wanted.
+    atc.state = {
+      ...atc.state,
+      actions: ['Call Ready for Descent', 'Change Cruise Level..', 'Request Direct to Fix..', 'Radio Check'],
+      infoBoxes: [{ title: 'Climb To Altitude', info: '11,300m' }],
+      infoBoxesAt: 1
+    }
+    expect(await requestAltitude(atc, 37073)).toEqual({
+      outcome: 'granted',
+      label: null,
+      alreadyCleared: true
+    })
+    expect(atc.sent).toEqual([])
+  })
+
+  it('stays unavailable when the level is not the cleared one', async () => {
+    const atc = new FakeBeyondAtc()
+    atc.state = {
+      ...atc.state,
+      actions: ['Radio Check'],
+      infoBoxes: [{ title: 'Maintain', info: '10,700m' }],
+      infoBoxesAt: 1
+    }
+    expect(await requestAltitude(atc, 37073)).toEqual({ outcome: 'unavailable', label: null })
   })
 
   it('reports no answer when the box shows a different level', async () => {

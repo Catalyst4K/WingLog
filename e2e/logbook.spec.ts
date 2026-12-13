@@ -47,12 +47,38 @@ test.afterAll(() => {
   rmSync(userDataDir, { recursive: true, force: true })
 })
 
+test('a narrow window’s list rows say what their figures are, since they have no column headings (v2-design G2)', async () => {
+  const { app, window, cleanup } = await launchApp({ userDataDir })
+  try {
+    // 760 px of page is the wrap width (v2-design.md, "Wrapping"); a 700 px window is well inside it.
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(700, 900))
+    await window.getByRole('tab', { name: 'Logbook' }).click()
+    const flight = window.getByRole('row', { name: /EGLL.*EGCC/ })
+    // \s: the word and its figure are joined by a no-break space.
+    await expect(flight.getByText(/\sblock$/)).toBeVisible()
+    await window.getByRole('tab', { name: 'Fleet' }).click()
+    const aircraft = window.getByRole('row', { name: /G-TEST/ })
+    await expect(aircraft.getByText(/\sflights?$/)).toBeVisible()
+    await expect(aircraft.getByText(/\sh$/)).toBeVisible()
+
+    // Wide again: the headings say what the figures are, so the words go and the bare figures show under them.
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1280, 900))
+    await expect(window.getByRole('columnheader', { name: 'Flights' })).toBeVisible()
+    await expect(aircraft.getByText(/\sflights?$/)).toBeHidden()
+    await expect(aircraft.getByText(/\sh$/)).toBeHidden()
+    await expect(aircraft.locator('[data-layout="wide"]').last()).toBeVisible()
+  } finally {
+    await cleanup()
+  }
+})
+
 test('browses to a completed flight, sees its landing/track detail, and deletes it', async () => {
   const { window, cleanup } = await launchApp({ userDataDir })
   try {
     await window.getByRole('tab', { name: 'Logbook' }).click()
     await expect(window.getByRole('heading', { name: 'Logbook' })).toBeVisible()
-    await expect(window.getByText('Total flights')).toBeVisible()
+    // The totals are one quiet line of figures on the tabs row (v2): the flight count, then the block time and the distance.
+    await expect(window.getByText('flights', { exact: true })).toBeVisible()
 
     // The seeded flight — G-TEST, EGLL -> EGCC
     const row = window.getByRole('row', { name: /EGLL.*EGCC/ })
@@ -61,12 +87,14 @@ test('browses to a completed flight, sees its landing/track detail, and deletes 
 
     // Flight detail: header, landing card (real captured landing data), and the map
     await expect(window.getByText('EGLL → EGCC')).toBeVisible()
-    await expect(window.getByText('Landing', { exact: true })).toBeVisible()
+    await expect(window.getByRole('heading', { name: /^Landing/ })).toBeVisible()
     await expect(window.getByText('Touchdown rate')).toBeVisible()
-    await expect(window.getByText('23R', { exact: true })).toBeVisible()
+    await expect(window.getByRole('heading', { name: /Landing · .* 23R/ })).toBeVisible()
 
     // "Fill gaps from the flight plan": the seeded flight has no OFP, so the app says there is no route to follow
     // (the gap logic itself is unit-tested against flight 239's real route).
+    // The three track tools sit behind one Track tools menu (v2).
+    await window.getByRole('button', { name: 'Track tools' }).click()
     await window.getByRole('button', { name: 'Fill gaps from the flight plan' }).click()
     await expect(window.getByText('This flight has no flight plan route to follow.')).toBeVisible()
 
@@ -120,7 +148,7 @@ test("browses the Landings sub-tab and switches between a flight's several landi
     // Clicking a landing opens its flight, same as clicking a flight row does.
     await landingRows.first().click()
     await expect(window.getByText('G-CIRC')).toBeVisible()
-    await expect(window.getByText('Landing', { exact: true })).toBeVisible()
+    await expect(window.getByRole('heading', { name: /^Landing/ })).toBeVisible()
 
     // Several landings on one flight: a tab per touchdown, defaulting to the final one.
     // Scoped to the card's own labeled tablist — the app's top-level nav uses role="tab"

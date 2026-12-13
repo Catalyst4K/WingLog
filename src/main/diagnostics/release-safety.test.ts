@@ -4,11 +4,13 @@ import { describe, expect, it } from 'vitest'
 
 /**
  * The dev build (diagnostic logging, flight capture) must never be what ships. The flag is
- * only set by `package:win:dev`, which names its installer "WingLog-Dev-…", so the two can't
- * be mixed up (winglog-backend robustness/dev-build.md).
+ * only set by `package:win:dev` and `package:mac:dev`, which name what they build
+ * "WingLog-Dev-…", so the two can't be mixed up (winglog-backend robustness/dev-build.md).
  */
 const scripts = (JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> })
   .scripts
+
+const DEV_SCRIPTS = ['package:win:dev', 'package:mac:dev']
 
 describe('dev build release safety', () => {
   it('no CI workflow sets the dev-build flag', () => {
@@ -18,11 +20,13 @@ describe('dev build release safety', () => {
     }
   })
 
-  it('only package:win:dev sets it, and its installer is named as the dev build', () => {
+  it('only the dev packaging scripts set it, and what they build is named as the dev build', () => {
     const setting = Object.entries(scripts).filter(([, command]) => command.includes('WINGLOG_DEV_BUILD'))
-    expect(setting.map(([name]) => name)).toEqual(['package:win:dev'])
+    expect(setting.map(([name]) => name)).toEqual(DEV_SCRIPTS)
     expect(scripts['package:win:dev']).toContain('-c.win.artifactName=${productName}-Dev-${version}')
+    expect(scripts['package:mac:dev']).toContain('-c.mac.artifactName=${productName}-Dev-${version}')
     expect(scripts['package:win']).not.toContain('WINGLOG_DEV_BUILD')
+    expect(scripts['package:mac']).not.toContain('WINGLOG_DEV_BUILD')
   })
 })
 
@@ -36,9 +40,9 @@ describe('cloud sync release safety', () => {
     }
   })
 
-  it('no packaging script except package:win:dev turns sync or the dev build on', () => {
+  it('no script except the dev packaging ones turns sync or the dev build on', () => {
     for (const [name, command] of Object.entries(scripts)) {
-      if (name === 'package:win:dev') continue
+      if (DEV_SCRIPTS.includes(name)) continue
       expect(command, name).not.toContain('WINGLOG_CLOUD_SYNC')
       expect(command, name).not.toContain('WINGLOG_DEV_BUILD')
     }

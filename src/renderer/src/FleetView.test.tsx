@@ -114,6 +114,7 @@ function makeFlight(overrides: Partial<Flight> = {}): Flight {
     selectedArrivalIcao: null,
     onlineNetwork: null,
     onlineCallsign: null,
+    goAroundsJson: null,
     ...overrides
   }
 }
@@ -179,6 +180,13 @@ function buildWinglog(overrides: Partial<WingLogApi> = {}): WingLogApi {
   } as WingLogApi
 }
 
+/** The wide table's copy of a list row's figure (the narrow row has its own, with words; RowFigure). */
+function wideFigure(text: string): HTMLElement {
+  const found = screen.getAllByText(text).find((el) => el.dataset.layout === 'wide')
+  if (!found) throw new Error(`No wide figure "${text}"`)
+  return found
+}
+
 function setWinglog(overrides: Partial<WingLogApi> = {}): WingLogApi {
   const api = buildWinglog(overrides)
   window.winglog = api
@@ -197,7 +205,7 @@ describe('FleetView', () => {
     expect(await screen.findByText('Flotte')).toBeInTheDocument()
     expect(
       screen.getByText(
-        'Keine aktiven Flugzeuge — füge eines hinzu oder importiere eine Flotte über Einstellungen → Daten.'
+        'Keine aktiven Flugzeuge — füge eines hinzu oder importiere eine Flotte über Einstellungen → Import und Export.'
       )
     ).toBeInTheDocument()
   })
@@ -206,7 +214,9 @@ describe('FleetView', () => {
     setWinglog()
     render(<FleetView onOpenFlightInLogbook={vi.fn()} />)
     expect(
-      await screen.findByText('No active aircraft — add one, or import a fleet from Settings → Data.')
+      await screen.findByText(
+        'No active aircraft — add one, or import a fleet from Settings → Import and export.'
+      )
     ).toBeInTheDocument()
   })
 
@@ -240,8 +250,8 @@ describe('FleetView', () => {
     })
     render(<FleetView onOpenFlightInLogbook={vi.fn()} />)
     expect(await screen.findByText('G-ONE')).toBeInTheDocument()
-    expect(screen.getByText('0.0')).toBeInTheDocument()
-    expect(screen.getByText('0')).toBeInTheDocument()
+    expect(wideFigure('0.0')).toBeInTheDocument()
+    expect(wideFigure('0')).toBeInTheDocument()
   })
 
   it('shows real stats when a fleet-stats row exists, falling back to lastArrIcao when currentIcao is unset', async () => {
@@ -250,12 +260,12 @@ describe('FleetView', () => {
       logbookFleetStats: vi.fn().mockResolvedValue([makeStats({ lastArrIcao: 'LFPG' })])
     })
     render(<FleetView onOpenFlightInLogbook={vi.fn()} />)
-    expect(await screen.findByText('12.5')).toBeInTheDocument()
-    expect(screen.getByText('4')).toBeInTheDocument()
+    expect(await waitFor(() => wideFigure('12.5'))).toBeInTheDocument()
+    expect(wideFigure('4')).toBeInTheDocument()
     expect(screen.getByText('LFPG')).toBeInTheDocument()
   })
 
-  it('shows the stand an aircraft last parked at beside its location, only at that airport (stand-positions.md)', async () => {
+  it('shows the airport and the stand in their own columns, the stand only at that airport (stand-positions.md)', async () => {
     setWinglog({
       aircraftList: vi
         .fn()
@@ -270,9 +280,79 @@ describe('FleetView', () => {
       ])
     })
     render(<FleetView onOpenFlightInLogbook={vi.fn()} />)
-    expect(await screen.findByText('VHHH · stand N32')).toBeInTheDocument()
-    expect(screen.getByText('YBBN')).toBeInTheDocument()
+    await screen.findByText('B-LRA')
+    // What the wide table shows in each cell (a narrow row's words are in a separate span, RowFigure).
+    const cells = (registration: string): string[] =>
+      within(screen.getByText(registration).closest('tr')!)
+        .getAllByRole('cell')
+        .map((cell) => (cell.querySelector('[data-layout="wide"]') ?? cell).textContent ?? '')
+    // Columns: registration, type, airline, airport, stand, hours, flights.
+    expect(cells('B-LRA').slice(3, 5)).toEqual(['VHHH', 'N32'])
+    expect(cells('B-LRB').slice(3, 5)).toEqual(['YBBN', ''])
     expect(screen.queryByText(/W122/)).not.toBeInTheDocument()
+  })
+
+  it('says what each figure is on a narrow row, which has no column headings (r7-narrow-fleet-list)', async () => {
+    setWinglog({
+      aircraftList: vi
+        .fn()
+        .mockResolvedValue([
+          makeAircraft({ id: 1, registration: 'B-LRA', currentIcao: 'VHHH' }),
+          makeAircraft({ id: 2, registration: 'B-LRB', currentIcao: 'YBBN' })
+        ]),
+      logbookFleetStats: vi
+        .fn()
+        .mockResolvedValue([
+          makeStats({ aircraftId: 1, totalHours: 412.8, totalCycles: 29 }),
+          makeStats({ aircraftId: 2, totalHours: 1.5, totalCycles: 1 })
+        ]),
+      fleetListLastParked: vi.fn().mockResolvedValue([{ aircraftId: 1, icao: 'VHHH', stand: 'T4 A3' }])
+    })
+    render(<FleetView onOpenFlightInLogbook={vi.fn()} />)
+    await screen.findByText('B-LRA')
+    const narrow = (registration: string): string[] =>
+      Array.from(
+        screen.getByText(registration).closest('tr')!.querySelectorAll('[data-layout="narrow"]')
+      ).map((span) => span.textContent ?? '')
+    expect(narrow('B-LRA')).toEqual(['stand\u00a0T4 A3', '412.8\u00a0h', '29\u00a0flights'])
+    // No stand recorded: the narrow row leaves the stand out (its cell shows only in the wide table); one flight is singular.
+    expect(narrow('B-LRB')).toEqual(['1.5\u00a0h', '1\u00a0flight'])
+    expect(within(screen.getByText('B-LRB').closest('tr')!).getAllByRole('cell')[4]).toHaveClass(
+      'hidden',
+      '@3xl:table-cell'
+    )
+  })
+
+  it('sorts by airport then stand, or by stand then airport', async () => {
+    setWinglog({
+      aircraftList: vi
+        .fn()
+        .mockResolvedValue([
+          makeAircraft({ id: 1, registration: 'A-ONE', currentIcao: 'VHHH' }),
+          makeAircraft({ id: 2, registration: 'B-TWO', currentIcao: 'VHHH' }),
+          makeAircraft({ id: 3, registration: 'C-THREE', currentIcao: 'EGLL' })
+        ]),
+      fleetListLastParked: vi.fn().mockResolvedValue([
+        { aircraftId: 1, icao: 'VHHH', stand: 'N32' },
+        { aircraftId: 2, icao: 'VHHH', stand: 'N5' },
+        { aircraftId: 3, icao: 'EGLL', stand: '552' }
+      ])
+    })
+    const user = userEvent.setup()
+    render(<FleetView onOpenFlightInLogbook={vi.fn()} />)
+    await screen.findByText('A-ONE')
+    const order = (): string[] =>
+      screen
+        .getAllByRole('row')
+        .slice(1)
+        .map((row) => within(row).getAllByRole('cell')[0].textContent ?? '')
+    await user.click(screen.getByText('Airport'))
+    // EGLL sorts before VHHH; at VHHH stand N5 comes before N32 because the digits compare as numbers.
+    expect(order()).toEqual(['C-THREE', 'B-TWO', 'A-ONE'])
+    await user.click(screen.getByText('Stand'))
+    expect(order()).toEqual(['C-THREE', 'B-TWO', 'A-ONE'])
+    await user.click(screen.getByText('Stand'))
+    expect(order()).toEqual(['A-ONE', 'B-TWO', 'C-THREE'])
   })
 
   it('shows a dash for airline when unset', async () => {
@@ -350,7 +430,7 @@ describe('FleetView', () => {
     // Alpha Air, then Zed Air.
     expect(registrationOrder()).toEqual(['C-NULL', 'D-ZERO', 'A-LOW', 'B-MID'])
 
-    await user.click(screen.getByText('Location'))
+    await user.click(screen.getByText('Airport'))
     // B-MID's currentIcao is 'EGKK' directly; A-LOW has none, falling back to its stats'
     // lastArrIcao 'EGLL'; C-NULL/D-ZERO have neither, falling all the way back to ''.
     expect(registrationOrder()).toEqual(['C-NULL', 'D-ZERO', 'B-MID', 'A-LOW'])
@@ -377,7 +457,7 @@ describe('FleetView', () => {
     // Clicking the replacement link opens that aircraft's detail without following the row's
     // own onClick (stopPropagation) — and shows a "Retired — replaced by" banner.
     await user.click(screen.getByRole('button', { name: 'Replaced by G-NEW' }))
-    expect(await screen.findByText(/^G-NEW — A320$/)).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'G-NEW A320' })).toBeInTheDocument()
   })
 
   it('shows a bare id fallback when a retired aircraft’s replacement is not in the fleet', async () => {
@@ -399,11 +479,11 @@ describe('FleetView', () => {
     await screen.findByText('G-OLD')
     // Click the row itself, not the replacement link within it.
     await user.click(screen.getByText('G-OLD'))
-    expect(await screen.findByText('G-OLD — A320')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'G-OLD A320' })).toBeInTheDocument()
     expect(screen.getByText(/Retired — replaced by/)).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'G-NEW' }))
-    expect(await screen.findByText('G-NEW — A320')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'G-NEW A320' })).toBeInTheDocument()
   })
 
   describe('plain Retire (docs/plans/fleet-retire.md)', () => {
@@ -423,7 +503,7 @@ describe('FleetView', () => {
       await user.click(await screen.findByRole('button', { name: 'Retire' }))
 
       expect(await screen.findByText('Retire G-RET?')).toBeInTheDocument()
-      expect(screen.getByText(/flight history stays on it/)).toBeInTheDocument()
+      expect(screen.getByText(/Its history stays/)).toBeInTheDocument()
       await user.click(screen.getByRole('button', { name: 'Retire aircraft' }))
 
       await waitFor(() => expect(winglog.aircraftRetire).toHaveBeenCalledWith(4))
@@ -524,13 +604,38 @@ describe('FleetView', () => {
     const user = userEvent.setup()
     render(<FleetView onOpenFlightInLogbook={vi.fn()} />)
     await user.click(await screen.findByText('G-ONE'))
-    expect(await screen.findByText('G-ONE — A320')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'G-ONE A320' })).toBeInTheDocument()
     expect(screen.getByText('Test Air')).toBeInTheDocument()
     expect(screen.getByText('12.5')).toBeInTheDocument()
     expect(screen.getByText('4')).toBeInTheDocument()
 
     await user.click(screen.getByText('Back to fleet'))
     expect(await screen.findByText('Fleet')).toBeInTheDocument()
+  })
+
+  it('lays the detail page out as on the canvas: the registration large with its type, four figures in the mono face, and the airline beside it', async () => {
+    setWinglog({
+      aircraftList: vi.fn().mockResolvedValue([makeAircraft()]),
+      logbookFleetStats: vi.fn().mockResolvedValue([makeStats()])
+    })
+    render(<FleetView onOpenFlightInLogbook={vi.fn()} initialAircraftId={1} />)
+    expect(await screen.findByRole('heading', { name: 'G-ONE A320' })).toBeInTheDocument()
+    const strip = screen.getByText('Total hours').closest('dl') as HTMLElement
+    expect([...strip.querySelectorAll('dt')].map((label) => label.textContent)).toEqual([
+      'Current airport',
+      'Total hours',
+      'Flights',
+      'Last flight'
+    ])
+    expect(screen.getByText('12.5')).toHaveClass('font-mono', 'text-xl')
+    expect(screen.getByText('Test Air')).toBeInTheDocument()
+  })
+
+  it('explains the Stand column under the list, and offers New aircraft as the filled button', async () => {
+    setWinglog({ aircraftList: vi.fn().mockResolvedValue([makeAircraft()]) })
+    render(<FleetView onOpenFlightInLogbook={vi.fn()} />)
+    expect(await screen.findByText(/Stand is where the aircraft last parked/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'New aircraft' })).toHaveAttribute('data-variant', 'default')
   })
 
   it('detail page falls back to the stats’ lastArrIcao for current airport when unset', async () => {
@@ -545,7 +650,7 @@ describe('FleetView', () => {
   it('detail page shows a dash for current airport when neither it nor any stats are set', async () => {
     setWinglog({ aircraftList: vi.fn().mockResolvedValue([makeAircraft({ currentIcao: null })]) })
     render(<FleetView onOpenFlightInLogbook={vi.fn()} initialAircraftId={1} />)
-    await screen.findByText('G-ONE — A320')
+    await screen.findByRole('heading', { name: 'G-ONE A320' })
     expect(screen.getAllByText('—').length).toBeGreaterThan(0)
   })
 
@@ -561,7 +666,7 @@ describe('FleetView', () => {
     expect(screen.queryByText('ZZZZ')).not.toBeInTheDocument()
 
     await user.click(screen.getByText('G-ONE'))
-    expect(await screen.findByText('G-ONE — A320')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'G-ONE A320' })).toBeInTheDocument()
     expect(screen.getByText('Unknown')).toBeInTheDocument()
     expect(screen.queryByText('ZZZZ')).not.toBeInTheDocument()
   })
@@ -585,7 +690,7 @@ describe('FleetView', () => {
       aircraftList: vi.fn().mockResolvedValue([makeAircraft({ id: 7, registration: 'G-DIRECT' })])
     })
     render(<FleetView onOpenFlightInLogbook={vi.fn()} initialAircraftId={7} />)
-    expect(await screen.findByText('G-DIRECT — A320')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'G-DIRECT A320' })).toBeInTheDocument()
   })
 
   it('does not reset on the initial mount, but returns to the list when resetSignal is later bumped', async () => {
@@ -596,7 +701,7 @@ describe('FleetView', () => {
       <FleetView onOpenFlightInLogbook={vi.fn()} initialAircraftId={7} resetSignal={1} />
     )
     // Mount-time value of resetSignal must not immediately undo the initialAircraftId drill-down.
-    expect(await screen.findByText('G-DIRECT — A320')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'G-DIRECT A320' })).toBeInTheDocument()
 
     rerender(<FleetView onOpenFlightInLogbook={vi.fn()} initialAircraftId={7} resetSignal={2} />)
     expect(await screen.findByText('Fleet')).toBeInTheDocument()
@@ -610,7 +715,9 @@ describe('FleetView', () => {
     })
     const user = userEvent.setup()
     render(<FleetView onOpenFlightInLogbook={vi.fn()} />)
-    await screen.findByText('No active aircraft — add one, or import a fleet from Settings → Data.')
+    await screen.findByText(
+      'No active aircraft — add one, or import a fleet from Settings → Import and export.'
+    )
     await user.click(screen.getByText('New aircraft'))
     expect(await screen.findByText('New aircraft', { selector: 'h1' })).toBeInTheDocument()
 
@@ -627,12 +734,16 @@ describe('FleetView', () => {
     setWinglog({ aircraftList: vi.fn().mockResolvedValue([]) })
     const user = userEvent.setup()
     render(<FleetView onOpenFlightInLogbook={vi.fn()} />)
-    await screen.findByText('No active aircraft — add one, or import a fleet from Settings → Data.')
+    await screen.findByText(
+      'No active aircraft — add one, or import a fleet from Settings → Import and export.'
+    )
     await user.click(screen.getByText('New aircraft'))
     await screen.findByText('New aircraft', { selector: 'h1' })
     await user.click(screen.getByText('Cancel'))
     expect(
-      await screen.findByText('No active aircraft — add one, or import a fleet from Settings → Data.')
+      await screen.findByText(
+        'No active aircraft — add one, or import a fleet from Settings → Import and export.'
+      )
     ).toBeInTheDocument()
   })
 
@@ -646,7 +757,7 @@ describe('FleetView', () => {
     const user = userEvent.setup()
     render(<FleetView onOpenFlightInLogbook={vi.fn()} />)
     await user.click(await screen.findByText('G-EDIT'))
-    await screen.findByText('G-EDIT — A320')
+    await screen.findByRole('heading', { name: 'G-EDIT A320' })
     await user.click(screen.getByText('Edit'))
     expect(await screen.findByText('Edit G-EDIT')).toBeInTheDocument()
 
@@ -656,7 +767,7 @@ describe('FleetView', () => {
         expect.objectContaining({ id: 3, registration: 'G-EDIT' })
       )
     )
-    expect(await screen.findByText('G-EDITED — A320')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'G-EDITED A320' })).toBeInTheDocument()
   })
 
   it('cancelling an edit returns to the detail page unchanged', async () => {
@@ -667,7 +778,7 @@ describe('FleetView', () => {
     await user.click(screen.getByText('Edit'))
     await screen.findByText('Edit G-EDIT')
     await user.click(screen.getByText('Cancel'))
-    expect(await screen.findByText('G-EDIT — A320')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'G-EDIT A320' })).toBeInTheDocument()
   })
 
   // No test for the edit view's "Aircraft not found." branch — it's not reachable via any
@@ -686,7 +797,7 @@ describe('FleetView', () => {
     const user = userEvent.setup()
     render(<FleetView onOpenFlightInLogbook={vi.fn()} />)
     await user.click(await screen.findByText('G-DEL'))
-    await screen.findByText('G-DEL — A320')
+    await screen.findByRole('heading', { name: 'G-DEL A320' })
     await user.click(screen.getByText('Delete'))
     expect(await screen.findByText('Delete G-DEL?')).toBeInTheDocument()
 
@@ -697,7 +808,9 @@ describe('FleetView', () => {
     await user.click(screen.getByText('Delete aircraft'))
     await waitFor(() => expect(winglog.aircraftDelete).toHaveBeenCalledWith(4))
     expect(
-      await screen.findByText('No active aircraft — add one, or import a fleet from Settings → Data.')
+      await screen.findByText(
+        'No active aircraft — add one, or import a fleet from Settings → Import and export.'
+      )
     ).toBeInTheDocument()
   })
 
@@ -736,7 +849,7 @@ describe('FleetView', () => {
         .mockResolvedValue([makeAircraft({ id: 5, registration: 'G-RET', replacedByAircraftId: 1 })])
     })
     render(<FleetView onOpenFlightInLogbook={vi.fn()} initialAircraftId={5} />)
-    await screen.findByText('G-RET — A320')
+    await screen.findByRole('heading', { name: 'G-RET A320' })
     expect(screen.queryByText('Replace…')).not.toBeInTheDocument()
   })
 
@@ -751,7 +864,7 @@ describe('FleetView', () => {
     })
     const user = userEvent.setup()
     render(<FleetView onOpenFlightInLogbook={vi.fn()} initialAircraftId={1} />)
-    await screen.findByText('G-OLDTAIL — A320')
+    await screen.findByRole('heading', { name: 'G-OLDTAIL A320' })
     await user.click(screen.getByText('Replace…'))
     expect(await screen.findByText('Replace G-OLDTAIL')).toBeInTheDocument()
 
@@ -772,7 +885,7 @@ describe('FleetView', () => {
     })
     const user = userEvent.setup()
     render(<FleetView onOpenFlightInLogbook={vi.fn()} initialAircraftId={1} />)
-    await screen.findByText('G-OLDTAIL — A320')
+    await screen.findByRole('heading', { name: 'G-OLDTAIL A320' })
     await user.click(screen.getByText('Replace…'))
     await pickSelectOption(user, 'G-NEWTAIL — A320')
     expect(await screen.findByText(/Checking flight history…/)).toBeInTheDocument()
@@ -787,7 +900,7 @@ describe('FleetView', () => {
     const winglog = setWinglog({ aircraftList: vi.fn().mockResolvedValue([source, target]) })
     const user = userEvent.setup()
     render(<FleetView onOpenFlightInLogbook={vi.fn()} initialAircraftId={1} />)
-    await screen.findByText('G-OLDTAIL — A320')
+    await screen.findByRole('heading', { name: 'G-OLDTAIL A320' })
     await user.click(screen.getByText('Replace…'))
     await screen.findByText('Replace G-OLDTAIL')
     await user.click(screen.getByText('Cancel'))
@@ -805,7 +918,7 @@ describe('FleetView', () => {
     })
     const user = userEvent.setup()
     render(<FleetView onOpenFlightInLogbook={vi.fn()} initialAircraftId={1} />)
-    await screen.findByText('G-OLDTAIL — A320')
+    await screen.findByRole('heading', { name: 'G-OLDTAIL A320' })
     await user.click(screen.getByText('Replace…'))
     await screen.findByText('Replace G-OLDTAIL')
     await pickSelectOption(user, 'G-NEWTAIL — A320')
@@ -825,7 +938,7 @@ describe('FleetView', () => {
     })
     const user = userEvent.setup()
     render(<FleetView onOpenFlightInLogbook={vi.fn()} initialAircraftId={1} />)
-    await screen.findByText('G-OLDTAIL — A320')
+    await screen.findByRole('heading', { name: 'G-OLDTAIL A320' })
     await user.click(screen.getByText('Replace…'))
     await screen.findByText('Replace G-OLDTAIL')
     await pickSelectOption(user, 'G-NEWTAIL — A320')
@@ -839,7 +952,7 @@ describe('FleetView', () => {
     setWinglog({ aircraftList: vi.fn().mockResolvedValue([source]) })
     const user = userEvent.setup()
     render(<FleetView onOpenFlightInLogbook={vi.fn()} initialAircraftId={1} />)
-    await screen.findByText('G-OLDTAIL — A320')
+    await screen.findByRole('heading', { name: 'G-OLDTAIL A320' })
     await user.click(screen.getByText('Replace…'))
     await user.click(screen.getByRole('combobox'))
     // Only one aircraft exists (the one being replaced) — it must not offer itself as its
@@ -936,7 +1049,9 @@ describe('FleetView', () => {
       render(<FleetView onOpenFlightInLogbook={vi.fn()} initialAircraftId={1} />)
       // "C172" also appears in the page's own "G-ONE — C172" header, so match the
       // fallback paragraph specifically rather than a bare /C172/ (ambiguous).
-      expect(await screen.findByText(/No profile set — plans fall back .* C172/)).toBeInTheDocument()
+      expect(
+        await screen.findByText(/No profile set: SimBrief plans with its own default for C172/)
+      ).toBeInTheDocument()
     })
   })
 
@@ -968,7 +1083,7 @@ describe('FleetView', () => {
       expect(screen.getAllByText('—').length).toBeGreaterThan(0)
     })
 
-    it('shows a severity badge for a firm/hard landing, from the server-resolved severity', async () => {
+    it('shows a landing by its score alone, with no light beside it for a hard one', async () => {
       // Severity is resolved server-side against the aircraft's own wake category
       // the client renders whatever fleetListLandings
       // returns rather than re-classifying verticalSpeedMs itself.
@@ -977,8 +1092,8 @@ describe('FleetView', () => {
         fleetListLandings: vi.fn().mockResolvedValue([makeLanding({ severity: 'hard', score: 15 })])
       })
       render(<FleetView onOpenFlightInLogbook={vi.fn()} initialAircraftId={1} />)
-      expect(await screen.findByText('Hard')).toBeInTheDocument()
-      expect(screen.getByText('15')).toBeInTheDocument()
+      expect(await screen.findByText('15')).toBeInTheDocument()
+      expect(screen.queryByText('Hard')).not.toBeInTheDocument()
     })
   })
 

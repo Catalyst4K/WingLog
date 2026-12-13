@@ -2,9 +2,18 @@
 
 export type FlightStatus = 'planned' | 'active' | 'completed' | 'abandoned'
 
-/** PLAN.md §1: pushback → taxi → takeoff → climb → cruise → descent → landing → shutdown. */
+/** PLAN.md §1: pushback → taxi → takeoff → climb → cruise → descent → approach → landing → shutdown. */
 export type FlightPhase =
-  'preflight' | 'pushback' | 'taxi' | 'takeoff' | 'climb' | 'cruise' | 'descent' | 'landing' | 'shutdown'
+  | 'preflight'
+  | 'pushback'
+  | 'taxi'
+  | 'takeoff'
+  | 'climb'
+  | 'cruise'
+  | 'descent'
+  | 'approach'
+  | 'landing'
+  | 'shutdown'
 
 /**
  * One recorded sample of an active flight. SI units throughout per §5 — convert only at
@@ -176,6 +185,8 @@ export interface Flight {
   onlineNetwork: 'vatsim' | 'ivao' | null
   /** The callsign used on that network, or null when flown offline. */
   onlineCallsign: string | null
+  /** The go-arounds flown, as the JSON array `shared/go-arounds.ts` reads (`parseGoArounds`); null for none. */
+  goAroundsJson: string | null
 }
 
 /**

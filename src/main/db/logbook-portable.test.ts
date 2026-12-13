@@ -53,6 +53,7 @@ function makeFlight(overrides: Partial<Flight> = {}): Flight {
     selectedArrivalIcao: null,
     onlineNetwork: null,
     onlineCallsign: null,
+    goAroundsJson: null,
     ...overrides
   } as Flight
 }
@@ -88,6 +89,14 @@ function record(overrides: Partial<LogbookRecord> = {}): LogbookRecord {
 describe('toLogbookRecord', () => {
   it('flattens a completed flight and its landing, converting to explicit units', () => {
     expect(toLogbookRecord(makeFlight(), AIRCRAFT, LANDING)).toEqual(record())
+  })
+
+  it('leaves the go-arounds out of the portable export (approach-phase.md, D1)', () => {
+    const withGoArounds = makeFlight({
+      goAroundsJson: '[{"atUtc":"2026-09-01T16:55:00.000Z","kind":"approach","icao":"KJFK"}]'
+    })
+    expect(toLogbookRecord(withGoArounds, AIRCRAFT, LANDING)).toEqual(record())
+    expect(serializeLogbook([record()], 'json')).not.toMatch(/go.?around/i)
   })
 
   it('has a null landing when none was recorded, and a null crosswind when unresolved', () => {

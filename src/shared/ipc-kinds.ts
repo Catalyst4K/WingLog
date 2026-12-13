@@ -97,9 +97,11 @@ const NOT_QUERIES = {
     'beyondAtcSetAutoTune',
     'beyondAtcSetAutoRespond',
     'beyondAtcSetStepClimb',
+    'beyondAtcAnswerClearance',
     'diagLog',
     'captureKeep',
-    'appLogRendererError'
+    'appLogRendererError',
+    'appLogRendererInfo'
   ],
   local: [
     'appOpenGithub',
@@ -127,6 +129,8 @@ const NOT_QUERIES = {
     'lanStartPairing',
     'lanStopPairing',
     'lanRevokeDevice',
+    'lanRenameDevice',
+    'appUseAnotherPcSimAndRestart',
     'onlinePrefileFromOfp',
     'onlinePrefileForFlight'
   ]

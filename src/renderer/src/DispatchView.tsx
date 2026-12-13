@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import type { AltitudeUnit, DispatchOfp, ProcedureSelection, WeightUnit, WindSpeedUnit } from '@shared/ipc'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { DispatchAdvancedDialog } from './DispatchAdvancedDialog'
 import { useConfirm } from './hooks/use-confirm'
 import { MetarPanel } from './MetarPanel'
@@ -38,6 +38,8 @@ export function DispatchView(props: {
    *  tab switch the same way `ofp` does. */
   dispatchedOfpId: string | null
   onDispatchedOfpIdChange: (ofpId: string | null) => void
+  /** Discard plan was confirmed: the plan shown goes, and a flight's own plan comes back if one is going. */
+  onDiscardPlan: () => void
   /** The live procedure selection — lifted to App.tsx so Dispatch and Track always agree on
    *  what's currently chosen (docs/plans/navdata-without-navigraph.md, Phase 5). */
   selection: ProcedureSelection
@@ -94,6 +96,7 @@ export function DispatchView(props: {
    * @param fetched The OFP.
    */
   function applyFetchedOfp(fetched: DispatchOfp): void {
+    setAirframeCapture(null)
     props.onOfpChange(fetched)
     // A flight already chosen in the "Plan a flight" panel above takes priority over the
     // registration-match heuristic — that heuristic stays as a fallback for anyone who
@@ -124,10 +127,9 @@ export function DispatchView(props: {
     }
   }
 
+  // The plan shown is replaced only by one that arrives: a fetch or Generate that fails leaves it, which during a flight is the flight's.
   async function handleFetch(): Promise<void> {
     setFetching(true)
-    props.onOfpChange(null)
-    setAirframeCapture(null)
     try {
       applyFetchedOfp(await winglogApi().dispatchFetchOfp())
     } catch (err) {
@@ -141,8 +143,6 @@ export function DispatchView(props: {
     const selected = aircraft.find((a) => a.id === form.planAircraftId)
     if (!selected || !form.depIcao || !form.destIcao) return
     setGenerating(true)
-    props.onOfpChange(null)
-    setAirframeCapture(null)
     try {
       applyFetchedOfp(await winglogApi().dispatchGenerateOfp(planRequest(form, selected)))
       toast.success(t('dispatchView.planGenerated'))
@@ -209,7 +209,8 @@ export function DispatchView(props: {
       destructive: true
     })
     if (!ok) return
-    props.onOfpChange(null)
+    setAirframeCapture(null)
+    props.onDiscardPlan()
   }
 
   // Sibling of Logbook's handleViewOfpPdf (docs/plans/dispatch-action-buttons.md) — works
@@ -230,6 +231,9 @@ export function DispatchView(props: {
       // whatever's currently dispatched until it's overwritten by the next fetch (see
       // alreadyFlown below) or the app closes. Only the "start a new plan" side resets.
       props.onDispatchedOfpIdChange(ofp.ofpId)
+      // The plan shown is now the flight's: matched to the aircraft flying it, for the logo beside its flight number once the choice
+      // below is cleared (flight-447-notes step 3), as a restored flight's plan is.
+      props.onOfpChange({ ...ofp, matchedAircraftId: selectedAircraftId })
       setSelectedAircraftId(null)
       form.reset()
       props.onPlanned?.()
@@ -246,70 +250,83 @@ export function DispatchView(props: {
   const alreadyFlown = ofp != null && ofp.ofpId === props.dispatchedOfpId
 
   return (
-    <div className="flex flex-col gap-6">
-      <h1 className="font-heading text-2xl font-semibold text-foreground">{t('dispatchView.title')}</h1>
+    <div className="@container flex flex-col gap-6">
+      <h1 className="sr-only">{t('dispatchView.title')}</h1>
 
-      <div className="flex flex-wrap items-start gap-4">
-        <div className="flex min-w-72 max-w-md flex-1 flex-col gap-4">
-          <PlanFlightCard
-            form={form}
-            aircraft={aircraft}
-            lastParked={lastParked}
-            generationAvailable={generationAvailable}
-            fetching={fetching}
-            generating={generating}
-            onChooseAircraft={handlePlanAircraftChange}
-            onFetch={handleFetch}
-            onGenerate={handleGenerate}
-            onOpenSimBrief={handleOpenSimBrief}
-            onAdvanced={() => setAdvancedOpen(true)}
-          />
+      {/* As on the canvas (r7-full-dispatch): the plan form and procedures on the left, the weather above the fetched plan on the right.
+          Below the app's wrap width (about 48 rem) the two columns dissolve into one in the phone's order: Plan a flight, Weather, the plan,
+          Procedures. */}
+      <div className="flex flex-col gap-5 @3xl:flex-row @3xl:items-start">
+        <div className="contents @3xl:flex @3xl:min-w-72 @3xl:flex-[1_1_0] @3xl:flex-col @3xl:gap-5">
+          <div className="order-1 min-w-0">
+            <PlanFlightCard
+              form={form}
+              aircraft={aircraft}
+              lastParked={lastParked}
+              generationAvailable={generationAvailable}
+              fetching={fetching}
+              generating={generating}
+              saving={saving}
+              onChooseAircraft={handlePlanAircraftChange}
+              onFetch={handleFetch}
+              onGenerate={handleGenerate}
+              onOpenSimBrief={handleOpenSimBrief}
+              onAdvanced={() => setAdvancedOpen(true)}
+            />
+          </div>
 
           {ofp && (
-            <Card size="sm">
-              <CardHeader>
-                <CardTitle>{t('dispatchView.procedures')}</CardTitle>
-              </CardHeader>
-              <CardContent className="flex flex-col gap-3">
-                <NavdataCycleNote planAirac={ofp.airac} />
-                <ProcedureSelector
-                  airports={ofp}
-                  selection={props.selection}
-                  onSelectionChange={props.onSelectionChange}
-                />
-              </CardContent>
-            </Card>
+            <div className="order-4 min-w-0">
+              <Card className="rounded-b-md [--card-spacing:--spacing(5)]">
+                <CardContent className="flex flex-col gap-3">
+                  <h2 className="m-0 font-display text-[17px] font-bold tracking-[-0.01em]">
+                    {t('dispatchView.procedures')}
+                  </h2>
+                  <NavdataCycleNote planAirac={ofp.airac} />
+                  <ProcedureSelector
+                    airports={ofp}
+                    selection={props.selection}
+                    onSelectionChange={props.onSelectionChange}
+                  />
+                </CardContent>
+              </Card>
+            </div>
           )}
         </div>
 
-        <div className="flex min-w-72 flex-1 flex-col gap-4">
-          <MetarPanel
-            depIcao={metarAirports.depIcao}
-            arrIcao={metarAirports.arrIcao}
-            altnIcao={metarAirports.altnIcao}
-            windSpeedUnit={props.windSpeedUnit}
-          />
-
-          {ofp ? (
-            <OfpCard
-              ofp={ofp}
-              aircraft={aircraft}
-              lastParked={lastParked}
-              weightUnit={props.weightUnit}
-              altitudeUnit={props.altitudeUnit}
-              alreadyFlown={alreadyFlown}
-              saving={saving}
-              airframeCapture={airframeCapture}
-              selectedAircraftId={selectedAircraftId}
-              onSelectAircraft={setSelectedAircraftId}
-              onViewOfpPdf={handleViewOfpPdf}
-              onSaveAirframe={handleSaveAirframe}
-              onFly={handleFlyClick}
-              onDiscard={handleDiscardPlan}
+        <div className="contents @3xl:flex @3xl:min-w-72 @3xl:flex-[1.15_1_0] @3xl:flex-col @3xl:gap-5">
+          <div className="order-2 min-w-0">
+            <MetarPanel
+              depIcao={metarAirports.depIcao}
+              arrIcao={metarAirports.arrIcao}
+              altnIcao={metarAirports.altnIcao}
+              windSpeedUnit={props.windSpeedUnit}
             />
-          ) : (
-            <p className="text-sm text-muted-foreground">{t('dispatchView.planOrFetchPrompt')}</p>
-          )}
+          </div>
+
+          <div className="order-3 min-w-0">
+            {ofp ? (
+              <OfpCard
+                ofp={ofp}
+                aircraft={aircraft}
+                lastParked={lastParked}
+                weightUnit={props.weightUnit}
+                altitudeUnit={props.altitudeUnit}
+                alreadyFlown={alreadyFlown}
+                saving={saving}
+                replacing={fetching || generating}
+                airframeCapture={airframeCapture}
+                selectedAircraftId={selectedAircraftId}
+                onSelectAircraft={setSelectedAircraftId}
+                onViewOfpPdf={handleViewOfpPdf}
+                onSaveAirframe={handleSaveAirframe}
+                onFly={handleFlyClick}
+                onDiscard={handleDiscardPlan}
+              />
+            ) : (
+              <p className="text-sm text-muted-foreground">{t('dispatchView.planOrFetchPrompt')}</p>
+            )}
+          </div>
         </div>
       </div>
 

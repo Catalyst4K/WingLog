@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { LanFlightSnapshot, ProcedureSelection } from '@shared/ipc'
 import { emptyProcedureSelection } from '@shared/procedure-selection'
-import type { LanConnection } from './lan-connection'
+import type { LanConnection } from '@shared/lan-connection'
 import {
   choose as chooseSelection,
   CONFIRM_MS,
@@ -46,15 +46,17 @@ export function useProcedureChoice(
     setState(next)
   }, [])
 
+  const flightUuid = snapshot?.flight.uuid ?? null
   const send = useCallback(
     (selection: ProcedureSelection) => {
       try {
-        link.command('track.setProcedureSelection', selection)
+        // Named to the flight the page shows, so the PC leaves it out when the flight has moved on.
+        link.command('track.setProcedureSelection', selection, flightUuid)
       } catch {
         // Offline: the choice stays pending, and goes again when the link is back (below).
       }
     },
-    [link]
+    [link, flightUuid]
   )
 
   // A route from the PC: a change made elsewhere, or the confirmation of ours.

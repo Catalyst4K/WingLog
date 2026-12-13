@@ -1,27 +1,37 @@
-/** The landing score badge, coloured by band. */
+/** The landing score, as a pill tinted by how good it is. */
 
-import { Badge } from '@/components/ui/badge'
+import { cn } from '@/lib/utils'
 
-// Bands purely for the badge's colour, independent of the firm/hard classification
-// (LandingBadge) — a score can be middling without the touchdown itself being firm/hard,
-// and vice versa (e.g. a firm touchdown dead on the centreline and aiming point still
-// scores reasonably). Boundaries are a first-pass judgement call, same honesty register as
-// landing-score.ts's own constants.
+// Bands purely for the pill's tint, independent of the firm/hard light (LandingBadge): a score can be middling without the touchdown
+// being firm or hard, and the other way about. Boundaries are a first-pass judgement call, as landing-score.ts's own constants are.
 const GOOD_THRESHOLD = 80
 const FAIR_THRESHOLD = 50
 
 /**
  * Shared by Fleet's per-aircraft history and Logbook's per-flight card and list column
- * (docs/plans/landing-scoring.md) — a single place that decides how the 0-100 score looks,
- * so all three can't drift apart. `score` is null for a flight with no landing row (e.g.
- * a CSV import), rendered as "—" rather than a fabricated number.
+ * (docs/plans/landing-scoring.md) — a single place that decides how the 0-100 score looks, so all three can't drift apart. The score is a
+ * figure in the mono face in a pill tinted green, amber or red by band (Callum, 2026-11-06: the plain number had lost its personality).
+ * `score` is null for a flight with no landing row (e.g. a CSV import), rendered as "—" rather than a fabricated number.
  *
  * @param props The 0-100 score, or null.
  * @returns The element.
  */
 export function LandingScoreBadge(props: { score: number | null }): React.JSX.Element {
   if (props.score === null) return <span className="text-muted-foreground">—</span>
-  const variant =
-    props.score >= GOOD_THRESHOLD ? 'default' : props.score >= FAIR_THRESHOLD ? 'secondary' : 'destructive'
-  return <Badge variant={variant}>{props.score}</Badge>
+  const tint =
+    props.score >= GOOD_THRESHOLD
+      ? 'bg-light-green/20'
+      : props.score >= FAIR_THRESHOLD
+        ? 'bg-light-amber/25'
+        : 'bg-light-red/20'
+  return (
+    <span
+      className={cn(
+        'inline-flex min-w-9 items-center justify-center rounded-full px-2 py-0.5 font-mono text-sm text-foreground',
+        tint
+      )}
+    >
+      {props.score}
+    </span>
+  )
 }

@@ -19,85 +19,89 @@ import { compressedText } from './compressed-text'
 // profile now, not duplicated here. Hours/cycles are computed live from flight history
 // (flight-repo.ts's getFleetStats) rather than stored — this table never carried the
 // authoritative values for those anyway.
-export const aircraft = sqliteTable('aircraft', {
-  id: integer('id').primaryKey({ autoIncrement: true }),
-  registration: text('registration').notNull().unique(),
-  icaoType: text('icao_type').notNull(),
-  operator: text('operator'),
-  operatorIata: text('operator_iata'),
-  // ICAO code of the operator — SimBrief's `airline` generation parameter wants this,
-  // not IATA (which drives the logo instead). Neither derives reliably from the other,
-  // so both are stored (docs/decisions.md, SimBrief-generation entry).
-  operatorIcao: text('operator_icao'),
-  simbriefAirframeId: text('simbrief_airframe_id'),
-  // A chosen SimBrief *default* type (e.g. this A320 flies as SimBrief's "A20N Neo"
-  // rather than its base A320 default) — separate from simbriefAirframeId, which is a
-  // saved custom profile. Dispatch's precedence: custom airframe ID if set, else
-  // simbrief_type ?? icaoType (docs/decisions.md, fleet-simbrief-airframe entry). Not a
-  // vendored/validated list — SimBrief validates the type itself and falls back to its
-  // own default on anything it doesn't recognise, same as icaoType already does.
-  simbriefType: text('simbrief_type'),
-  // Denormalized label for whichever of simbriefAirframeId/simbriefType is currently set —
-  // snapshotted once, when the SimBrief community-airframe picker (docs/plans/
-  // simbrief-airframe-picker.md) sets either field, rather than re-resolved from SimBrief's
-  // live dataset on every Fleet-page render. Null for a manually-typed id/type (falls back
-  // to the plain id/type display) or when nothing's set. All three travel together — a
-  // picker choice always sets (or clears) them as a set, never independently.
-  simbriefAirframeDeveloper: text('simbrief_airframe_developer'),
-  simbriefAirframeEngines: text('simbrief_airframe_engines'),
-  simbriefAirframeRegistration: text('simbrief_airframe_registration'),
-  currentIcao: text('current_icao'),
-  createdAt: text('created_at')
-    .notNull()
-    .default(sql`(current_timestamp)`),
-  // Cloud-sync identity (winglog-backend/docs/plans/cloud-sync.md). Nullable rather
-  // than NOT NULL: SQLite's ALTER TABLE ADD COLUMN bakes a non-constant default (e.g. a
-  // random-blob expression) into every existing row identically, which would give every
-  // pre-migration aircraft the *same* uuid — the opposite of what sync identity needs.
-  // The migration backfills existing rows with distinct values via a plain per-row
-  // UPDATE instead; every repo write path from here on always supplies both explicitly,
-  // so in practice this is never actually null once written by this app version.
-  uuid: text('uuid'),
-  updatedAt: text('updated_at'),
-  // Aircraft replacement (winglog-backend/docs/plans/aircraft-replacement.md) — null
-  // (the default) means active/selectable. Set means this row is retired, superseded by
-  // the aircraft at that id: its flights have already been reassigned there, and every
-  // identity field on this row (registration, type, operator...) stays untouched purely
-  // for display, e.g. Fleet's "G-XXXX, retired, replaced by G-YYYY". Self-referencing, so
-  // the arrow-function form is required (and must be annotated AnySQLiteColumn —
-  // `aircraft`'s own type isn't inferred yet while this object literal is still being
-  // evaluated, so TS can't resolve `aircraft.id`'s type without the hint).
-  replacedByAircraftId: integer('replaced_by_aircraft_id').references((): AnySQLiteColumn => aircraft.id),
-  // ISO 8601 UTC. Set by a plain Retire (winglog-backend docs/plans/fleet-retire.md): the
-  // aircraft keeps its own flights, unlike replacedByAircraftId above. Retired means either
-  // column is set — see src/shared/aircraft.ts's isRetired.
-  retiredAt: text('retired_at'),
-  // Real-world livery photo thumbnail from adsbdb's registration lookup (docs/plans/fleet-redesign.md #3), stored at lookup
-  // time rather than fetched per detail-page view (local-first); it goes stale if the photo is replaced, an accepted
-  // tradeoff. About 150 px wide, so only the fallback now; photoUrl is the one shown. adsbdb gives no photographer name,
-  // so the UI credits airport-data.com.
-  photoThumbnailUrl: text('photo_thumbnail_url'),
-  // The same photo at full size (adsbdb's `url_photo`, about 1900 px wide), stored at lookup time too (docs/plans/
-  // aircraft-photos.md). Null for an aircraft saved before this column or never looked up; the thumbnail stands in.
-  photoUrl: text('photo_url'),
-  // The pilot's own picture of this aircraft, as a JPEG data URL (docs/plans/aircraft-photos.md): shown in place of the
-  // lookup's photos, which it leaves in place so removing it brings them back. Shrunk to 1280 px before it is stored.
-  customPhoto: text('custom_photo'),
-  // The photo of this aircraft from Planespotters.net's photo API (docs/plans/aircraft-photos.md): newer than airport-data's and
-  // shown ahead of it. Its terms require the photographer's name beside the photo and a link to the photo's page, so all three
-  // travel together: the image (280 px high, usually 420 wide), who took it, and its page on planespotters.net. Null when it has none for this aircraft.
-  planespottersPhotoUrl: text('planespotters_photo_url'),
-  planespottersPhotographer: text('planespotters_photographer'),
-  planespottersPageUrl: text('planespotters_page_url'),
-  // Soft-delete tombstone (winglog-backend/docs/plans/cloud-sync-v2.md #3a) — a hard
-  // DELETE is indistinguishable from "never created" once it reaches the sync protocol, so
-  // a pull would resurrect it on every other device. Null (the default) means live; set
-  // means deleted, filtered out of every read path (listAircraft) but still synced like any
-  // other field change — deletedAt/updatedAt just ride the existing last-write-wins upsert,
-  // no special sync-engine handling needed. Never purged (see PLAN's "leaving them forever
-  // is simplest and, at this data volume, entirely affordable").
-  deletedAt: text('deleted_at')
-})
+export const aircraft = sqliteTable(
+  'aircraft',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    registration: text('registration').notNull().unique(),
+    icaoType: text('icao_type').notNull(),
+    operator: text('operator'),
+    operatorIata: text('operator_iata'),
+    // ICAO code of the operator — SimBrief's `airline` generation parameter wants this,
+    // not IATA (which drives the logo instead). Neither derives reliably from the other,
+    // so both are stored (docs/decisions.md, SimBrief-generation entry).
+    operatorIcao: text('operator_icao'),
+    simbriefAirframeId: text('simbrief_airframe_id'),
+    // A chosen SimBrief *default* type (e.g. this A320 flies as SimBrief's "A20N Neo"
+    // rather than its base A320 default) — separate from simbriefAirframeId, which is a
+    // saved custom profile. Dispatch's precedence: custom airframe ID if set, else
+    // simbrief_type ?? icaoType (docs/decisions.md, fleet-simbrief-airframe entry). Not a
+    // vendored/validated list — SimBrief validates the type itself and falls back to its
+    // own default on anything it doesn't recognise, same as icaoType already does.
+    simbriefType: text('simbrief_type'),
+    // Denormalized label for whichever of simbriefAirframeId/simbriefType is currently set —
+    // snapshotted once, when the SimBrief community-airframe picker (docs/plans/
+    // simbrief-airframe-picker.md) sets either field, rather than re-resolved from SimBrief's
+    // live dataset on every Fleet-page render. Null for a manually-typed id/type (falls back
+    // to the plain id/type display) or when nothing's set. All three travel together — a
+    // picker choice always sets (or clears) them as a set, never independently.
+    simbriefAirframeDeveloper: text('simbrief_airframe_developer'),
+    simbriefAirframeEngines: text('simbrief_airframe_engines'),
+    simbriefAirframeRegistration: text('simbrief_airframe_registration'),
+    currentIcao: text('current_icao'),
+    createdAt: text('created_at')
+      .notNull()
+      .default(sql`(current_timestamp)`),
+    // Cloud-sync identity (winglog-backend/docs/plans/cloud-sync.md). Nullable rather
+    // than NOT NULL: SQLite's ALTER TABLE ADD COLUMN bakes a non-constant default (e.g. a
+    // random-blob expression) into every existing row identically, which would give every
+    // pre-migration aircraft the *same* uuid — the opposite of what sync identity needs.
+    // The migration backfills existing rows with distinct values via a plain per-row
+    // UPDATE instead; every repo write path from here on always supplies both explicitly,
+    // so in practice this is never actually null once written by this app version.
+    uuid: text('uuid'),
+    updatedAt: text('updated_at'),
+    // Aircraft replacement (winglog-backend/docs/plans/aircraft-replacement.md) — null
+    // (the default) means active/selectable. Set means this row is retired, superseded by
+    // the aircraft at that id: its flights have already been reassigned there, and every
+    // identity field on this row (registration, type, operator...) stays untouched purely
+    // for display, e.g. Fleet's "G-XXXX, retired, replaced by G-YYYY". Self-referencing, so
+    // the arrow-function form is required (and must be annotated AnySQLiteColumn —
+    // `aircraft`'s own type isn't inferred yet while this object literal is still being
+    // evaluated, so TS can't resolve `aircraft.id`'s type without the hint).
+    replacedByAircraftId: integer('replaced_by_aircraft_id').references((): AnySQLiteColumn => aircraft.id),
+    // ISO 8601 UTC. Set by a plain Retire (winglog-backend docs/plans/fleet-retire.md): the
+    // aircraft keeps its own flights, unlike replacedByAircraftId above. Retired means either
+    // column is set — see src/shared/aircraft.ts's isRetired.
+    retiredAt: text('retired_at'),
+    // Real-world livery photo thumbnail from adsbdb's registration lookup (docs/plans/fleet-redesign.md #3), stored at lookup
+    // time rather than fetched per detail-page view (local-first); it goes stale if the photo is replaced, an accepted
+    // tradeoff. About 150 px wide, so only the fallback now; photoUrl is the one shown. adsbdb gives no photographer name,
+    // so the UI credits airport-data.com.
+    photoThumbnailUrl: text('photo_thumbnail_url'),
+    // The same photo at full size (adsbdb's `url_photo`, about 1900 px wide), stored at lookup time too (docs/plans/
+    // aircraft-photos.md). Null for an aircraft saved before this column or never looked up; the thumbnail stands in.
+    photoUrl: text('photo_url'),
+    // The pilot's own picture of this aircraft, as a JPEG data URL (docs/plans/aircraft-photos.md): shown in place of the
+    // lookup's photos, which it leaves in place so removing it brings them back. Shrunk to 1280 px before it is stored.
+    customPhoto: text('custom_photo'),
+    // The photo of this aircraft from Planespotters.net's photo API (docs/plans/aircraft-photos.md): newer than airport-data's and
+    // shown ahead of it. Its terms require the photographer's name beside the photo and a link to the photo's page, so all three
+    // travel together: the image (280 px high, usually 420 wide), who took it, and its page on planespotters.net. Null when it has none for this aircraft.
+    planespottersPhotoUrl: text('planespotters_photo_url'),
+    planespottersPhotographer: text('planespotters_photographer'),
+    planespottersPageUrl: text('planespotters_page_url'),
+    // Soft-delete tombstone (winglog-backend/docs/plans/cloud-sync-v2.md #3a) — a hard
+    // DELETE is indistinguishable from "never created" once it reaches the sync protocol, so
+    // a pull would resurrect it on every other device. Null (the default) means live; set
+    // means deleted, filtered out of every read path (listAircraft) but still synced like any
+    // other field change — deletedAt/updatedAt just ride the existing last-write-wins upsert,
+    // no special sync-engine handling needed. Never purged (see PLAN's "leaving them forever
+    // is simplest and, at this data volume, entirely affordable").
+    deletedAt: text('deleted_at')
+  },
+  (table) => [index('aircraft_uuid_idx').on(table.uuid)]
+)
 
 // Flight table per PLAN.md §5. `law_kg` in that sketch was landing weight — named
 // `ldw_kg` here to match both SimBrief's own field name (`est_ldw`) and standard
@@ -203,11 +207,17 @@ export const flight = sqliteTable(
     // completes if the pilot was seen online while airborne (winglog-backend docs/plans/vatsim-build.md,
     // Step 2). Null for a flight flown offline, or before this existed.
     onlineNetwork: text('online_network', { enum: ['vatsim', 'ivao'] }),
-    onlineCallsign: text('online_callsign')
+    onlineCallsign: text('online_callsign'),
+    // The go-arounds flown on this flight, each with its time, kind and airport: a JSON array (shared/go-arounds.ts), null for none or for a
+    // flight before this existed. Written by the sim PC while it tracks the flight (winglog-backend docs/plans/approach-phase.md, step 3).
+    goAroundsJson: text('go_arounds_json')
   },
   (table) => [
     index('flight_aircraft_id_idx').on(table.aircraftId),
-    index('flight_status_idx').on(table.status)
+    index('flight_status_idx').on(table.status),
+    // A synced row is looked up by its uuid on every pull and every twin point (winglog-backend docs/plans/flight-test-findings-2026-11-13.md, D2).
+    // Plain, not unique: other installs cannot be checked for a repeated uuid, and a unique index that failed to build would stop the app at launch.
+    index('flight_uuid_idx').on(table.uuid)
   ]
 )
 
@@ -218,12 +228,48 @@ export const appSetting = sqliteTable('app_setting', {
   value: text('value').notNull()
 })
 
+// This database's own change counter for sync (winglog-backend docs/plans/sync-cursors.md). One entry per synced row, kept by triggers (the
+// custom migration after this table's): every insert of a synced row, and every update that sets its updated_at, replaces the row's entry with
+// a new, higher seq. A peer's cursor is a seq, never a time, so it can't skip a row the way a time taken from another clock could.
+// `origin` is null for a change made here, or names the peer a row was applied from ('cloud', 'host', 'twin:<id>'), so a row is not sent back
+// to the peer it came from, while a row that came from one peer is still sent on to another. `updated_at` stays what it always was: the
+// last-write-wins clock that settles a conflict.
+export const syncChange = sqliteTable(
+  'sync_change',
+  {
+    seq: integer('seq').primaryKey({ autoIncrement: true }),
+    tableName: text('table_name').notNull(),
+    uuid: text('uuid').notNull(),
+    origin: text('origin')
+  },
+  (table) => [uniqueIndex('sync_change_table_uuid_idx').on(table.tableName, table.uuid)]
+)
+
+// A row from a peer refused only because its time is more than a day ahead of this computer's clock, kept to apply once the clock catches up,
+// so a computer whose clock is slow does not pass a real edit over for good (winglog-backend's docs/plans/security-audit-v2.md, step 23).
+// One per peer, table and row (the newest kept), and only so many per peer (sync-deferred-repo.ts).
+export const syncDeferredRow = sqliteTable(
+  'sync_deferred_row',
+  {
+    peer: text('peer').notNull(),
+    tableName: text('table_name').notNull(),
+    uuid: text('uuid').notNull(),
+    updatedAt: text('updated_at').notNull(),
+    data: text('data').notNull()
+  },
+  (table) => [uniqueIndex('sync_deferred_row_key_idx').on(table.peer, table.tableName, table.uuid)]
+)
+
 // A phone or tablet paired with the second-screen server (winglog-backend's docs/plans/lan-web-viewer.md). Only a SHA-256 hash of its
 // token is stored, so a copy of the database can't be replayed against the server. Revoked rows are kept, with revoked_at set.
 export const lanDevice = sqliteTable('lan_device', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   name: text('name').notNull(),
   tokenHash: text('token_hash').notNull().unique(),
+  // What the device is: a second screen (a phone or tablet) or a twin (another WingLog, which may sync and send flight commands).
+  kind: text('kind', { enum: ['screen', 'twin'] })
+    .notNull()
+    .default('screen'),
   createdAt: text('created_at').notNull(),
   lastSeenAt: text('last_seen_at'),
   revokedAt: text('revoked_at')
@@ -263,7 +309,10 @@ export const flightInvoice = sqliteTable(
     // aircraft.deletedAt's comment for why. No standalone delete path exists for this table.
     deletedAt: text('deleted_at')
   },
-  (table) => [index('flight_invoice_flight_id_idx').on(table.flightId)]
+  (table) => [
+    index('flight_invoice_flight_id_idx').on(table.flightId),
+    index('flight_invoice_uuid_idx').on(table.uuid)
+  ]
 )
 
 // track_point per PLAN.md §5 — "keep sparse; this table gets big". FlightRecorder
@@ -299,7 +348,18 @@ export const trackPoint = sqliteTable(
     pitchDeg: real('pitch_deg').notNull(),
     bankDeg: real('bank_deg').notNull(),
     phase: text('phase', {
-      enum: ['preflight', 'pushback', 'taxi', 'takeoff', 'climb', 'cruise', 'descent', 'landing', 'shutdown']
+      enum: [
+        'preflight',
+        'pushback',
+        'taxi',
+        'takeoff',
+        'climb',
+        'cruise',
+        'descent',
+        'approach',
+        'landing',
+        'shutdown'
+      ]
     }).notNull(),
     onGround: integer('on_ground', { mode: 'boolean' }).notNull(),
     fuelKg: real('fuel_kg').notNull(),
@@ -391,7 +451,10 @@ export const landing = sqliteTable(
     // aircraft.deletedAt's comment for why. No standalone delete path exists for this table.
     deletedAt: text('deleted_at')
   },
-  (table) => [uniqueIndex('landing_flight_id_seq_idx').on(table.flightId, table.seq)]
+  (table) => [
+    uniqueIndex('landing_flight_id_seq_idx').on(table.flightId, table.seq),
+    index('landing_uuid_idx').on(table.uuid)
+  ]
 )
 
 // Cached navdata for one airport, from src/main/navdata/'s NavdataProvider (Phase 3,
@@ -558,3 +621,18 @@ export const navdataStand = sqliteTable(
   },
   (table) => [index('navdata_stand_icao_idx').on(table.icao)]
 )
+/**
+ * A GSX routine, or a built-in routine the pilot deleted (winglog-backend's docs/plans/gsx-routines-sync.md). One row per routine, synced
+ * like the logbook so a routine made or edited on one computer reaches the others. `uuid` is the routine's own id (letters, digits and
+ * hyphens), or `hidden-<built-in id>` for a deleted built-in, so the same routine is the same row on every computer.
+ */
+export const gsxRoutine = sqliteTable('gsx_routine', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  uuid: text('uuid').notNull().unique(),
+  kind: text('kind', { enum: ['routine', 'hidden'] }).notNull(),
+  /** The routine as JSON (`GsxRoutine`); `{}` for a hidden built-in. */
+  data: text('data').notNull(),
+  updatedAt: text('updated_at').notNull(),
+  /** Set when the routine is deleted; the row stays so the deletion reaches the other computers. */
+  deletedAt: text('deleted_at')
+})

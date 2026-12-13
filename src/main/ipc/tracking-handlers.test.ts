@@ -9,6 +9,8 @@ import {
   createFreeFlight,
   getFlight,
   getInProgressFlight,
+  getLiveFlight,
+  listFlightSummaries,
   startFlight
 } from '../db/flight-repo'
 import type { TrackingController } from '../tracking/TrackingController'
@@ -103,7 +105,6 @@ describe('tracking and flight IPC handlers', () => {
       flightNumber: 'BA1'
     })
     expect(releaseReplay).toHaveBeenCalled()
-    expect(sync).toHaveBeenCalled()
   })
 
   it('starts a free flight in a fleet aircraft, but not a retired or missing one', () => {
@@ -130,6 +131,211 @@ describe('tracking and flight IPC handlers', () => {
       longitude: -0.4619
     })
     expect(prefill).toMatchObject({ suggestedDepIcao: 'EGLL', rememberedAircraftId: null })
+  })
+
+  it('answers with the flight mirrored from the sim PC on a client, which tracks nothing itself, and with its own otherwise', () => {
+    const mirrored: { flightId: number; phase: 'cruise' }[] = [{ flightId: 3, phase: 'cruise' }]
+    deps = { ...deps, mirroredActive: () => mirrored[0] ?? null }
+    expect(register()(IpcChannels.trackingGetActive)).toEqual({ flightId: 3, phase: 'cruise' })
+    mirrored.length = 0
+    // Nothing mirrored: the controller's own answer, as on a host.
+    tracking.getActive.mockReturnValue({ flightId: 9, phase: 'taxi' })
+    expect(register()(IpcChannels.trackingGetActive)).toEqual({ flightId: 9, phase: 'taxi' })
+  })
+
+  it('tells the procedure store the flight changed after the sim PC’s own window sets an airport, so it suggests for the new one', () => {
+    deps = { ...deps, onFlightsChanged: flightsChanged }
+    const invoke = register()
+    flightsChanged.mockClear()
+    invoke(IpcChannels.trackingSetDestination, 'EGCC')
+    expect(tracking.setDestination).toHaveBeenCalledWith('EGCC')
+    expect(flightsChanged).toHaveBeenCalledTimes(1)
+    invoke(IpcChannels.trackingSetDeparture, 'EGLL')
+    expect(tracking.setDeparture).toHaveBeenCalledWith('EGLL')
+    expect(flightsChanged).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not tell it when the controller refuses the airport', () => {
+    deps = { ...deps, onFlightsChanged: flightsChanged }
+    tracking.setDestination.mockImplementationOnce(() => {
+      throw new Error('Not a valid airport code')
+    })
+    const invoke = register()
+    flightsChanged.mockClear()
+    expect(() => invoke(IpcChannels.trackingSetDestination, 'x!')).toThrow('Not a valid airport code')
+    expect(flightsChanged).not.toHaveBeenCalled()
+  })
+
+  describe('on a client, which sends flight commands to the sim PC', () => {
+    const relay = {
+      fly: vi.fn(() => Promise.resolve()),
+      start: vi.fn(() => Promise.resolve()),
+      finish: vi.fn(() => Promise.resolve()),
+      stop: vi.fn(() => Promise.resolve()),
+      cancel: vi.fn(() => Promise.resolve()),
+      setDestination: vi.fn(() => Promise.resolve()),
+      setDeparture: vi.fn(() => Promise.resolve())
+    }
+
+    function registerWithRelay(): ReturnType<typeof fakeIpc>['invoke'] {
+      deps = { ...deps, relay }
+      return register()
+    }
+
+    it('sends start, finish and stop to the sim PC and does nothing here', async () => {
+      const invoke = registerWithRelay()
+      await invoke(IpcChannels.trackingStart, 4)
+      await invoke(IpcChannels.trackingFinish)
+      await invoke(IpcChannels.trackingStop)
+      expect(relay.start).toHaveBeenCalledWith(4)
+      expect(relay.finish).toHaveBeenCalled()
+      expect(relay.stop).toHaveBeenCalled()
+      expect(tracking.start).not.toHaveBeenCalled()
+      expect(tracking.finish).not.toHaveBeenCalled()
+      expect(autoStartDetector.disarm).not.toHaveBeenCalled()
+    })
+
+    it('sends the airports of a free flight to the sim PC, for the flight it mirrors, and sets nothing here', async () => {
+      deps = { ...deps, mirroredActive: () => ({ flightId: 3, phase: 'cruise' }) }
+      const invoke = registerWithRelay()
+      await invoke(IpcChannels.trackingSetDestination, 'EGCC')
+      await invoke(IpcChannels.trackingSetDeparture, null)
+      expect(relay.setDestination).toHaveBeenCalledWith(3, 'EGCC')
+      expect(relay.setDeparture).toHaveBeenCalledWith(3, null)
+      expect(tracking.setDestination).not.toHaveBeenCalled()
+      expect(tracking.setDeparture).not.toHaveBeenCalled()
+      expect(() => invoke(IpcChannels.trackingSetDestination, 5)).toThrow()
+    })
+
+    it('refuses to set an airport when the sim PC is tracking nothing this computer knows', () => {
+      const invoke = registerWithRelay()
+      expect(() => invoke(IpcChannels.trackingSetDestination, 'EGCC')).toThrow()
+      expect(relay.setDestination).not.toHaveBeenCalled()
+    })
+
+    it('plans a flight here and has the sim PC fly it, and cancels it there too', async () => {
+      const invoke = registerWithRelay()
+      const aircraftId = createAircraft(db, { registration: 'G-MACX', icaoType: 'A320' }).id
+      const flight = (await invoke(IpcChannels.flightCreate, {
+        aircraftId,
+        depIcao: 'EGLL',
+        arrIcao: 'EGCC'
+      })) as { id: number }
+      expect(relay.fly).toHaveBeenCalledWith(flight.id)
+      await invoke(IpcChannels.flightCancel, flight.id)
+      expect(relay.cancel).toHaveBeenCalledWith(flight.id)
+    })
+
+    it('leaves this computer as it was when the sim PC refuses a Fly: the other planned flights stay planned, and the new row is deleted (pre-release clean-up, step 5)', async () => {
+      const invoke = registerWithRelay()
+      const aircraftId = createAircraft(db, { registration: 'G-MACF', icaoType: 'A320' }).id
+      const earlier = createFlight(db, { aircraftId, depIcao: 'EGLL', arrIcao: 'EGPH', status: 'planned' })
+      relay.fly.mockRejectedValueOnce(
+        new Error('That flight has already started, or was cancelled, on the sim PC.')
+      )
+      await expect(
+        invoke(IpcChannels.flightCreate, { aircraftId, depIcao: 'EGLL', arrIcao: 'EGCC' })
+      ).rejects.toThrow('already started')
+      // The flight that was planned before is still planned, and is not abandoned by a Fly that never took effect.
+      expect(getFlight(db, earlier.id)?.status).toBe('planned')
+      expect(getLiveFlight(db, earlier.id)).toBeDefined()
+      // The new row is gone (deleted, which syncs like any other change), and nothing is armed for it.
+      const planned = listFlightSummaries(db).filter((f) => f.status === 'planned')
+      expect(planned.map((f) => f.id)).toEqual([earlier.id])
+      expect(autoStartDetector.arm).not.toHaveBeenCalled()
+      expect(sync).toHaveBeenCalled()
+    })
+
+    it('does the same when the sim PC cannot be reached: nothing changes here but the new row, which is deleted', async () => {
+      const invoke = registerWithRelay()
+      const aircraftId = createAircraft(db, { registration: 'G-MACU', icaoType: 'A320' }).id
+      const earlier = createFlight(db, { aircraftId, depIcao: 'EGLL', arrIcao: 'EGPH', status: 'planned' })
+      relay.fly.mockRejectedValueOnce(new Error('Not connected to the sim PC'))
+      await expect(
+        invoke(IpcChannels.flightCreate, { aircraftId, depIcao: 'EGLL', arrIcao: 'EGCC' })
+      ).rejects.toThrow('Not connected')
+      expect(getFlight(db, earlier.id)?.status).toBe('planned')
+      expect(
+        listFlightSummaries(db)
+          .filter((f) => f.status === 'planned')
+          .map((f) => f.id)
+      ).toEqual([earlier.id])
+      expect(autoStartDetector.arm).not.toHaveBeenCalled()
+    })
+
+    it('does not abandon the other planned flights itself when the sim PC takes the Fly: the sim PC does, and syncs it back', async () => {
+      const invoke = registerWithRelay()
+      const aircraftId = createAircraft(db, { registration: 'G-MACV', icaoType: 'A320' }).id
+      const earlier = createFlight(db, { aircraftId, depIcao: 'EGLL', arrIcao: 'EGPH', status: 'planned' })
+      const flight = (await invoke(IpcChannels.flightCreate, {
+        aircraftId,
+        depIcao: 'EGLL',
+        arrIcao: 'EGCC'
+      })) as { id: number }
+      expect(getFlight(db, earlier.id)?.status).toBe('planned')
+      expect(autoStartDetector.arm).toHaveBeenCalledWith(flight.id, expect.anything(), 'EGLL')
+    })
+
+    it('deletes its own copy of a cancelled flight only once the sim PC has accepted, and keeps it when the sim PC refuses (audit M9)', async () => {
+      const invoke = registerWithRelay()
+      const aircraftId = createAircraft(db, { registration: 'G-MACY', icaoType: 'A320' }).id
+      const flight = createFlight(db, { aircraftId, depIcao: 'EGLL', arrIcao: 'EGCC', status: 'planned' })
+
+      relay.cancel.mockRejectedValueOnce(new Error('The flight is not planned'))
+      await expect(invoke(IpcChannels.flightCancel, flight.id)).rejects.toThrow('The flight is not planned')
+      expect(getFlight(db, flight.id)?.status).toBe('planned')
+      expect(getLiveFlight(db, flight.id)).toBeDefined()
+      expect(autoStartDetector.disarm).not.toHaveBeenCalled()
+      expect(sync).not.toHaveBeenCalled()
+
+      await invoke(IpcChannels.flightCancel, flight.id)
+      expect(getLiveFlight(db, flight.id)).toBeUndefined()
+      expect(autoStartDetector.disarm).toHaveBeenCalled()
+    })
+
+    it('keeps the flight when the sim PC cannot be reached to ask', async () => {
+      const invoke = registerWithRelay()
+      const aircraftId = createAircraft(db, { registration: 'G-MACZ', icaoType: 'A320' }).id
+      const flight = createFlight(db, { aircraftId, depIcao: 'EGLL', arrIcao: 'EGCC', status: 'planned' })
+      relay.cancel.mockRejectedValueOnce(new Error('Not connected to the sim PC'))
+      await expect(invoke(IpcChannels.flightCancel, flight.id)).rejects.toThrow('Not connected')
+      expect(getLiveFlight(db, flight.id)).toBeDefined()
+    })
+
+    it('offers no orphaned-flight prompt for the flight the sim PC is flying, and resume and discard leave it alone', () => {
+      const aircraft = createAircraft(db, { registration: 'G-FLWN', icaoType: 'A320' })
+      // The sim PC's active flight, synced into this client's database before it launched.
+      const flown = createFlight(db, {
+        aircraftId: aircraft.id,
+        depIcao: 'EGLL',
+        arrIcao: 'EGCC',
+        status: 'active'
+      })
+      expect(getInProgressFlight(db)?.id).toBe(flown.id)
+      const invoke = registerWithRelay()
+
+      expect(invoke(IpcChannels.trackingGetOrphanedFlight)).toBeNull()
+      invoke(IpcChannels.trackingResumeOrphaned, flown.id)
+      invoke(IpcChannels.trackingDiscardOrphaned, flown.id)
+      expect(tracking.resume).not.toHaveBeenCalled()
+      expect(getLiveFlight(db, flown.id)?.status).toBe('active')
+      expect(sync).not.toHaveBeenCalled()
+    })
+
+    it('refuses a free flight, which is the sim aircraft as it is, on the other computer', () => {
+      const invoke = registerWithRelay()
+      expect(() =>
+        invoke(IpcChannels.trackingStartFree, {
+          aircraftId: null,
+          simRegistration: null,
+          simIcaoType: null,
+          depIcao: 'EGLL',
+          arrIcao: 'EGCC',
+          flightNumber: null
+        })
+      ).toThrow('Free flights are started on the sim PC.')
+      expect(tracking.startFree).not.toHaveBeenCalled()
+    })
   })
 
   it('passes stop, finish and the active flight to the controller', () => {
@@ -215,6 +421,23 @@ describe('tracking and flight IPC handlers', () => {
     expect(tracking.stop).toHaveBeenCalledTimes(1)
     expect(getInProgressFlight(db)).toBeUndefined()
     expect(sync).toHaveBeenCalledTimes(3)
+  })
+
+  it('refuses to cancel a flight that is no longer planned (the dialog was open while auto-start made it active), and a bad id, and deletes nothing (audit M9)', () => {
+    const invoke = register()
+    const aircraft = createAircraft(db, { registration: 'B-HSN', icaoType: 'A320' })
+    const flight = createFlight(db, {
+      aircraftId: aircraft.id,
+      depIcao: 'VHHH',
+      arrIcao: 'ZJSY',
+      status: 'active'
+    })
+
+    expect(() => invoke(IpcChannels.flightCancel, flight.id)).toThrow('no longer planned')
+    expect(() => invoke(IpcChannels.flightCancel, 99999)).toThrow('no longer planned')
+    for (const bad of [0, -1, 1.5, '1', null]) expect(() => invoke(IpcChannels.flightCancel, bad)).toThrow()
+    expect(getLiveFlight(db, flight.id)?.status).toBe('active')
+    expect(sync).not.toHaveBeenCalled()
   })
 
   it('says the flight shown may have changed when one is planned, cancelled or deleted, once the new flight exists', () => {

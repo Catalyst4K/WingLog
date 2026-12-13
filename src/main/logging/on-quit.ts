@@ -5,7 +5,8 @@ import { runLogged } from './run-logged'
 
 /** The part of Electron's `app` that `onQuit` needs. */
 export interface QuitEmitter {
-  on: (event: 'will-quit', listener: () => void) => unknown
+  on(event: 'before-quit', listener: () => void): unknown
+  on(event: 'will-quit', listener: () => void): unknown
 }
 
 /**
@@ -21,13 +22,36 @@ export interface QuitEmitter {
  * @param step The work. May return a promise nobody waits for.
  */
 export function onQuit(app: QuitEmitter, name: string, step: () => unknown): void {
-  // eslint-disable-next-line no-restricted-syntax -- the one place a 'will-quit' listener is registered
-  app.on('will-quit', () => {
-    try {
-      const result = step()
-      if (result instanceof Promise) runLogged(`quit: ${name}`, result)
-    } catch (error) {
-      logger.warn(`[quit: ${name}] failed: ${String(error)}`)
-    }
-  })
+  // eslint-disable-next-line no-restricted-syntax -- one of the two places a quit listener is registered
+  app.on('will-quit', () => runQuitStep(name, step))
+}
+
+/**
+ * Registers one step to run as soon as a quit is asked for, before any window closes (`before-quit`). Only for a step that must happen
+ * before the windows close, such as telling the window keeper a quit is coming, so its window may close instead of hiding. The quit can
+ * still be cancelled at the close question, so such a step must be undoable and safe to run again; anything that stops a service belongs
+ * in `onQuit`. Same try/catch as `onQuit`.
+ *
+ * @param app Electron's `app`.
+ * @param name What the step is, for the log.
+ * @param step The work. May return a promise nobody waits for.
+ */
+export function onQuitRequested(app: QuitEmitter, name: string, step: () => unknown): void {
+  // eslint-disable-next-line no-restricted-syntax -- one of the two places a quit listener is registered
+  app.on('before-quit', () => runQuitStep(name, step))
+}
+
+/**
+ * Runs one quit step, logging a failure by name instead of throwing.
+ *
+ * @param name What the step is.
+ * @param step The work.
+ */
+function runQuitStep(name: string, step: () => unknown): void {
+  try {
+    const result = step()
+    if (result instanceof Promise) runLogged(`quit: ${name}`, result)
+  } catch (error) {
+    logger.warn(`[quit: ${name}] failed: ${String(error)}`)
+  }
 }

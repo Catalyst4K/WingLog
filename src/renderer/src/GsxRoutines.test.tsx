@@ -101,6 +101,31 @@ describe('GsxRoutines', () => {
       expect(screen.queryByRole('button', { name: 'New routine' })).toBeNull()
     })
 
+    it('has a plus and a pen for New routine and Edit: no words on them, the words as name and tooltip', async () => {
+      withWinglog()
+      render(<GsxRoutines canEdit />)
+      for (const [name, icon] of [
+        ['New routine', 'lucide-plus'],
+        ['Edit', 'lucide-pencil']
+      ]) {
+        const button = await screen.findByRole('button', { name })
+        expect(button).toHaveAttribute('title', name)
+        expect(button).toHaveTextContent(/^$/)
+        expect(button.querySelector(`svg.${icon}`)).not.toBeNull()
+      }
+    })
+
+    it('shows the plus and the pen in ink while pressed, never in the magenta of the plan', async () => {
+      withWinglog()
+      render(<GsxRoutines canEdit />)
+      for (const name of ['New routine', 'Edit']) {
+        const button = await screen.findByRole('button', { name })
+        expect(button).toHaveClass('text-muted-foreground', 'active:text-foreground')
+        expect(button).toHaveClass('aria-pressed:border-foreground', 'aria-pressed:text-foreground')
+        expect(button.className).not.toMatch(/(text|border|bg)-plan/)
+      }
+    })
+
     it('turns the routine buttons into edit buttons while Edit is on, and back off', async () => {
       const { api } = withWinglog()
       render(<GsxRoutines canEdit />)
@@ -113,6 +138,17 @@ describe('GsxRoutines', () => {
       await userEvent.click(await screen.findByRole('button', { name: 'Arrival' }))
       expect(api.gsxRoutineStart).toHaveBeenCalledWith('builtin-arrival')
       expect(screen.queryByRole('button', { name: 'Edit Arrival' })).toBeNull()
+    })
+
+    it('says plainly that it is editing, with a hint that goes when it is switched off', async () => {
+      withWinglog()
+      render(<GsxRoutines canEdit />)
+      const toggle = await screen.findByRole('button', { name: 'Edit', pressed: false })
+      expect(screen.queryByText(/choose a routine to change it/i)).toBeNull()
+      await userEvent.click(toggle)
+      expect(screen.getByText(/choose a routine to change it/i)).toBeInTheDocument()
+      await userEvent.click(toggle)
+      expect(screen.queryByText(/choose a routine to change it/i)).toBeNull()
     })
 
     it('lets a routine be edited while another runs, though it cannot be started', async () => {
@@ -161,7 +197,7 @@ describe('GsxRoutines', () => {
         await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
         expect(api.gsxRoutineCancel).toHaveBeenCalledTimes(1)
         expect(api.gsxRoutineCancel.mock.calls[0][0]).toBeUndefined()
-        expect(screen.queryByRole('group', { name: 'Cancel the routine' })).toBeNull()
+        expect(screen.queryByRole('dialog')).toBeNull()
       })
 
       it('asks what to do with the services under way, naming them', async () => {
@@ -169,12 +205,11 @@ describe('GsxRoutines', () => {
         render(<GsxRoutines canEdit />)
         await screen.findByTestId('gsx-routine-progress')
         await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-        const prompt = screen.getByRole('group', { name: 'Cancel the routine' })
+        const prompt = screen.getByRole('dialog', { name: 'Cancel the routine' })
         expect(
           within(prompt).getByText('Catering still running. What should happen to them?')
         ).toBeInTheDocument()
         expect(api.gsxRoutineCancel).not.toHaveBeenCalled()
-        expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull()
       })
 
       it.each([
@@ -199,7 +234,17 @@ describe('GsxRoutines', () => {
         await userEvent.click(screen.getByRole('button', { name: 'Keep the routine going' }))
         expect(api.gsxRoutineCancel).not.toHaveBeenCalled()
         expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument()
-        expect(screen.queryByRole('group', { name: 'Cancel the routine' })).toBeNull()
+        expect(screen.queryByRole('dialog')).toBeNull()
+      })
+
+      it('also goes back, sending nothing, when Escape closes the pop-up', async () => {
+        const { api } = withWinglog({ progress: RUNNING })
+        render(<GsxRoutines canEdit />)
+        await screen.findByTestId('gsx-routine-progress')
+        await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+        await userEvent.keyboard('{Escape}')
+        expect(api.gsxRoutineCancel).not.toHaveBeenCalled()
+        expect(screen.queryByRole('dialog')).toBeNull()
       })
 
       it('says what it is doing while it aborts or completes, with no Cancel to press again', async () => {
@@ -274,6 +319,39 @@ describe('GsxRoutines', () => {
       expect(within(dialog).getByRole('button', { name: 'Save' })).toBeEnabled()
       expect(within(dialog).getByRole('button', { name: 'Delete' })).toBeInTheDocument()
       expect(within(dialog).getByRole('button', { name: 'Jetway' })).toBeEnabled()
+    })
+
+    it('opens with the focus on the dialog, not in the name field with its text selected', async () => {
+      withWinglog()
+      render(<GsxRoutines canEdit />)
+      await editRoutine('Arrival')
+      const dialog = await screen.findByRole('dialog')
+      await waitFor(() => expect(dialog).toHaveFocus())
+      const name = within(dialog).getByLabelText('Name') as HTMLInputElement
+      expect(name).not.toHaveFocus()
+      expect(name.selectionStart).toBe(name.selectionEnd)
+      // The keyboard still works from there: Tab reaches the field.
+      await userEvent.tab()
+      expect(name).toHaveFocus()
+    })
+
+    it('closes on Escape straight after opening, saving nothing', async () => {
+      const { api } = withWinglog()
+      render(<GsxRoutines canEdit />)
+      await editRoutine('Arrival')
+      await waitFor(async () => expect(await screen.findByRole('dialog')).toHaveFocus())
+      await userEvent.keyboard('{Escape}')
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      expect(api.gsxRoutinesSave).not.toHaveBeenCalled()
+    })
+
+    it('opens a new routine the same way', async () => {
+      withWinglog()
+      render(<GsxRoutines canEdit />)
+      await userEvent.click(await screen.findByRole('button', { name: 'New routine' }))
+      const dialog = await screen.findByRole('dialog')
+      await waitFor(() => expect(dialog).toHaveFocus())
+      expect(within(dialog).getByLabelText('Name')).not.toHaveFocus()
     })
 
     it('saves a change to an example under its own id, and the row shows the new name', async () => {
@@ -441,5 +519,20 @@ describe('GsxRoutines', () => {
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
       expect(api.gsxRoutinesSave).not.toHaveBeenCalled()
     })
+  })
+
+  it('reads the list again when a sync brings in a routine made on the other computer', async () => {
+    const { api } = withWinglog({ routines: [] })
+    let dataChanged: () => void = () => {}
+    ;(api as Record<string, unknown>).onDataChanged = vi.fn((listener: () => void) => {
+      dataChanged = listener
+      return () => {}
+    })
+    render(<GsxRoutines canEdit />)
+    await waitFor(() => expect(api.gsxRoutinesList).toHaveBeenCalledTimes(1))
+    expect(screen.queryByRole('button', { name: 'A320 turnaround' })).not.toBeInTheDocument()
+    api.gsxRoutinesList.mockResolvedValue(allRoutines([OWN]))
+    act(() => dataChanged())
+    expect(await screen.findByRole('button', { name: 'A320 turnaround' })).toBeInTheDocument()
   })
 })

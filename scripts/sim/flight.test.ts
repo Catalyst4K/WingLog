@@ -138,6 +138,41 @@ describe('phase helpers', () => {
     ]
     expect(phaseFlicker(real, 60_000)).toEqual([])
   })
+
+  // Flight 254 (A350-1000) at 60 min: its initial climb paused about 15 s at 32,640 ft (cruise), then climbed on to the FCU's 33,000;
+  // climb showed for 14 s before it levelled. And the autopilot hunting at its level, the same spans with under 100 ft in them.
+  const shortClimb = [
+    { phase: 'cruise' as const, fromMs: 0, toMs: 120_000 },
+    { phase: 'climb' as const, fromMs: 121_000, toMs: 134_000 },
+    { phase: 'cruise' as const, fromMs: 135_000, toMs: 300_000 }
+  ]
+  const heightsFrom = (pairs: [number, number][]): { tOffsetMs: number; altitudeFt: number }[] =>
+    pairs.map(([s, altitudeFt]) => ({ tOffsetMs: s * 1000, altitudeFt }))
+
+  it('passes a short climb that gained real height (flight 254, +503 ft from the pause to the level)', () => {
+    const heights = heightsFrom([
+      [61, 32_497],
+      [76, 32_497],
+      [91, 32_640],
+      [121, 32_985],
+      [135, 33_000]
+    ])
+    expect(phaseFlicker(shortClimb, 60_000, heights)).toEqual([])
+  })
+
+  it('still names a short climb that gained under 300 ft: the autopilot hunting at its level', () => {
+    const heights = heightsFrom([
+      [61, 37_010],
+      [91, 36_985],
+      [121, 37_060],
+      [135, 37_040]
+    ])
+    expect(phaseFlicker(shortClimb, 60_000, heights)).toEqual(['climb for 13 s between cruise at 2.0 min'])
+  })
+
+  it('names every short climb when it has no heights to measure', () => {
+    expect(phaseFlicker(shortClimb, 60_000)).toHaveLength(1)
+  })
 })
 
 describe('landingMatchesSimRunway', () => {

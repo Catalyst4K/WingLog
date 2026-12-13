@@ -88,15 +88,19 @@ export interface BeyondAtcArrivalClearance {
 export interface BeyondAtcStepClimbStatus {
   enabled: boolean
   /** The next SimBrief step above the cleared level, while tracking an OFP flight. */
-  nextStep: { ident: string; altitudeFt: number; distanceNm: number } | null
+  nextStep: { ident: string; altitudeFt: number; metres: number | null; distanceNm: number } | null
   /** A request in progress, by level in feet. */
   pendingAltitudeFt: number | null
+  /** The pending level in metres, when SimBrief planned it in metres (shown beside the flight level). */
+  pendingMetres: number | null
   /** An FCU level not in the plan, held back until the aircraft is actually climbing to it. */
   waitingForClimbFt: number | null
   /** Past SimBrief's top of descent — nothing more is asked for this flight. */
   pastTopOfDescent: boolean
   last: {
     altitudeFt: number
+    /** The level in metres, when SimBrief planned it in metres. */
+    metres: number | null
     outcome: 'granted' | 'unavailable' | 'noMenu' | 'notOffered' | 'noAnswer'
     attempt: number
     reason: 'simbrief' | 'fcu'
@@ -152,6 +156,8 @@ export interface BeyondAtcState {
   infoBoxes: BeyondAtcInfoBox[]
   /** When `infoBoxes` last changed (ms since epoch), or null before any have arrived. */
   infoBoxesAt: number | null
+  /** The `infoBoxesAt` of the newest clearance a screen answered (Update or Dismiss), or null: every screen closes a prompt for that clearance or an older one. */
+  clearanceAnsweredAt: number | null
   /** The last gate BeyondATC's InfoBoxes assigned (`Expect Gate` / `Taxi to Gate`, label
    *  removed: '102'). Kept after the box set is replaced, until the next assignment or a new
    *  connection, so GSX's gate search can still offer it at the gate. */

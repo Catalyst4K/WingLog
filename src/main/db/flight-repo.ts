@@ -22,7 +22,7 @@ import { aircraft, flight, flightInvoice, landing, trackPoint } from './schema'
 // Live in src/shared so the host-side tracking code can use them without importing the database.
 export type { NewFreeFlightInput, PausedInterval } from '@shared/ipc'
 import type { WingLogDb } from './client'
-import { rowsChangedSince, shouldApplyPulledRow } from './sync-rows'
+import { keepGoArounds, shouldApplyPulledRow } from './sync-rows'
 
 /**
  * A database row as a Flight.
@@ -74,7 +74,8 @@ function toFlight(row: typeof flight.$inferSelect): Flight {
     selectedApproachTransition: row.selectedApproachTransition,
     selectedArrivalIcao: row.selectedArrivalIcao,
     onlineNetwork: row.onlineNetwork,
-    onlineCallsign: row.onlineCallsign
+    onlineCallsign: row.onlineCallsign,
+    goAroundsJson: row.goAroundsJson
   }
 }
 
@@ -227,9 +228,7 @@ export function getInProgressFlight(db: WingLogDb): Flight | undefined {
  * @param db The database.
  * @returns True when a planned or active flight exists.
  */
-export function isFlightInProgress(db: WingLogDb): boolean {
-  return getInProgressFlight(db) !== undefined
-}
+export const isFlightInProgress = (db: WingLogDb): boolean => getInProgressFlight(db) !== undefined
 
 // uuid/updatedAt (winglog-backend/docs/plans/cloud-sync.md) are set explicitly on every
 // write path here rather than left to a DB default — see schema.ts's aircraft.uuid
@@ -810,17 +809,6 @@ export function getFleetStats(db: WingLogDb): FleetStats[] {
   return [...byAircraft.values()].sort((a, b) => a.registration.localeCompare(b.registration))
 }
 
-/**
- * See aircraft-repo.ts's listAircraftForSync for the shape/reasoning this mirrors.
- *
- * @param db The database.
- * @param since The sync cursor, or null for every row.
- * @returns The rows, oldest change first.
- */
-export function listFlightsForSync(db: WingLogDb, since: string | null): (typeof flight.$inferSelect)[] {
-  return rowsChangedSince(db.select().from(flight).all(), since)
-}
-
 /** See aircraft-repo.ts's upsertAircraftByUuid for the shape/reasoning this mirrors,
  *  including the last-write-wins-against-a-local-edit check.
  *
@@ -834,7 +822,7 @@ export function upsertFlightByUuid(
 ): boolean {
   const existing = db.select().from(flight).where(eq(flight.uuid, input.uuid)).get()
   if (!shouldApplyPulledRow(existing, input.updatedAt)) return false
-  if (existing) db.update(flight).set(input).where(eq(flight.uuid, input.uuid)).run()
+  if (existing) db.update(flight).set(keepGoArounds(existing, input)).where(eq(flight.uuid, input.uuid)).run()
   else db.insert(flight).values(input).run()
   return true
 }
@@ -851,6 +839,22 @@ export function upsertFlightByUuid(
  */
 export function getFlightIdByUuid(db: WingLogDb, uuid: string): number | undefined {
   return db.select({ id: flight.id }).from(flight).where(eq(flight.uuid, uuid)).get()?.id
+}
+
+/**
+ * Like getFlightIdByUuid, but only for a flight that has not been deleted: a screen shows a flight the sim PC names only while it is one
+ * of this computer's own live flights.
+ *
+ * @param db The database.
+ * @param uuid The flight's sync uuid.
+ * @returns The local id, or undefined when there is no such flight or it is deleted.
+ */
+export function getLiveFlightIdByUuid(db: WingLogDb, uuid: string): number | undefined {
+  return db
+    .select({ id: flight.id })
+    .from(flight)
+    .where(and(eq(flight.uuid, uuid), isNull(flight.deletedAt)))
+    .get()?.id
 }
 
 /** The reverse of getFlightIdByUuid — sync-engine.ts's push side needs a flight's uuid

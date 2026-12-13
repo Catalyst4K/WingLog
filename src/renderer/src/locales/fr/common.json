@@ -21,7 +21,10 @@
     "cleanedUp": "Trajectoire nettoyée : {{parts}}."
   },
   "touchdownDiagram": {
-    "ariaLabel": "Schéma d'atterrissage pour la piste {{ident}}"
+    "ariaLabel": "Schéma d'atterrissage pour la piste {{ident}}",
+    "threshold": "Seuil",
+    "aimPoint": "Point de visée",
+    "touchdownZone": "Zone de toucher"
   },
   "aircraftPhoto": {
     "credit": "Photo via airport-data.com",
@@ -30,10 +33,15 @@
   "settingsView": {
     "title": "Paramètres",
     "categories": {
-      "ui": "UI",
-      "thirdParty": "Tiers",
-      "data": "Données",
-      "about": "À propos"
+      "general": "Général",
+      "devices": "Appareils",
+      "accounts": "SimBrief et Navigraph",
+      "gsx": "GSX",
+      "beyondAtc": "ATC",
+      "online": "Réseau en ligne",
+      "navdata": "Navdata",
+      "data": "Import et export",
+      "about": "À propos et mises à jour"
     },
     "units": {
       "cardTitle": "Unités",
@@ -42,27 +50,30 @@
       "feet": "Pieds",
       "meters": "Mètres",
       "hybrid": "Hybride",
-      "hybridHint": "« Hybride » affiche chaque palier de montée dans l'unité réellement planifiée — pieds pour un niveau standard, mètres pour une route entrant dans un espace aérien (ex. la Chine) qui assigne les niveaux en mètres — plutôt que de tout convertir dans une seule unité.",
+      "hybridHint": "« Hybride » affiche chaque montée par paliers dans l’unité où elle a été planifiée : pieds pour les niveaux standard, mètres là où une route est planifiée en mètres (Chine).",
       "appLanguage": "Langue de l'application",
-      "appLanguageHint": "« Système » suit la langue de votre système d'exploitation, avec repli sur l'anglais si l'application n'a pas encore de traduction pour elle. Les vrais termes aéronautiques (ILS, STAR, SID, FL, QNH, indicatifs OACI) et tout ce qui provient de SimBrief restent toujours en anglais.",
+      "appLanguageHint": "Système suit Windows. Les termes aéronautiques (ILS, SID, STAR, FL, QNH) et le texte de SimBrief restent en anglais.",
       "mapLanguage": "Langue de la carte",
-      "mapLanguageHint": "La langue des noms de lieux sur les cartes Suivi et Carnet. « Local » affiche chaque lieu dans sa propre langue — indépendamment de la langue de l'application ci-dessus.",
+      "mapLanguageHint": "Noms de lieux sur les cartes. « Local » affiche chaque lieu dans sa propre langue.",
       "metarWindSpeed": "Vitesse du vent METAR",
       "knots": "Nœuds",
-      "metarWindSpeedHint": "Le texte METAR brut dans Régulation reste toujours tel que reçu — ceci ne contrôle qu'une ligne de vent formatée séparément, affichée à côté.",
+      "metarWindSpeedHint": "Seule la ligne de vent mise en forme change ; le METAR brut dans Dispatch reste tel que reçu.",
       "landingDistances": "Distances d'atterrissage",
-      "landingDistancesHint": "Distance depuis le seuil et écart par rapport à l'axe sur la fiche d'atterrissage d'un vol du Carnet, ainsi que sur son schéma d'atterrissage. Le taux de toucher des roues reste en fpm et les vitesses/le vent restent en nœuds.",
+      "landingDistancesHint": "Utilisé sur la fiche d’atterrissage et le schéma de toucher d’un vol.",
       "moreInfoFor": "Plus d'informations sur {{label}}"
     },
     "tracking": {
       "cardTitle": "Suivi",
-      "description": "Les deux sont activés par défaut. Désactivez-en un s'il pose problème avec votre simulateur et utilisez plutôt les boutons de {{track}}.",
+      "description": "Les deux sont activées par défaut. Désactivez-en une si elle pose problème et utilisez les boutons de {{track}}.",
       "autoStart": "Démarrer le suivi automatiquement",
       "autoStartOff": "Désactivé : après {{fly}} dans {{dispatch}}, appuyez vous-même sur {{startTracking}} dans {{track}}.",
       "autoFinish": "Terminer les vols automatiquement",
       "autoFinishOff": "Désactivé : le vol reste ouvert après le stationnement et l'arrêt, jusqu'à ce que vous appuyiez sur {{finishAndSave}}.",
       "on": "Activé",
-      "off": "Désactivé"
+      "off": "Désactivé",
+      "setOnSimPc": "Se règle sur le PC du simulateur",
+      "simPcUnavailable": "Indisponible pour le moment",
+      "clientDescription": "Ce sont les réglages du PC du simulateur, affichés ici en lecture seule. Modifiez-les dans WingLog sur le PC du simulateur."
     },
     "theme": {
       "cardTitle": "Thème",
@@ -76,7 +87,11 @@
       "minimizeLabel": "Quand je réduis la fenêtre",
       "taskbar": "Barre des tâches",
       "tray": "Zone de notification",
-      "description": "Dans la zone de notification, WingLog n’occupe pas la barre des tâches et continue le suivi et le second écran. Cliquez sur l’icône pour rouvrir la fenêtre. Fermer la fenêtre quitte toujours WingLog."
+      "description": "Dans la zone de notification, WingLog continue le suivi et le second écran. Fermer la fenêtre quitte toujours WingLog.",
+      "backgroundLabel": "Exécuter en arrière-plan",
+      "backgroundNote": "WingLog démarre dans la zone de notification sans fenêtre, et continue le suivi et le service de vos autres WingLog. Cliquez sur l’icône pour l’ouvrir.",
+      "startWithWindowsLabel": "Démarrer avec Windows",
+      "startWithWindowsNote": "Lance WingLog à l’ouverture de session."
     },
     "credentials": {
       "cardTitle": "Identifiants",
@@ -92,7 +107,7 @@
     },
     "gsx": {
       "cardTitle": "Services au sol GSX",
-      "description": "Associe les reçus de catering/carburant/assistance de GSX Pro aux vols correspondants de votre Carnet. Windows uniquement (GSX lui-même est exclusif à Windows) ; rien n'est associé tant que ce n'est pas activé.",
+      "description": "Rattache les reçus GSX (restauration, carburant, assistance) aux vols correspondants de votre Carnet.",
       "enabled": "Activé",
       "on": "Activé",
       "off": "Désactivé",
@@ -101,7 +116,7 @@
       "browse": "Parcourir…",
       "pathHint": "Généralement %APPDATA%\\Virtuali\\GSX\\Receipts. Un chemin incorrect ou qui n'existe plus signifie simplement qu'aucun reçu n'est trouvé — jamais une erreur.",
       "displayCurrency": "Devise d'affichage",
-      "currencyHint": "Les totaux GSX sont convertis à l'aide d'un taux récupéré en direct au moment où vous les consultez — rien n'est stocké déjà converti."
+      "currencyHint": "Convertis au taux du jour à l’affichage ; rien n’est stocké converti."
     },
     "gsxRemote": {
       "cardTitle": "Contrôle à distance GSX",
@@ -133,7 +148,7 @@
       "fleetTitle": "Flotte",
       "fleetHint": "Immatriculation, type, exploitant et aéroport actuel. L'import ignore les immatriculations déjà présentes.",
       "logbookTitle": "Carnet",
-      "logbookHint": "Un résumé de chaque vol terminé, avec son atterrissage — pas une sauvegarde complète (pas de données de route ni d'OFP). L'import lit les propres fichiers de WingLog ainsi que les CSV SimToolkitPro.",
+      "logbookHint": "Un résumé de chaque vol terminé et de son atterrissage, pas une sauvegarde complète. L’import lit les fichiers WingLog et les CSV SimToolkitPro.",
       "fileFormat": "Format de fichier",
       "regionLabel": "Données {{title}}",
       "import": "Importer",
@@ -154,7 +169,7 @@
     },
     "cloudSync": {
       "cardTitle": "Synchronisation cloud",
-      "description": "Synchronise votre flotte et votre carnet entre vos appareils. C'est le service propre de WingLog, pas un tiers — rien ne quitte cet appareil tant que vous ne vous connectez pas.",
+      "description": "Synchronise Flotte et Carnet entre vos machines avec le service propre de WingLog. Rien ne quitte cet appareil avant la connexion.",
       "logOut": "Se déconnecter",
       "neverSyncedYet": "Jamais synchronisé.",
       "lastSynced": "Dernière synchronisation {{date}}",
@@ -171,7 +186,20 @@
       "signingUp": "Inscription…",
       "loggedInToast": "Connecté.",
       "accountCreatedToast": "Compte créé et connecté.",
-      "syncedToast": "Synchronisé."
+      "syncedToast": "Synchronisé.",
+      "deleteAccount": "Supprimer mon compte",
+      "deleteExplain": "Supprime votre compte cloud et la copie de votre flotte et de votre carnet de vol stockée sur le service de WingLog. Les données de cet ordinateur sont conservées. Cette action est irréversible.",
+      "deleteConfirm": "Supprimer définitivement le compte",
+      "deleteCancel": "Annuler",
+      "accountDeletedToast": "Compte supprimé.",
+      "forgotPassword": "Mot de passe oublié ?",
+      "forgotEmailMe": "M’envoyer un code par e-mail",
+      "forgotSent": "Si cette adresse a un compte, un code est en route. Il est valable 15 minutes.",
+      "resetCode": "Code reçu par e-mail",
+      "resetNewPassword": "Nouveau mot de passe",
+      "resetSet": "Définir le nouveau mot de passe",
+      "resetDoneToast": "Mot de passe modifié. Connectez-vous avec.",
+      "resetUnavailable": "La réinitialisation du mot de passe n’est pas encore disponible."
     },
     "about": {
       "description": "Un compagnon personnel de gestion de flotte, de régulation, de suivi en direct et de carnet de vol pour Microsoft Flight Simulator.",
@@ -180,7 +208,8 @@
       "license": "Logiciel libre et open source sous licence GNU General Public License v3.0.",
       "runSetup": "Relancer la configuration",
       "openManual": "Manuel (PDF)",
-      "manualMissing": "Le manuel n'est pas inclus dans cette version."
+      "manualMissing": "Le manuel n'est pas inclus dans cette version.",
+      "credits": "Recherche d’immatriculation : adsbdb.com. Photos d’appareils : Planespotters.net et airport-data.com."
     },
     "usernameSavedToast": "Nom d'utilisateur SimBrief enregistré.",
     "usernameAutoFilledToast": "Nom d'utilisateur SimBrief rempli automatiquement : {{username}}",
@@ -191,24 +220,23 @@
       "on": "Activé",
       "off": "Désactivé",
       "host": "Hôte",
-      "hostHint": "BeyondATC écoute toujours sur le port 41716 — seul l'hôte est configurable, en prévision d'une configuration réseau local future.",
       "statusConnected": "Connecté",
       "statusConnecting": "Connexion…",
       "statusDisconnected": "Déconnecté"
     },
     "onlineNetwork": {
       "cardTitle": "Réseau en ligne",
-      "description": "Choisissez VATSIM ou IVAO pour son trafic sur la carte de Track, un bouton pour déposer votre plan SimBrief, les contrôleurs de vos aéroports et BeyondATC masqué pendant que vous êtes en ligne. Avec « Aucun », rien de tout cela n'apparaît. WingLog lit seulement le flux de données public du réseau ; rien n'est envoyé.",
+      "description": "Trafic et contrôleurs VATSIM ou IVAO sur Suivi, un bouton pour déposer votre plan et BeyondATC masqué en ligne. « Aucun » désactive tout. Seul le flux public est lu ; rien n’est envoyé.",
       "network": "Réseau",
       "none": "Aucun",
       "cid": "CID",
       "cidHint": "Votre numéro de membre VATSIM (facultatif). Il sert à exclure votre propre avion du trafic.",
       "vid": "VID",
-      "vidHint": "Votre numéro de membre IVAO. IVAO ne montre les autres pilotes qu'à ses membres : le trafic reste désactivé tant qu'il n'est pas saisi.",
+      "vidHint": "Votre numéro de membre IVAO. Le trafic reste désactivé tant qu’il n’est pas saisi.",
       "keepBeyondAtc": "Garder BeyondATC en ligne",
-      "keepBeyondAtcHint": "Pendant que vous êtes en ligne, les invites, la ligne de roulage, les fréquences et les montées par paliers de BeyondATC sont masquées ou muettes, car les contrôleurs du réseau sont la seule voix. Activez pour les garder.",
+      "keepBeyondAtcHint": "En ligne, les invites, la ligne de roulage, les fréquences et les montées par paliers de BeyondATC sont masqués. Activez cette option pour les garder.",
       "simTrafficButton": "Bouton du trafic du sim",
-      "simTrafficButtonHint": "Les avions turquoise sur la carte de Track : le trafic propre du sim (celui de BeyondATC et d'autres IA). Désactivé, le bouton disparaît de la carte, sur le PC et sur le téléphone.",
+      "simTrafficButtonHint": "Le bouton d’avion turquoise sur la carte de Suivi (trafic du simulateur et IA). Désactivé, il disparaît sur le PC et le téléphone.",
       "atcAreas": "Garder les zones ATC à jour",
       "atcAreasHint": "Environ une fois par semaine, WingLog demande à GitHub des zones de couverture plus récentes issues des projets communautaires VAT-Spy et SimAware TRACON. Il n’envoie rien d’autre que la version de WingLog.",
       "atcAreasInUse": "Utilisées : VAT-Spy {{vatspy}}, TRACON {{tracon}} ({{source}}).",
@@ -221,6 +249,136 @@
       "atcAreasUpdated": "Mis à jour vers VAT-Spy {{vatspy}}, TRACON {{tracon}}.",
       "atcAreasCurrent": "Déjà la plus récente.",
       "atcAreasFailed": "Vérification impossible. Réessayez plus tard."
+    },
+    "groups": {
+      "app": "Application",
+      "addons": "Comptes et modules",
+      "yourData": "Vos données"
+    },
+    "language": {
+      "cardTitle": "Langue"
+    },
+    "appearance": {
+      "cardTitle": "Apparence et fenêtre"
+    },
+    "pageLede": {
+      "general": "Unités, langue, apparence de WingLog et suivi des vols.",
+      "accounts": "Votre nom SimBrief, et Navigraph pour les procédures.",
+      "gsx": "Services au sol depuis WingLog, et reçus GSX sur vos vols.",
+      "beyondAtc": "Les instructions de BeyondATC, lues dans WingLog.",
+      "online": "Voler sur VATSIM ou IVAO : qui est en ligne autour de vous, et le dépôt du plan.",
+      "navdata": "Les données de navigation du simulateur que WingLog lit pour les procédures.",
+      "data": "Sauvegardez, déplacez ou effacez votre flotte et votre carnet.",
+      "about": "Version, manuel et mises à jour."
+    },
+    "status": {
+      "updateReady": "Mise à jour prête",
+      "connected_one": "{{count}} connecté",
+      "connected_other": "{{count}} connectés"
+    },
+    "pagePicker": "Page des réglages",
+    "runMode": {
+      "label": "Le simulateur tourne sur",
+      "host": "Ce PC",
+      "client": "Un autre PC",
+      "restart": "Pris en compte au prochain démarrage de WingLog."
+    },
+    "hostLink": {
+      "states": {
+        "connected": "Connecté",
+        "connecting": "Connexion…",
+        "offline": "Injoignable, nouvel essai",
+        "wrong-code": "Code incorrect",
+        "certificate-changed": "Certificat modifié",
+        "unpaired": "Non appairé"
+      },
+      "refused": {
+        "certificate-changed": "Le certificat de sécurité du PC du simulateur a changé depuis l’appairage de cet ordinateur. Si WingLog a été réinstallé sur le PC du simulateur, ou si ses données ont été réinitialisées, appairez de nouveau. Sinon, quelque chose sur votre réseau se fait peut-être passer pour le PC du simulateur."
+      },
+      "badAddress": "Impossible d’utiliser « {{address}} ». Saisissez l’adresse du PC du simulateur sur votre réseau domestique, en chiffres et avec son port, par exemple 192.168.1.20:5051.",
+      "versionProblem": {
+        "update-this-computer": "WingLog sur cet ordinateur est plus ancien que celui du PC du simulateur : le carnet de vol et la flotte ne sont pas synchronisés. Mettez WingLog à jour sur cet ordinateur.",
+        "update-sim-pc": "WingLog sur le PC du simulateur est plus ancien que celui de cet ordinateur : le carnet de vol et la flotte ne sont pas synchronisés. Mettez WingLog à jour sur le PC du simulateur."
+      }
+    },
+    "twin": {
+      "notReachable": "Injoignable sur votre réseau domestique.",
+      "noCertificate": "Les autres ordinateurs ne peuvent pas se connecter, car ce PC ne peut pas conserver son certificat de sécurité en lieu sûr."
+    },
+    "devices": {
+      "ledeHost": "Les autres ordinateurs et téléphones qui utilisent le simulateur de ce PC. Chacun est appairé une seule fois.",
+      "ledePhones": "Les téléphones et tablettes qui affichent le vol de ce PC. Chacun est appairé une seule fois.",
+      "ledeClient": "Cet ordinateur utilise le simulateur d’un autre PC. Son carnet de vol et sa flotte restent synchronisés avec ceux du PC du simulateur.",
+      "add": "Ajouter un appareil",
+      "pairedTitle": "Appairés à ce PC",
+      "nothingPaired": "Rien n’est encore appairé.",
+      "kind": {
+        "twin": "Ordinateur",
+        "screen": "Téléphone ou tablette"
+      },
+      "connected": "Connecté",
+      "remove": "Retirer",
+      "removeNamed": "Retirer {{name}}",
+      "removeTitle": "Retirer {{name}} ?",
+      "removeBody": "Il faudra l’appairer à nouveau.",
+      "cancel": "Annuler",
+      "rename": "Renommer",
+      "renameNamed": "Renommer {{name}}",
+      "nameLabel": "Nom",
+      "save": "Enregistrer",
+      "renameFailed": "Ce nom n’a pas pu être enregistré.",
+      "networkTitle": "Sur votre réseau domestique",
+      "computers": "Ordinateurs",
+      "computersHint": "Les autres WingLog gardent leur carnet de vol et leur flotte synchronisés avec ce PC et affichent son simulateur en direct.",
+      "phones": "Téléphones et tablettes",
+      "phonesHint": "La carte en direct dans un navigateur. Chaque appareil est appairé avec un code.",
+      "portHint": "À modifier seulement si une autre application l’utilise.",
+      "address": "Adresse",
+      "addressHint": "L’adresse à laquelle les appareils de votre réseau domestique joignent ce PC.",
+      "thisComputer": "Cet ordinateur",
+      "simPcTitle": "PC du simulateur",
+      "simPcName": "PC du simulateur",
+      "forget": "Oublier",
+      "forgetTitle": "Oublier le PC du simulateur ?",
+      "forgetBody": "Il faudra appairer à nouveau cet ordinateur.",
+      "phonesPairWithSimPc": "Les téléphones et tablettes s’appairent au PC du simulateur, pas à cet ordinateur : sur le PC du simulateur, ouvrez Paramètres → Appareils → Ajouter un appareil.",
+      "updateDevice": "Mettez WingLog à jour sur cet ordinateur-là",
+      "updateSimPc": "Mettez WingLog à jour sur ce PC (le PC du simulateur)"
+    },
+    "addDevice": {
+      "title": "Ajouter un appareil",
+      "question": "Que voulez-vous ajouter ?",
+      "phone": "Un téléphone ou une tablette",
+      "phoneHint": "Affiche la carte en direct dans son navigateur. Rien à installer.",
+      "computer": "Un autre ordinateur avec WingLog",
+      "computerHint": "Son carnet de vol et sa flotte restent synchronisés avec ceux de ce PC, et il affiche en direct le simulateur de ce PC.",
+      "useAnother": "Utiliser le simulateur d’un autre PC",
+      "useAnotherHint": "Ce PC n’exécute plus le simulateur et fonctionne avec celui d’un autre PC.",
+      "restartNeeded": "WingLog doit redémarrer pour utiliser le simulateur d’un autre PC. Après le redémarrage, saisissez l’adresse et le code de l’autre PC.",
+      "restartNow": "Redémarrer maintenant",
+      "homeOnly": "Uniquement sur votre réseau domestique.",
+      "phonesOn": "Les téléphones et tablettes sont maintenant activés.",
+      "computersOn": "Les ordinateurs sont maintenant activés.",
+      "phoneTitle": "Appairer un téléphone ou une tablette",
+      "scanOrOpen": "Scannez-le, ou ouvrez cette adresse sur l’appareil :",
+      "typeCode": "Puis saisissez-y ce code :",
+      "once": "Il ne sert qu’une fois et expire au bout de 5 minutes.",
+      "codeClosed": "Ce code n’est plus valable.",
+      "newCode": "Nouveau code",
+      "waitingDevice": "En attente de l’appareil",
+      "computerTitle": "Appairer un autre ordinateur",
+      "computerStep1": "Sur l’autre ordinateur, ouvrez WingLog, puis Paramètres → Appareils, et choisissez « Ajouter un appareil ». Sur un PC Windows, choisissez d’abord « Utiliser le simulateur d’un autre PC » : WingLog y redémarre et demande l’adresse et le code.",
+      "computerStep2": "Puis saisissez :",
+      "pairingCode": "Code d’appairage",
+      "waitingComputer": "En attente de l’ordinateur",
+      "connectTitle": "Se connecter à un PC du simulateur",
+      "connectHint": "Sur le PC du simulateur, choisissez « Ajouter un appareil », puis « Un autre ordinateur avec WingLog ». Saisissez l’adresse affichée, avec le port après les deux-points.",
+      "connect": "Se connecter",
+      "paired": "{{name}} est appairé",
+      "connectedToSimPc": "Connecté au PC du simulateur",
+      "done": "Terminé",
+      "close": "Fermer",
+      "flightActive": "Terminez ou arrêtez d’abord le vol : redémarrer maintenant y mettrait fin."
     }
   },
   "app": {
@@ -231,7 +389,8 @@
       "gsx": "Services au sol",
       "beyondAtc": "BeyondATC",
       "logbook": "Carnet",
-      "settings": "Paramètres"
+      "settings": "Paramètres",
+      "more": "Plus"
     },
     "connection": {
       "connected": "Connecté (SimConnect {{version}})",
@@ -242,7 +401,22 @@
         "connecting": "connexion",
         "disconnected": "déconnecté"
       },
-      "badge": "SimConnect : {{state}}"
+      "badge": "SimConnect : {{state}}",
+      "label": "Sim",
+      "simPcBadge": "PC du simulateur : {{state}}",
+      "simPcNotConnected": "Non connecté au PC du simulateur",
+      "simPcStates": {
+        "connected": "connecté",
+        "connecting": "connexion",
+        "offline": "injoignable",
+        "unpaired": "non appairé",
+        "wrong-code": "non appairé",
+        "certificate-changed": "certificat modifié"
+      },
+      "simPcUnpaired": "Aucun PC du simulateur appairé",
+      "simPcNoSim": "Connecté au PC du simulateur ; son simulateur n’est pas lancé",
+      "simPcReady": "Connecté au PC du simulateur et à son simulateur",
+      "simPcLabel": "PC du simulateur"
     },
     "orphanedFlight": {
       "resumeTitle": "Reprendre le suivi ?",
@@ -265,15 +439,15 @@
       "update": "Mettre à jour",
       "dismiss": "Ignorer"
     },
-    "whatsNew": "Nouveau dans WingLog 1.5 : un second écran pour votre téléphone ou tablette, des mises à jour en un clic, une alerte d’espace disque faible et une ligne de roulage plus précise. Activez le second écran dans Paramètres → Données."
+    "whatsNew": "Nouveau dans WingLog 1.5 : un second écran pour votre téléphone ou tablette, des mises à jour en un clic, une alerte d’espace disque faible et une ligne de roulage plus précise. Activez le second écran dans Paramètres → Appareils."
   },
   "fleetView": {
-    "atStand": "poste {{stand}}",
+    "atStand": "poste {{stand}}",
     "title": "Flotte",
     "newAircraft": "Nouvel appareil",
     "editAircraft": "Modifier {{registration}}",
     "aircraftNotFound": "Appareil introuvable.",
-    "noActiveAircraft": "Aucun appareil actif — ajoutez-en un, ou importez une flotte depuis Paramètres → Données.",
+    "noActiveAircraft": "Aucun appareil actif — ajoutez-en un, ou importez une flotte depuis Paramètres → Import et export.",
     "activeTab": "Actifs ({{count}})",
     "retiredTab": "Retirés ({{count}})",
     "retiredStatus": "Retiré{{date}}",
@@ -283,9 +457,10 @@
       "registration": "Immatriculation",
       "type": "Type",
       "airline": "Compagnie",
-      "location": "Emplacement",
+      "location": "Aéroport",
       "hours": "Heures",
-      "flights": "Vols"
+      "flights": "Vols",
+      "stand": "Poste"
     },
     "retiredTable": {
       "registration": "Immatriculation",
@@ -297,7 +472,7 @@
       "custom": "Personnalisé —",
       "openInSimBrief": "Ouvrir dans SimBrief",
       "usingDefault": "Utilise la valeur par défaut de SimBrief :",
-      "noProfile": "Aucun profil défini — les plans utilisent la valeur par défaut de SimBrief pour {{icaoType}}, généralement suffisante mais pouvant différer sur les masses (et donc le carburant)."
+      "noProfile": "Aucun profil défini : SimBrief planifie avec son propre réglage par défaut pour {{icaoType}}, qui peut s’écarter sur les masses et le carburant."
     },
     "landingHistory": {
       "cardTitle": "Historique des atterrissages",
@@ -310,7 +485,7 @@
     },
     "replaceDialog": {
       "title": "Remplacer {{registration}}",
-      "description": "Transfère l'historique de vol de cet appareil vers un autre appareil de la flotte et le marque comme retiré — pour un changement de livrée ou d'immatriculation sur la même cellule physique, pas un véritable retrait.",
+      "description": "Transfère l’historique de vols de cet appareil vers un autre appareil de la flotte et le retire. Pour un changement de livrée ou d’immatriculation sur le même appareil.",
       "replacementAircraft": "Appareil de remplacement",
       "selectPlaceholder": "— sélectionner —",
       "checkingFlightHistory": "Vérification de l'historique de vol…",
@@ -346,7 +521,7 @@
     },
     "confirmRetire": {
       "title": "Retirer {{registration}} ?",
-      "description": "Il passera dans la liste des appareils retirés et ne pourra plus être choisi pour de nouveaux vols. Son historique de vol reste sur lui — rien n'est transféré vers un autre appareil. Vous pourrez le réactiver plus tard.",
+      "description": "Il passe dans la liste des appareils retirés et ne peut plus être choisi pour de nouveaux vols. Son historique reste, et vous pourrez le réactiver plus tard.",
       "confirmLabel": "Retirer l'appareil"
     },
     "toasts": {
@@ -354,7 +529,18 @@
       "retired": "{{registration}} retiré.",
       "unretired": "{{registration}} est de nouveau actif.",
       "replaced": "{{registration}} retiré, remplacé par {{replacement}}."
+    },
+    "standNote": "Le poste est l’endroit où l’appareil s’est garé en dernier sur cet aéroport, d’après le simulateur ; vide s’il n’a pas été enregistré ou si l’appareil a bougé depuis.",
+    "listRow": {
+      "hours": "{{hours}} h",
+      "flights_one": "{{figure}} vol",
+      "flights_other": "{{figure}} vols"
     }
+  },
+  "clientEmpty": {
+    "unpaired": "Votre flotte et votre carnet seront récupérés depuis le PC du simulateur une fois cet ordinateur appairé avec lui.",
+    "fleet": "Aucun appareil actif. Votre flotte vient du PC du simulateur.",
+    "logbook": "Aucun vol terminé pour l’instant. Votre carnet vient du PC du simulateur."
   },
   "aircraftForm": {
     "registration": "Immatriculation",
@@ -365,7 +551,7 @@
     "unknownOperator": "compagnie inconnue",
     "icaoType": "Type OACI",
     "icaoTypePlaceholder": "ex. A350, Boeing, B77W, ou saisissez un code OACI",
-    "icaoTypeHint": "Recherche d'immatriculation et données de type d'appareil via adsbdb.com (PlaneBase). Photos d'avions via Planespotters.net et airport-data.com.",
+    "icaoTypeHint": "Le type est recherché à partir de l’immatriculation.",
     "airline": "Compagnie",
     "airlinePlaceholder": "ex. British Airways, BAW, ou saisissez un nom",
     "profile": "Profil",
@@ -376,13 +562,13 @@
     "orTypeIcaoCode": "ou saisissez le code OACI",
     "waitingForSimBrief": "En attente de SimBrief…",
     "createCustomAirframe": "Créer une cellule personnalisée dans SimBrief",
-    "profileHint": "Liste en direct des cellules communautaires de SimBrief pour ce type (MSFS uniquement) — en choisir une remplit le code à côté, ou crée un profil réellement enregistré dans votre compte SimBrief. Utilisé chaque fois qu'aucun profil personnalisé n'est défini ci-dessous.",
+    "profileHint": "Appareils de la communauté pour ce type, depuis SimBrief. En choisir un remplit le code ou crée un profil enregistré, utilisé quand aucun profil personnalisé n’est défini plus bas.",
     "simbriefDefaultOption": "Valeur par défaut SimBrief ({{engines}})",
     "simbriefDefaultSelected": "Valeur par défaut SimBrief {{simbriefType}} ({{engines}})",
     "customAirframeSaved": "Cellule personnalisée enregistrée.",
     "customAirframeNotSaved": "Aucune cellule enregistrée — la fenêtre a été fermée avant la fin.",
     "customAirframeProfile": "Profil de cellule personnalisée",
-    "airframeIdWarning": "Les ID de cellule enregistrés ressemblent normalement à « 123456_1582090020 » — vérifiez-le dans l'éditeur de cellules de SimBrief (voir la page de détail de la flotte pour un lien direct).",
+    "airframeIdWarning": "Les identifiants d’appareil enregistrés ressemblent à « 123456_1582090020 ». Vérifiez-le dans l’éditeur d’appareils de SimBrief.",
     "openAirframesPage": "Ouvrir la page des cellules",
     "customAirframeHint": "Laissez vide pour utiliser le profil ci-dessus. Vous en avez déjà créé un vous-même dans SimBrief ? Ouvrez la page des cellules pour trouver son id.",
     "currentAirport": "Aéroport actuel",
@@ -434,12 +620,16 @@
     "noAirportSet": "Aucun aéroport défini.",
     "fetching": "Récupération…",
     "noCurrentMetar": "Aucun METAR actuel pour {{icao}}.",
-    "dep": "Dép.",
-    "dest": "Dest.",
-    "altn": "Dégt.",
-    "custom": "Perso.",
+    "dep": "Départ",
+    "dest": "Destination",
+    "altn": "Déroutement",
+    "custom": "Personnalisé",
     "refreshMetar": "Actualiser le METAR",
-    "enterIcaoCode": "Saisissez un code OACI"
+    "enterIcaoCode": "Saisissez un code OACI",
+    "depShort": "Dép.",
+    "destShort": "Dest.",
+    "altnShort": "Dérout.",
+    "customShort": "Autre"
   },
   "gsxInvoicesCard": {
     "serviceGroup": {
@@ -455,7 +645,9 @@
     "empty": "Aucun reçu GSX associé à ce vol pour l'instant — activez GSX dans Paramètres et réanalysez.",
     "total": "Total ({{code}})",
     "notailHint": "Peut-être ce vol — immatriculation inconnue sur le reçu, donc non associé automatiquement :",
-    "attach": "Associer"
+    "attach": "Associer",
+    "summary_one": "{{count}} reçu · {{total}}",
+    "summary_other": "{{count}} reçus · {{total}}"
   },
   "procedureSelector": {
     "none": "Aucune",
@@ -476,7 +668,7 @@
     "blankOrAuto": "vide = valeur par défaut, ou « auto »",
     "blankDefault": "vide = valeur par défaut",
     "title": "Options de dispatch avancées",
-    "description": "Chaque champ est facultatif et vide par défaut — les laisser tous inchangés produit la même requête SimBrief qu'aujourd'hui.",
+    "description": "Tous les champs sont facultatifs. Laissez-les vides pour planifier comme avant.",
     "loadFromPreviousFlight": "Charger les réglages d'un vol précédent",
     "selectPastFlight": "— sélectionner un vol précédent —",
     "loadedFrom": "Chargé depuis {{loadedFrom}} — la date/heure de départ n'a pas été restaurée, car c'est toujours la seule chose qu'il vaut mieux redéfinir.",
@@ -548,7 +740,7 @@
   },
   "closeConfirm": {
     "title": "Fermer WingLog ?",
-    "description": "Un vol est en cours. Si vous fermez WingLog maintenant, le suivi s’arrête, mais le vol est conservé et vous pourrez le reprendre ou l’abandonner à la prochaine ouverture de WingLog. Pour écarter la fenêtre, réduisez-la plutôt.",
+    "description": "Un vol est en cours. Si vous fermez WingLog, le suivi s’arrête mais le vol est conservé ; reprenez-le ou abandonnez-le à la réouverture. Pour écarter la fenêtre, réduisez-la.",
     "close": "Fermer WingLog",
     "keepOpen": "Garder ouvert"
   },
@@ -573,13 +765,13 @@
     "advanced": "Avancé",
     "advancedWithCount": "Avancé ({{count}})",
     "procedures": "Procédures",
-    "ofpTitle": "{{flightNumber}} : {{dep}} → {{arr}} (dégt. {{altn}})",
+    "ofpTitle": "{{flightNumber}} · {{dep}} → {{arr}}",
     "flying": "En vol",
     "viewOfpPdf": "Voir le PDF de l'OFP",
     "usedCustomAirframeNotSaved": "Ce plan utilisait une cellule SimBrief personnalisée non enregistrée sur {{registration}}.",
     "saveThisAirframe": "Enregistrer cette cellule",
     "fields": {
-      "aircraftOfp": "Appareil (OFP)",
+      "aircraft": "Appareil",
       "cruiseAltitude": "Altitude de croisière",
       "scheduledOutIn": "Départ / arrivée prévus",
       "plannedFuel": "Carburant prévu",
@@ -591,14 +783,13 @@
     "none": "Aucun",
     "route": "Route",
     "fleetAircraft": "Appareil de la flotte",
-    "matched": "(correspondance)",
     "noFleetAircraftMatches": "Aucun appareil de la flotte ne correspond à l'immatriculation {{tail}} — choisissez-en un manuellement.",
     "noneInOfp": "(aucune dans l'OFP)",
     "starting": "Démarrage…",
     "fly": "Voler",
     "discardPlan": "Abandonner le plan",
     "planOrFetchPrompt": "Planifiez ou récupérez un vol pour en voir les détails ici.",
-    "usedDefaultAirframe": "Ce plan utilisait la valeur par défaut de SimBrief, pas le profil enregistré de {{registration}} ({{airframeId}}) — l'ID enregistré est peut-être erroné.",
+    "usedDefaultAirframe": "Ce plan a utilisé l’appareil par défaut de SimBrief, pas le profil enregistré de {{registration}} ({{airframeId}}). L’identifiant enregistré est peut-être erroné.",
     "planGenerated": "Plan généré.",
     "savedAirframeTo": "Cette cellule a été enregistrée sur {{registration}}.",
     "willDeleteTracked": "Cela supprimera le vol actuellement suivi, {{label}}.",
@@ -607,20 +798,35 @@
     "flyThisPlanInstead": "Voler ce plan à la place ?",
     "discardThisPlan": "Abandonner ce plan ?",
     "canFetchAgain": "Vous pouvez le récupérer à nouveau depuis SimBrief.",
-    "noOfpPdfAvailable": "Aucun PDF d'OFP disponible pour ce plan."
+    "noOfpPdfAvailable": "Aucun PDF d'OFP disponible pour ce plan.",
+    "alternateLabel": "Déroutement {{altn}}",
+    "matches": "Correspond"
   },
   "trackView": {
-    "flightNum": "N° de vol :",
     "title": "Suivi",
+    "phases": {
+      "pushback": "Repoussage",
+      "taxiOut": "Roulage départ",
+      "takeoff": "Décollage",
+      "climb": "Montée",
+      "cruise": "Croisière",
+      "descent": "Descente",
+      "approach": "Approche",
+      "landing": "Atterrissage",
+      "taxiIn": "Roulage arrivée",
+      "shutdown": "Arrêt moteurs"
+    },
     "times": {
       "et": "ET",
       "remaining": "Restant",
       "eta": "ETA",
       "etaPlanned": "ETA (prévue)",
       "vsSchedule": "{{value}} min",
-      "onTime": "à l'heure"
+      "onTime": "à l'heure",
+      "plan": "plan",
+      "flown": "Volé",
+      "toGo": "Restant"
     },
-    "phase": "Phase :",
     "cancelFlight": "Annuler le vol",
     "finishAndSave": "Terminer et enregistrer",
     "notConnected": "Non connecté au simulateur.",
@@ -639,14 +845,22 @@
     "freeFlight": "Vol libre",
     "weatherEllipsis": "Météo…",
     "weather": "Météo",
-    "proceduresEllipsis": "Procédures…",
+    "proceduresEllipsis": "Modifier les procédures",
     "procedures": "Procédures",
     "alternateIcao": "Déroutement {{icao}}",
     "nothingSelectedYet": "Rien de sélectionné pour l'instant",
     "choiceNotConfirmed": "Impossible de joindre WingLog sur le PC. Les procédures n'y ont pas été modifiées.",
     "flightEnded": "Vol terminé",
     "autoDetectedComplete": "{{label}} a été automatiquement détecté comme terminé et enregistré dans votre carnet.",
-    "ok": "OK"
+    "ok": "OK",
+    "profile": {
+      "title": "Profil de la route",
+      "zoom": "Zoom",
+      "wholeRoute": "Route entière",
+      "stepClimb": "Montée par paliers à {{altitude}}"
+    },
+    "flightInProgress": "Vol en cours",
+    "change": "Modifier"
   },
   "flightMap": {
     "stopCentering": "Arrêter de centrer sur l'appareil",
@@ -656,6 +870,7 @@
     "showVfrOverlayTitle": "Afficher la superposition VFR — aérodromes, cercles de distance, échelle, trace récente",
     "zoomIn": "Zoomer",
     "zoomOut": "Dézoomer",
+    "layers": "Calques",
     "speed": "Vitesse :",
     "altitude": "Altitude :",
     "heading": "Cap :",
@@ -677,11 +892,29 @@
     "simTrafficUnavailable": "Trafic du sim indisponible",
     "showAtc": "Afficher l’ATC {{network}}",
     "hideAtc": "Masquer l’ATC {{network}}",
+    "showWholeNetwork": "Afficher le trafic de tout le réseau",
+    "showNearbyTraffic": "Afficher uniquement le trafic proche de l’appareil",
     "atcNeedsVid": "Saisissez votre VID IVAO dans les réglages pour voir l’ATC IVAO",
-    "atcUnavailable": "ATC {{network}} indisponible"
+    "atcUnavailable": "ATC {{network}} indisponible",
+    "key": {
+      "show": "Légende",
+      "hide": "Masquer",
+      "title": "Légende de la carte",
+      "flown": "Trajectoire volée",
+      "plan": "Plan",
+      "taxiRoute": "Itinéraire de roulage",
+      "atcCentre": "Centre de contrôle (teinté)",
+      "atcApproach": "Zone d’approche (teinte plus claire)",
+      "atcTower": "Cercle de tour (environ 5 NM)",
+      "atcAirport": "Aéroport avec ATC (D G T A I : clairance, sol, tour, approche, ATIS)",
+      "fixEnroute": "Point",
+      "fixProcedure": "Point SID ou STAR",
+      "fixApproach": "Point d'approche"
+    },
+    "holdShort": "Attendre avant {{runway}}",
+    "holdAt": "Attendre à {{point}}"
   },
   "logbookView": {
-    "estimatedTrack": "La ligne en pointillés représente environ {{nm}} nm estimés d’après le plan de vol. Ils n’ont pas été enregistrés.",
     "loading": "Chargement…",
     "belowAverage": "Sous la moyenne",
     "landingCard": {
@@ -690,18 +923,12 @@
       "landingScore": "Note d'atterrissage",
       "touchdownRate": "Vitesse au toucher des roues",
       "gForce": "Facteur de charge",
-      "pitch": "Assiette",
-      "bank": "Inclinaison",
-      "crab": "Angle de dérapage",
       "airspeedGroundSpeed": "Vitesse air / Vitesse sol",
       "headwindCrosswind": "Vent de face / Vent traversier",
-      "runway": "Piste",
-      "runwayData": "Données de piste",
-      "runwayDataSim": "Simulateur",
-      "runwayDataDatabase": "Base de données des aéroports",
-      "distanceFromThreshold": "Distance au seuil",
-      "centrelineOffset": "Écart par rapport à l'axe",
-      "scoreBreakdown": "Détail de la note"
+      "scoreBreakdown": "Détail de la note",
+      "outOf": "sur 100",
+      "pitchBankCrab": "Tangage · roulis · crabe",
+      "touchdownPoint": "Point de toucher"
     },
     "deleteFlightConfirmTitle": "Supprimer ce vol ?",
     "deleteFlightConfirmDescription_one": "Sa trace ({{count}} point), le rapport d'atterrissage et les reçus des services au sol seront supprimés avec lui. Cette action est irréversible.",
@@ -723,9 +950,14 @@
       "date": "Date",
       "blockTime": "Temps bloc",
       "airTime": "Temps de vol",
+      "goArounds": "Remises de gaz",
+      "goAroundApproach": "En approche",
+      "goAroundAfterTouchdown": "Après le toucher",
       "fuelBurn": "Carburant consommé",
       "fuelPlanned": "Carburant prévu",
-      "online": "En ligne"
+      "planned": "prévu",
+      "online": "En ligne",
+      "offline": "Non"
     },
     "altitude": "Altitude",
     "trueAltitude": "Altitude vraie",
@@ -762,12 +994,22 @@
       "flights": "Vols",
       "landings": "Atterrissages"
     },
-    "noCompletedFlights": "Aucun vol terminé pour l'instant — suivez-en un, ou importez un CSV de carnet depuis Paramètres → Données.",
+    "noCompletedFlights": "Aucun vol terminé pour l'instant — suivez-en un, ou importez un CSV de carnet depuis Paramètres → Import et export.",
     "flightNotFound": "Vol introuvable.",
     "onlineFilter": {
       "label": "Afficher",
       "all": "Tous",
       "online": "En ligne"
+    },
+    "trackTools": "Outils de trace",
+    "route": "Route",
+    "planned": "Planifiée",
+    "flown": "Volée",
+    "airportsTo": "{{dep}} à {{arr}}",
+    "speedMode": "Vitesse affichée en",
+    "fuelPercentOfPlan": "{{pct}} % du plan",
+    "listRow": {
+      "block": "bloc {{time}}"
     }
   },
   "gsxRemoteView": {
@@ -776,7 +1018,7 @@
   "gsxRemotePanel": {
     "atcStand": "Poste {{stand}} (ATC)",
     "loading": "Chargement…",
-    "notConfigured": "GSX Remote Control est désactivé. Activez-le et définissez un port dans Paramètres → Tiers.",
+    "notConfigured": "GSX Remote Control est désactivé. Activez-le et définissez un port dans Paramètres → GSX.",
     "connecting": "Connexion à GSX…",
     "disconnected": "Non connecté à GSX.",
     "menuHeaderClosed": "Menu GSX",
@@ -788,7 +1030,12 @@
     "showMoreServices_other": "Afficher {{count}} services de plus",
     "waitingFor": "En attente : {{reason}}",
     "ok": "OK",
-    "cancel": "Annuler"
+    "cancel": "Annuler",
+    "connected": "GSX connecté",
+    "servicesLegend": "Plein : terminé · anneau : en cours · éteint : pas commencé",
+    "stateDone": "terminé",
+    "stateInProgress": "en cours",
+    "stateNotStarted": "pas commencé"
   },
   "gsxRoutines": {
     "title": "Routines",
@@ -796,6 +1043,7 @@
     "newName": "Ma routine",
     "edit": "Modifier {{name}}",
     "editButton": "Modifier",
+    "editHint": "Modification : choisissez une routine à modifier, ou appuyez de nouveau sur Modifier pour terminer.",
     "cancel": "Annuler",
     "stageOf": "Étape {{stage}} sur {{count}}",
     "services": {
@@ -901,7 +1149,7 @@
   },
   "beyondAtcPanel": {
     "loading": "Chargement…",
-    "notConfigured": "L'intégration BeyondATC est désactivée. Activez-la dans Paramètres → Tiers.",
+    "notConfigured": "L'intégration BeyondATC est désactivée. Activez-la dans Paramètres → ATC.",
     "connecting": "Connexion à BeyondATC…",
     "connected": "Connecté à BeyondATC.",
     "disconnected": "Non connecté à BeyondATC.",
@@ -929,7 +1177,6 @@
     "frequencyPlaceholder": "118.850",
     "setFrequency": "Régler",
     "selectFrequency": "Choisir une fréquence…",
-    "frequenciesButton": "Fréquences",
     "departure": "Départ",
     "arrival": "Arrivée",
     "noFrequencies": "Aucune fréquence pour cet aéroport pour l'instant.",
@@ -1015,7 +1262,9 @@
       "tuned": "Syntonisée",
       "runways": "Piste {{runways}}",
       "enroute": "En route"
-    }
+    },
+    "changeFrequency": "Fréquences",
+    "automation": "Automatisation"
   },
   "storage": {
     "label": "Espace disque faible",
@@ -1052,7 +1301,7 @@
     },
     "settings": {
       "title": "Mises à jour",
-      "description": "WingLog demande à GitHub le numéro de la dernière version. Rien d'autre n'est envoyé. Installer une mise à jour reste toujours votre choix, et rien ne s'installe pendant l'enregistrement d'un vol.",
+      "description": "Interroge GitHub sur la dernière version ; rien d’autre n’est envoyé. L’installation reste toujours votre choix, et jamais pendant un vol suivi.",
       "autoCheck": "Rechercher automatiquement les mises à jour",
       "on": "Activé",
       "off": "Désactivé",
@@ -1073,7 +1322,14 @@
     "welcome": {
       "title": "Bienvenue dans WingLog",
       "body": "WingLog gère votre flotte, prépare vos vols avec SimBrief, les suit en direct depuis Microsoft Flight Simulator et tient un carnet de vol avec analyse des atterrissages. D'abord, quelques choix rapides.",
-      "skipHint": "Chaque étape est facultative. Vous pourrez tout modifier plus tard dans les Paramètres, et rouvrir cette configuration depuis Paramètres → À propos."
+      "skipHint": "Chaque étape est facultative. Vous pourrez tout modifier plus tard dans les Paramètres, et rouvrir cette configuration depuis Paramètres → À propos et mises à jour."
+    },
+    "computer": {
+      "title": "De quel ordinateur s’agit-il ?",
+      "host": "Le simulateur tourne sur ce PC",
+      "client": "Cet ordinateur se connecte au PC du simulateur",
+      "restartNeeded": "WingLog doit redémarrer pour se connecter au PC du simulateur.",
+      "restart": "Redémarrer WingLog"
     },
     "simbrief": {
       "title": "SimBrief",
@@ -1108,7 +1364,8 @@
     },
     "done": {
       "title": "Tout est prêt",
-      "body": "Tout cela se modifie dans les Paramètres. Pour revoir cette configuration, allez dans Paramètres → À propos → Relancer la configuration."
+      "body": "Tout cela se modifie dans les Paramètres. Pour revoir cette configuration, allez dans Paramètres → À propos et mises à jour → Relancer la configuration.",
+      "clientBody": "Connectez-vous maintenant au PC du simulateur. Votre flotte et votre carnet seront récupérés depuis ce PC après l’appairage : inutile de les ajouter ou de les importer ici."
     }
   },
   "errorBoundary": {
@@ -1117,44 +1374,31 @@
   },
   "lanPage": {
     "connecting": "Connexion à WingLog…",
-    "pairTitle": "Associer avec WingLog",
-    "pairHelp": "Sur le PC, ouvrez Paramètres, puis Deuxième écran, puis Associer un appareil. Saisissez le code à 6 chiffres affiché.",
-    "codeLabel": "Code d'association",
-    "pair": "Associer",
+    "pairTitle": "Appairer avec WingLog",
+    "pairHelp": "Sur le PC, ouvrez Paramètres → Appareils, choisissez « Ajouter un appareil », puis « Un téléphone ou une tablette ». Saisissez le code à 6 chiffres affiché.",
+    "codeLabel": "Code d’appairage",
+    "pair": "Appairer",
     "wrongCode": "Ce code n'a pas fonctionné. Vérifiez que le PC affiche un code, puis réessayez.",
     "offline": "Impossible de joindre le PC. Nouvelle tentative…",
     "noFlight": "Aucun vol n'est encore suivi sur le PC.",
     "simGone": "Le simulateur n'est pas connecté à WingLog sur le PC.",
-    "noPlan": "Aucun plan de vol sur le PC pour l'instant. Planifiez un vol dans Dispatch sur le PC."
+    "noPlan": "Aucun plan de vol sur le PC pour l'instant. Planifiez un vol dans Dispatch sur le PC.",
+    "sim": "Sim"
   },
   "lan": {
     "settings": {
-      "title": "Deuxième écran",
-      "description": "Affiche la carte en direct sur un téléphone ou une tablette de votre réseau domestique. Désactivé tant que vous ne l'activez pas, il n'écoute que sur votre réseau domestique, et chaque appareil doit être associé avec un code.",
-      "enable": "Deuxième écran",
       "on": "Activé",
       "off": "Désactivé",
       "port": "Port",
-      "open": "Ouvrez cette adresse sur le téléphone ou la tablette :",
-      "connected_one": "{{count}} appareil connecté en ce moment",
-      "connected_other": "{{count}} appareils connectés en ce moment",
-      "pairButton": "Associer un appareil",
-      "pairingCode": "Sur l'appareil, saisissez ce code :",
-      "pairingNote": "Le code ne sert qu'une fois et expire au bout de 5 minutes.",
-      "pairingClose": "Fermer",
-      "devices": "Appareils associés",
-      "noDevices": "Aucun appareil associé pour l'instant.",
       "lastSeen": "Vu pour la dernière fois {{when}}",
       "neverSeen": "Jamais connecté",
-      "revoke": "Révoquer",
-      "help": "Impossible de se connecter ? Le téléphone et ce PC doivent être sur le même Wi-Fi (pas un réseau invité), le réseau de ce PC doit être défini sur Privé, et votre pare-feu doit autoriser WingLog.",
+      "help": "Impossible de se connecter ? L’appareil et ce PC doivent être sur le même Wi-Fi (pas un réseau invité), le réseau du PC défini sur Privé et WingLog autorisé par le pare-feu.",
       "problem": {
         "noAdapter": "Ce PC n'a aucune connexion au réseau domestique sur laquelle écouter.",
         "portInUse": "Ce port est déjà utilisé. Choisissez-en un autre.",
-        "failed": "Le deuxième écran n'a pas pu démarrer."
+        "failed": "Les appareils ne peuvent pas se connecter pour le moment. Redémarrez WingLog, ou choisissez un autre port."
       },
-      "qrLabel": "Code QR de l'adresse du deuxième écran",
-      "qrHintPairing": "Scannez-le avec le téléphone pour ouvrir la page et associer. Le code change toutes les 5 minutes."
+      "qrLabel": "Code QR de l'adresse du deuxième écran"
     }
   },
   "online": {
@@ -1190,7 +1434,7 @@
     "behind": "Les données de navigation de votre simulateur sont Navigraph AIRAC {{cycle}}, mais le cycle actuel est {{current}}. Mettez-les à jour dans le Navigraph Hub.",
     "planMismatch": "Ce plan a été établi avec l’AIRAC {{plan}}, mais votre simulateur a {{sim}}. Une route peut ne pas se charger dans le simulateur lorsque les deux diffèrent : mettez à jour les données du simulateur ou planifiez de nouveau le vol.",
     "cardTitle": "Données de navigation",
-    "cardDescription": "Les données de navigation de votre simulateur. WingLog conserve ce qu’il lit dans le simulateur pour chaque aéroport et le relit lorsque les données du simulateur changent.",
+    "cardDescription": "Quelles données de navigation a votre simulateur. WingLog relit chaque aéroport quand les données du simulateur changent.",
     "navigraph": "Navigraph AIRAC {{cycle}}, révision {{revision}}",
     "navigraphValid": "Navigraph AIRAC {{cycle}}, révision {{revision}}, valide jusqu’au {{validTo}}",
     "simOwn": "Les données propres au simulateur. Son cycle ne peut pas être lu : WingLog se fie donc au calendrier AIRAC (cycle actuel {{current}}).",

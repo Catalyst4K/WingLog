@@ -13,6 +13,7 @@ import type {
   GeoJSONSourceSpecification,
   Map as MapLibreMap,
   MapGeoJSONFeature,
+  MapLayerMouseEvent,
   Popup
 } from 'maplibre-gl'
 import type { NetworkAtc, TrafficLayers } from '@shared/ipc'
@@ -21,6 +22,7 @@ import { reportError } from './report-error'
 import { setSourceData } from './map-source'
 import { atcPopupCard, layerData } from './flight-map/atc-features'
 import { openCardPopup, type PopupCard } from './flight-map/map-popup'
+import { mapPalette, type MapPalette } from './flight-map/map-palette'
 
 /** What a GeoJSON source accepts as data. */
 type GeoData = GeoJSONSourceSpecification['data']
@@ -28,8 +30,12 @@ type GeoData = GeoJSONSourceSpecification['data']
 export const ATC_AREAS_SOURCE = 'atc-areas'
 export const ATC_LABELS_SOURCE = 'atc-area-labels'
 export const ATC_AIRPORTS_SOURCE = 'atc-airports'
+export const ATC_TOWERS_SOURCE = 'atc-towers'
 export const ATC_FILL_LAYER = 'atc-areas-fill'
+export const ATC_TOWER_FILL_LAYER = 'atc-towers-fill'
+export const ATC_TOWER_LINE_LAYER = 'atc-towers-line'
 export const ATC_LINE_LAYER = 'atc-areas-line'
+export const ATC_APPROACH_LINE_LAYER = 'atc-approach-line'
 export const ATC_CENTRE_LABEL_LAYER = 'atc-labels-centre'
 export const ATC_APPROACH_LABEL_LAYER = 'atc-labels-approach'
 export const ATC_AIRPORT_DOT_LAYER = 'atc-airports-dot'
@@ -37,6 +43,9 @@ export const ATC_AIRPORT_LETTERS_LAYER = 'atc-airports-letters'
 const ALL_LAYERS = [
   ATC_FILL_LAYER,
   ATC_LINE_LAYER,
+  ATC_APPROACH_LINE_LAYER,
+  ATC_TOWER_FILL_LAYER,
+  ATC_TOWER_LINE_LAYER,
   ATC_CENTRE_LABEL_LAYER,
   ATC_APPROACH_LABEL_LAYER,
   ATC_AIRPORT_DOT_LAYER,
@@ -51,12 +60,8 @@ const TRAFFIC_LAYERS = [
   'sim-traffic-ground'
 ]
 
-/** Centres are purple and approach areas pink: amber and teal are the two traffic layers', and blue the pilot's own aircraft. */
-const CENTRE_COLOR = '#845ef7'
-const APPROACH_COLOR = '#e64980'
-const AIRPORT_COLOR = '#5f3dc4'
-/** The dots are lighter on the dark map, where the dark purple all but disappears. */
-const AIRPORT_COLOR_DARK = '#b197fc'
+// v2: every ATC area, ring and label is the palette's blue. A centre is tinted, an approach area lighter, a tower's ring only a hint,
+// each of them clickable (a fill of no opacity is still hit by a click).
 
 /** Zoom from which each kind of label and the airport letters appear, so a zoomed-out map is not a wall of text. */
 const CENTRE_LABEL_MINZOOM = 3
@@ -87,6 +92,64 @@ function firstTrafficLayer(map: MapLibreMap): string | undefined {
 }
 
 /**
+ * The edges of the areas: a centre has a solid edge, an approach area a dashed one, so the two read apart (with their tints).
+ *
+ * @param map The map.
+ * @param palette The map's colours.
+ * @param before The layer to go under, or undefined to go on top.
+ */
+function addAreaEdgeLayers(map: MapLibreMap, palette: MapPalette, before: string | undefined): void {
+  map.addLayer(
+    {
+      id: ATC_LINE_LAYER,
+      type: 'line',
+      source: ATC_AREAS_SOURCE,
+      filter: ['==', ['get', 'kind'], 'centre'] as FilterSpecification,
+      paint: { 'line-color': palette.atc, 'line-width': 1.4 }
+    },
+    before
+  )
+  map.addLayer(
+    {
+      id: ATC_APPROACH_LINE_LAYER,
+      type: 'line',
+      source: ATC_AREAS_SOURCE,
+      filter: ['==', ['get', 'kind'], 'approach'] as FilterSpecification,
+      paint: { 'line-color': palette.atc, 'line-width': 1.2, 'line-dasharray': [3, 2] }
+    },
+    before
+  )
+}
+
+/**
+ * The ring round an airport with a tower: a thin dashed line, and a fill that is only there to be clicked.
+ *
+ * @param map The map.
+ * @param palette The map's colours.
+ * @param before The layer to go under, or undefined to go on top.
+ */
+function addTowerRingLayers(map: MapLibreMap, palette: MapPalette, before: string | undefined): void {
+  map.addLayer(
+    {
+      id: ATC_TOWER_FILL_LAYER,
+      type: 'fill',
+      source: ATC_TOWERS_SOURCE,
+      paint: { 'fill-color': palette.atc, 'fill-opacity': palette.atcFillOpacity * 0.4 }
+    },
+    before
+  )
+  map.addLayer(
+    {
+      id: ATC_TOWER_LINE_LAYER,
+      type: 'line',
+      source: ATC_TOWERS_SOURCE,
+      paint: { 'line-color': palette.atc, 'line-width': 1.4, 'line-dasharray': [3, 2] }
+    },
+    before
+  )
+}
+
+/**
  * Adds the three sources and six layers once, and the click handlers that open a popup.
  *
  * @param map The map.
@@ -101,12 +164,13 @@ function ensureAtcLayers(map: MapLibreMap): void {
   })
   map.addSource(ATC_LABELS_SOURCE, { type: 'geojson', data: empty })
   map.addSource(ATC_AIRPORTS_SOURCE, { type: 'geojson', data: empty })
+  map.addSource(ATC_TOWERS_SOURCE, { type: 'geojson', data: empty })
   const dark = document.documentElement.classList.contains('dark')
   const before = firstTrafficLayer(map)
-  const kindColor = ['match', ['get', 'kind'], 'approach', APPROACH_COLOR, CENTRE_COLOR] as never
-  const textPaint = (color: string, darkColor: string): Record<string, unknown> => ({
-    'text-color': dark ? darkColor : color,
-    'text-halo-color': dark ? '#0b0f14' : '#ffffff',
+  const palette = mapPalette(dark)
+  const textPaint = (): Record<string, unknown> => ({
+    'text-color': palette.atc,
+    'text-halo-color': palette.halo,
     'text-halo-width': 1.2
   })
   map.addLayer(
@@ -114,20 +178,22 @@ function ensureAtcLayers(map: MapLibreMap): void {
       id: ATC_FILL_LAYER,
       type: 'fill',
       source: ATC_AREAS_SOURCE,
-      paint: { 'fill-color': kindColor, 'fill-opacity': dark ? 0.14 : 0.1 }
+      paint: {
+        'fill-color': palette.atc,
+        // Every area is tinted, so a click anywhere inside it lands on it: the approach areas lighter than the centres.
+        'fill-opacity': [
+          'case',
+          ['==', ['get', 'kind'], 'centre'],
+          palette.atcFillOpacity,
+          palette.atcFillOpacity * 0.3
+        ]
+      } as never
     },
     before
   )
-  map.addLayer(
-    {
-      id: ATC_LINE_LAYER,
-      type: 'line',
-      source: ATC_AREAS_SOURCE,
-      paint: { 'line-color': kindColor, 'line-width': 1.2, 'line-opacity': 0.75 }
-    },
-    before
-  )
-  const label = (id: string, kind: string, minzoom: number, color: string, darkColor: string): void => {
+  addTowerRingLayers(map, palette, before)
+  addAreaEdgeLayers(map, palette, before)
+  const label = (id: string, kind: string, minzoom: number): void => {
     map.addLayer(
       {
         id,
@@ -136,13 +202,13 @@ function ensureAtcLayers(map: MapLibreMap): void {
         minzoom,
         filter: ['==', ['get', 'kind'], kind] as FilterSpecification,
         layout: { 'text-field': ['get', 'label'], 'text-size': 11, 'text-optional': true } as never,
-        paint: textPaint(color, darkColor) as never
+        paint: textPaint() as never
       },
       before
     )
   }
-  label(ATC_CENTRE_LABEL_LAYER, 'centre', CENTRE_LABEL_MINZOOM, '#5f3dc4', '#d0bfff')
-  label(ATC_APPROACH_LABEL_LAYER, 'approach', APPROACH_LABEL_MINZOOM, '#a61e4d', '#faa2c1')
+  label(ATC_CENTRE_LABEL_LAYER, 'centre', CENTRE_LABEL_MINZOOM)
+  label(ATC_APPROACH_LABEL_LAYER, 'approach', APPROACH_LABEL_MINZOOM)
   map.addLayer(
     {
       id: ATC_AIRPORT_DOT_LAYER,
@@ -150,9 +216,10 @@ function ensureAtcLayers(map: MapLibreMap): void {
       source: ATC_AIRPORTS_SOURCE,
       minzoom: AIRPORT_MINZOOM,
       paint: {
+        // The tower: a ring.
         'circle-radius': 4.5,
-        'circle-color': dark ? AIRPORT_COLOR_DARK : AIRPORT_COLOR,
-        'circle-stroke-color': dark ? '#0b0f14' : '#ffffff',
+        'circle-color': palette.halo,
+        'circle-stroke-color': palette.atc,
         'circle-stroke-width': 1.5
       }
     },
@@ -171,7 +238,7 @@ function ensureAtcLayers(map: MapLibreMap): void {
         'text-anchor': 'top',
         'text-optional': true
       } as never,
-      paint: textPaint('#5f3dc4', '#d0bfff') as never
+      paint: textPaint() as never
     },
     before
   )
@@ -186,15 +253,22 @@ function ensureAtcLayers(map: MapLibreMap): void {
 function cardsUnder(features: MapGeoJSONFeature[]): PopupCard[] {
   const wanted = features.flatMap((feature) => {
     const card = atcPopupCard(feature.properties ?? {})
-    return card ? [{ card, approach: feature.properties?.kind === 'approach' }] : []
+    return card
+      ? [
+          {
+            card,
+            approach: feature.properties?.kind === 'approach',
+            tower: feature.properties?.kind === 'tower'
+          }
+        ]
+      : []
   })
   // A shape the map has cut into tiles comes back once for each tile it spans.
   const unique = wanted.filter(
     ({ card }, index) => wanted.findIndex((one) => one.card.title === card.title) === index
   )
-  return [...unique.filter((one) => one.approach), ...unique.filter((one) => !one.approach)].map(
-    (one) => one.card
-  )
+  const rank = (one: { tower: boolean; approach: boolean }): number => (one.tower ? 0 : one.approach ? 1 : 2)
+  return [...unique].sort((a, b) => rank(a) - rank(b)).map((one) => one.card)
 }
 
 /**
@@ -218,11 +292,23 @@ function addClickHandlers(map: MapLibreMap): void {
     shown = { popup: openCardPopup(map, at, cards), key }
   }
   map.on('click', ATC_AIRPORT_DOT_LAYER, (event) => open(event.lngLat, event.features))
-  map.on('click', ATC_FILL_LAYER, (event) => {
-    const smaller = [ATC_AIRPORT_DOT_LAYER, ...TRAFFIC_LAYERS].filter((id) => map.getLayer(id))
-    if (map.queryRenderedFeatures(event.point, { layers: smaller }).length > 0) return
-    open(event.lngLat, event.features)
-  })
+  // A click inside an area, a tower's ring or both is one click, and one card lists everything under it. The two layers each report it, so
+  // the first one that gets it handles it and the other leaves it alone.
+  const handled = new WeakSet<object>()
+  const onArea =
+    (other: string) =>
+    (event: MapLayerMouseEvent): void => {
+      if (event.originalEvent) {
+        if (handled.has(event.originalEvent)) return
+        handled.add(event.originalEvent)
+      }
+      const smaller = [ATC_AIRPORT_DOT_LAYER, ...TRAFFIC_LAYERS].filter((id) => map.getLayer(id))
+      if (map.queryRenderedFeatures(event.point, { layers: smaller }).length > 0) return
+      const alsoUnder = map.getLayer(other) ? map.queryRenderedFeatures(event.point, { layers: [other] }) : []
+      open(event.lngLat, [...(event.features ?? []), ...alsoUnder])
+    }
+  map.on('click', ATC_FILL_LAYER, onArea(ATC_TOWER_FILL_LAYER))
+  map.on('click', ATC_TOWER_FILL_LAYER, onArea(ATC_FILL_LAYER))
   // The canvas's own cursor beats the container's (the grab hand, or the arrow while panning is locked).
   map.on('mouseenter', ATC_AIRPORT_DOT_LAYER, () => {
     map.getCanvas().style.cursor = 'pointer'
@@ -295,6 +381,7 @@ export function useNetworkAtcOverlay({
     setSourceData(map, ATC_AREAS_SOURCE, data.areas as GeoData)
     setSourceData(map, ATC_LABELS_SOURCE, data.labels as GeoData)
     setSourceData(map, ATC_AIRPORTS_SOURCE, data.airports as GeoData)
+    setSourceData(map, ATC_TOWERS_SOURCE, data.towers as GeoData)
   }, [mapRef, mapReady, drawing, atc])
 
   return { atc }

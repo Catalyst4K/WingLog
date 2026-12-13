@@ -4,6 +4,7 @@ import { createDb, type WingLogDb } from './client'
 import { appSetting } from './schema'
 import { APP_LANGUAGE_OPTIONS } from '@shared/app-language'
 import {
+  deleteSetting,
   getAircraftIdForTitle,
   getAltitudeUnit,
   getAppLanguage,
@@ -12,14 +13,16 @@ import {
   getUpdateSettings,
   getMinimizeToTray,
   setMinimizeToTray,
+  getHostOnly,
+  setHostOnly,
+  getStartWithWindows,
+  setStartWithWindows,
   getGsxRemoteSettings,
-  getGsxRoutines,
-  getHiddenBuiltInRoutines,
   getGsxSettings,
   getTrackingSettings,
   getLandingDistanceUnit,
   getLastSyncCompletedAt,
-  getLastSyncedAt,
+  getRunMode,
   getSetting,
   getSimbriefUsername,
   getTheme,
@@ -28,6 +31,7 @@ import {
   getWindSpeedUnit,
   hasCheckedGsxFirstLaunch,
   rememberAircraftForTitle,
+  setRunMode,
   setAltitudeUnit,
   setAppLanguage,
   setBeyondAtcSettings,
@@ -35,13 +39,10 @@ import {
   setUpdateSettings,
   setCheckedGsxFirstLaunch,
   setGsxRemoteSettings,
-  setGsxRoutines,
-  setHiddenBuiltInRoutines,
   setGsxSettings,
   setTrackingSettings,
   setLandingDistanceUnit,
   setLastSyncCompletedAt,
-  setLastSyncedAt,
   setSetting,
   setSimbriefUsername,
   setTheme,
@@ -49,14 +50,6 @@ import {
   setMapLanguage,
   setWindSpeedUnit
 } from './settings-repo'
-
-const MY_ROUTINE = {
-  id: 'my-routine',
-  name: 'My routine',
-  stages: [{ services: ['Cleaning' as const], startsWhen: [] }],
-  answerGsxChoice: false,
-  fuel: 'ask' as const
-}
 
 describe('settings repo', () => {
   let db: WingLogDb
@@ -75,6 +68,15 @@ describe('settings repo', () => {
   it('round-trips a generic setting', () => {
     setSetting(db, 'someKey', 'someValue')
     expect(getSetting(db, 'someKey')).toBe('someValue')
+  })
+
+  it('removes one setting and leaves the others, and does nothing for one that was never set', () => {
+    setSetting(db, 'someKey', 'someValue')
+    setSetting(db, 'otherKey', 'otherValue')
+    deleteSetting(db, 'someKey')
+    expect(getSetting(db, 'someKey')).toBeUndefined()
+    expect(getSetting(db, 'otherKey')).toBe('otherValue')
+    expect(() => deleteSetting(db, 'never-set')).not.toThrow()
   })
 
   it('overwrites an existing setting rather than duplicating it', () => {
@@ -252,6 +254,19 @@ describe('settings repo', () => {
     expect(getMinimizeToTray(db)).toBe(false)
   })
 
+  it('runs with a window and does not start with Windows unless the pilot chose it', () => {
+    expect(getHostOnly(db)).toBe(false)
+    expect(getStartWithWindows(db)).toBe(false)
+    setHostOnly(db, true)
+    setStartWithWindows(db, true)
+    expect(getHostOnly(db)).toBe(true)
+    expect(getStartWithWindows(db)).toBe(true)
+    setHostOnly(db, false)
+    setStartWithWindows(db, false)
+    expect(getHostOnly(db)).toBe(false)
+    expect(getStartWithWindows(db)).toBe(false)
+  })
+
   it('defaults the last-synced-completed timestamp to null when never set', () => {
     expect(getLastSyncCompletedAt(db)).toBeNull()
   })
@@ -287,16 +302,6 @@ describe('settings repo', () => {
     expect(hasCheckedGsxFirstLaunch(db)).toBe(true)
   })
 
-  it('defaults a table sync cursor to null when never set', () => {
-    expect(getLastSyncedAt(db, 'aircraft')).toBeNull()
-  })
-
-  it('round-trips a per-table sync cursor independently of other tables', () => {
-    setLastSyncedAt(db, 'aircraft', '2026-09-06T12:00:00.000Z')
-    expect(getLastSyncedAt(db, 'aircraft')).toBe('2026-09-06T12:00:00.000Z')
-    expect(getLastSyncedAt(db, 'flight')).toBeNull()
-  })
-
   describe('title -> fleet aircraft memory (free-flight-tracking.md)', () => {
     it('returns undefined for a title never seen before', () => {
       expect(getAircraftIdForTitle(db, 'FenixA320 IAE SL')).toBeUndefined()
@@ -320,47 +325,18 @@ describe('settings repo', () => {
       expect(getAircraftIdForTitle(db, 'FenixA320 IAE SL')).toBe(12)
     })
   })
+})
 
-  describe('GSX routines', () => {
-    it('has none until the pilot saves one', () => {
-      expect(getGsxRoutines(db)).toEqual({ routines: [], problem: null })
-    })
-
-    it('keeps what was saved', () => {
-      setGsxRoutines(db, [MY_ROUTINE])
-      expect(getGsxRoutines(db)).toEqual({ routines: [MY_ROUTINE], problem: null })
-    })
-
-    it('reads a hand-edited row that is not JSON as no routines, with the reason', () => {
-      setSetting(db, 'gsxRoutines', '{broken')
-      const read = getGsxRoutines(db)
-      expect(read.routines).toEqual([])
-      expect(read.problem).toMatch(/not valid JSON/)
-    })
-
-    it('drops a stored routine that names a service WingLog does not have, and keeps the others', () => {
-      setSetting(
-        db,
-        'gsxRoutines',
-        JSON.stringify([
-          MY_ROUTINE,
-          { ...MY_ROUTINE, id: 'x', stages: [{ services: ['Departure'], startsWhen: [] }] }
-        ])
-      )
-      const read = getGsxRoutines(db)
-      expect(read.routines).toEqual([MY_ROUTINE])
-      expect(read.problem).toMatch(/dropped 1/)
-    })
-
-    it('has deleted no built-in routines until the pilot deletes one', () => {
-      expect(getHiddenBuiltInRoutines(db)).toEqual([])
-    })
-
-    it('keeps which built-ins were deleted', () => {
-      setHiddenBuiltInRoutines(db, ['builtin-arrival'])
-      expect(getHiddenBuiltInRoutines(db)).toEqual(['builtin-arrival'])
-      setHiddenBuiltInRoutines(db, [])
-      expect(getHiddenBuiltInRoutines(db)).toEqual([])
-    })
+describe('run mode setting', () => {
+  it('is null until chosen, then host or client, and an unknown stored value is ignored', () => {
+    const { db } = createDb(':memory:')
+    migrate(db, { migrationsFolder: 'drizzle' })
+    expect(getRunMode(db)).toBeNull()
+    setRunMode(db, 'client')
+    expect(getRunMode(db)).toBe('client')
+    setRunMode(db, 'host')
+    expect(getRunMode(db)).toBe('host')
+    setSetting(db, 'runMode', 'bridge')
+    expect(getRunMode(db)).toBeNull()
   })
 })

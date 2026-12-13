@@ -99,10 +99,12 @@ export function simbriefAirframeUrl(airframeId: string | null): string {
  * @param deps The database.
  */
 export function registerDispatchHandlers(ipcMain: IpcMain, { db }: { db: WingLogDb }): void {
-  const mapOfpForIpc = (ofp: SimBriefOfp): DispatchOfp => {
-    const matched = getAircraftByRegistration(db, ofp.aircraftRegistration)
+  // A saved flight's plan is matched to the aircraft flying it (the logo beside its flight number, flight-447-notes step 3); a fetched
+  // plan to the fleet aircraft with its registration.
+  const mapOfpForIpc = (ofp: SimBriefOfp, flownBy: number | null = null): DispatchOfp => {
+    const matched = flownBy ?? getAircraftByRegistration(db, ofp.aircraftRegistration)?.id ?? null
     const { rawJson, ...rest } = ofp
-    return { ...rest, ofpJson: rawJson, matchedAircraftId: matched?.id ?? null }
+    return { ...rest, ofpJson: rawJson, matchedAircraftId: matched }
   }
   const requireUsername = (): string => {
     const username = getSimbriefUsername(db)
@@ -118,7 +120,10 @@ export function registerDispatchHandlers(ipcMain: IpcMain, { db }: { db: WingLog
     const inProgress = getInProgressFlight(db)
     if (!inProgress?.ofpJson) return null
     try {
-      return { flight: inProgress, ofp: mapOfpForIpc(parseOfp(JSON.parse(inProgress.ofpJson))) }
+      return {
+        flight: inProgress,
+        ofp: mapOfpForIpc(parseOfp(JSON.parse(inProgress.ofpJson)), inProgress.aircraftId)
+      }
     } catch {
       // A malformed/unexpected stored ofpJson must degrade to "nothing to restore",
       // not break Dispatch on every future launch — external data, parsed defensively.

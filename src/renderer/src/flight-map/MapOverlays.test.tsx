@@ -23,9 +23,11 @@ type TrafficProp = NonNullable<Parameters<typeof MapControls>[0]['networkTraffic
 
 function controls(
   networkTraffic:
-    | (Omit<TrafficProp, 'onToggleSim' | 'onToggleAtc' | 'atc'> & {
+    | (Omit<TrafficProp, 'onToggleSim' | 'onToggleAtc' | 'onToggleWhole' | 'whole' | 'atc'> & {
         onToggleSim?: () => void
         onToggleAtc?: () => void
+        onToggleWhole?: () => void
+        whole?: boolean
         atc?: NetworkAtc | null
       })
     | undefined,
@@ -39,7 +41,14 @@ function controls(
       vfrEnabled={false}
       onToggleVfr={() => {}}
       networkTraffic={
-        networkTraffic && { onToggleSim: () => {}, onToggleAtc: () => {}, atc: null, ...networkTraffic }
+        networkTraffic && {
+          onToggleSim: () => {},
+          onToggleAtc: () => {},
+          onToggleWhole: () => {},
+          whole: false,
+          atc: null,
+          ...networkTraffic
+        }
       }
       taxiChartEnabled={false}
       onToggleTaxiChart={() => {}}
@@ -233,6 +242,35 @@ describe('the ATC button', () => {
   })
 })
 
+describe('the network traffic area button', () => {
+  it('is hidden while the network traffic is not drawn', () => {
+    controls({ layers: LAYERS_OFF, traffic: traffic('vatsim', 'off'), onToggle: () => {} })
+    expect(screen.queryByRole('button', { name: /whole network|near the aircraft/ })).not.toBeInTheDocument()
+  })
+
+  it('offers the whole network while traffic is nearby, and sends the press', async () => {
+    const onToggleWhole = vi.fn()
+    controls({
+      layers: LAYERS_ON,
+      traffic: traffic('vatsim', 'shown'),
+      onToggle: () => {},
+      onToggleWhole
+    })
+    await userEvent.click(screen.getByRole('button', { name: 'Show traffic on the whole network' }))
+    expect(onToggleWhole).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers going back to the aircraft’s surroundings while the whole network is shown', () => {
+    controls({
+      layers: LAYERS_ON,
+      whole: true,
+      traffic: traffic('vatsim', 'shown'),
+      onToggle: () => {}
+    })
+    expect(screen.getByRole('button', { name: 'Show only traffic near the aircraft' })).toBeInTheDocument()
+  })
+})
+
 describe('the ATC pill', () => {
   function atcPill(
     state: NetworkAtc['state'],
@@ -372,5 +410,100 @@ describe('the network traffic pills', () => {
   it('says nothing on a finished flight or with no traffic topic', () => {
     pills(traffic('vatsim', 'unavailable'), false)
     expect(screen.queryByText(/traffic/i)).not.toBeInTheDocument()
+  })
+})
+
+describe('the layers on a small screen (the phone)', () => {
+  function folded(): {
+    onToggleVfr: ReturnType<typeof vi.fn>
+    onToggleTaxiChart: ReturnType<typeof vi.fn>
+    onZoomIn: ReturnType<typeof vi.fn>
+    onZoomOut: ReturnType<typeof vi.fn>
+  } {
+    const onToggleVfr = vi.fn()
+    const onToggleTaxiChart = vi.fn()
+    const onZoomIn = vi.fn()
+    const onZoomOut = vi.fn()
+    render(
+      <MapControls
+        live
+        foldLayers
+        followEnabled
+        onToggleFollow={() => {}}
+        vfrEnabled={false}
+        onToggleVfr={onToggleVfr}
+        networkTraffic={{
+          layers: LAYERS_ON,
+          traffic: traffic('vatsim', 'shown'),
+          atc: null,
+          onToggle: () => {},
+          onToggleSim: () => {},
+          onToggleAtc: () => {},
+          whole: false,
+          onToggleWhole: () => {}
+        }}
+        taxiChartEnabled={false}
+        onToggleTaxiChart={onToggleTaxiChart}
+        onZoomIn={onZoomIn}
+        onZoomOut={onZoomOut}
+      />
+    )
+    return { onToggleVfr, onToggleTaxiChart, onZoomIn, onZoomOut }
+  }
+
+  it('keeps follow and the zoom buttons in the column, and puts every layer behind one Layers button', async () => {
+    const { onZoomIn, onZoomOut } = folded()
+    expect(screen.getByRole('button', { name: 'Layers' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /centering|Center/ })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom in' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom out' }))
+    expect(onZoomIn).toHaveBeenCalledOnce()
+    expect(onZoomOut).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('button', { name: /VFR/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /taxi chart/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /VATSIM/ })).not.toBeInTheDocument()
+  })
+
+  it('opens the layer buttons from it, and they work from there', async () => {
+    const { onToggleVfr, onToggleTaxiChart } = folded()
+    await userEvent.click(screen.getByRole('button', { name: 'Layers' }))
+    await userEvent.click(await screen.findByRole('button', { name: /VFR/ }))
+    expect(onToggleVfr).toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: /taxi chart/i }))
+    expect(onToggleTaxiChart).toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: /VATSIM/ })).toBeInTheDocument()
+  })
+
+  it('shows the layer buttons in the column when not folded', () => {
+    controls({ layers: LAYERS_ON, traffic: traffic('vatsim', 'shown'), onToggle: () => {} })
+    expect(screen.queryByRole('button', { name: 'Layers' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /VATSIM/ })).toBeInTheDocument()
+  })
+})
+
+describe('the readout on the phone', () => {
+  function readout(phone: boolean): void {
+    render(
+      <MapPills
+        live
+        telemetry={null}
+        phase={undefined}
+        transition={null}
+        vfr={{ enabled: false, nearestText: null }}
+        taxiChart={{ enabled: false, loadingIcao: null }}
+        routeIsApproximate={false}
+        phone={phone}
+      />
+    )
+  }
+
+  it('is the three figures alone, with no words between them', () => {
+    readout(true)
+    expect(screen.queryByText(/Speed/)).not.toBeInTheDocument()
+  })
+
+  it('names each figure on the PC', () => {
+    readout(false)
+    expect(screen.getByText(/Speed/)).toBeInTheDocument()
   })
 })

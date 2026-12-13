@@ -4,17 +4,29 @@ import { type AddressInfo } from 'node:net'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { WebSocket } from 'ws'
 import { createDb } from '../db/client'
 import { createAircraft } from '../db/aircraft-repo'
+import { eq } from 'drizzle-orm'
+import { aircraft, flight } from '../db/schema'
+import { serializeChange } from '../sync/sync-engine'
 import { createFlight } from '../db/flight-repo'
+import { addLanDevice } from '../db/lan-device-repo'
+import { countDeferredRows, deferRow } from '../db/sync-deferred-repo'
 import { setAppLanguage, setLanSettings, setTheme } from '../db/settings-repo'
 import { LiveHub } from '../live/LiveHub'
 import type { LanController } from './LanController'
-import { LAN_QUERY_KINDS } from '@shared/lan-queries'
-import { createLan, lanQueries } from './create-lan'
+import { LAN_QUERY_KINDS, TWIN_ONLY_QUERIES } from '@shared/lan-queries'
+import { twinOrigin, twinSyncDeviceQueries, twinSyncQueries } from './twin-sync'
+import { emptyProcedureSelection } from '@shared/procedure-selection'
+import { twinFlightQueries } from './twin-flight'
+import { twinProcedureQueries } from './twin-procedures'
+import { chooseProcedures, createLan, lanQueries, twinReadQueries } from './create-lan'
+import { findQuery } from './find-query'
+import { certificatePin, makeHostCertificate } from './host-certificate'
+import type { HostIdentity, HostIdentityStore } from './host-identity-store'
 
 /** A port nothing listens on. */
 async function freePort(): Promise<number> {
@@ -59,15 +71,72 @@ function fakeSelection(): EventEmitter & { current: () => unknown; set: (selecti
   })
 }
 
+const TWIN_READS = {
+  tracking: () => ({ autoStart: true, autoFinish: false }),
+  onlineNetwork: () => 'vatsim' as const,
+  beyondAtcAtis: () => Promise.resolve({ state: 'shown', airports: [] })
+}
+
 const LOCAL = {
   display: () => ({ weightUnit: 'kg', altitudeUnit: 'ft', windSpeedUnit: 'kt', mapLanguage: 'en' }),
   addOns: () => ({ gsxRemote: true, beyondAtc: false }),
   routines: () => [{ id: 'builtin-arrival', name: 'Arrival' }],
   metars: (codes: unknown) => Promise.resolve([{ asked: codes }]),
-  atis: (requests: unknown) => Promise.resolve({ network: 'vatsim', asked: requests })
+  atis: (requests: unknown) => Promise.resolve({ network: 'vatsim', asked: requests }),
+  trafficWhole: () => ({ network: 'vatsim', state: 'shown', aircraft: [] })
 }
 
-const CREATE_DEPS = { navdata: NAVDATA, addOnCommands: {}, userAgent: 'WingLog/test', atis: LOCAL.atis }
+const FLIGHT_CONTROL = {
+  fly: () => undefined,
+  start: () => undefined,
+  finish: () => undefined,
+  stop: () => undefined,
+  cancel: () => undefined,
+  setDestination: () => undefined,
+  setDeparture: () => undefined
+}
+const CREATE_DEPS = {
+  navdata: NAVDATA,
+  addOnCommands: {},
+  userAgent: 'WingLog/test',
+  atis: LOCAL.atis,
+  beyondAtcAtis: TWIN_READS.beyondAtcAtis,
+  trafficWhole: LOCAL.trafficWhole,
+  flightControl: FLIGHT_CONTROL
+}
+
+describe('twinReadQueries', () => {
+  const settings = twinReadQueries(TWIN_READS)
+
+  it('answers the PC’s automatic start and finish, which a twin shows read only', () => {
+    expect(settings['settings.tracking']()).toEqual({ autoStart: true, autoFinish: false })
+  })
+
+  it('says which online network the PC has chosen, and nothing else of its network settings', () => {
+    expect(settings['settings.onlineNetwork']()).toEqual({ network: 'vatsim' })
+  })
+
+  it('reads BeyondATC’s ATIS fresh for a twin’s BeyondATC page', async () => {
+    await expect(settings['beyondatc.atis']()).resolves.toEqual({ state: 'shown', airports: [] })
+  })
+
+  it('is for a twin only: a phone is refused both as if they did not exist', () => {
+    const tables = { queries: settings }
+    for (const name of Object.keys(settings)) {
+      expect(TWIN_ONLY_QUERIES).toContain(name)
+      expect(findQuery(tables, 'screen', 3, name), name).toBeNull()
+      expect(findQuery(tables, 'twin', 3, name), name).not.toBeNull()
+    }
+  })
+})
+
+describe('the settings a twin takes when it pairs', () => {
+  it('refuses a phone the lookup, which carries the SimBrief username', () => {
+    const tables = { queries: twinSyncQueries({} as never) }
+    expect(findQuery(tables, 'screen', 3, 'settings.atPairing')).toBeNull()
+    expect(findQuery(tables, 'twin', 3, 'settings.atPairing')).not.toBeNull()
+  })
+})
 
 describe('lanQueries', () => {
   const queries = lanQueries(NAVDATA, LOCAL)
@@ -88,7 +157,18 @@ describe('lanQueries', () => {
   })
 
   it('has every lookup placed in a lane in the shared table, and nothing in the table that it does not answer', () => {
-    expect(Object.keys(queries).sort()).toEqual(Object.keys(LAN_QUERY_KINDS).sort())
+    // The twin-only lookups are answered by twin-sync.ts, not by lanQueries.
+    const second = Object.keys(LAN_QUERY_KINDS).filter((name) => !TWIN_ONLY_QUERIES.includes(name))
+    expect(Object.keys(queries).sort()).toEqual(second.sort())
+    expect(
+      Object.keys({
+        ...twinSyncQueries({} as never),
+        ...twinSyncDeviceQueries({} as never, ''),
+        ...twinFlightQueries(FLIGHT_CONTROL),
+        ...twinProcedureQueries({ shownFlightUuid: () => null, choose: () => undefined }),
+        ...twinReadQueries(TWIN_READS)
+      }).sort()
+    ).toEqual([...TWIN_ONLY_QUERIES].sort())
   })
 
   it('looks up weather for a few airports, and refuses anything else', async () => {
@@ -100,6 +180,10 @@ describe('lanQueries', () => {
   it('hands the weather panel’s ATIS request to the PC’s own lookup, which does the checking', async () => {
     const asked = [{ icao: 'EGLL', slot: 'departure' }]
     await expect(queries['online.atis'](asked)).resolves.toEqual({ network: 'vatsim', asked })
+  })
+
+  it('answers the whole network’s traffic from the PC’s own held feed, taking no arguments', () => {
+    expect(queries['online.trafficWhole']()).toEqual({ network: 'vatsim', state: 'shown', aircraft: [] })
   })
 
   it('answers the taxi chart, stands and refresh for an airport code', async () => {
@@ -155,6 +239,36 @@ describe('lanQueries', () => {
   })
 })
 
+/**
+ * Pairs another WingLog as the Mac does: a socket with no token takes the code and is closed, then it opens a socket with its token in the
+ * upgrade request and says hello.
+ *
+ * @param port The server's port.
+ * @param code The twin pairing code.
+ * @returns The socket it ends on, and everything the server said on it (the snapshot is the first).
+ */
+async function pairedTwinSocket(
+  port: number,
+  code: string
+): Promise<{ ws: WebSocket; messages: Record<string, unknown>[] }> {
+  const open = async (headers?: Record<string, string>) => {
+    const messages: Record<string, unknown>[] = []
+    const ws = new WebSocket(`wss://127.0.0.1:${port}/live`, { rejectUnauthorized: false, headers })
+    ws.on('message', (data) => messages.push(JSON.parse(data.toString())))
+    ws.on('error', () => undefined)
+    await new Promise<void>((resolve) => ws.once('open', () => resolve()))
+    return { ws, messages }
+  }
+  const pairing = await open()
+  pairing.ws.send(JSON.stringify({ t: 'pair', code, name: 'Mac', kind: 'twin' }))
+  await expect.poll(() => pairing.messages.some((m) => m.t === 'paired')).toBe(true)
+  const token = (pairing.messages.find((m) => m.t === 'paired') as { token: string }).token
+  const twin = await open({ authorization: `Bearer ${token}` })
+  twin.ws.send(JSON.stringify({ t: 'hello', token }))
+  await expect.poll(() => twin.messages.some((m) => m.t === 'snapshot')).toBe(true)
+  return twin
+}
+
 describe('createLan', () => {
   const folders: string[] = []
   let lan: LanController | null = null
@@ -165,8 +279,8 @@ describe('createLan', () => {
     for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true })
   })
 
-  function build() {
-    const { db } = createDb(':memory:')
+  function build(identityStore?: HostIdentityStore) {
+    const { db, sqlite } = createDb(':memory:')
     migrate(db, { migrationsFolder: 'drizzle' })
     const pageFolder = mkdtempSync(join(tmpdir(), 'winglog-lan-'))
     folders.push(pageFolder)
@@ -174,16 +288,127 @@ describe('createLan', () => {
     const hub = new LiveHub()
     lan = createLan({
       db,
+      dbPath: join(folders[0] as string, 'winglog.db'),
       liveHub: hub,
-      trackingController: TRACKING,
+      // Its own emitter, so many builds do not pile listeners onto one.
+      trackingController: Object.assign(new EventEmitter(), { getActive: () => undefined }) as never,
       selection: fakeSelection() as never,
       ...CREATE_DEPS,
       systemLocale: () => 'de-DE',
       pageFolder,
-      testAddress: '127.0.0.1'
+      testAddress: '127.0.0.1',
+      identityStore
     })
-    return { db, hub, lan }
+    return { db, sqlite, hub, lan }
   }
+
+  /** A store that hands out one identity, saying whether it is a new one, and remembers what was saved. */
+  function storeWith(isNew: boolean): HostIdentityStore & { saved: HostIdentity[] } {
+    const { keyPem, certPem, certDer } = makeHostCertificate()
+    const saved: HostIdentity[] = []
+    return {
+      saved,
+      load: () => Promise.resolve({ keyPem, certPem, pin: certificatePin(certDer), isNew }),
+      save: (identity) => {
+        saved.push(identity)
+        return Promise.resolve()
+      }
+    }
+  }
+
+  describe("the sim PC's TLS identity", () => {
+    /** A twin with a kept row, a phone and a second twin, all paired. */
+    function paired(db: ReturnType<typeof build>['db']) {
+      const twin = addLanDevice(db, 'Mac', 'hash-1', '2026-11-17T10:00:00.000Z', 'twin')
+      const phone = addLanDevice(db, 'iPad', 'hash-2', '2026-11-17T10:00:00.000Z', 'screen')
+      deferRow(db, twinOrigin(twin), 'aircraft', {
+        uuid: 'row-1',
+        updatedAt: '2026-11-17T10:00:00.000Z',
+        data: '{}'
+      })
+      return { twin, phone }
+    }
+
+    it('unpairs every twin, and forgets the rows kept for it, when it makes a new identity, but not the phones', async () => {
+      const store = storeWith(true)
+      const { db, lan } = build(store)
+      const { twin, phone } = paired(db)
+      setLanSettings(db, { enabled: false, port: await freePort(), twinEnabled: true })
+      await lan.init()
+      expect(lan.getStatus().devices.map((device) => device.id)).toEqual([phone])
+      expect(countDeferredRows(db, twinOrigin(twin))).toBe(0)
+      expect(store.saved).toHaveLength(1)
+    })
+
+    it('keeps a new identity only after the twins are unpaired: when that fails nothing is saved, and the next start makes a new one and unpairs them', async () => {
+      const store = storeWith(true)
+      const { db, sqlite, lan } = build(store)
+      const { twin, phone } = paired(db)
+      setLanSettings(db, { enabled: true, port: await freePort(), twinEnabled: true })
+      sqlite.exec(
+        "CREATE TRIGGER block_revoke BEFORE UPDATE ON lan_device BEGIN SELECT RAISE(ABORT, 'locked'); END"
+      )
+      await lan.init()
+      // Phones are still served; the twins are not unpaired, no certificate is shown, and the new identity was not kept.
+      expect(lan.getStatus()).toMatchObject({ listening: true, twinCertificate: null })
+      expect(lan.getStatus().devices.map((device) => device.id)).toEqual([twin, phone])
+      expect(store.saved).toEqual([])
+
+      sqlite.exec('DROP TRIGGER block_revoke')
+      await lan.stop()
+      await lan.init()
+      expect(lan.getStatus().devices.map((device) => device.id)).toEqual([phone])
+      expect(store.saved).toHaveLength(1)
+    })
+
+    it('keeps the twins, and saves nothing, when the store has no identity this time (its file could not be read), and still serves phones', async () => {
+      const saved: HostIdentity[] = []
+      const store: HostIdentityStore = {
+        load: () => Promise.resolve(null),
+        save: (identity) => {
+          saved.push(identity)
+          return Promise.resolve()
+        }
+      }
+      const { db, lan } = build(store)
+      const { twin, phone } = paired(db)
+      setLanSettings(db, { enabled: true, port: await freePort(), twinEnabled: true })
+      await lan.init()
+      expect(lan.getStatus()).toMatchObject({ listening: true, twinCertificate: null })
+      expect(lan.getStatus().devices.map((device) => device.id)).toEqual([twin, phone])
+      expect(countDeferredRows(db, twinOrigin(twin))).toBe(1)
+      expect(saved).toEqual([])
+    })
+
+    it('keeps the twins when it loads the identity it already had', async () => {
+      const { db, lan } = build(storeWith(false))
+      const { twin, phone } = paired(db)
+      setLanSettings(db, { enabled: false, port: await freePort(), twinEnabled: true })
+      await lan.init()
+      expect(lan.getStatus().devices.map((device) => device.id)).toEqual([twin, phone])
+      expect(countDeferredRows(db, twinOrigin(twin))).toBe(1)
+    })
+
+    it('shows the pin of its certificate in the status, and nothing of the key', async () => {
+      const store = storeWith(false)
+      const identity = await store.load()
+      const { db, lan } = build(store)
+      setLanSettings(db, { enabled: false, port: await freePort(), twinEnabled: true })
+      await lan.init()
+      const status = lan.getStatus()
+      expect(status.twinCertificate).toBe(identity?.pin)
+      expect(JSON.stringify(status)).not.toContain(identity?.keyPem.slice(30, 60) ?? 'unreachable')
+    })
+
+    it('gives twins nothing to connect to when this computer cannot keep a certificate (no pin), and still serves phones', async () => {
+      const { db, lan } = build({ load: () => Promise.resolve(null), save: () => Promise.resolve() })
+      const port = await freePort()
+      setLanSettings(db, { enabled: true, port, twinEnabled: true })
+      await lan.init()
+      expect(lan.getStatus()).toMatchObject({ listening: true, twinCertificate: null })
+      expect((await fetch(`http://127.0.0.1:${port}/`)).status).toBe(200)
+    })
+  })
 
   it('builds the route of the flight shown, and builds it again when the choice, the navdata or the flight changes', async () => {
     const { db, hub } = build()
@@ -199,6 +424,7 @@ describe('createLan', () => {
     await lan?.stop()
     lan = createLan({
       db,
+      dbPath: join(folders[0] as string, 'winglog.db'),
       liveHub: hub,
       trackingController: tracking as never,
       selection: selection as never,
@@ -239,6 +465,117 @@ describe('createLan', () => {
     expect(sent).toHaveLength(2)
   })
 
+  it("a twin's push of a flight row changes the procedure choice the PC shows and the route it publishes (flight 436: the Mac accepted ILS 07L, the PC kept 07C)", async () => {
+    const { db, hub } = build()
+    const aircraftId = createAircraft(db, { registration: '9V-SKA', icaoType: 'A388' }).id
+    const planned = createFlight(db, { aircraftId, depIcao: 'EGLL', arrIcao: 'KJFK' })
+    // A procedure store that reads the flight's row when asked, as the real one does: the choice on the row, announced when it changed.
+    const selection = Object.assign(fakeSelection(), {
+      refresh: () => {
+        const row = db.select().from(flight).where(eq(flight.id, planned.id)).get()
+        selection.set({
+          departureRunway: null,
+          sidIdent: row?.selectedSidIdent ?? null,
+          sidTransition: null,
+          starIdent: null,
+          starTransition: null,
+          approachIdent: null,
+          approachTransition: null,
+          arrivalIcao: null
+        })
+      }
+    })
+    await lan?.stop()
+    lan = createLan({
+      db,
+      dbPath: join(folders[0] as string, 'winglog.db'),
+      liveHub: hub,
+      trackingController: TRACKING,
+      selection: selection as never,
+      ...CREATE_DEPS,
+      pageFolder: folders[0],
+      testAddress: '127.0.0.1',
+      identityStore: storeWith(false)
+    })
+    const port = await freePort()
+    setLanSettings(db, { enabled: false, port, twinEnabled: true })
+    await lan.init()
+    const { ws, messages } = await pairedTwinSocket(port, lan.startPairing('twin').twinPairing!.code)
+    expect(hub.snapshot().plannedRoute?.selection.sidIdent).toBeNull()
+
+    // The Mac's copy of the same flight, with the choice the pilot accepted there.
+    const mac = createDb(':memory:').db
+    migrate(mac, { migrationsFolder: 'drizzle' })
+    const macAircraft = createAircraft(mac, { registration: '9V-SKA', icaoType: 'A388' })
+    const macFlight = createFlight(mac, { aircraftId: macAircraft.id, depIcao: 'EGLL', arrIcao: 'KJFK' })
+    mac.update(flight).set({ selectedSidIdent: 'BPK7F' }).where(eq(flight.id, macFlight.id)).run()
+    const macFlightUuid = mac.select().from(flight).where(eq(flight.id, macFlight.id)).get()!.uuid as string
+    const macAircraftUuid = mac.select().from(aircraft).where(eq(aircraft.id, macAircraft.id)).get()!
+      .uuid as string
+    const hostFlightUuid = db.select().from(flight).where(eq(flight.id, planned.id)).get()!.uuid as string
+    // It is the same flight: the Mac's row carries the host's uuid and a newer time.
+    const row = serializeChange(mac, 'flight', macFlightUuid)!
+    const data = { ...JSON.parse(row.data), aircraftUuid: db.select().from(aircraft).get()!.uuid }
+    const pushed = {
+      uuid: hostFlightUuid,
+      updatedAt: new Date(Date.now() + 60_000).toISOString(),
+      data: JSON.stringify(data)
+    }
+    expect(macAircraftUuid).toBeTruthy()
+    ws.send(
+      JSON.stringify({ t: 'query', id: 1, name: 'sync.push', args: ['flight', [pushed], 'twin-epoch'] })
+    )
+    await expect.poll(() => messages.some((m) => m.t === 'result' && m.id === 1)).toBe(true)
+
+    // The row took the choice, the store was asked to look again, and the route the PC publishes follows.
+    expect(db.select().from(flight).where(eq(flight.id, planned.id)).get()?.selectedSidIdent).toBe('BPK7F')
+    expect(selection.current()).toMatchObject({ sidIdent: 'BPK7F' })
+    expect(hub.snapshot().plannedRoute?.selection.sidIdent).toBe('BPK7F')
+    ws.terminate()
+  })
+
+  it("takes a twin's choice named to the flight shown, and leaves out one named to another flight, over the wire (twin-gaps step 8, edges 1 and 2)", async () => {
+    const { db, hub } = build()
+    const aircraftId = createAircraft(db, { registration: '9V-SKA', icaoType: 'A388' }).id
+    const planned = createFlight(db, { aircraftId, depIcao: 'EGLL', arrIcao: 'KJFK' })
+    const plannedUuid = db.select().from(flight).where(eq(flight.id, planned.id)).get()!.uuid as string
+    const selection = Object.assign(fakeSelection(), {
+      refresh: () => undefined,
+      shownFlightId: () => planned.id
+    })
+    await lan?.stop()
+    lan = createLan({
+      db,
+      dbPath: join(folders[0] as string, 'winglog.db'),
+      liveHub: hub,
+      trackingController: TRACKING,
+      selection: selection as never,
+      ...CREATE_DEPS,
+      pageFolder: folders[0],
+      testAddress: '127.0.0.1',
+      identityStore: storeWith(false)
+    })
+    const port = await freePort()
+    setLanSettings(db, { enabled: false, port, twinEnabled: true })
+    await lan.init()
+    const { ws, messages } = await pairedTwinSocket(port, lan.startPairing('twin').twinPairing!.code)
+    const choice = { ...emptyProcedureSelection(), sidIdent: 'BPK7F' }
+    const ask = async (id: number, flightUuid: string): Promise<unknown> => {
+      ws.send(JSON.stringify({ t: 'query', id, name: 'track.chooseProcedures', args: [choice, flightUuid] }))
+      await expect.poll(() => messages.some((m) => m.t === 'result' && m.id === id)).toBe(true)
+      return messages.find((m) => m.t === 'result' && m.id === id)?.data
+    }
+
+    // Named to a flight that is not the one shown (it finished a moment ago): left out, and the choice stays as it was.
+    expect(await ask(1, 'finished-flight')).toEqual({ taken: false, reason: 'other-flight' })
+    expect(selection.current()).toBeUndefined()
+    // Named to the flight shown, a planned one with nothing tracking: taken, announced and answered.
+    expect(await ask(2, plannedUuid)).toEqual({ taken: true })
+    expect(selection.current()).toMatchObject({ sidIdent: 'BPK7F' })
+    expect(hub.snapshot().plannedRoute?.selection.sidIdent).toBe('BPK7F')
+    ws.terminate()
+  })
+
   it('answers a choice from a device with the route built for it, even when the PC already had that choice', async () => {
     const { db, hub } = build()
     const selection = fakeSelection()
@@ -247,6 +584,7 @@ describe('createLan', () => {
     await lan?.stop()
     lan = createLan({
       db,
+      dbPath: join(folders[0] as string, 'winglog.db'),
       liveHub: hub,
       trackingController: TRACKING,
       selection: selection as never,
@@ -255,7 +593,7 @@ describe('createLan', () => {
       testAddress: '127.0.0.1'
     })
     const port = await freePort()
-    setLanSettings(db, { enabled: true, port })
+    setLanSettings(db, { enabled: true, port, twinEnabled: false })
     await lan.init()
     const { code } = lan.startPairing().pairing!
     const messages: Record<string, unknown>[] = []
@@ -298,7 +636,7 @@ describe('createLan', () => {
     setAppLanguage(db, 'system')
     setTheme(db, 'dark')
     const port = await freePort()
-    setLanSettings(db, { enabled: true, port })
+    setLanSettings(db, { enabled: true, port, twinEnabled: false })
     await lan.init()
     const { code } = lan.startPairing().pairing!
     const messages: Record<string, unknown>[] = []
@@ -316,10 +654,56 @@ describe('createLan', () => {
     ws.terminate()
   })
 
+  it('forgets the rows kept for a twin when the twin is revoked, and no other peer’s (review of 2026-11-17, finding 4)', () => {
+    const { db, lan } = build()
+    const gone = addLanDevice(db, 'Mac', 'hash-1', '2026-11-17T10:00:00.000Z', 'twin')
+    const staying = addLanDevice(db, 'Mac mini', 'hash-2', '2026-11-17T10:00:00.000Z', 'twin')
+    const kept = { uuid: 'row-1', updatedAt: '2026-11-17T10:00:00.000Z', data: '{}' }
+    for (const id of [gone, staying]) deferRow(db, twinOrigin(id), 'aircraft', kept)
+    deferRow(db, 'cloud', 'aircraft', kept)
+
+    lan.revokeDevice(gone)
+
+    expect(countDeferredRows(db, twinOrigin(gone))).toBe(0)
+    expect(countDeferredRows(db, twinOrigin(staying))).toBe(1)
+    expect(countDeferredRows(db, 'cloud')).toBe(1)
+  })
+
+  it('still drops a revoked phone’s open socket, telling it denied, when forgetting the rows kept for it fails (review of 2026-11-18)', async () => {
+    const { db, sqlite, lan } = build()
+    const port = await freePort()
+    setLanSettings(db, { enabled: true, port, twinEnabled: false })
+    await lan.init()
+    const { code } = lan.startPairing().pairing!
+    const messages: Record<string, unknown>[] = []
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/live`)
+    ws.on('message', (data) => messages.push(JSON.parse(data.toString())))
+    await new Promise<void>((resolve) => ws.once('open', () => resolve()))
+    ws.send(JSON.stringify({ t: 'pair', code, name: 'iPad (Safari)' }))
+    await expect.poll(() => messages.some((m) => m.t === 'snapshot')).toBe(true)
+    const closed = new Promise<void>((resolve) => ws.once('close', () => resolve()))
+    sqlite.exec(
+      "CREATE TRIGGER block_forget BEFORE DELETE ON sync_deferred_row BEGIN SELECT RAISE(ABORT, 'locked'); END"
+    )
+    const id = lan.getStatus().devices[0].id
+    deferRow(db, twinOrigin(id), 'aircraft', {
+      uuid: 'row-1',
+      updatedAt: '2026-11-17T10:00:00.000Z',
+      data: '{}'
+    })
+
+    expect(() => lan.revokeDevice(id)).toThrow()
+
+    await closed
+    expect(messages.some((m) => m.t === 'denied')).toBe(true)
+    // The revoke itself had been made: the token no longer works.
+    expect(lan.getStatus().devices).toEqual([])
+  })
+
   it('serves the built page and pairs a device once switched on, keeping only its token hash', async () => {
     const { db, hub, lan } = build()
     const port = await freePort()
-    setLanSettings(db, { enabled: true, port })
+    setLanSettings(db, { enabled: true, port, twinEnabled: false })
     await lan.init()
     expect(lan.getStatus().url).toBe(`http://127.0.0.1:${port}/`)
 
@@ -356,5 +740,49 @@ describe('createLan', () => {
     expect(lan.getStatus().devices).toEqual([])
     ws.terminate()
     second.terminate()
+  })
+})
+
+describe('chooseProcedures', () => {
+  it("sets a device's choice with the kind of device it came from, and answers the device with the route when nothing changed", () => {
+    const route = { publishedCount: 3, resend: vi.fn() }
+    const selection = { set: vi.fn() }
+    const chosen = {
+      departureRunway: '07R',
+      sidIdent: 'PECA3A',
+      sidTransition: null,
+      starIdent: null,
+      starTransition: null,
+      approachIdent: null,
+      approachTransition: null,
+      arrivalIcao: null
+    }
+    chooseProcedures(route, selection, 'twin').setProcedureSelection(chosen)
+    expect(selection.set).toHaveBeenLastCalledWith(chosen, 'twin')
+    expect(route.resend).toHaveBeenCalledTimes(1)
+    // A choice that builds a new route is answered by that route, not a second copy.
+    selection.set.mockImplementationOnce(() => (route.publishedCount += 1))
+    chooseProcedures(route, selection, 'phone').setProcedureSelection(chosen)
+    expect(selection.set).toHaveBeenLastCalledWith(chosen, 'phone')
+    expect(route.resend).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves out a choice that names another flight than the one shown, answering the device with the route, and takes one for the flight shown (edge 1)', () => {
+    const route = { publishedCount: 3, resend: vi.fn() }
+    const selection = { set: vi.fn() }
+    const chosen = { ...emptyProcedureSelection(), sidIdent: 'PECA3A' }
+    const phone = chooseProcedures(route, selection, 'phone', () => 'shown-flight')
+    phone.setProcedureSelection(chosen, 'finished-flight')
+    expect(selection.set).not.toHaveBeenCalled()
+    expect(route.resend).toHaveBeenCalledTimes(1)
+    // No flight shown at all: a choice that names one is left out too.
+    chooseProcedures(route, selection, 'phone', () => null).setProcedureSelection(chosen, 'finished-flight')
+    expect(selection.set).not.toHaveBeenCalled()
+    phone.setProcedureSelection(chosen, 'shown-flight')
+    expect(selection.set).toHaveBeenCalledWith(chosen, 'phone')
+    // A device that names no flight (an older page) is heard as before.
+    selection.set.mockClear()
+    phone.setProcedureSelection(chosen)
+    expect(selection.set).toHaveBeenCalledWith(chosen, 'phone')
   })
 })

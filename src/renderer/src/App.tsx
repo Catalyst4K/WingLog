@@ -13,7 +13,9 @@ import { FleetView } from './FleetView'
 import { asyncHandler, runAsync } from './report-error'
 import { AppHeader } from './app/AppHeader'
 import { AtcClearanceDialog, ImportantGsxMenuDialog, OrphanedFlightDialog } from './app/AppDialogs'
+import { AtcClearanceBackupContext } from './app/atc-clearance-backup-context'
 import {
+  ATC_CLEARANCE_POPUP_MS,
   useAtcClearancePrompt,
   useFirstLaunchSetup,
   useFlightPlan,
@@ -106,7 +108,7 @@ function usePrefetchViews(): void {
  */
 function displaySettingsProps(
   settings: DisplaySettings
-): Omit<React.ComponentProps<typeof SetupDialog>, 'open' | 'onClose'> {
+): Omit<React.ComponentProps<typeof SetupDialog>, 'open' | 'onClose' | 'onConnect'> {
   return {
     weightUnit: settings.weightUnit,
     onWeightUnitChange: asyncHandler('App handleWeightUnitChange', settings.onWeightUnitChange),
@@ -152,6 +154,7 @@ function CurrentPage(props: {
           initialAircraftId={nav.pendingFleetAircraftId}
           onInitialAircraftConsumed={nav.clearPendingFleetAircraftId}
           resetSignal={nav.fleetResetSignal}
+          onConnect={nav.openConnect}
         />
       )}
       <Suspense fallback={<PageSkeleton />}>
@@ -163,6 +166,7 @@ function CurrentPage(props: {
             onPlanned={() => nav.setPage('track')}
             ofp={plan.dispatchOfp}
             onOfpChange={plan.onDispatchOfpChange}
+            onDiscardPlan={plan.onDiscardPlan}
             dispatchedOfpId={plan.dispatchedOfpId}
             onDispatchedOfpIdChange={plan.setDispatchedOfpId}
             selection={plan.procedureSelection}
@@ -171,6 +175,7 @@ function CurrentPage(props: {
         )}
         {page === 'track' && (
           <TrackView
+            altitudeUnit={settings.altitudeUnit}
             windSpeedUnit={settings.windSpeedUnit}
             previewOfp={plan.dispatchOfp}
             telemetry={props.telemetry}
@@ -192,6 +197,7 @@ function CurrentPage(props: {
             onInitialFlightConsumed={nav.clearPendingLogbookFlight}
             onBackToAircraft={nav.openFleetAircraft}
             resetSignal={nav.logbookResetSignal}
+            onConnect={nav.openConnect}
           />
         )}
         {page === 'settings' && (
@@ -201,6 +207,8 @@ function CurrentPage(props: {
             onThemeChange={asyncHandler('App handleThemeChange', settings.onThemeChange)}
             onRunSetup={props.onRunSetup}
             resetSignal={nav.settingsResetSignal}
+            openConnect={nav.openConnectOnStart}
+            onOpenConnectConsumed={nav.clearOpenConnectOnStart}
           />
         )}
       </Suspense>
@@ -219,7 +227,21 @@ export default function App(): React.JSX.Element {
   const nav = useNavigation(settings.gsxRemoteEnabled, settings.beyondAtcEnabled)
   const orphaned = useOrphanedFlight(plan, () => nav.setPage('track'))
   // Accepting a clearance changes the choice like any other change: sent to the main process, which tells every screen.
-  const atcClearance = useAtcClearancePrompt(plan.procedureSelection, plan.setProcedureSelection)
+  const atcClearance = useAtcClearancePrompt(
+    plan.procedureSelection,
+    plan.setProcedureSelection,
+    ATC_CLEARANCE_POPUP_MS,
+    plan.selectionRead
+  )
+  const clearanceBackup =
+    atcClearance.pending && !atcClearance.popupOpen
+      ? {
+          clearance: atcClearance.pending,
+          selection: plan.procedureSelection,
+          onAccept: atcClearance.onAccept,
+          onDismiss: atcClearance.onDismiss
+        }
+      : null
   usePrefetchViews()
   const { setupOpen, setSetupOpen } = useFirstLaunchSetup()
   const gsxMenu = useImportantGsxMenu(nav.effectivePage === 'gsx')
@@ -239,6 +261,7 @@ export default function App(): React.JSX.Element {
           gsxRemoteEnabled={settings.gsxRemoteEnabled}
           beyondAtcEnabled={settings.beyondAtcEnabled}
           onTabClick={nav.goToTab}
+          current={nav.effectivePage}
           simStatus={simStatus}
         />
 
@@ -250,18 +273,25 @@ export default function App(): React.JSX.Element {
             measurably taller than the viewport, not this div). */}
         <div className="min-h-0 flex-1 overflow-auto p-4 sm:p-8">
           <ErrorBoundary name={nav.effectivePage} resetKey={nav.effectivePage}>
-            <CurrentPage
-              nav={nav}
-              settings={settings}
-              plan={plan}
-              telemetry={telemetry}
-              onRunSetup={() => setSetupOpen(true)}
-            />
+            <AtcClearanceBackupContext.Provider value={clearanceBackup}>
+              <CurrentPage
+                nav={nav}
+                settings={settings}
+                plan={plan}
+                telemetry={telemetry}
+                onRunSetup={() => setSetupOpen(true)}
+              />
+            </AtcClearanceBackupContext.Provider>
           </ErrorBoundary>
         </div>
       </Tabs>
       <Toaster />
-      <SetupDialog open={setupOpen} onClose={() => setSetupOpen(false)} {...displaySettingsProps(settings)} />
+      <SetupDialog
+        open={setupOpen}
+        onClose={() => setSetupOpen(false)}
+        onConnect={nav.openConnect}
+        {...displaySettingsProps(settings)}
+      />
 
       <OrphanedFlightDialog
         flight={orphaned.orphanedFlight}
@@ -271,7 +301,7 @@ export default function App(): React.JSX.Element {
       />
       <ImportantGsxMenuDialog menu={gsxMenu.menu} open={gsxMenu.open} onDismiss={gsxMenu.onDismiss} />
       <AtcClearanceDialog
-        clearance={atcClearance.pending}
+        clearance={atcClearance.popupOpen ? atcClearance.pending : null}
         selection={plan.procedureSelection}
         onAccept={atcClearance.onAccept}
         onDismiss={atcClearance.onDismiss}

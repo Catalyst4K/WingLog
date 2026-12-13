@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type {
   BeyondAtcConnectionStatus,
@@ -31,6 +31,7 @@ function makeState(overrides: Partial<BeyondAtcState> = {}): BeyondAtcState {
     frequencies: [],
     infoBoxes: [],
     infoBoxesAt: null,
+    clearanceAnsweredAt: null,
     assignedGate: null,
     ...overrides
   }
@@ -60,6 +61,8 @@ function withWinglog(overrides: Partial<WingLogApi> = {}): void {
     }),
     onBeyondAtcStepClimb: vi.fn(() => () => {}),
     beyondAtcGetArrival: vi.fn().mockResolvedValue(null),
+    getPlannedRoute: vi.fn().mockResolvedValue(null),
+    onPlannedRoute: vi.fn(() => () => {}),
     onBeyondAtcArrival: vi.fn(() => () => {}),
     beyondAtcSetStepClimb: vi.fn().mockResolvedValue(undefined),
     ...overrides
@@ -67,7 +70,7 @@ function withWinglog(overrides: Partial<WingLogApi> = {}): void {
 }
 
 describe('BeyondAtcPanel on a phone (compact)', () => {
-  it('puts the radios behind a button, with the tuned station beside it, and no radios card', async () => {
+  it('keeps the radios in their panel, with the frequency in a box and the station beside it, as on the PC', async () => {
     withWinglog({
       beyondAtcGetState: vi.fn().mockResolvedValue(
         makeState({
@@ -78,28 +81,17 @@ describe('BeyondAtcPanel on a phone (compact)', () => {
       )
     })
     render(<BeyondAtcPanel compact />)
-    const button = await screen.findByRole('button', { name: 'Radios…' })
-    expect(await screen.findByText('Singapore Delivery · 118.850')).toBeInTheDocument()
-    expect(screen.queryByText('Auto-tune: On')).not.toBeInTheDocument()
-    await userEvent.click(button)
-    const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByText('Auto-tune: On')).toBeInTheDocument()
-    expect(within(dialog).getByText('Auto-respond: Off')).toBeInTheDocument()
-  })
-
-  it('opens the radios without putting the cursor in a frequency box, so no keyboard appears until one is tapped', async () => {
-    withWinglog({
-      beyondAtcGetState: vi
-        .fn()
-        .mockResolvedValue(makeState({ facility: { name: 'Singapore Delivery', frequency: '118.850' } }))
-    })
-    render(<BeyondAtcPanel compact />)
-    await userEvent.click(await screen.findByRole('button', { name: 'Radios…' }))
-    const dialog = await screen.findByRole('dialog')
-    const box = within(dialog).getByRole('textbox', { name: 'COM1 frequency' })
-    expect(box).toBeVisible()
-    expect(box).not.toHaveFocus()
-    expect(document.activeElement?.tagName).not.toBe('INPUT')
+    expect(await screen.findByRole('textbox', { name: 'COM1 frequency' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Radios…' })).not.toBeInTheDocument()
+    // The three switches sit behind one Automation row, which says how they are set.
+    expect(screen.queryByRole('group', { name: 'Auto-tune' })).not.toBeInTheDocument()
+    const automation = screen.getByRole('button', { name: /Automation/ })
+    expect(automation).toHaveAttribute('aria-expanded', 'false')
+    expect(automation).toHaveTextContent('Auto-tune on · Auto-respond off · Auto step climb off')
+    await userEvent.click(automation)
+    expect(screen.getByRole('group', { name: 'Auto-tune' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Auto-respond' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Auto step climb' })).toBeInTheDocument()
   })
 
   it('keeps everything else in one column that scrolls with the page: instruction, actions and the transcript', async () => {
@@ -112,16 +104,31 @@ describe('BeyondAtcPanel on a phone (compact)', () => {
     expect(await screen.findAllByText('Cleared to land.')).not.toHaveLength(0)
     expect(screen.getByText('Transcript')).toBeInTheDocument()
   })
-
-  it('shows a dash beside the button while nothing is tuned', async () => {
-    withWinglog()
-    render(<BeyondAtcPanel compact />)
-    await screen.findByRole('button', { name: 'Radios…' })
-    expect(screen.getByText('—')).toBeInTheDocument()
-  })
 })
 
 describe('BeyondAtcPanel', () => {
+  it('puts the airline’s logo beside the callsign when the flight’s aircraft is in the fleet', async () => {
+    withWinglog({
+      beyondAtcGetState: vi
+        .fn()
+        .mockResolvedValue(
+          makeState({ callsign: { full: 'Singapore 830 Super', shortForm: 'Singapore 830' } })
+        ),
+      getPlannedRoute: vi.fn().mockResolvedValue({ flightId: 7, revision: 1, waypoints: [], selection: {} }),
+      flightList: vi.fn().mockResolvedValue([{ id: 7, aircraftId: 3 }]),
+      aircraftList: vi.fn().mockResolvedValue([{ id: 3, operatorIata: 'SQ' }])
+    })
+    const { container } = render(<BeyondAtcPanel />)
+    const heading = await screen.findByRole('heading', { name: 'Singapore 830 Super' })
+    await waitFor(() =>
+      expect(heading.parentElement?.querySelector('img')).toHaveAttribute(
+        'src',
+        expect.stringContaining('SQ')
+      )
+    )
+    expect(container.querySelectorAll('img')).toHaveLength(1)
+  })
+
   it('shows a not-configured message when BeyondATC integration is off', async () => {
     withWinglog({ settingsGetBeyondAtc: vi.fn().mockResolvedValue(makeSettings({ enabled: false })) })
     render(<BeyondAtcPanel />)
@@ -179,8 +186,8 @@ describe('BeyondAtcPanel', () => {
     expect(await screen.findByText('Cathay 116 Heavy, radio check.')).toBeInTheDocument()
     // Twice: in the transcript, and as the Latest instruction card's full text.
     expect(screen.getAllByText('Cathay 116 Heavy, readability 5.')).toHaveLength(2)
-    expect(screen.getByText('You:')).toBeInTheDocument()
-    expect(screen.getByText('ATC:')).toBeInTheDocument()
+    expect(screen.getByText('You')).toBeInTheDocument()
+    expect(screen.getByText('ATC')).toBeInTheDocument()
   })
 
   /** Renders the panel with one transcript entry and a list whose scroll position the test controls. */
@@ -333,9 +340,9 @@ describe('BeyondAtcPanel', () => {
     render(<BeyondAtcPanel />)
 
     const card = (await screen.findByText('Latest instruction')).closest('[data-slot="card"]') as HTMLElement
-    expect(await within(card).findByText('Turn left:')).toBeInTheDocument()
+    expect(await within(card).findByText('Turn left')).toBeInTheDocument()
     expect(within(card).getByText('140°')).toBeInTheDocument()
-    expect(within(card).getByText('Descend:')).toBeInTheDocument()
+    expect(within(card).getByText('Descend')).toBeInTheDocument()
     expect(within(card).getByText('4,000')).toBeInTheDocument()
   })
 
@@ -367,7 +374,7 @@ describe('BeyondAtcPanel', () => {
       const header = await headerOf()
       expect(await within(header).findByText('LOGA2H')).toBeInTheDocument()
       expect(within(header).getByText('27R')).toBeInTheDocument()
-      expect(within(header).getByText('STAR:', { exact: false })).toBeInTheDocument()
+      expect(within(header).getByText('STAR', { exact: false })).toBeInTheDocument()
       // The body is still the latest line, not the STAR clearance.
       const card = header.closest('[data-slot="card"]') as HTMLElement
       expect(
@@ -408,6 +415,60 @@ describe('BeyondAtcPanel', () => {
       render(<BeyondAtcPanel />)
       const header = await headerOf()
       expect(within(header).queryByTestId('arrival-clearance')).not.toBeInTheDocument()
+    })
+  })
+
+  describe('the plan beside what ATC cleared', () => {
+    const CLEARANCE: BeyondAtcTranscriptEntry[] = [
+      {
+        speaker: 'atc',
+        text: 'Cathay 168 Heavy, Brisbane Delivery, information A current, cleared to Hong Kong airport via the BIXAD2 departure, runway 01R, climb via SID to 10000 feet, squawk 6022.',
+        ts: 1
+      }
+    ]
+    const withPlan = (sidIdent: string | null): void =>
+      withWinglog({
+        beyondAtcGetTranscript: vi.fn().mockResolvedValue(CLEARANCE),
+        beyondAtcGetState: vi
+          .fn()
+          .mockResolvedValue(makeState({ infoBoxes: [{ title: 'SID', info: 'BIXAD2' }], infoBoxesAt: 1 })),
+        getPlannedRoute: vi.fn().mockResolvedValue({
+          flightId: 1,
+          revision: 1,
+          waypoints: [],
+          selection: {
+            departureRunway: null,
+            sidIdent,
+            sidTransition: null,
+            starIdent: null,
+            starTransition: null,
+            approachIdent: null,
+            approachTransition: null,
+            arrivalIcao: null
+          }
+        })
+      })
+
+    it('says nothing when the clearance is the plan’s own, which is what was expected', async () => {
+      withPlan('BIXAD2')
+      render(<BeyondAtcPanel />)
+      await screen.findByText('BIXAD2')
+      expect(screen.queryByText(/plan/)).not.toBeInTheDocument()
+    })
+
+    it('shows the plan’s own procedure, in quiet text, when ATC cleared another', async () => {
+      withPlan('BIXAD1')
+      render(<BeyondAtcPanel />)
+      const note = await screen.findByText('plan BIXAD1')
+      expect(note).toHaveClass('text-muted-foreground')
+      expect(note).not.toHaveClass('text-plan')
+    })
+
+    it('says nothing when the plan has no choice for it', async () => {
+      withPlan(null)
+      render(<BeyondAtcPanel />)
+      await screen.findByText('BIXAD2')
+      expect(screen.queryByText(/plan/)).not.toBeInTheDocument()
     })
   })
 
@@ -476,8 +537,23 @@ describe('BeyondAtcPanel', () => {
 
     expect(await screen.findByText('Actions')).toBeInTheDocument()
     expect(screen.getByText('No actions available right now.')).toBeInTheDocument()
-    expect(screen.getByText('Radios')).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Radios' })).toBeInTheDocument()
     expect(screen.getByText('Transcript')).toBeInTheDocument()
+  })
+
+  it('puts the radios in a thin strip between the instruction and the actions, so the cards below never push them off screen', async () => {
+    render(<BeyondAtcPanel />)
+
+    const radios = await screen.findByRole('group', { name: 'Radios' })
+    const instruction = screen.getByText('Latest instruction')
+    const actions = screen.getByText('Actions')
+    // Stacked (a narrow window) the page keeps the phone's order: actions, then the radios. Wide, the strip goes first in its row.
+    expect(instruction.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(actions.compareDocumentPosition(radios) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(radios).toHaveClass('@3xl:order-first', '@3xl:col-span-2')
+    expect(within(radios).getByRole('textbox', { name: 'COM1 frequency' })).toBeInTheDocument()
+    expect(within(radios).getByText('COM2')).toBeInTheDocument()
+    expect(within(radios).queryByText('Radios')).not.toBeInTheDocument()
   })
 
   it('clicking an action button calls beyondAtcSetAction with the exact label', async () => {
@@ -581,7 +657,11 @@ describe('BeyondAtcPanel', () => {
     const user = userEvent.setup()
     render(<BeyondAtcPanel />)
 
-    await user.click(await screen.findByRole('button', { name: 'Auto-tune: On' }))
+    // The switches are behind the Automation button in the radios strip.
+    await user.click(await screen.findByRole('button', { name: /Automation/ }))
+    await user.click(
+      within(await screen.findByRole('group', { name: 'Auto-tune' })).getByRole('button', { name: 'Off' })
+    )
 
     expect(beyondAtcSetAutoTune).toHaveBeenCalledWith(false)
   })

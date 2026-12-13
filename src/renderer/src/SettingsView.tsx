@@ -1,11 +1,12 @@
-/** The Settings tab. Each card's state is a hook in settings/use-settings-state.ts; the cards are in settings/. */
+/**
+ * The Settings tab: a list of pages down the side in three groups (winglog-backend's docs/plans/v2-design.md, Part 5), one page open at
+ * a time. Each card's state is a hook in settings/use-settings-state.ts; the cards are in settings/.
+ */
 
 import { winglogApi } from './data/winglog-api'
 import { useEffect, useState } from 'react'
-import { ChevronRight } from 'lucide-react'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
-import type { TFunction } from 'i18next'
 import type {
   AltitudeUnit,
   AppLanguage,
@@ -15,14 +16,20 @@ import type {
   WeightUnit,
   WindSpeedUnit
 } from '@shared/ipc'
-import { SegmentedRow, TrackingFields, UnitsFields } from './SettingsFields'
+import { LanguageRows, SegmentedRow, TrackingFields, UnitRows } from './SettingsFields'
 import { trackingLabels } from './tracking-labels'
 import { UpdatesCard } from './UpdatesCard'
-import { LanCard } from './settings/LanCard'
 import { WindowCard } from './settings/WindowCard'
-import { SettingsCard } from './settings/ui/SettingsCard'
+import { SettingsCard, SettingsPageHeader } from './settings/ui/SettingsCard'
+import type { LightState } from '@/components/StatusLight'
 import { Button } from '@/components/ui/button'
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Tabs, TabsContent } from '@/components/ui/tabs'
+import { SettingsNav, type SettingsCategory } from './settings/SettingsNav'
+import { DevicesPage } from './settings/DevicesPage'
+import { useCapabilities } from './app/capabilities-context'
+import { simReachLight } from '@/components/sim-reach'
+import { useHostLinkStatus } from './app/use-host-link'
+import { useSettingsNavStatus } from './settings/use-settings-nav-status'
 import { useResetSignal } from './hooks/use-reset-signal'
 import { asyncHandler, runAsync } from './report-error'
 import { BeyondAtcCard, CredentialsCard, GsxCard, GsxRemoteCard } from './settings/AddonCards'
@@ -38,22 +45,22 @@ import {
   useSimbriefCredentials
 } from './settings/use-settings-state'
 
-type SettingsCategory = 'ui' | 'thirdParty' | 'data' | 'about'
-const DEFAULT_SETTINGS_CATEGORY: SettingsCategory = 'ui'
-/** Every category panel is one column of equal-width cards (the width is SettingsCard's). */
-const PANEL = 'flex min-w-0 flex-col gap-4'
+const DEFAULT_SETTINGS_CATEGORY: SettingsCategory = 'general'
+/** Every page is one column of sections (the width is SettingsCard's); the sections space themselves. */
+const PANEL = 'flex min-w-0 flex-col'
+/** A page's own box beside the list: room to the left of it, and the rest of the width. */
+const PAGE = 'min-w-0 flex-1 px-0 pt-1 pb-8 @3xl:px-10'
 
 /**
- * @param t The translation function.
- * @returns The categories down the side, in order.
+ * The light on an add-on's page: what the connection is doing, not only whether the add-on is switched on.
+ *
+ * @param enabled Whether the add-on is turned on.
+ * @param state The add-on's connection.
+ * @returns Off when turned off; green when connected; amber while it is turned on but not connected (connecting, or its program is not running).
  */
-function settingsCategories(t: TFunction): { value: SettingsCategory; label: string }[] {
-  return [
-    { value: 'ui', label: t('settingsView.categories.ui') },
-    { value: 'thirdParty', label: t('settingsView.categories.thirdParty') },
-    { value: 'data', label: t('settingsView.categories.data') },
-    { value: 'about', label: t('settingsView.categories.about') }
-  ]
+function addonLight(enabled: boolean, state: 'connected' | 'connecting' | 'disconnected'): LightState {
+  if (!enabled) return 'off'
+  return state === 'connected' ? 'green' : 'amber'
 }
 
 /** The unit, language and theme settings App owns, with their change handlers. */
@@ -75,17 +82,18 @@ interface AppWideSettings {
 }
 
 /**
- * Settings → UI: units and languages, theme, and automatic tracking.
+ * Settings → General: units and languages, theme, the window, and automatic tracking.
  *
  * @param props The app-wide settings and their change handlers.
  * @returns The element.
  */
 function InterfacePanel(props: AppWideSettings): React.JSX.Element {
   const { t } = useTranslation()
+  const isClient = useCapabilities().runMode === 'client'
   return (
     <>
       <SettingsCard title={t('settingsView.units.cardTitle')}>
-        <UnitsFields
+        <UnitRows
           weightUnit={props.weightUnit}
           onWeightUnitChange={props.onWeightUnitChange}
           altitudeUnit={props.altitudeUnit}
@@ -101,28 +109,64 @@ function InterfacePanel(props: AppWideSettings): React.JSX.Element {
         />
       </SettingsCard>
 
-      <SettingsCard title={t('settingsView.theme.cardTitle')}>
-        <SegmentedRow
-          label={t('settingsView.theme.appearance')}
-          value={props.theme}
-          options={[
-            { value: 'light', label: t('settingsView.theme.light') },
-            { value: 'dark', label: t('settingsView.theme.dark') },
-            { value: 'system', label: t('settingsView.theme.system') }
-          ]}
-          onChange={props.onThemeChange}
+      <SettingsCard title={t('settingsView.language.cardTitle')}>
+        <LanguageRows
+          mapLanguage={props.mapLanguage}
+          onMapLanguageChange={props.onMapLanguageChange}
+          appLanguage={props.appLanguage}
+          onAppLanguageChange={props.onAppLanguageChange}
         />
       </SettingsCard>
 
-      <WindowCard />
+      <WindowCard
+        title={t('settingsView.appearance.cardTitle')}
+        lead={
+          <SegmentedRow
+            label={t('settingsView.theme.appearance')}
+            value={props.theme}
+            options={[
+              { value: 'light', label: t('settingsView.theme.light') },
+              { value: 'dark', label: t('settingsView.theme.dark') },
+              { value: 'system', label: t('settingsView.theme.system') }
+            ]}
+            onChange={props.onThemeChange}
+          />
+        }
+      />
 
       <SettingsCard
         title={t('settingsView.tracking.cardTitle')}
-        description={t('settingsView.tracking.description', trackingLabels(t))}
+        description={
+          isClient
+            ? t('settingsView.tracking.clientDescription')
+            : t('settingsView.tracking.description', trackingLabels(t))
+        }
       >
         <TrackingFields />
       </SettingsCard>
     </>
+  )
+}
+
+/**
+ * A page of the Settings list: its name large, one line of what it is for, then its sections (the canvas's r3-settings).
+ *
+ * @param props The page and its sections.
+ * @returns The element.
+ */
+function SettingsPage(props: {
+  category: Exclude<SettingsCategory, 'devices'>
+  children: React.ReactNode
+}): React.JSX.Element {
+  const { t } = useTranslation()
+  return (
+    <div className={PANEL}>
+      <SettingsPageHeader
+        title={t(`settingsView.categories.${props.category}`)}
+        lede={t(`settingsView.pageLede.${props.category}`)}
+      />
+      <div className={`${PANEL} mt-[26px]`}>{props.children}</div>
+    </div>
   )
 }
 
@@ -160,6 +204,7 @@ function AboutCard(props: { appVersion: string; onRunSetup?: () => void }): Reac
     >
       <p className="text-sm font-medium text-foreground">{t('settingsView.about.simulationOnly')}</p>
       <p className="text-sm text-foreground">{t('settingsView.about.disclaimer')}</p>
+      <p className="text-xs text-muted-foreground">{t('settingsView.about.credits')}</p>
       <p className="text-xs text-muted-foreground">
         {t('settingsView.about.license')}{' '}
         <button
@@ -193,9 +238,16 @@ export function SettingsView(
     /** Bumped by App.tsx when the Settings tab is clicked while already active — returns to
      *  the first category (docs/plans/navigation-tab-behaviour.md). See useResetSignal. */
     resetSignal?: number
+    /** Open Devices with Add a device on Connect to a sim PC (once: after "Use another PC's sim", or at the end of a client's setup). */
+    openConnect?: boolean
+    onOpenConnectConsumed?: () => void
   }
 ): React.JSX.Element {
   const { t } = useTranslation()
+  // A client is not the sim's host: the pages of what only the sim PC runs are not offered, and its Devices page pairs it (multi-device builds).
+  const { runMode } = useCapabilities()
+  const isClient = runMode === 'client'
+  const hostLink = useHostLinkStatus(isClient)
   // Called in the order the settings used to load in, so the IPC calls go out in that order.
   const credentials = useSimbriefCredentials()
   const gsx = useGsxSettings()
@@ -203,10 +255,30 @@ export function SettingsView(
   const beyondAtc = useBeyondAtcSettings(props.onBeyondAtcEnabledChange)
   const sync = useCloudSync()
   const data = useDataTransfer()
+  const navStatus = useSettingsNavStatus(!isClient)
   const [appVersion, setAppVersion] = useState('')
   // Purely transient UI state, not persisted — this app has no routing beyond the top tab
   // bar, no reason to add any for a sub-navigation within one of its pages.
-  const [category, setCategory] = useState<SettingsCategory>(DEFAULT_SETTINGS_CATEGORY)
+  const [category, setCategory] = useState<SettingsCategory>(
+    props.openConnect ? 'devices' : DEFAULT_SETTINGS_CATEGORY
+  )
+  // Devices opens its Add a device when it mounts with this, and the request is spent. Cleared when that dialog closes, so coming back to
+  // Devices (the tab mounts again) doesn't open it again.
+  const [openConnect, setOpenConnect] = useState(props.openConnect ?? false)
+  // Asked for while Settings is already open (the setup run again from About): a new request, not one still being spent.
+  const asked = props.openConnect ?? false
+  const [lastAsked, setLastAsked] = useState(asked)
+  if (asked !== lastAsked) {
+    setLastAsked(asked)
+    if (asked) {
+      setOpenConnect(true)
+      setCategory('devices')
+    }
+  }
+  const { onOpenConnectConsumed } = props
+  useEffect(() => {
+    if (openConnect) onOpenConnectConsumed?.()
+  }, [openConnect, onOpenConnectConsumed])
   useResetSignal(props.resetSignal, () => setCategory(DEFAULT_SETTINGS_CATEGORY))
 
   useEffect(() => {
@@ -214,53 +286,90 @@ export function SettingsView(
   }, [])
 
   return (
-    <div className="flex flex-col gap-6">
-      <h1 className="font-heading text-2xl font-semibold text-foreground">{t('settingsView.title')}</h1>
+    <div className="@container flex flex-col gap-6">
+      <h1 className="sr-only">{t('settingsView.title')}</h1>
 
       <Tabs
         orientation="vertical"
         value={category}
         onValueChange={(value) => setCategory(value as SettingsCategory)}
-        className="items-start gap-6"
+        className="flex-col items-start gap-0 @3xl:flex-row"
       >
-        <TabsList variant="line" className="w-40 shrink-0 self-stretch border-r border-border/40 pr-3">
-          {settingsCategories(t).map(({ value, label }) => (
-            <TabsTrigger key={value} value={value}>
-              {label}
-              {category === value && (
-                <ChevronRight data-testid="settings-active-chevron" className="ml-auto" />
-              )}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+        <SettingsNav
+          category={category}
+          onChange={setCategory}
+          status={{
+            gsxRemote: addonLight(gsxRemote.settings.enabled, gsxRemote.status.state),
+            beyondAtc: addonLight(beyondAtc.settings.enabled, beyondAtc.status.state),
+            about: navStatus.about,
+            // On a client the page's light is how far the sim can be reached; on the sim PC, whether a paired device is connected.
+            devices: isClient
+              ? hostLink
+                ? { light: simReachLight(hostLink.state, hostLink.hostSim ?? undefined) }
+                : {}
+              : navStatus.devices
+          }}
+          mode={{ isClient }}
+        />
 
-        <TabsContent value="ui" className={PANEL}>
-          <InterfacePanel {...props} />
+        <TabsContent value="general" className={PAGE}>
+          <SettingsPage category="general">
+            <InterfacePanel {...props} />
+          </SettingsPage>
         </TabsContent>
 
-        <TabsContent value="thirdParty" className={PANEL}>
-          <CredentialsCard credentials={credentials} />
-          <GsxCard gsx={gsx} />
-          <GsxRemoteCard gsxRemote={gsxRemote} />
-          <BeyondAtcCard beyondAtc={beyondAtc} />
-          <OnlineNetworkCard />
-          <NavdataCard />
+        <TabsContent value="devices" className={PAGE}>
+          <DevicesPage startAdding={openConnect} onStartAddingDone={() => setOpenConnect(false)} />
         </TabsContent>
 
-        <TabsContent value="data" className={PANEL}>
-          <DataCard data={data} />
-          {/* Cloud sync build-time flag (docs/plans/public-release-v1.md, Decision 1) —
+        <TabsContent value="accounts" className={PAGE}>
+          <SettingsPage category="accounts">
+            <CredentialsCard credentials={credentials} />
+          </SettingsPage>
+        </TabsContent>
+
+        <TabsContent value="gsx" className={PAGE}>
+          <SettingsPage category="gsx">
+            <GsxCard gsx={gsx} />
+            <GsxRemoteCard gsxRemote={gsxRemote} />
+          </SettingsPage>
+        </TabsContent>
+
+        <TabsContent value="beyondAtc" className={PAGE}>
+          <SettingsPage category="beyondAtc">
+            <BeyondAtcCard beyondAtc={beyondAtc} />
+          </SettingsPage>
+        </TabsContent>
+
+        <TabsContent value="online" className={PAGE}>
+          <SettingsPage category="online">
+            <OnlineNetworkCard />
+          </SettingsPage>
+        </TabsContent>
+
+        <TabsContent value="navdata" className={PAGE}>
+          <SettingsPage category="navdata">
+            <NavdataCard />
+          </SettingsPage>
+        </TabsContent>
+
+        <TabsContent value="data" className={PAGE}>
+          <SettingsPage category="data">
+            <DataCard data={data} />
+            {/* Cloud sync build-time flag (docs/plans/public-release-v1.md, Decision 1) —
                 hidden entirely in a public build, not just disabled: the syncLogin/etc.
                 channels this card calls don't exist there at all (see index.ts). */}
-          {/* v8 ignore next -- vitest.config.ts's `define` fixes the flag at `true`, so the
+            {/* v8 ignore next -- vitest.config.ts's `define` fixes the flag at `true`, so the
                 "hidden in a public build" arm of this && can't be exercised in this test run. */}
-          {__WINGLOG_CLOUD_SYNC_ENABLED__ && <CloudSyncCard sync={sync} />}
-          <LanCard />
+            {__WINGLOG_CLOUD_SYNC_ENABLED__ && <CloudSyncCard sync={sync} />}
+          </SettingsPage>
         </TabsContent>
 
-        <TabsContent value="about" className={PANEL}>
-          <AboutCard appVersion={appVersion} onRunSetup={props.onRunSetup} />
-          <UpdatesCard />
+        <TabsContent value="about" className={PAGE}>
+          <SettingsPage category="about">
+            <AboutCard appVersion={appVersion} onRunSetup={props.onRunSetup} />
+            <UpdatesCard />
+          </SettingsPage>
         </TabsContent>
       </Tabs>
     </div>

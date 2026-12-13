@@ -12,10 +12,11 @@ import { useNetworkTrafficOverlay } from './use-network-traffic-overlay'
 import { useNetworkAtcOverlay } from './use-network-atc-overlay'
 import { useLiveClient } from './live/LiveClient'
 import { runAsync } from './report-error'
-import { ROUTE_SOURCE_ID } from './flight-map/map-layers'
+import { ROUTE_SOURCE_ID, type ProcedureNames } from './flight-map/map-layers'
 import { isMapVisible } from './flight-map/map-state'
 import { ErrorBoundary } from './ErrorBoundary'
 import { MapControls, MapPills } from './flight-map/MapOverlays'
+import { MapKey } from './flight-map/MapKey'
 import {
   useFollowToggle,
   useMapInstance,
@@ -30,11 +31,13 @@ export interface FlightMapProps {
   route: [number, number][]
   /** Per-fix waypoint pins along the planned route (ident labels), same source as `route`. */
   waypoints?: Waypoint[]
+  /** The names of the SID, STAR and approach, tagged in magenta at each one's first fix. Pass a stable object (memoised). */
+  procedureNames?: ProcedureNames
   /** Every recorded point, unfiltered — points with a non-null `excludedReason` (junk from
    *  a crash-resume or a mid-flight teleport, winglog-backend's docs/plans/
    *  resume-track-cleanup.md) are dropped inside this component, not by the caller. */
   trackPoints: TrackPoint[]
-  /** Logbook only: stretches estimated from the flight plan, drawn dashed apart from the recorded track (docs/plans/track-gap-fill.md). */
+  /** Logbook only: stretches estimated from the flight plan, drawn like the recorded track (docs/plans/track-gap-fill.md). */
   estimatedTrack?: [number, number][][]
   /**
    * true (TrackView): animated marker/camera follow as new points arrive.
@@ -57,6 +60,8 @@ export interface FlightMapProps {
    *  great-circle-fallback-route.md), not a real SimBrief-derived route — styled more
    *  faintly, with a caption, so it can't be mistaken for a genuine planned route. */
   routeIsApproximate?: boolean
+  /** Fold the layer buttons behind one Layers button: the phone's map, where a tall column of buttons covers too much. */
+  foldLayers?: boolean
   /** Language of the base map's place names (Settings → UI → Map language). Defaults to
    *  English. Applied to the hosted style's own labels — see map-labels.ts. */
   mapLanguage?: MapLanguage
@@ -98,6 +103,7 @@ export function FlightMap(props: FlightMapProps): React.JSX.Element {
 function FlightMapView({
   route,
   waypoints = EMPTY_WAYPOINTS,
+  procedureNames,
   trackPoints: rawTrackPoints,
   estimatedTrack = NO_ESTIMATE,
   live,
@@ -105,6 +111,7 @@ function FlightMapView({
   telemetryPhase: activePhase,
   telemetryTransition = null,
   routeIsApproximate = false,
+  foldLayers = false,
   mapLanguage = 'en',
   depIcao = null,
   arrIcao = null,
@@ -122,6 +129,7 @@ function FlightMapView({
   useRouteLayers(instance, {
     route,
     waypoints,
+    procedureNames,
     live,
     trackLoading,
     followingAircraftRef,
@@ -156,12 +164,15 @@ function FlightMapView({
         ref={mapContainerRef}
         data-framed={mapVisible}
         className={cn(
-          'h-full min-h-64 w-full overflow-hidden rounded-xl border border-border transition-opacity duration-150',
+          'h-full min-h-64 w-full overflow-hidden transition-opacity duration-150',
+          // The phone's map runs to the edges of the screen; on the PC it is a panel.
+          !foldLayers && 'rounded-xl border border-border',
           !mapVisible && 'opacity-0'
         )}
       />
       <MapControls
         live={live}
+        foldLayers={foldLayers}
         followEnabled={followEnabled}
         onToggleFollow={() => setFollowEnabled((v) => !v)}
         vfrEnabled={vfr.enabled}
@@ -183,13 +194,16 @@ function FlightMapView({
             runAsync(
               'FlightMap traffic.setAtcOn',
               liveClient.command('traffic.setAtcOn', !networkTraffic.layers?.atcOn)
-            )
+            ),
+          whole: networkTraffic.whole,
+          onToggleWhole: networkTraffic.toggleWhole
         }}
         taxiChartEnabled={taxiChart.enabled}
         onToggleTaxiChart={taxiChart.toggle}
         onZoomIn={() => mapRef.current?.zoomIn()}
         onZoomOut={() => mapRef.current?.zoomOut()}
       />
+      <MapKey />
       <MapPills
         live={live}
         telemetry={telemetry}
@@ -198,6 +212,7 @@ function FlightMapView({
         vfr={vfr}
         taxiChart={taxiChart}
         routeIsApproximate={routeIsApproximate}
+        phone={foldLayers}
         traffic={networkTraffic.traffic}
         simTraffic={{ layers: networkTraffic.layers, traffic: networkTraffic.simTraffic }}
         atc={{ layers: networkTraffic.layers, atc }}

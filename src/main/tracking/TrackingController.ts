@@ -9,11 +9,13 @@ import { EventEmitter } from 'node:events'
 import type { ActiveTracking, FlightPhase, NewTrackPoint, SimTelemetry, TrackPoint } from '@shared/ipc'
 import { t } from '../i18n'
 import { nearestAirport } from '../airports/airport-search'
+import { nearestVendoredRunway } from '../airports/nearest-runway'
 import type { PausedInterval } from '@shared/ipc'
 import type { FlightStore } from './flight-store'
 import type { SimAirfieldMatch } from '../airports/sim-airfield'
 import type { SimConnectSource, TouchdownSeverity } from '../sim/SimConnectSource'
 import { FlightRecorder, MOVING_MS } from './FlightRecorder'
+import type { ApproachFix, GoAround } from './approach-step'
 import { seedPhaseFromTelemetry } from './free-flight'
 import { landingRunwayResolver } from '../airports/landing-runway'
 import { buildLandingRecord } from './landing-capture'
@@ -42,6 +44,15 @@ const TOUCHDOWN_SEVERITY_FRESHNESS_MS = 3_000
 // generous enough to cover a long runway's far end or a touchdown just short of the
 // threshold, tight enough not to pick up a different nearby field.
 const LANDING_ICAO_SEARCH_RADIUS_NM = 5
+// The phases a climb that is the liftoff comes from (OFF time): from the takeoff roll, or a liftoff the roll wasn't seen for (no
+// runway known, or a flight first seen in the air and climbing). A climb from cruise (a step climb), the approach (a go-around)
+// or a landing (a touch-and-go) is not one (flight-447-notes D1, 2026-12-04).
+const LIFTOFF_FROM: ReadonlySet<FlightPhase> = new Set<FlightPhase>([
+  'preflight',
+  'pushback',
+  'taxi',
+  'takeoff'
+])
 
 interface TrackingControllerEvents {
   point: [TrackPoint]
@@ -251,6 +262,19 @@ export class TrackingController extends EventEmitter<TrackingControllerEvents> {
     )
   }
 
+  /**
+   * Records the OFF time on the flight's first climb from the ground (LIFTOFF_FROM). A flight first seen in the air, level or on
+   * approach, has no liftoff to record: its first step climb, go-around or touch-and-go is not one (flight-447-notes D1).
+   *
+   * @param before The phase before this tick.
+   * @param after The phase after it.
+   */
+  private recordOffAtLiftoff(before: FlightPhase, after: FlightPhase): void {
+    if (!this.recorder || this.offRecorded || after !== 'climb' || !LIFTOFF_FROM.has(before)) return
+    this.offRecorded = true
+    this.store.recordOff(this.recorder.getFlightId())
+  }
+
   private handleTelemetry(telemetry: SimTelemetry): void {
     if (!this.recorder) return
     const previousTelemetry = this.previousTelemetry
@@ -272,10 +296,7 @@ export class TrackingController extends EventEmitter<TrackingControllerEvents> {
       this.store.finalizeFuelOut(this.recorder.getFlightId(), telemetry.fuelTotalKg)
     }
 
-    if (result.phase === 'climb' && !this.offRecorded) {
-      this.offRecorded = true
-      this.store.recordOff(this.recorder.getFlightId())
-    }
+    this.recordOffAtLiftoff(phaseBefore, result.phase)
 
     // Independent of the phase machine's own descent -> landing edge — keyed off the raw
     // telemetry directly so a circuit that never reaches 'descent' still gets its
@@ -285,6 +306,8 @@ export class TrackingController extends EventEmitter<TrackingControllerEvents> {
     if (!this.paused && !telemetry.slewActive) {
       this.detectTouchdown(telemetry, previousTelemetry)
     }
+
+    this.saveGoAround(this.recorder.getFlightId(), result.goAround)
 
     if (result.point) this.recordPoint(result.point)
 
@@ -297,6 +320,25 @@ export class TrackingController extends EventEmitter<TrackingControllerEvents> {
       this.deriveFlownRoute(flightId)
       this.recorder = undefined
       this.emit('completed', flightId)
+    }
+  }
+
+  /**
+   * Saves a go-around the phase machine found on the flight. A failure is logged and goes no further: it must never stop the tracking.
+   *
+   * @param flightId The flight.
+   * @param goAround The go-around this tick found, if any.
+   */
+  private saveGoAround(flightId: number, goAround: GoAround | undefined): void {
+    if (!goAround) return
+    try {
+      this.store.addGoAround(flightId, {
+        atUtc: new Date(goAround.atMs).toISOString(),
+        kind: goAround.kind,
+        icao: goAround.icao
+      })
+    } catch (error) {
+      logger.error(`[tracking] could not save a go-around: ${String(error)}`)
     }
   }
 
@@ -458,12 +500,44 @@ export class TrackingController extends EventEmitter<TrackingControllerEvents> {
       : undefined
   }
 
+  /**
+   * BeyondATC's "Cleared Approach" box has appeared (a new episode: 90 s or more since it was last shown). Heard only by the flight being
+   * tracked, and only from now on: an episode from before tracking started is ignored, and the recorder starts with none. It is one of the
+   * approach phase's three signals (approach-step.ts).
+   *
+   * @param startedAtMs When the episode started, epoch ms.
+   */
+  setClearedApproachEpisode(startedAtMs: number): void {
+    this.recorder?.setClearedApproachEpisode(startedAtMs)
+  }
+
+  // Where the selected approach's fixes come from (the procedure selection store and the navdata cache), set once at start-up; none in tests.
+  private approachFixesSource: ((flightId: number) => readonly ApproachFix[] | null) | null = null
+  // Whether that approach was chosen by the pilot and not suggested; chosen when unset.
+  private approachChosenSource: (flightId: number) => boolean = () => true
+
+  /**
+   * @param source The fixes of a flight's selected approach, or null when none is selected or its legs are not known. Read once a second while
+   *   tracking: with fixes, the approach phase starts when one is passed, and BeyondATC's Cleared Approach box is not a signal (approach-step.ts).
+   * @param chosen Whether the flight's approach was chosen by the pilot and not only suggested (a suggested one leaves the box a signal).
+   */
+  setApproachFixesSource(
+    source: (flightId: number) => readonly ApproachFix[] | null,
+    chosen: (flightId: number) => boolean = () => true
+  ): void {
+    this.approachFixesSource = source
+    this.approachChosenSource = chosen
+  }
+
   /** The recorder's "on a runway?" check, from the departure airport's cached runways, read
-   *  when asked (the cache can fill after tracking starts). Null with nothing cached.
+   *  when asked (the cache can fill after tracking starts). Null with nothing cached. Also its nearest-airport lookup, for the approach phase.
    *
    * @param flightId The flight, for its departure airport.
    */
   private attachRunwayCheck(flightId: number): void {
+    this.recorder?.setNearestAirport(nearestVendoredRunway)
+    this.recorder?.setApproachFixes(() => this.approachFixesSource?.(flightId) ?? null)
+    this.recorder?.setApproachChosen(() => this.approachChosenSource(flightId))
     this.recorder?.setRunwayCheck((lat, lon) => {
       const depIcao = this.store.getFlight(flightId)?.depIcao
       return depIcao ? isOnRunway(this.store.listRunways(depIcao), lat, lon) : null
@@ -478,6 +552,8 @@ export class TrackingController extends EventEmitter<TrackingControllerEvents> {
    * @param flightId The flight to track.
    */
   start(flightId: number): void {
+    // Before anything is retired: starting a flight that is not there must change nothing.
+    if (!this.store.getFlight(flightId)) throw new Error(`Flight ${flightId} not found`)
     if (this.recorder) {
       const stale = this.recorder.getFlightId()
       // A *different* flight is still 'active' in memory. With zero real progress (no track points, never off the ground) it is
@@ -490,8 +566,6 @@ export class TrackingController extends EventEmitter<TrackingControllerEvents> {
       if (stale === flightId || hasProgress) throw new Error(`Already tracking flight ${stale}`)
       this.stop()
     }
-    if (!this.store.getFlight(flightId)) throw new Error(`Flight ${flightId} not found`)
-
     const telemetry = this.simConnectService.getLastTelemetry()
     if (!telemetry) throw new Error(t('errors.notConnectedToSim'))
 
@@ -573,7 +647,10 @@ export class TrackingController extends EventEmitter<TrackingControllerEvents> {
     // nothing to remember this title as next time.
     if (input.aircraftId != null) this.store.rememberAircraftForTitle(telemetry.title, input.aircraftId)
 
-    const seededPhase = seedPhaseFromTelemetry(telemetry)
+    const seededPhase = seedPhaseFromTelemetry(
+      telemetry,
+      nearestVendoredRunway(telemetry.latitude, telemetry.longitude)
+    )
     this.recorder = new FlightRecorder(flight.id, { phase: seededPhase, hasLanded: false, resumeSegment: 0 })
     this.attachRunwayCheck(flight.id)
     // A flight seeded straight into an airborne phase has already lifted off before

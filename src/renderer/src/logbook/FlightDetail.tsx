@@ -1,4 +1,4 @@
-/** A flight's detail page: summary, map, charts and landing. */
+/** A flight's detail page: heading and summary strip, landing, map, charts and receipts. */
 
 import { winglogApi } from '../data/winglog-api'
 import { useEffect, useState } from 'react'
@@ -13,102 +13,19 @@ import type {
   MapLanguage,
   WeightUnit
 } from '@shared/ipc'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { AddFlightToFleetDialog } from '../AddFlightToFleetDialog'
-import { displayIcao } from '../display-icao'
 import { FlightMap } from '../FlightMap'
 import { GsxInvoicesCard } from '../GsxInvoicesCard'
 import { useConfirm } from '../hooks/use-confirm'
-import { KeepCaptureButton } from '../KeepCaptureButton'
-import { TrackCleanupButton } from '../TrackCleanupButton'
-import { TrackGapFillButton } from '../TrackGapFillButton'
-import { formatMinutes, formatWeight } from '../units'
+import { TrackToolsMenu } from './TrackToolsMenu'
 import { asyncHandler, runAsync } from '../report-error'
-import { formatDate, isFreeFlight } from './logbook-format'
-import { DETAIL_GRID_CLASS, DetailField } from './DetailField'
+import { isFreeFlight } from './logbook-format'
+import { FlightSummary } from './FlightSummary'
 import { AltitudeChart, FuelChart, SpeedChart } from './FlightCharts'
 import { LandingCard } from './LandingCard'
+import { SectionHeading } from '@/components/SectionHeading'
 import { useFlightProfile, useFlightRoute, useFlightTrack, useTrackEstimate } from './use-flight-detail'
-
-/**
- * The flight's summary card: its title and free-flight badge, the buttons that open its OFP
- * or add it to the fleet, and its aircraft, date, block and air time and fuel.
- *
- * @param props The flight, its fleet aircraft, the weight unit, and the two button handlers.
- * @returns The element.
- */
-function FlightSummaryCard(props: {
-  flight: Flight
-  aircraft: Aircraft | undefined
-  weightUnit: WeightUnit
-  onViewOfpPdf: () => Promise<void>
-  onAddToFleet: () => void
-}): React.JSX.Element {
-  const { t } = useTranslation()
-  const { flight, aircraft, weightUnit } = props
-  const freeFlight = isFreeFlight(flight)
-  return (
-    <Card className="min-w-72 flex-1">
-      <CardHeader>
-        <CardTitle className="flex flex-wrap items-center gap-2">
-          {flight.flightNumber ? `${flight.flightNumber} — ` : ''}
-          {displayIcao(flight.depIcao)} → {displayIcao(flight.arrIcao)}
-          {freeFlight && (
-            <Badge variant="outline" className="text-xs font-normal">
-              {t('logbookView.freeFlight')}
-            </Badge>
-          )}
-        </CardTitle>
-        {flight.ofpJson && (
-          <CardAction>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={asyncHandler('LogbookView handleViewOfpPdf', props.onViewOfpPdf)}
-            >
-              {t('logbookView.viewOfpPdf')}
-            </Button>
-          </CardAction>
-        )}
-        {freeFlight && flight.aircraftId == null && (
-          <CardAction>
-            <Button type="button" variant="outline" size="sm" onClick={props.onAddToFleet}>
-              {t('logbookView.addToFleet')}
-            </Button>
-          </CardAction>
-        )}
-      </CardHeader>
-      <CardContent>
-        <dl className={DETAIL_GRID_CLASS}>
-          <DetailField
-            label={t('logbookView.fields.aircraft')}
-            value={aircraft?.registration ?? flight.simRegistration ?? '—'}
-          />
-          <DetailField label={t('logbookView.fields.date')} value={formatDate(flight.actualOutUtc)} />
-          <DetailField label={t('logbookView.fields.blockTime')} value={formatMinutes(flight.blockMinutes)} />
-          <DetailField label={t('logbookView.fields.airTime')} value={formatMinutes(flight.airMinutes)} />
-          <DetailField
-            label={t('logbookView.fields.fuelBurn')}
-            value={formatWeight(flight.fuelBurnKg, weightUnit)}
-          />
-          <DetailField
-            label={t('logbookView.fields.fuelPlanned')}
-            value={formatWeight(flight.fuelPlannedKg, weightUnit)}
-          />
-          {flight.onlineNetwork && (
-            <DetailField
-              label={t('logbookView.fields.online')}
-              value={`${flight.onlineNetwork === 'ivao' ? 'IVAO' : 'VATSIM'} · ${flight.onlineCallsign ?? '—'}`}
-            />
-          )}
-        </dl>
-      </CardContent>
-    </Card>
-  )
-}
 
 /**
  * Fetches the opened flight in full (OFP included) before showing it — the list rows are
@@ -152,7 +69,7 @@ export function FlightDetailLoader(
 }
 
 /**
- * A flight's detail page: the summary and landing cards, the map, the altitude and speed
+ * A flight's detail page: the heading and summary strip, the landing, the map, the altitude and speed
  * charts, the fuel chart and GSX invoices.
  *
  * @param props The flight, its aircraft and the fleet, the units, and the navigation handlers.
@@ -180,7 +97,7 @@ function FlightDetail(props: {
   const { t } = useTranslation()
   const { flight, weightUnit } = props
   const { trackPoints, setTrackPoints } = useFlightTrack(flight.id)
-  const { estimate, estimatedLines, estimatedNm, setEstimate } = useTrackEstimate(flight.id)
+  const { estimate, estimatedLines, setEstimate } = useTrackEstimate(flight.id)
   const [confirm, confirmDialog] = useConfirm()
   const [addToFleetOpen, setAddToFleetOpen] = useState(false)
   const { displayRoute, displayWaypoints, routeIsApproximate } = useFlightRoute(flight)
@@ -231,20 +148,42 @@ function FlightDetail(props: {
       : null
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
-        <Button type="button" variant="ghost" size="sm" onClick={props.onBack} className="w-fit">
+    <div className="@container flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={props.onBack}
+          className="w-fit text-muted-foreground"
+        >
           <ArrowLeft />
           {props.backToAircraft ? t('logbookView.backToAircraft') : t('logbookView.backToLogbook')}
         </Button>
-        <div className="flex items-center gap-2">
-          <KeepCaptureButton flightId={flight.id} />
-          <TrackCleanupButton flightId={flight.id} onCleaned={setTrackPoints} />
-          <TrackGapFillButton flightId={flight.id} estimate={estimate} onChanged={setEstimate} />
+        <div className="flex flex-wrap items-center gap-2">
+          {flight.ofpJson && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={asyncHandler('LogbookView handleViewOfpPdf', handleViewOfpPdf)}
+            >
+              {t('logbookView.viewOfpPdf')}
+            </Button>
+          )}
+          {isFreeFlight(flight) && flight.aircraftId == null && (
+            <Button type="button" variant="outline" onClick={() => setAddToFleetOpen(true)}>
+              {t('logbookView.addToFleet')}
+            </Button>
+          )}
+          <TrackToolsMenu
+            flightId={flight.id}
+            onCleaned={setTrackPoints}
+            estimate={estimate}
+            onEstimateChanged={setEstimate}
+          />
           <Button
             type="button"
-            variant="ghost"
-            size="sm"
+            variant="destructive"
             onClick={asyncHandler('LogbookView handleDelete', handleDelete)}
           >
             <Trash2 />
@@ -253,43 +192,61 @@ function FlightDetail(props: {
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-4">
-        <FlightSummaryCard
-          flight={flight}
-          aircraft={props.aircraft}
-          weightUnit={weightUnit}
-          onViewOfpPdf={handleViewOfpPdf}
-          onAddToFleet={() => setAddToFleetOpen(true)}
-        />
+      <FlightSummary flight={flight} aircraft={props.aircraft} weightUnit={weightUnit} />
+
+      <div className="flex flex-col gap-6 @3xl:flex-row @3xl:items-start">
+        <section className="min-w-0 @3xl:flex-[1.5_1_0]" aria-label={t('logbookView.route')}>
+          <SectionHeading
+            level={3}
+            title={t('logbookView.route')}
+            aside={
+              <span className="flex gap-4">
+                <span className="inline-flex items-center gap-1.5">
+                  <svg width="22" height="6" aria-hidden="true" className="text-plan">
+                    <line
+                      x1="1"
+                      y1="3"
+                      x2="21"
+                      y2="3"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeDasharray="5 3"
+                    />
+                  </svg>
+                  {t('logbookView.planned')}
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <svg width="22" height="6" aria-hidden="true" className="text-foreground">
+                    <line x1="1" y1="3" x2="21" y2="3" stroke="currentColor" strokeWidth="3.4" />
+                  </svg>
+                  {t('logbookView.flown')}
+                </span>
+              </span>
+            }
+          />
+          <div className="h-[min(44vh,420px)] min-h-64">
+            <FlightMap
+              live={false}
+              route={displayRoute}
+              waypoints={displayWaypoints}
+              trackPoints={trackPoints}
+              estimatedTrack={estimatedLines}
+              routeIsApproximate={routeIsApproximate}
+              mapLanguage={props.mapLanguage}
+            />
+          </div>
+        </section>
         <LandingCard flightId={flight.id} landingDistanceUnit={props.landingDistanceUnit} />
       </div>
 
-      <div className="h-[min(36vh,360px)] min-h-56">
-        <FlightMap
-          live={false}
-          route={displayRoute}
-          waypoints={displayWaypoints}
-          trackPoints={trackPoints}
-          estimatedTrack={estimatedLines}
-          routeIsApproximate={routeIsApproximate}
-          mapLanguage={props.mapLanguage}
-        />
-      </div>
-
-      {estimate.length > 0 && (
-        <p className="text-sm text-muted-foreground">
-          {t('logbookView.estimatedTrack', { nm: Math.round(estimatedNm) })}
-        </p>
-      )}
-
       {profile.profile.length > 1 && (
-        <div className="flex flex-wrap gap-4">
+        <div className="flex flex-col gap-6 @3xl:flex-row @3xl:items-start">
           <AltitudeChart profile={profile} />
           <SpeedChart profile={profile} speedMode={speedMode} onSpeedModeChange={setSpeedMode} />
         </div>
       )}
 
-      <div className="flex flex-wrap gap-4">
+      <div className="flex flex-col gap-6 @3xl:flex-row @3xl:items-start">
         {fuelData && <FuelChart data={fuelData} weightUnit={weightUnit} />}
 
         <GsxInvoicesCard flightId={flight.id} />

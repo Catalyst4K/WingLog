@@ -173,6 +173,20 @@ describe('dispatch IPC handlers', () => {
     expect(ipc.invoke(IpcChannels.dispatchGetInProgressFlight)).toBeNull()
   })
 
+  it("restores the plan matched to the flight's own aircraft, not the OFP's registration (flight-447-notes step 3)", () => {
+    createAircraft(db, { registration: 'B-HSL', icaoType: 'A320' })
+    const flown = createAircraft(db, { registration: 'B-HSM', icaoType: 'A320' })
+    createFlight(db, {
+      aircraftId: flown.id,
+      depIcao: 'VHHH',
+      arrIcao: 'ZJSY',
+      ofpJson: JSON.stringify(rawOfp('111'))
+    })
+    expect(invoke(IpcChannels.dispatchGetInProgressFlight)).toMatchObject({
+      ofp: { matchedAircraftId: flown.id }
+    })
+  })
+
   it('opens SimBrief pages, and the OFP PDF only from a valid SimBrief link', async () => {
     invoke(IpcChannels.dispatchOpenSimBrief, HKG_SYX)
     invoke(IpcChannels.dispatchOpenSimBriefAirframes, null)

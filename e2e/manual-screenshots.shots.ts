@@ -17,7 +17,9 @@ import { electronBinary } from './electron-binary'
  * Run with `npm run manual:screenshots` (builds first). Not part of the e2e suite: it writes
  * files and needs BeyondATC's real port free (close BeyondATC first).
  */
-const OUT = join(process.cwd(), 'docs', 'manual', 'images')
+// For a look at the whole UI rather than the manual: WINGLOG_SHOTS_OUT picks the folder and WINGLOG_SHOTS_THEME (light or dark) the theme.
+const OUT = process.env.WINGLOG_SHOTS_OUT ?? join(process.cwd(), 'docs', 'manual', 'images')
+const THEME: 'light' | 'dark' = process.env.WINGLOG_SHOTS_THEME === 'dark' ? 'dark' : 'light'
 const WIDTH = 1440
 const HEIGHT = 900
 
@@ -30,8 +32,8 @@ async function prepare(app: ElectronApplication, page: Page): Promise<void> {
     },
     { width: WIDTH, height: HEIGHT }
   )
-  // Light theme for print. App reads the theme at start, so reload to apply it.
-  await page.evaluate(() => (globalThis as unknown as Window).winglog.settingsSetTheme('light'))
+  // Light theme for print (or dark, for a look at it). App reads the theme at start, so reload to apply it.
+  await page.evaluate((theme) => (globalThis as unknown as Window).winglog.settingsSetTheme(theme), THEME)
   await page.reload()
   await page.waitForLoadState('domcontentloaded')
 }
@@ -128,6 +130,10 @@ test('fleet, logbook and settings on a seeded profile', async () => {
     await page.getByRole('tab', { name: 'Fleet' }).click()
     await expect(page.getByText('G-WLHV')).toBeVisible()
     await shot(page, 'fleet')
+    await page.getByText('G-TEST').click()
+    await expect(page.getByRole('heading', { name: /G-TEST/ })).toBeVisible()
+    await shot(page, 'fleet-aircraft')
+    await page.getByRole('button', { name: /Back to fleet/ }).click()
 
     await page.getByRole('tab', { name: 'Logbook' }).click()
     const row = page.getByRole('row', { name: /EGLL.*EGCC/ })
@@ -138,11 +144,94 @@ test('fleet, logbook and settings on a seeded profile', async () => {
     await shot(page, 'logbook-detail')
 
     await page.getByRole('tab', { name: 'Settings' }).click()
-    await expect(page.getByText('Units')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Units' })).toBeVisible()
     await shot(page, 'settings-ui')
+    for (const [tab, name] of [
+      ['GSX', 'settings-gsx'],
+      ['Online network', 'settings-online'],
+      ['Devices', 'settings-devices']
+    ] as const) {
+      await page.getByRole('tab', { name: tab, exact: true }).click()
+      await shot(page, name)
+    }
     await page.getByRole('tab', { name: 'About' }).click()
     await expect(page.getByRole('button', { name: 'Manual (PDF)' })).toBeVisible()
     await shot(page, 'settings-about')
+  } finally {
+    await cleanup()
+    rmSync(userDataDir, { recursive: true, force: true })
+  }
+})
+
+/** A plan and a weather report for the Dispatch screen, the way SimBrief and aviationweather.gov would give them (Hong Kong to Heathrow). */
+const DEMO_OFP = {
+  ofpId: 'demo-ofp',
+  airac: null,
+  aircraftIcaoType: 'A35K',
+  aircraftRegistration: 'G-WLHV',
+  flightNumber: 'BAW32',
+  depIcao: 'VHHH',
+  arrIcao: 'EGLL',
+  altnIcao: 'EGCC',
+  routeString:
+    'A461 SHL W22 TEPID W24 OSNOV G586 GMC B330 ELKAL W179 OMBON W195 IDOPA W197 ANDIM B215 IBANO G470 AKLAS W192 FKG A368 SARIN N161 LEYLA T916 MATAL DCT TABAS DCT REBLO UM11 CRM UL746 ODERO',
+  cruiseAltM: 10424,
+  schedOutUtc: '2026-09-14T21:25:00.000Z',
+  schedInUtc: '2026-09-15T09:30:00.000Z',
+  fuelPlannedKg: 97800,
+  pax: 307,
+  cargoKg: 7675,
+  zfwKg: 186928,
+  towKg: 284229,
+  ldwKg: 196907,
+  costIndex: 200,
+  waypoints: [],
+  stepClimbs: [
+    { atIdent: 'VHHH', toAltitudeFt: 34100, native: { unit: 'm', value: 10400 } },
+    { atIdent: 'IGNAK', toAltitudeFt: 33136, native: { unit: 'm', value: 10100 } },
+    { atIdent: 'SARIN', toAltitudeFt: 36000, native: { unit: 'ft', value: 36000 } },
+    { atIdent: 'DEXIT', toAltitudeFt: 40000, native: { unit: 'ft', value: 40000 } }
+  ],
+  ofpJson: '{}',
+  matchedAircraftId: null,
+  simbriefIsCustom: false,
+  simbriefInternalId: null
+}
+
+test('the Dispatch page with a fetched plan', async () => {
+  const userDataDir = seededProfile()
+  const { app, window: page, cleanup } = await launchApp({ userDataDir })
+  try {
+    await prepare(app, page)
+    await page.evaluate(() =>
+      (globalThis as unknown as Window).winglog.aircraftCreate({
+        registration: 'G-WLHV',
+        icaoType: 'A35K',
+        operator: 'British Airways',
+        currentIcao: 'VHHH'
+      })
+    )
+    // The two outside services answered by the main process with canned data.
+    await app.evaluate(({ ipcMain }, ofp) => {
+      ipcMain.removeHandler('dispatch:fetch-ofp')
+      ipcMain.handle('dispatch:fetch-ofp', () => ofp)
+      ipcMain.removeHandler('weather:get-metars')
+      ipcMain.handle('weather:get-metars', () => [
+        {
+          icao: 'VHHH',
+          rawText:
+            'METAR VHHH 142030Z VRB02KT 9999 FEW010 SCT030 27/24 Q1012 TEMPO 3000 TSRA SHRA FEW010CB SCT015',
+          observedUtc: new Date(Date.now() - 22 * 60_000).toISOString(),
+          flightCategory: 'VFR'
+        }
+      ])
+    }, DEMO_OFP)
+    await page.reload()
+    await page.getByRole('tab', { name: 'Dispatch' }).click()
+    await page.getByRole('button', { name: 'Fetch latest OFP' }).click()
+    await expect(page.getByRole('heading', { name: 'BAW32 · VHHH → EGLL' })).toBeVisible()
+    await expect(page.getByText('METAR VHHH')).toBeVisible()
+    await shot(page, 'dispatch')
   } finally {
     await cleanup()
     rmSync(userDataDir, { recursive: true, force: true })
@@ -168,7 +257,9 @@ test('a live free flight on Track', async () => {
     await page.getByRole('button', { name: 'Free flight' }).click()
     await page.getByRole('button', { name: 'Start tracking' }).click()
     // Into the climb, so the map shows a trail behind the aircraft.
-    await expect(page.getByText(/Phase:\s*climb/i)).toBeVisible({ timeout: 240_000 })
+    await expect(page.locator('[data-testid="phase-lights"] [aria-current="step"]')).toHaveText(/climb/i, {
+      timeout: 240_000
+    })
     await page.waitForTimeout(10_000)
     await shot(page, 'track')
   } finally {

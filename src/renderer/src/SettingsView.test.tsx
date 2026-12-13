@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import type {
@@ -11,6 +11,7 @@ import type {
   SyncStatus
 } from '@shared/ipc'
 import i18n from './i18n'
+import { CapabilitiesProvider } from './app/capabilities'
 import { SettingsView } from './SettingsView'
 
 vi.mock('sonner', () => ({
@@ -60,6 +61,16 @@ function createWinglog(overrides: Record<string, unknown> = {}): typeof window.w
     settingsSetTracking: vi.fn().mockResolvedValue(undefined),
     syncStatus: vi.fn().mockResolvedValue(makeSyncStatus()),
     appGetVersion: vi.fn().mockResolvedValue('1.2.3'),
+    appGetCapabilities: vi.fn().mockResolvedValue({ runMode: 'host', canHostSim: true, multiDevice: false }),
+    settingsGetRunMode: vi.fn().mockResolvedValue(null),
+    settingsSetRunMode: vi.fn().mockResolvedValue(undefined),
+    hostLinkGetStatus: vi.fn().mockResolvedValue({
+      state: 'unpaired',
+      address: null,
+      hostSim: null,
+      sync: { state: 'idle', lastSyncedAt: null }
+    }),
+    onHostLinkStatus: vi.fn(() => () => {}),
     settingsGetUpdates: vi.fn().mockResolvedValue({ checkEnabled: true }),
     settingsSetUpdates: vi.fn().mockResolvedValue(undefined),
     settingsGetWindow: vi.fn().mockResolvedValue({ minimizeToTray: false, trayAvailable: true }),
@@ -158,28 +169,66 @@ afterEach(() => {
 function renderSettings(
   props: Partial<React.ComponentProps<typeof SettingsView>> = {}
 ): ReturnType<typeof render> {
-  return render(
-    <SettingsView
-      weightUnit={props.weightUnit ?? 'kg'}
-      onWeightUnitChange={props.onWeightUnitChange ?? vi.fn()}
-      altitudeUnit={props.altitudeUnit ?? 'ft'}
-      onAltitudeUnitChange={props.onAltitudeUnitChange ?? vi.fn()}
-      windSpeedUnit={props.windSpeedUnit ?? 'kt'}
-      onWindSpeedUnitChange={props.onWindSpeedUnitChange ?? vi.fn()}
-      landingDistanceUnit={props.landingDistanceUnit ?? 'ft'}
-      onLandingDistanceUnitChange={props.onLandingDistanceUnitChange ?? vi.fn()}
-      mapLanguage={props.mapLanguage ?? 'en'}
-      onMapLanguageChange={props.onMapLanguageChange ?? vi.fn()}
-      appLanguage={props.appLanguage ?? 'system'}
-      onAppLanguageChange={props.onAppLanguageChange ?? vi.fn()}
-      theme={props.theme ?? 'system'}
-      onThemeChange={props.onThemeChange ?? vi.fn()}
-      onGsxRemoteEnabledChange={props.onGsxRemoteEnabledChange ?? vi.fn()}
-      onBeyondAtcEnabledChange={props.onBeyondAtcEnabledChange ?? vi.fn()}
-      resetSignal={props.resetSignal}
-    />
+  return render(settingsElement(props))
+}
+
+/** The same element for a first render and a rerender. */
+function settingsElement(props: Partial<React.ComponentProps<typeof SettingsView>>): React.JSX.Element {
+  return (
+    <CapabilitiesProvider>
+      <SettingsView
+        weightUnit={props.weightUnit ?? 'kg'}
+        onWeightUnitChange={props.onWeightUnitChange ?? vi.fn()}
+        altitudeUnit={props.altitudeUnit ?? 'ft'}
+        onAltitudeUnitChange={props.onAltitudeUnitChange ?? vi.fn()}
+        windSpeedUnit={props.windSpeedUnit ?? 'kt'}
+        onWindSpeedUnitChange={props.onWindSpeedUnitChange ?? vi.fn()}
+        landingDistanceUnit={props.landingDistanceUnit ?? 'ft'}
+        onLandingDistanceUnitChange={props.onLandingDistanceUnitChange ?? vi.fn()}
+        mapLanguage={props.mapLanguage ?? 'en'}
+        onMapLanguageChange={props.onMapLanguageChange ?? vi.fn()}
+        appLanguage={props.appLanguage ?? 'system'}
+        onAppLanguageChange={props.onAppLanguageChange ?? vi.fn()}
+        theme={props.theme ?? 'system'}
+        onThemeChange={props.onThemeChange ?? vi.fn()}
+        onGsxRemoteEnabledChange={props.onGsxRemoteEnabledChange ?? vi.fn()}
+        onBeyondAtcEnabledChange={props.onBeyondAtcEnabledChange ?? vi.fn()}
+        resetSignal={props.resetSignal}
+        openConnect={props.openConnect}
+        onOpenConnectConsumed={props.onOpenConnectConsumed}
+      />
+    </CapabilitiesProvider>
   )
 }
+
+describe('SettingsView on a second computer', () => {
+  it('shows the username once a sync has stored it, and keeps what is being typed', async () => {
+    const listeners: (() => void)[] = []
+    const username = vi.fn().mockResolvedValue(null)
+    setWinglog({
+      settingsGetSimbriefUsername: username,
+      onDataChanged: vi.fn((listener: () => void) => {
+        listeners.push(listener)
+        return () => {}
+      })
+    })
+    renderSettings()
+    await userEvent.setup().click(screen.getByRole('tab', { name: /SimBrief and Navigraph/ }))
+    const field = await screen.findByLabelText<HTMLInputElement>('SimBrief username')
+    username.mockResolvedValue('example-pilot')
+    act(() => listeners.forEach((listener) => listener()))
+    await waitFor(() => expect(field.value).toBe('example-pilot'))
+    await userEvent.setup().type(field, '-typed')
+    act(() => listeners.forEach((listener) => listener()))
+    await waitFor(() => expect(username).toHaveBeenCalledTimes(3))
+    expect(field.value).toBe('example-pilot-typed')
+    // Emptied by the pilot, it stays empty.
+    await userEvent.setup().clear(field)
+    act(() => listeners.forEach((listener) => listener()))
+    await waitFor(() => expect(username).toHaveBeenCalledTimes(4))
+    expect(field.value).toBe('')
+  })
+})
 
 describe('SettingsView', () => {
   afterEach(async () => {
@@ -191,7 +240,7 @@ describe('SettingsView', () => {
     renderSettings()
     expect(await screen.findByText('Einstellungen')).toBeInTheDocument()
     expect(screen.getByText('Einheiten')).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Über' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Info und Updates' })).toBeInTheDocument()
   })
 
   it('renders in Simplified and Traditional Chinese, two catalogues sharing a language but not a script', async () => {
@@ -216,7 +265,7 @@ describe('SettingsView', () => {
     })
     const user = userEvent.setup()
     renderSettings()
-    await user.click(screen.getByRole('tab', { name: '数据' }))
+    await user.click(screen.getByRole('tab', { name: '导入和导出' }))
     await user.click((await screen.findAllByRole('button', { name: '导入' }))[0])
 
     await waitFor(() =>
@@ -233,7 +282,7 @@ describe('SettingsView', () => {
     })
     const user = userEvent.setup()
     renderSettings()
-    await user.click(screen.getByRole('tab', { name: 'Daten' }))
+    await user.click(screen.getByRole('tab', { name: 'Import und Export' }))
     await user.click((await screen.findAllByRole('button', { name: 'Importieren' }))[0])
 
     await waitFor(() =>
@@ -244,38 +293,289 @@ describe('SettingsView', () => {
   })
 
   describe('category tabs', () => {
-    it('shows the UI category (Units, Theme) by default', async () => {
+    it('lists the pages in three groups, and shows General (Units, Theme) by default', async () => {
       renderSettings()
       expect(await screen.findByText('Units')).toBeInTheDocument()
-      expect(screen.getByText('Theme')).toBeInTheDocument()
+      expect(screen.getByText('Appearance and window')).toBeInTheDocument()
+      // The page names itself and says what it is for.
+      expect(screen.getByRole('heading', { name: 'General' })).toBeInTheDocument()
+      expect(screen.getByText('Units, language, how WingLog looks, and how it tracks.')).toBeInTheDocument()
       expect(screen.queryByText('Credentials')).not.toBeInTheDocument()
+      expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+        'General',
+        'Devices',
+        'SimBrief and Navigraph',
+        'GSX',
+        'ATC',
+        'Online network',
+        'Navdata',
+        'Import and export',
+        'About and updates'
+      ])
+      for (const group of ['App', 'Accounts and add-ons', 'Your data'])
+        expect(screen.getByText(group)).toBeInTheDocument()
     })
 
-    it('marks only the selected category with a chevron, and moves it on selection', async () => {
-      const user = userEvent.setup()
-      renderSettings()
-      const uiTab = screen.getByRole('tab', { name: 'UI' })
-      const dataTab = screen.getByRole('tab', { name: 'Data' })
-      expect(within(uiTab).getByTestId('settings-active-chevron')).toBeInTheDocument()
-      expect(within(dataTab).queryByTestId('settings-active-chevron')).not.toBeInTheDocument()
-      expect(screen.getAllByTestId('settings-active-chevron')).toHaveLength(1)
-      await user.click(dataTab)
-      expect(within(dataTab).getByTestId('settings-active-chevron')).toBeInTheDocument()
-      expect(within(uiTab).queryByTestId('settings-active-chevron')).not.toBeInTheDocument()
+    describe('with multi-device built in', () => {
+      const HOST = { runMode: 'host', canHostSim: true, multiDevice: true }
+      const CLIENT = { runMode: 'client', canHostSim: false, multiDevice: true }
+
+      it('has one Devices page after General on a host, where the run mode is chosen', async () => {
+        setWinglog({ appGetCapabilities: vi.fn().mockResolvedValue(HOST) })
+        const user = userEvent.setup()
+        renderSettings()
+        const tab = await screen.findByRole('tab', { name: 'Devices' })
+        expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
+          'General',
+          'Devices',
+          'SimBrief and Navigraph',
+          'GSX',
+          'ATC',
+          'Online network',
+          'Navdata',
+          'Import and export',
+          'About and updates'
+        ])
+        await user.click(tab)
+        expect(await screen.findByRole('heading', { name: 'Devices' })).toBeInTheDocument()
+        expect(
+          screen.getByText('Other computers and phones that use this PC’s sim. Each one is paired once.')
+        ).toBeInTheDocument()
+        expect(await screen.findByRole('heading', { name: 'This computer' })).toBeInTheDocument()
+      })
+
+      it('leaves out the pages of what only the sim PC runs on a client, and shows its sim PC on the Devices page', async () => {
+        setWinglog({ appGetCapabilities: vi.fn().mockResolvedValue(CLIENT) })
+        const user = userEvent.setup()
+        renderSettings()
+        await screen.findByRole('tab', { name: /Devices/ })
+        await waitFor(() =>
+          expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual([
+            'General',
+            'Devices',
+            'SimBrief and Navigraph',
+            'Import and export',
+            'About and updates'
+          ])
+        )
+        await user.click(screen.getByRole('tab', { name: /Devices/ }))
+        expect(await screen.findByRole('heading', { name: 'Sim PC' })).toBeInTheDocument()
+        expect(screen.getByText(/^Phones and tablets pair with the sim PC/)).toBeInTheDocument()
+      })
+
+      it('shows the sim PC’s automatic start and finish read only on a client, with nothing to press', async () => {
+        const winglog = setWinglog({
+          appGetCapabilities: vi.fn().mockResolvedValue(CLIENT),
+          settingsGetTracking: vi.fn().mockResolvedValue({ autoStart: true, autoFinish: false })
+        })
+        renderSettings()
+        // A setting's row is its label's grandparent's parent: label, the line holding it, the column, the row.
+        const rowOf = (label: HTMLElement): HTMLElement => label.parentElement!.parentElement!.parentElement!
+        // The rows are the sim PC's once the run mode has arrived: the labels found before it are replaced.
+        await waitFor(() => expect(screen.getAllByText('Set on the sim PC')).toHaveLength(2))
+        const startRow = rowOf(screen.getByText('Start tracking automatically'))
+        const finishRow = rowOf(screen.getByText('Finish flights automatically'))
+        await waitFor(() => expect(within(startRow).getByText('On')).toBeInTheDocument())
+        expect(within(finishRow).getByText('Off')).toBeInTheDocument()
+        expect(screen.getAllByText('Set on the sim PC')).toHaveLength(2)
+        expect(
+          screen.getByText(
+            'These are the sim PC’s settings, shown here read only. Change them in WingLog on the sim PC.'
+          )
+        ).toBeInTheDocument()
+        // No switch to press and no "what off means" note: the Mac cannot change either.
+        expect(screen.queryByRole('group', { name: 'Start tracking automatically' })).not.toBeInTheDocument()
+        expect(screen.queryByText(/press Start tracking on Track yourself/)).not.toBeInTheDocument()
+        expect(winglog.settingsSetTracking).not.toHaveBeenCalled()
+      })
+
+      it('asks again for the sim PC’s automatic start and finish when the link comes up, having asked while it was down', async () => {
+        // Every screen that reads the link subscribes on its own.
+        const listeners: ((status: unknown) => void)[] = []
+        const linkChanged = (status: unknown): void => listeners.forEach((listener) => listener(status))
+        // Down until the link says "connected": every ask before it (the mount, the link's first status) is answered null.
+        let up = false
+        const settingsGetTracking = vi.fn(() =>
+          Promise.resolve(up ? { autoStart: false, autoFinish: true } : null)
+        )
+        setWinglog({
+          appGetCapabilities: vi.fn().mockResolvedValue(CLIENT),
+          hostLinkGetStatus: vi.fn().mockResolvedValue({ state: 'offline', address: null }),
+          onHostLinkStatus: vi.fn((listener: (status: unknown) => void) => {
+            listeners.push(listener)
+            return () => undefined
+          }),
+          settingsGetTracking
+        })
+        renderSettings()
+        expect(await screen.findAllByText('Not available right now')).toHaveLength(2)
+        const askedBefore = settingsGetTracking.mock.calls.length
+        up = true
+        act(() => linkChanged({ state: 'connected', address: '192.168.1.20:5051', hostSim: 'connected' }))
+        await waitFor(() => expect(screen.queryAllByText('Not available right now')).toHaveLength(0))
+        expect(settingsGetTracking.mock.calls.length).toBeGreaterThan(askedBefore)
+        expect(screen.getAllByText('On')).not.toHaveLength(0)
+      })
+
+      it('says the sim PC’s automatic start and finish are not available while it cannot be asked', async () => {
+        setWinglog({
+          appGetCapabilities: vi.fn().mockResolvedValue(CLIENT),
+          settingsGetTracking: vi.fn().mockResolvedValue(null)
+        })
+        renderSettings()
+        expect(await screen.findAllByText('Not available right now')).toHaveLength(2)
+      })
+
+      it.each([
+        ['connected', 'green'],
+        ['connecting', 'amber'],
+        ['disconnected', 'amber'],
+        [null, 'amber']
+      ])(
+        'lights the Devices page on a client by how far the sim is reached: connected to the sim PC with its sim %s is %s',
+        async (hostSim, light) => {
+          setWinglog({
+            appGetCapabilities: vi.fn().mockResolvedValue(CLIENT),
+            hostLinkGetStatus: vi.fn().mockResolvedValue({
+              state: 'connected',
+              address: '192.168.1.20:5051',
+              hostSim,
+              sync: { state: 'idle', lastSyncedAt: null }
+            })
+          })
+          renderSettings()
+          const tab = await screen.findByRole('tab', { name: /Devices/ })
+          await waitFor(() =>
+            expect(tab.querySelector('[data-slot="status-light"]')).toHaveAttribute('data-state', light)
+          )
+        }
+      )
+
+      it('opens Devices with Connect to a sim PC when asked at start, and says the request was used', async () => {
+        setWinglog({ appGetCapabilities: vi.fn().mockResolvedValue(CLIENT) })
+        const consumed = vi.fn()
+        renderSettings({ openConnect: true, onOpenConnectConsumed: consumed })
+        expect(await screen.findByRole('heading', { name: 'Devices' })).toBeInTheDocument()
+        const dialog = await screen.findByRole('dialog')
+        expect(
+          await within(dialog).findByRole('heading', { name: 'Connect to a sim PC' })
+        ).toBeInTheDocument()
+        expect(consumed).toHaveBeenCalledTimes(1)
+      })
+
+      it('opens Connect to a sim PC when asked while Settings is already open', async () => {
+        setWinglog({ appGetCapabilities: vi.fn().mockResolvedValue(CLIENT) })
+        const consumed = vi.fn()
+        const { rerender } = renderSettings({ openConnect: false, onOpenConnectConsumed: consumed })
+        expect(await screen.findByRole('tab', { name: /Devices/ })).toBeInTheDocument()
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+        rerender(settingsElement({ openConnect: true, onOpenConnectConsumed: consumed }))
+        const dialog = await screen.findByRole('dialog')
+        expect(
+          await within(dialog).findByRole('heading', { name: 'Connect to a sim PC' })
+        ).toBeInTheDocument()
+        expect(consumed).toHaveBeenCalled()
+      })
+
+      it('does not open Connect to a sim PC again when the pilot comes back to Devices', async () => {
+        const user = userEvent.setup()
+        setWinglog({ appGetCapabilities: vi.fn().mockResolvedValue(CLIENT) })
+        renderSettings({ openConnect: true, onOpenConnectConsumed: vi.fn() })
+        const dialog = await screen.findByRole('dialog')
+        await within(dialog).findByRole('heading', { name: 'Connect to a sim PC' })
+        await user.keyboard('{Escape}')
+        await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+        await user.click(screen.getByRole('tab', { name: /General/ }))
+        await user.click(screen.getByRole('tab', { name: /Devices/ }))
+        expect(await screen.findByRole('heading', { name: 'Devices' })).toBeInTheDocument()
+        expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      })
+
+      it('lights the Devices page red on a client when the link is not connected, whatever the sim last said', async () => {
+        setWinglog({
+          appGetCapabilities: vi.fn().mockResolvedValue(CLIENT),
+          hostLinkGetStatus: vi.fn().mockResolvedValue({
+            state: 'offline',
+            address: '192.168.1.20:5051',
+            hostSim: 'connected',
+            sync: { state: 'idle', lastSyncedAt: null }
+          })
+        })
+        renderSettings()
+        const tab = await screen.findByRole('tab', { name: /Devices/ })
+        await waitFor(() =>
+          expect(tab.querySelector('[data-slot="status-light"]')).toHaveAttribute('data-state', 'red')
+        )
+      })
     })
 
-    it('switches to the 3rd party category', async () => {
+    it('has the Devices page in a release build too, with phones and tablets only', async () => {
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: '3rd party' }))
+      await user.click(await screen.findByRole('tab', { name: 'Devices' }))
+      expect(
+        await screen.findByText('Phones and tablets that show this PC’s flight. Each one is paired once.')
+      ).toBeInTheDocument()
+    })
+
+    it('lights GSX and ATC by their connection: green connected, amber turned on but not connected, off when turned off', async () => {
+      setWinglog({
+        settingsGetGsxRemote: vi.fn().mockResolvedValue(makeGsxRemote({ enabled: true })),
+        gsxRemoteGetStatus: vi.fn().mockResolvedValue(makeGsxRemoteStatus({ state: 'connected' })),
+        settingsGetBeyondAtc: vi.fn().mockResolvedValue({ enabled: true, host: 'localhost' })
+      })
+      renderSettings()
+      const light = (name: string): Element | null =>
+        screen.getByRole('tab', { name }).querySelector('[data-slot="status-light"]')
+      await waitFor(() => expect(light('GSX')).toHaveAttribute('data-state', 'green'))
+      // BeyondATC is on but the test's BeyondATC never connects.
+      expect(light('ATC')).toHaveAttribute('data-state', 'amber')
+      expect(light('General')).toBeNull()
+    })
+
+    it('leaves the lights off while the add-ons are turned off, even though they are not connected', async () => {
+      setWinglog({
+        settingsGetGsxRemote: vi.fn().mockResolvedValue(makeGsxRemote({ enabled: false })),
+        settingsGetBeyondAtc: vi.fn().mockResolvedValue({ enabled: false, host: 'localhost' })
+      })
+      renderSettings()
+      const light = (name: string): Element | null =>
+        screen.getByRole('tab', { name }).querySelector('[data-slot="status-light"]')
+      await waitFor(() => expect(screen.getByRole('tab', { name: 'GSX' })).toBeInTheDocument())
+      expect(light('GSX')).toHaveAttribute('data-state', 'off')
+      expect(light('ATC')).toHaveAttribute('data-state', 'off')
+    })
+
+    it('puts each add-on on its own page', async () => {
+      const user = userEvent.setup()
+      renderSettings()
+      await user.click(screen.getByRole('tab', { name: 'SimBrief and Navigraph' }))
       expect(await screen.findByText('Credentials')).toBeInTheDocument()
-      expect(screen.getByText('GSX ground services')).toBeInTheDocument()
+      expect(screen.queryByText('GSX ground services')).not.toBeInTheDocument()
+      await user.click(screen.getByRole('tab', { name: 'GSX' }))
+      expect(await screen.findByText('GSX ground services')).toBeInTheDocument()
+      expect(screen.getByText('GSX Remote Control')).toBeInTheDocument()
+      await user.click(screen.getByRole('tab', { name: 'ATC' }))
+      expect(await screen.findByText('BeyondATC')).toBeInTheDocument()
     })
 
-    it('switches to the Data category', async () => {
+    it('puts the devices, the online network and navdata on their own pages', async () => {
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: 'Data' }))
+      for (const [name, title] of [
+        ['Devices', 'Devices'],
+        ['Online network', 'Online network'],
+        ['Navdata', 'Navigation data']
+      ]) {
+        await user.click(screen.getByRole('tab', { name }))
+        expect((await within(screen.getByRole('tabpanel')).findAllByText(title)).length).toBeGreaterThan(0)
+      }
+    })
+
+    it('switches to Import and export', async () => {
+      const user = userEvent.setup()
+      renderSettings()
+      await user.click(screen.getByRole('tab', { name: 'Import and export' }))
       expect(await screen.findByRole('region', { name: 'Fleet data' })).toBeInTheDocument()
       expect(screen.getByRole('region', { name: 'Logbook data' })).toBeInTheDocument()
     })
@@ -283,7 +583,7 @@ describe('SettingsView', () => {
     it('switches to the About category', async () => {
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: 'About' }))
+      await user.click(screen.getByRole('tab', { name: 'About and updates' }))
       expect(await screen.findByText('WingLog v1.2.3')).toBeInTheDocument()
     })
 
@@ -310,7 +610,7 @@ describe('SettingsView', () => {
           resetSignal={1}
         />
       )
-      await user.click(screen.getByRole('tab', { name: 'About' }))
+      await user.click(screen.getByRole('tab', { name: 'About and updates' }))
       await screen.findByText('WingLog v1.2.3')
 
       rerender(
@@ -335,6 +635,84 @@ describe('SettingsView', () => {
         />
       )
       expect(await screen.findByText('Units')).toBeInTheDocument()
+    })
+  })
+
+  describe('the list of pages', () => {
+    it('says how many paired devices, computers and phones, are connected beside Devices, with a green light', async () => {
+      const device = (id: number, kind: string, connected: boolean) => ({
+        id,
+        kind,
+        name: 'Device ' + id,
+        createdAt: '2026-11-06T10:00:00Z',
+        lastSeenAt: null,
+        connected
+      })
+      setWinglog({
+        lanGetStatus: vi.fn().mockResolvedValue({
+          settings: { enabled: true, port: 8765, twinEnabled: true },
+          listening: true,
+          url: 'http://192.168.1.2:8765/',
+          problem: null,
+          connections: 2,
+          pairing: null,
+          twinPairing: null,
+          twinCertificate: null,
+          devices: [device(1, 'screen', true), device(2, 'twin', true), device(3, 'screen', false)]
+        })
+      })
+      renderSettings()
+      const tab = screen.getByRole('tab', { name: /Devices/ })
+      expect(await within(tab).findByText('2 connected')).toBeInTheDocument()
+      expect(tab.querySelector('[data-state="green"]')).not.toBeNull()
+    })
+
+    it('shows no light and no words beside Devices while paired devices are not connected', async () => {
+      setWinglog({
+        lanGetStatus: vi.fn().mockResolvedValue({
+          settings: { enabled: true, port: 8765, twinEnabled: false },
+          listening: true,
+          url: 'http://192.168.1.2:8765/',
+          problem: null,
+          connections: 0,
+          pairing: null,
+          twinPairing: null,
+          twinCertificate: null,
+          devices: [
+            { id: 1, kind: 'screen', name: 'Phone', createdAt: 'x', lastSeenAt: null, connected: false }
+          ]
+        })
+      })
+      renderSettings()
+      await waitFor(() => expect(window.winglog.lanGetStatus).toHaveBeenCalled())
+      const tab = screen.getByRole('tab', { name: /Devices/ })
+      expect(tab.querySelector('[data-slot="status-light"]')).toBeNull()
+      expect(tab).toHaveTextContent(/^Devices$/)
+    })
+
+    it('says an update is ready beside About, with an amber light', async () => {
+      setWinglog({
+        onUpdateStatus: vi.fn((listener: (status: unknown) => void) => {
+          listener({ state: 'available', install: 'idle', currentVersion: '1.6.0', latest: null })
+          return () => {}
+        })
+      })
+      renderSettings()
+      const tab = screen.getByRole('tab', { name: /About and updates/ })
+      expect(await within(tab).findByText('Update ready')).toBeInTheDocument()
+      expect(tab.querySelector('[data-state="amber"]')).not.toBeNull()
+    })
+
+    it('has the same pages as a picker for a narrow window, which opens the page chosen', async () => {
+      const user = userEvent.setup()
+      renderSettings()
+      const picker = screen.getByRole('combobox', { name: 'Settings page' })
+      expect(picker).toHaveTextContent('General')
+      await user.click(picker)
+      await user.click(await screen.findByRole('option', { name: /Online network/ }))
+      await waitFor(() =>
+        expect(screen.getByRole('tab', { name: 'Online network' })).toHaveAttribute('aria-selected', 'true')
+      )
     })
   })
 
@@ -414,21 +792,17 @@ describe('SettingsView', () => {
       // Not shown up front (winglog-backend docs/plans/v1-2.md Part 4 — four of these
       // hints used to be permanent paragraphs; now they're behind an info popover, one per
       // row).
-      expect(
-        screen.queryByText(/falling back to English if this app doesn't have a translation/)
-      ).not.toBeInTheDocument()
+      expect(screen.queryByText(/System follows Windows/)).not.toBeInTheDocument()
 
       await user.click(screen.getByRole('button', { name: 'More info about App language' }))
-      expect(
-        await screen.findByText(/falling back to English if this app doesn't have a translation/)
-      ).toBeInTheDocument()
+      expect(await screen.findByText(/System follows Windows/)).toBeInTheDocument()
     })
 
     it("keeps the OFP altitudes row's Hybrid explanation always visible, not behind a popover", async () => {
       // "Hybrid" isn't self-explanatory the way Feet/Meters are — hiding what it means
       // behind a click was a real regression, not a decluttering win (Callum).
       renderSettings()
-      expect(await screen.findByText(/rather than converting everything to one unit/)).toBeInTheDocument()
+      expect(await screen.findByText(/in the unit it was planned in/)).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'More info about OFP altitudes' })).not.toBeInTheDocument()
     })
   })
@@ -438,7 +812,7 @@ describe('SettingsView', () => {
       const winglog = setWinglog({ settingsGetSimbriefUsername: vi.fn().mockResolvedValue('existingalias') })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: '3rd party' }))
+      await user.click(screen.getByRole('tab', { name: 'SimBrief and Navigraph' }))
       const input = await screen.findByPlaceholderText('Navigraph Alias')
       expect(input).toHaveValue('existingalias')
 
@@ -457,7 +831,7 @@ describe('SettingsView', () => {
       })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: '3rd party' }))
+      await user.click(screen.getByRole('tab', { name: 'SimBrief and Navigraph' }))
       const loginButton = await screen.findByRole('button', { name: 'Log in with Navigraph' })
 
       winglog.dispatchSimbriefLoginStatus = vi.fn().mockResolvedValue(true)
@@ -476,7 +850,7 @@ describe('SettingsView', () => {
       })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: '3rd party' }))
+      await user.click(screen.getByRole('tab', { name: 'SimBrief and Navigraph' }))
       const loginButton = await screen.findByRole('button', { name: 'Log in with Navigraph' })
 
       winglog.dispatchSimbriefLoginStatus = vi.fn().mockResolvedValue(true)
@@ -495,7 +869,7 @@ describe('SettingsView', () => {
       winglog.dispatchFetchSimbriefUsername = vi.fn().mockResolvedValue('fetchedalias')
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: '3rd party' }))
+      await user.click(screen.getByRole('tab', { name: 'SimBrief and Navigraph' }))
       const loginButton = await screen.findByRole('button', { name: 'Log in with Navigraph' })
 
       winglog.dispatchSimbriefLoginStatus = vi.fn().mockResolvedValue(true)
@@ -517,7 +891,7 @@ describe('SettingsView', () => {
       winglog.dispatchLogoutSimbrief = vi.fn(() => new Promise<void>((resolve) => (resolveLogout = resolve)))
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: '3rd party' }))
+      await user.click(screen.getByRole('tab', { name: 'SimBrief and Navigraph' }))
       await screen.findByText('Logged in')
 
       const logoutClick = user.click(screen.getByRole('button', { name: 'Log out' }))
@@ -533,8 +907,8 @@ describe('SettingsView', () => {
     it("doesn't restate that it's off by default — the Enabled toggle already shows that", async () => {
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: '3rd party' }))
-      expect(await screen.findByText(/nothing is attached until this is turned on/)).toBeInTheDocument()
+      await user.click(screen.getByRole('tab', { name: 'GSX' }))
+      expect(await screen.findByText(/Attach GSX receipts/)).toBeInTheDocument()
       expect(screen.queryByText(/off by default/i)).not.toBeInTheDocument()
     })
 
@@ -542,7 +916,7 @@ describe('SettingsView', () => {
       const winglog = setWinglog({ settingsGetGsx: vi.fn().mockResolvedValue(makeGsx({ enabled: false })) })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: '3rd party' }))
+      await user.click(screen.getByRole('tab', { name: 'GSX' }))
       const card = within(
         (await screen.findByText('GSX ground services')).closest('[data-slot="card"]') as HTMLElement
       )
@@ -565,7 +939,7 @@ describe('SettingsView', () => {
       const winglog = setWinglog({ gsxBrowseFolder: vi.fn().mockResolvedValue('C:\\GSX\\Receipts') })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: '3rd party' }))
+      await user.click(screen.getByRole('tab', { name: 'GSX' }))
       await user.click(await screen.findByRole('button', { name: 'Browse…' }))
 
       expect(await screen.findByDisplayValue('C:\\GSX\\Receipts')).toBeInTheDocument()
@@ -578,7 +952,7 @@ describe('SettingsView', () => {
       const winglog = setWinglog({ gsxBrowseFolder: vi.fn().mockResolvedValue(null) })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: '3rd party' }))
+      await user.click(screen.getByRole('tab', { name: 'GSX' }))
       await user.click(await screen.findByRole('button', { name: 'Browse…' }))
 
       expect(screen.getByPlaceholderText('Not set')).toHaveValue('')
@@ -589,8 +963,12 @@ describe('SettingsView', () => {
       const winglog = setWinglog()
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: '3rd party' }))
-      await user.click(await screen.findByRole('combobox'))
+      await user.click(screen.getByRole('tab', { name: 'GSX' }))
+      await screen.findByText('GSX Remote Control')
+      const currency = screen
+        .getAllByRole('combobox')
+        .find((c) => c.getAttribute('aria-label') !== 'Settings page')
+      await user.click(currency as HTMLElement)
       await user.click(await screen.findByRole('option', { name: /GBP/ }))
 
       expect(winglog.settingsSetGsx).toHaveBeenCalledWith(expect.objectContaining({ displayCurrency: 'GBP' }))
@@ -610,7 +988,7 @@ describe('SettingsView', () => {
       })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: '3rd party' }))
+      await user.click(screen.getByRole('tab', { name: 'GSX' }))
       const card = within(await findCard())
       const toggle = await card.findByRole('button', { name: 'On' })
 
@@ -635,7 +1013,7 @@ describe('SettingsView', () => {
       })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: '3rd party' }))
+      await user.click(screen.getByRole('tab', { name: 'GSX' }))
       const card = within(await findCard())
 
       const hostInput = await card.findByDisplayValue('localhost')
@@ -656,7 +1034,7 @@ describe('SettingsView', () => {
       })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: '3rd party' }))
+      await user.click(screen.getByRole('tab', { name: 'GSX' }))
       const card = within(await findCard())
 
       const portInput = card.getByPlaceholderText('8744')
@@ -674,7 +1052,7 @@ describe('SettingsView', () => {
       })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: '3rd party' }))
+      await user.click(screen.getByRole('tab', { name: 'GSX' }))
       const card = within(await findCard())
 
       const portInput = card.getByPlaceholderText('8744')
@@ -692,7 +1070,7 @@ describe('SettingsView', () => {
       })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: '3rd party' }))
+      await user.click(screen.getByRole('tab', { name: 'GSX' }))
       const card = within(await findCard())
 
       expect(await card.findByText('Connected')).toBeInTheDocument()
@@ -702,7 +1080,7 @@ describe('SettingsView', () => {
       setWinglog({ settingsGetGsxRemote: vi.fn().mockResolvedValue(makeGsxRemote({ enabled: false })) })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: '3rd party' }))
+      await user.click(screen.getByRole('tab', { name: 'GSX' }))
       const card = within(await findCard())
 
       expect(card.queryByText('Connected')).not.toBeInTheDocument()
@@ -721,7 +1099,7 @@ describe('SettingsView', () => {
       })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: '3rd party' }))
+      await user.click(screen.getByRole('tab', { name: 'GSX' }))
       const card = within(await findCard())
       await card.findByText('Connecting…')
 
@@ -737,11 +1115,12 @@ describe('SettingsView', () => {
       const user = userEvent.setup()
       renderSettings({ mapLanguage: 'en', onMapLanguageChange })
 
-      const group = within(await screen.findByRole('group', { name: 'Map language' }))
+      await user.click(await screen.findByRole('combobox', { name: 'Map language' }))
+      const list = within(await screen.findByRole('listbox'))
       for (const label of ['English', 'Local', 'Deutsch', 'Español', 'Français', 'Italiano', 'Русский']) {
-        expect(group.getByRole('button', { name: label })).toBeInTheDocument()
+        expect(list.getByRole('option', { name: label })).toBeInTheDocument()
       }
-      await user.click(group.getByRole('button', { name: 'Deutsch' }))
+      await user.click(list.getByRole('option', { name: 'Deutsch' }))
       expect(onMapLanguageChange).toHaveBeenCalledWith('de')
     })
   })
@@ -752,7 +1131,8 @@ describe('SettingsView', () => {
       const user = userEvent.setup()
       renderSettings({ appLanguage: 'system', onAppLanguageChange })
 
-      const group = within(await screen.findByRole('group', { name: 'App language' }))
+      await user.click(await screen.findByRole('combobox', { name: 'App language' }))
+      const list = within(await screen.findByRole('listbox'))
       for (const label of [
         'System',
         'English',
@@ -764,9 +1144,9 @@ describe('SettingsView', () => {
         '简体中文',
         '繁體中文'
       ]) {
-        expect(group.getByRole('button', { name: label })).toBeInTheDocument()
+        expect(list.getByRole('option', { name: label })).toBeInTheDocument()
       }
-      await user.click(group.getByRole('button', { name: 'Deutsch' }))
+      await user.click(list.getByRole('option', { name: 'Deutsch' }))
       expect(onAppLanguageChange).toHaveBeenCalledWith('de')
     })
   })
@@ -776,7 +1156,7 @@ describe('SettingsView', () => {
       setWinglog({ aircraftImport: vi.fn().mockResolvedValue({ imported: 4, skipped: [] }) })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: 'Data' }))
+      await user.click(screen.getByRole('tab', { name: 'Import and export' }))
       await user.click((await screen.findAllByRole('button', { name: 'Import' }))[0])
       await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Imported 4 aircraft.'))
     })
@@ -789,7 +1169,7 @@ describe('SettingsView', () => {
       })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: 'Data' }))
+      await user.click(screen.getByRole('tab', { name: 'Import and export' }))
       const importButton = (await screen.findAllByRole('button', { name: 'Import' }))[0]
       await user.click(importButton)
 
@@ -802,7 +1182,7 @@ describe('SettingsView', () => {
       setWinglog({ aircraftImport: vi.fn().mockResolvedValue(null) })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: 'Data' }))
+      await user.click(screen.getByRole('tab', { name: 'Import and export' }))
       await user.click((await screen.findAllByRole('button', { name: 'Import' }))[0])
       expect(toast.success).not.toHaveBeenCalled()
     })
@@ -811,7 +1191,7 @@ describe('SettingsView', () => {
       setWinglog({ aircraftImport: vi.fn().mockRejectedValue(new Error('disk full')) })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: 'Data' }))
+      await user.click(screen.getByRole('tab', { name: 'Import and export' }))
       await user.click((await screen.findAllByRole('button', { name: 'Import' }))[0])
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith('disk full'))
     })
@@ -820,7 +1200,7 @@ describe('SettingsView', () => {
       setWinglog({ aircraftImport: vi.fn().mockRejectedValue('boom') })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: 'Data' }))
+      await user.click(screen.getByRole('tab', { name: 'Import and export' }))
       await user.click((await screen.findAllByRole('button', { name: 'Import' }))[0])
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith('boom'))
     })
@@ -829,7 +1209,7 @@ describe('SettingsView', () => {
       setWinglog({ aircraftExport: vi.fn().mockResolvedValue(true) })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: 'Data' }))
+      await user.click(screen.getByRole('tab', { name: 'Import and export' }))
       await user.click((await screen.findAllByRole('button', { name: 'Export' }))[0])
       await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Fleet exported.'))
     })
@@ -838,7 +1218,7 @@ describe('SettingsView', () => {
       setWinglog({ aircraftExport: vi.fn().mockResolvedValue(false) })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: 'Data' }))
+      await user.click(screen.getByRole('tab', { name: 'Import and export' }))
       await user.click((await screen.findAllByRole('button', { name: 'Export' }))[0])
       expect(toast.success).not.toHaveBeenCalled()
     })
@@ -847,7 +1227,7 @@ describe('SettingsView', () => {
       setWinglog({ aircraftExport: vi.fn().mockRejectedValue(new Error('permission denied')) })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: 'Data' }))
+      await user.click(screen.getByRole('tab', { name: 'Import and export' }))
       await user.click((await screen.findAllByRole('button', { name: 'Export' }))[0])
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith('permission denied'))
     })
@@ -856,7 +1236,7 @@ describe('SettingsView', () => {
       setWinglog({ aircraftExport: vi.fn().mockRejectedValue('boom') })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: 'Data' }))
+      await user.click(screen.getByRole('tab', { name: 'Import and export' }))
       await user.click((await screen.findAllByRole('button', { name: 'Export' }))[0])
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith('boom'))
     })
@@ -868,7 +1248,7 @@ describe('SettingsView', () => {
       })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: 'Data' }))
+      await user.click(screen.getByRole('tab', { name: 'Import and export' }))
       const fleet = within(await screen.findByRole('region', { name: 'Fleet data' }))
 
       await user.click(fleet.getByRole('button', { name: 'Import' }))
@@ -888,7 +1268,7 @@ describe('SettingsView', () => {
       })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: 'Data' }))
+      await user.click(screen.getByRole('tab', { name: 'Import and export' }))
       const logbook = within(await screen.findByRole('region', { name: 'Logbook data' }))
 
       await user.click(logbook.getByRole('button', { name: 'Import' }))
@@ -907,7 +1287,7 @@ describe('SettingsView', () => {
       })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: 'Data' }))
+      await user.click(screen.getByRole('tab', { name: 'Import and export' }))
       const logbook = within(await screen.findByRole('region', { name: 'Logbook data' }))
 
       await user.click(logbook.getByRole('button', { name: 'Export' }))
@@ -925,7 +1305,7 @@ describe('SettingsView', () => {
       setWinglog({ logbookExport: vi.fn().mockRejectedValue(new Error('disk full')) })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: 'Data' }))
+      await user.click(screen.getByRole('tab', { name: 'Import and export' }))
       const logbook = within(await screen.findByRole('region', { name: 'Logbook data' }))
       await user.click(logbook.getByRole('button', { name: 'Export' }))
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith('disk full'))
@@ -941,7 +1321,7 @@ describe('SettingsView', () => {
       })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: 'Data' }))
+      await user.click(screen.getByRole('tab', { name: 'Import and export' }))
       await user.click((await screen.findAllByRole('button', { name: 'Import' }))[1])
 
       await waitFor(() =>
@@ -957,7 +1337,7 @@ describe('SettingsView', () => {
       })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: 'Data' }))
+      await user.click(screen.getByRole('tab', { name: 'Import and export' }))
       await user.click((await screen.findAllByRole('button', { name: 'Import' }))[1])
       await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Imported 1 flight.'))
     })
@@ -966,7 +1346,7 @@ describe('SettingsView', () => {
       setWinglog({ logbookImportCsv: vi.fn().mockResolvedValue(null) })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: 'Data' }))
+      await user.click(screen.getByRole('tab', { name: 'Import and export' }))
       await user.click((await screen.findAllByRole('button', { name: 'Import' }))[1])
       expect(toast.success).not.toHaveBeenCalled()
     })
@@ -975,7 +1355,7 @@ describe('SettingsView', () => {
       setWinglog({ logbookImportCsv: vi.fn().mockRejectedValue(new Error('bad csv')) })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: 'Data' }))
+      await user.click(screen.getByRole('tab', { name: 'Import and export' }))
       await user.click((await screen.findAllByRole('button', { name: 'Import' }))[1])
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith('bad csv'))
     })
@@ -984,7 +1364,7 @@ describe('SettingsView', () => {
       setWinglog({ logbookImportCsv: vi.fn().mockRejectedValue('boom') })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: 'Data' }))
+      await user.click(screen.getByRole('tab', { name: 'Import and export' }))
       await user.click((await screen.findAllByRole('button', { name: 'Import' }))[1])
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith('boom'))
     })
@@ -994,8 +1374,8 @@ describe('SettingsView', () => {
     it('doesn\'t restate that it\'s off by default alongside "until you log in"', async () => {
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: 'Data' }))
-      expect(await screen.findByText(/nothing leaves this device until you log in/)).toBeInTheDocument()
+      await user.click(screen.getByRole('tab', { name: 'Import and export' }))
+      expect(await screen.findByText(/Nothing leaves this device until you log in/)).toBeInTheDocument()
       expect(screen.queryByText(/off by default/i)).not.toBeInTheDocument()
     })
 
@@ -1005,7 +1385,7 @@ describe('SettingsView', () => {
       })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: 'Data' }))
+      await user.click(screen.getByRole('tab', { name: 'Import and export' }))
       await user.type(screen.getByLabelText('Email'), '  pilot@example.com  ')
       await user.type(screen.getByLabelText('Password'), 'hunter2hunter2')
       // Scoped to the form's own submit button — the mode toggle above it is also labelled
@@ -1022,7 +1402,7 @@ describe('SettingsView', () => {
       setWinglog({ authLogin: vi.fn().mockRejectedValue(new Error('invalid credentials')) })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: 'Data' }))
+      await user.click(screen.getByRole('tab', { name: 'Import and export' }))
       await user.type(screen.getByLabelText('Email'), 'pilot@example.com')
       await user.type(screen.getByLabelText('Password'), 'hunter2hunter2')
       const form = screen.getByLabelText('Email').closest('form') as HTMLFormElement
@@ -1034,7 +1414,7 @@ describe('SettingsView', () => {
       setWinglog({ authLogin: vi.fn().mockRejectedValue('boom') })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: 'Data' }))
+      await user.click(screen.getByRole('tab', { name: 'Import and export' }))
       await user.type(screen.getByLabelText('Email'), 'pilot@example.com')
       await user.type(screen.getByLabelText('Password'), 'hunter2hunter2')
       const form = screen.getByLabelText('Email').closest('form') as HTMLFormElement
@@ -1048,7 +1428,7 @@ describe('SettingsView', () => {
       })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: 'Data' }))
+      await user.click(screen.getByRole('tab', { name: 'Import and export' }))
       const modes = screen.getByRole('group', { name: 'Cloud sync' })
       expect(within(modes).getByRole('button', { name: 'Log in' })).toHaveAttribute('aria-pressed', 'true')
       await user.click(screen.getByRole('button', { name: 'Sign up' }))
@@ -1071,7 +1451,7 @@ describe('SettingsView', () => {
     it('switches back to login mode, hiding the invite code field again', async () => {
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: 'Data' }))
+      await user.click(screen.getByRole('tab', { name: 'Import and export' }))
       await user.click(screen.getByRole('button', { name: 'Sign up' }))
       expect(screen.getByText('At least 12 characters.')).toBeInTheDocument()
 
@@ -1084,7 +1464,7 @@ describe('SettingsView', () => {
       setWinglog({ authSignup: vi.fn().mockRejectedValue(new Error('invite code invalid')) })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: 'Data' }))
+      await user.click(screen.getByRole('tab', { name: 'Import and export' }))
       await user.click(screen.getByRole('button', { name: 'Sign up' }))
       await user.type(screen.getByLabelText('Email'), 'new@example.com')
       await user.type(screen.getByLabelText('Password'), 'twelvecharspw')
@@ -1098,7 +1478,7 @@ describe('SettingsView', () => {
       setWinglog({ authSignup: vi.fn().mockRejectedValue('boom') })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: 'Data' }))
+      await user.click(screen.getByRole('tab', { name: 'Import and export' }))
       await user.click(screen.getByRole('button', { name: 'Sign up' }))
       await user.type(screen.getByLabelText('Email'), 'new@example.com')
       await user.type(screen.getByLabelText('Password'), 'twelvecharspw')
@@ -1113,7 +1493,7 @@ describe('SettingsView', () => {
         syncStatus: vi.fn().mockResolvedValue(makeSyncStatus({ loggedIn: true, email: 'pilot@example.com' }))
       })
       renderSettings()
-      const dataTab = screen.getByRole('tab', { name: 'Data' })
+      const dataTab = screen.getByRole('tab', { name: 'Import and export' })
       await userEvent.setup().click(dataTab)
       expect(await screen.findByText('Never synced yet.')).toBeInTheDocument()
     })
@@ -1133,7 +1513,7 @@ describe('SettingsView', () => {
       winglog.syncNow = vi.fn(() => new Promise<SyncStatus>((resolve) => (resolveSync = resolve)))
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: 'Data' }))
+      await user.click(screen.getByRole('tab', { name: 'Import and export' }))
 
       expect(await screen.findByText('network unreachable')).toBeInTheDocument()
       expect(screen.getByText(/Last synced/)).toBeInTheDocument()
@@ -1154,7 +1534,7 @@ describe('SettingsView', () => {
       })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: 'Data' }))
+      await user.click(screen.getByRole('tab', { name: 'Import and export' }))
       await user.click(await screen.findByRole('button', { name: 'Sync now' }))
       await waitFor(() => expect(toast.error).toHaveBeenCalledWith('sync failed'))
     })
@@ -1166,10 +1546,116 @@ describe('SettingsView', () => {
       })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: 'Data' }))
+      await user.click(screen.getByRole('tab', { name: 'Import and export' }))
       await user.click(await screen.findByRole('button', { name: 'Log out' }))
       expect(winglog.authLogout).toHaveBeenCalled()
       expect(await screen.findByLabelText('Email')).toBeInTheDocument()
+    })
+
+    describe('a forgotten password', () => {
+      it('emails a code, then takes the code and a new password, and leaves the address ready to log in', async () => {
+        const winglog = setWinglog({
+          authForgotPassword: vi.fn().mockResolvedValue(undefined),
+          authResetPassword: vi.fn().mockResolvedValue(makeSyncStatus())
+        })
+        const user = userEvent.setup()
+        renderSettings()
+        await user.click(screen.getByRole('tab', { name: 'Import and export' }))
+        await user.click(await screen.findByRole('button', { name: 'Forgot password?' }))
+        const email = screen.getAllByLabelText('Email').at(-1) as HTMLElement
+        await user.type(email, 'pilot@example.com')
+        await user.click(screen.getByRole('button', { name: 'Email me a code' }))
+        expect(winglog.authForgotPassword).toHaveBeenCalledWith('pilot@example.com')
+        expect(await screen.findByRole('status')).toHaveTextContent('a code is on its way')
+        await user.type(screen.getByLabelText('Code from the email'), 'ABCD-2345')
+        await user.type(screen.getByLabelText('New password'), 'a brand new password')
+        await user.click(screen.getByRole('button', { name: 'Set new password' }))
+        expect(winglog.authResetPassword).toHaveBeenCalledWith(
+          'pilot@example.com',
+          'ABCD-2345',
+          'a brand new password'
+        )
+        expect(toast.success).toHaveBeenCalledWith('Password changed. Log in with it.')
+        expect(await screen.findByRole('button', { name: 'Forgot password?' })).toBeInTheDocument()
+        expect(screen.getByLabelText('Email')).toHaveValue('pilot@example.com')
+      })
+
+      it('says reset is not available yet when the service answers not found, and stays on the first step', async () => {
+        setWinglog({ authForgotPassword: vi.fn().mockRejectedValue(new Error('not found')) })
+        const user = userEvent.setup()
+        renderSettings()
+        await user.click(screen.getByRole('tab', { name: 'Import and export' }))
+        await user.click(await screen.findByRole('button', { name: 'Forgot password?' }))
+        await user.type(screen.getAllByLabelText('Email').at(-1) as HTMLElement, 'pilot@example.com')
+        await user.click(screen.getByRole('button', { name: 'Email me a code' }))
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Password reset isn’t available yet.'))
+        expect(screen.getByRole('button', { name: 'Email me a code' })).toBeInTheDocument()
+      })
+
+      it('shows the service’s message for a wrong code, keeps the form, and can be cancelled', async () => {
+        setWinglog({
+          authForgotPassword: vi.fn().mockResolvedValue(undefined),
+          authResetPassword: vi.fn().mockRejectedValue(new Error('invalid or expired code'))
+        })
+        const user = userEvent.setup()
+        renderSettings()
+        await user.click(screen.getByRole('tab', { name: 'Import and export' }))
+        await user.click(await screen.findByRole('button', { name: 'Forgot password?' }))
+        await user.type(screen.getAllByLabelText('Email').at(-1) as HTMLElement, 'pilot@example.com')
+        await user.click(screen.getByRole('button', { name: 'Email me a code' }))
+        await user.type(await screen.findByLabelText('Code from the email'), 'WRONG234')
+        await user.type(screen.getByLabelText('New password'), 'a brand new password')
+        await user.click(screen.getByRole('button', { name: 'Set new password' }))
+        await waitFor(() => expect(toast.error).toHaveBeenCalled())
+        expect(screen.getByLabelText('Code from the email')).toBeInTheDocument()
+        await user.click(screen.getByRole('button', { name: 'Cancel' }))
+        expect(screen.getByRole('button', { name: 'Forgot password?' })).toBeInTheDocument()
+      })
+
+      it('is only offered on the log-in side, not when signing up', async () => {
+        setWinglog({})
+        const user = userEvent.setup()
+        renderSettings()
+        await user.click(screen.getByRole('tab', { name: 'Import and export' }))
+        await user.click(await screen.findByRole('button', { name: 'Sign up' }))
+        expect(screen.queryByRole('button', { name: 'Forgot password?' })).not.toBeInTheDocument()
+      })
+    })
+
+    it('deletes the account after asking for the password again, and signs out', async () => {
+      const winglog = setWinglog({
+        syncStatus: vi.fn().mockResolvedValue(makeSyncStatus({ loggedIn: true, email: 'pilot@example.com' })),
+        authDeleteAccount: vi.fn().mockResolvedValue(makeSyncStatus())
+      })
+      const user = userEvent.setup()
+      renderSettings()
+      await user.click(screen.getByRole('tab', { name: 'Import and export' }))
+      await user.click(await screen.findByRole('button', { name: 'Delete my account' }))
+      const confirm = screen.getByRole('button', { name: 'Delete account permanently' })
+      expect(confirm).toBeDisabled()
+      await user.type(screen.getByLabelText('Password'), 'the right password')
+      await user.click(confirm)
+      expect(winglog.authDeleteAccount).toHaveBeenCalledWith('the right password')
+      expect(await screen.findByLabelText('Email')).toBeInTheDocument()
+      expect(toast.success).toHaveBeenCalledWith('Account deleted.')
+    })
+
+    it('keeps the account and shows the error when the password is refused, and lets the user cancel', async () => {
+      const winglog = setWinglog({
+        syncStatus: vi.fn().mockResolvedValue(makeSyncStatus({ loggedIn: true, email: 'pilot@example.com' })),
+        authDeleteAccount: vi.fn().mockRejectedValue(new Error('invalid email or password'))
+      })
+      const user = userEvent.setup()
+      renderSettings()
+      await user.click(screen.getByRole('tab', { name: 'Import and export' }))
+      await user.click(await screen.findByRole('button', { name: 'Delete my account' }))
+      await user.type(screen.getByLabelText('Password'), 'wrong password')
+      await user.click(screen.getByRole('button', { name: 'Delete account permanently' }))
+      await waitFor(() => expect(toast.error).toHaveBeenCalled())
+      expect(winglog.authDeleteAccount).toHaveBeenCalledTimes(1)
+      expect(screen.getByRole('button', { name: 'Log out' })).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Cancel' }))
+      expect(screen.getByRole('button', { name: 'Delete my account' })).toBeInTheDocument()
     })
   })
 
@@ -1178,7 +1664,7 @@ describe('SettingsView', () => {
       setWinglog({ appGetVersion: vi.fn().mockResolvedValue('9.9.9') })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: 'About' }))
+      await user.click(screen.getByRole('tab', { name: 'About and updates' }))
       expect(await screen.findByText('WingLog v9.9.9')).toBeInTheDocument()
     })
 
@@ -1186,7 +1672,7 @@ describe('SettingsView', () => {
       setWinglog()
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: 'About' }))
+      await user.click(screen.getByRole('tab', { name: 'About and updates' }))
       expect(
         await screen.findByText(
           /For flight simulation use only\. WingLog must never be used for real-world navigation/
@@ -1210,7 +1696,7 @@ describe('SettingsView', () => {
       setWinglog({ appOpenManual })
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: 'About' }))
+      await user.click(screen.getByRole('tab', { name: 'About and updates' }))
       await user.click(await screen.findByRole('button', { name: 'Manual (PDF)' }))
       expect(appOpenManual).toHaveBeenCalledTimes(1)
       expect(toast.error).not.toHaveBeenCalled()
@@ -1224,7 +1710,7 @@ describe('SettingsView', () => {
       const winglog = setWinglog()
       const user = userEvent.setup()
       renderSettings()
-      await user.click(screen.getByRole('tab', { name: 'About' }))
+      await user.click(screen.getByRole('tab', { name: 'About and updates' }))
       await user.click(await screen.findByText('github.com/Catalyst4K/WingLog'))
       expect(winglog.appOpenGithub).toHaveBeenCalled()
     })

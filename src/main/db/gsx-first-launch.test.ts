@@ -1,6 +1,6 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join, win32 } from 'node:path'
+import { join, resolve, sep, win32 } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { createDb, type WingLogDb } from './client'
@@ -15,37 +15,46 @@ import { checkGsxFirstLaunch } from './gsx-first-launch'
 // CI's build job runs on ubuntu-latest, where the real platform check would silently
 // short-circuit every case here to "not found" regardless of APPDATA.
 //
-// receiptsPath below is built with `win32.join`, not the ambient `join`, to match
-// defaultGsxReceiptsPath's own win32.join exactly (see that file's comment) —
-// on a POSIX host this creates one real filesystem entry whose literal name contains
-// backslashes rather than genuinely nested folders, but that's fine: existsSync only needs
-// the exact same string on both sides, which it now has.
+// receiptsPath below is built with `win32.join`, to match defaultGsxReceiptsPath's own win32.join exactly. On a POSIX host
+// that is a relative name (`\var\folders\...`, one entry with backslashes in it), so each test runs with the temp folder as
+// its working folder: the entry is made there and removed with it, not left in the repo root (flight-447-notes step 5).
 describe('checkGsxFirstLaunch', () => {
   let db: WingLogDb
   let tempDir: string
   let originalAppData: string | undefined
   let originalPlatform: NodeJS.Platform
+  let workingFolder: string
 
   beforeEach(() => {
     const created = createDb(':memory:')
     migrate(created.db, { migrationsFolder: 'drizzle' })
     db = created.db
-    tempDir = mkdtempSync(join(tmpdir(), 'winglog-gsx-first-launch-'))
+    // The real path: on a Mac /var is a link to /private/var, and the working folder after chdir is the real one.
+    tempDir = realpathSync(mkdtempSync(join(tmpdir(), 'winglog-gsx-first-launch-')))
     originalAppData = process.env.APPDATA
     process.env.APPDATA = tempDir
     originalPlatform = process.platform
     Object.defineProperty(process, 'platform', { value: 'win32' })
+    workingFolder = process.cwd()
+    process.chdir(tempDir) // needs vitest's forks pool (the default): a worker thread can't chdir
   })
 
   afterEach(() => {
     if (originalAppData === undefined) delete process.env.APPDATA
     else process.env.APPDATA = originalAppData
     Object.defineProperty(process, 'platform', { value: originalPlatform })
+    process.chdir(workingFolder)
     rmSync(tempDir, { recursive: true, force: true })
   })
 
+  /** Fails when the folder a test is about to make would land outside the temp folder, as it did in the repo root on a Mac. */
+  function expectInsideTempDir(path: string): void {
+    expect(resolve(path).startsWith(resolve(tempDir) + sep), resolve(path)).toBe(true)
+  }
+
   it('auto-enables GSX when the expected receipts folder exists', () => {
     const receiptsPath = win32.join(tempDir, 'Virtuali', 'GSX', 'Receipts')
+    expectInsideTempDir(receiptsPath)
     mkdirSync(receiptsPath, { recursive: true })
 
     const result = checkGsxFirstLaunch(db)
@@ -70,6 +79,7 @@ describe('checkGsxFirstLaunch', () => {
 
   it('does not re-enable GSX on a second call after the user has since disabled it', () => {
     const receiptsPath = win32.join(tempDir, 'Virtuali', 'GSX', 'Receipts')
+    expectInsideTempDir(receiptsPath)
     mkdirSync(receiptsPath, { recursive: true })
     checkGsxFirstLaunch(db)
 

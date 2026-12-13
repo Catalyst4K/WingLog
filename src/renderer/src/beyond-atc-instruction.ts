@@ -83,10 +83,10 @@ const ACTIONS: [InstructionAction, RegExp][] = [
 function formatAltitude(raw: string): string {
   const fl = /^FL ?(\d{2,3})$/i.exec(raw)?.[1]
   if (fl) return `FL${fl.padStart(3, '0')}`
-  const metric = /^([\d,]+) ?(?:m|meters|metres)$/i.exec(raw)?.[1]
-  if (metric) return `${Number(metric.replace(/,/g, '')).toLocaleString('en')} m`
-  const feet = /^([\d,]+) ?(?:feet|ft)$/i.exec(raw)?.[1]
-  if (feet) return `${Number(feet.replace(/,/g, '')).toLocaleString('en')} ft`
+  const metric = /^(\d[\d,\s]*?) ?(?:m|meters|metres)$/i.exec(raw)?.[1]
+  if (metric) return `${Number(metric.replace(/[,\s]/g, '')).toLocaleString('en')} m`
+  const feet = /^(\d[\d,\s]*?) ?(?:feet|ft)$/i.exec(raw)?.[1]
+  if (feet) return `${Number(feet.replace(/[,\s]/g, '')).toLocaleString('en')} ft`
   return raw
 }
 

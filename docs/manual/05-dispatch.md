@@ -10,8 +10,8 @@ and departure time are optional. Then either:
 
 - **Generate…** creates the plan in SimBrief without leaving WingLog: a small SimBrief window opens,
   generates it and closes, and the plan loads into Dispatch. The first time, log in to SimBrief with
-  your Navigraph account (in that window, or with **Log in with Navigraph** under **Settings → 3rd
-  party**). Your SimBrief username must be set too.
+  your Navigraph account (in that window, or with **Log in with Navigraph** under **Settings → SimBrief and
+  Navigraph**). Your SimBrief username must be set too.
 - **Plan on SimBrief…** opens SimBrief's own planner with these details filled in, for when you want
   to adjust everything there.
 - **Fetch latest OFP** loads the most recent plan you made on SimBrief, using your SimBrief username.
@@ -60,4 +60,8 @@ there is nothing to compare and the card says nothing. **Settings** shows which 
 
 Press **Fly** to save the flight and go to Track. If another flight is already planned or being
 tracked, WingLog asks before replacing it. **Discard plan** clears the plan from Dispatch; you can
-fetch it again from SimBrief.
+fetch it again from SimBrief. It is there until you press Fly: after that the plan stays on Dispatch
+for reference, and **Cancel flight** on Track cancels the flight.
+
+A plan you fetch during a flight can be discarded too, and Dispatch shows the flight’s plan again. A
+fetch or Generate that fails leaves the plan you were looking at.
