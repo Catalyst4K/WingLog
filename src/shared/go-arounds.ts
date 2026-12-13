@@ -74,8 +74,9 @@ export function serializeGoArounds(list: readonly SavedGoAround[]): string | nul
 }
 
 /**
- * Both lists together, each go-around once (the same time and kind), oldest first. A go-around is never taken away, so a whole-row write from
- * another computer that does not have it yet (an older copy of the flight) cannot wipe it: the sim PC keeps its own (Callum, 2026-11-30).
+ * Both lists together, each go-around once (the same time and kind), oldest first. A go-around is never taken away, so a copy of the flight
+ * from another computer that does not have it yet cannot wipe it: the sim PC keeps its own (Callum, 2026-11-30). The result is the same
+ * whichever list is given first, so two computers write the same text and stop sending the row to each other.
  *
  * @param local The column's value here.
  * @param incoming The column's value on the row being applied.
@@ -85,26 +86,20 @@ export function mergeGoAroundsJson(
   local: string | null | undefined,
   incoming: string | null | undefined
 ): string | null {
-  const seen = new Set<string>()
-  const merged: SavedGoAround[] = []
+  const byKey = new Map<string, SavedGoAround>()
   for (const goAround of [...parseGoArounds(local), ...parseGoArounds(incoming)]) {
     const key = `${goAround.atUtc}|${goAround.kind}`
-    if (seen.has(key)) continue
-    seen.add(key)
-    merged.push(goAround)
+    const held = byKey.get(key)
+    if (!held || rank(goAround) > rank(held)) byKey.set(key, goAround)
   }
-  return serializeGoArounds(merged.sort((a, b) => Date.parse(a.atUtc) - Date.parse(b.atUtc)))
+  const merged = [...byKey.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+  return serializeGoArounds(merged.map(([, goAround]) => goAround))
 }
 
 /**
- * @param local The column's value here.
- * @param incoming The column's value on the row being applied.
- * @returns True when the local value has a go-around the incoming one lacks (a merge would keep it).
+ * @param goAround A go-around.
+ * @returns What decides between two records of the same one: an airport beats none, then the later text.
  */
-export function hasLocalOnlyGoArounds(
-  local: string | null | undefined,
-  incoming: string | null | undefined
-): boolean {
-  const theirs = new Set(parseGoArounds(incoming).map((g) => `${g.atUtc}|${g.kind}`))
-  return parseGoArounds(local).some((g) => !theirs.has(`${g.atUtc}|${g.kind}`))
+function rank(goAround: SavedGoAround): string {
+  return goAround.icao === null ? '' : `1${goAround.icao}`
 }

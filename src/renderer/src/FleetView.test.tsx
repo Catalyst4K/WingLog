@@ -761,11 +761,11 @@ describe('FleetView', () => {
     await user.click(screen.getByText('Edit'))
     expect(await screen.findByText('Edit G-EDIT')).toBeInTheDocument()
 
+    await user.type(screen.getByDisplayValue('G-EDIT'), 'ED')
     await user.click(screen.getByText('Save'))
+    // Only what was changed goes to be saved.
     await waitFor(() =>
-      expect(winglog.aircraftUpdate).toHaveBeenCalledWith(
-        expect.objectContaining({ id: 3, registration: 'G-EDIT' })
-      )
+      expect(winglog.aircraftUpdate).toHaveBeenCalledWith({ id: 3, registration: 'G-EDITED' })
     )
     expect(await screen.findByRole('heading', { name: 'G-EDITED A320' })).toBeInTheDocument()
   })

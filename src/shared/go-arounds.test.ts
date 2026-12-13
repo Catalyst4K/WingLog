@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  hasLocalOnlyGoArounds,
-  mergeGoAroundsJson,
-  parseGoArounds,
-  serializeGoArounds,
-  type SavedGoAround
-} from './go-arounds'
+import { mergeGoAroundsJson, parseGoArounds, serializeGoArounds, type SavedGoAround } from './go-arounds'
 
 const A: SavedGoAround = { atUtc: '2026-11-21T12:56:32.000Z', kind: 'approach', icao: 'ZJSY' }
 const B: SavedGoAround = { atUtc: '2026-11-21T13:20:00.000Z', kind: 'afterTouchdown', icao: null }
@@ -78,22 +72,6 @@ describe('serializeGoArounds', () => {
   })
 })
 
-describe('hasLocalOnlyGoArounds', () => {
-  it('is true only when the local list has one the incoming lacks', () => {
-    expect(hasLocalOnlyGoArounds(serializeGoArounds([A]), null)).toBe(true)
-    expect(hasLocalOnlyGoArounds(serializeGoArounds([A, B]), serializeGoArounds([B]))).toBe(true)
-    expect(hasLocalOnlyGoArounds(serializeGoArounds([A]), serializeGoArounds([A, B]))).toBe(false)
-    expect(hasLocalOnlyGoArounds(null, serializeGoArounds([A]))).toBe(false)
-    expect(hasLocalOnlyGoArounds('junk', 'junk')).toBe(false)
-  })
-
-  it('reads the same moment written two ways as one', () => {
-    const other = JSON.stringify([{ atUtc: '2026-11-21T12:56:32Z', kind: 'approach', icao: 'ZJSY' }])
-    expect(hasLocalOnlyGoArounds(serializeGoArounds([A]), other)).toBe(false)
-    expect(parseGoArounds(mergeGoAroundsJson(serializeGoArounds([A]), other))).toEqual([A])
-  })
-})
-
 describe('mergeGoAroundsJson', () => {
   it('keeps a go-around the incoming row does not have (an older copy of the flight)', () => {
     expect(parseGoArounds(mergeGoAroundsJson(serializeGoArounds([A]), null))).toEqual([A])
@@ -103,6 +81,19 @@ describe('mergeGoAroundsJson', () => {
   it('adds the incoming ones, each go-around once, oldest first', () => {
     const merged = mergeGoAroundsJson(serializeGoArounds([B]), serializeGoArounds([A, B]))
     expect(parseGoArounds(merged)).toEqual([A, B])
+  })
+
+  it('gives the same text whichever list comes first, and keeps the record that names the airport', () => {
+    const unnamed = { ...A, icao: null }
+    const one = serializeGoArounds([B, unnamed])
+    const other = serializeGoArounds([A])
+    expect(mergeGoAroundsJson(one, other)).toBe(mergeGoAroundsJson(other, one))
+    expect(parseGoArounds(mergeGoAroundsJson(one, other))).toEqual([A, B])
+  })
+
+  it('reads the same moment written two ways as one', () => {
+    const written = JSON.stringify([{ atUtc: '2026-11-21T12:56:32Z', kind: 'approach', icao: 'ZJSY' }])
+    expect(parseGoArounds(mergeGoAroundsJson(serializeGoArounds([A]), written))).toEqual([A])
   })
 
   it('is null when neither side has any, and survives a bad value on either side', () => {

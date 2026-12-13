@@ -95,7 +95,10 @@ describe('a whole-row write of the flight from another computer', () => {
   }
 
   it('does not wipe a go-around the sim PC saved, even when it is newer and has none', () => {
-    expect(upsertFlightByUuid(db, incoming(new Date(Date.now() + 60_000).toISOString(), null))).toBe(true)
+    expect(upsertFlightByUuid(db, incoming(new Date(Date.now() + 60_000).toISOString(), null))).toEqual({
+      applied: false,
+      restamped: true
+    })
     expect(listGoArounds(db, getFlightId())).toEqual([A])
   })
 
@@ -132,8 +135,11 @@ describe('a whole-row write of the flight from another computer', () => {
     expect(db.select().from(flight).where(eq(flight.uuid, uuid)).get()!.updatedAt).toBe(theirs)
   })
 
-  it('an older write is not applied at all, as before', () => {
-    expect(upsertFlightByUuid(db, incoming('2020-01-01T00:00:00.000Z', null))).toBe(false)
+  it('takes nothing from an older write that lacks it, and stamps the row so the writer gets it', () => {
+    expect(upsertFlightByUuid(db, incoming('2020-01-01T00:00:00.000Z', null))).toEqual({
+      applied: false,
+      restamped: true
+    })
     expect(listGoArounds(db, getFlightId())).toEqual([A])
   })
 

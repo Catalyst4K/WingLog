@@ -1,7 +1,7 @@
 /**
  * Sync by counters, not times (winglog-backend docs/plans/sync-cursors.md): a pull takes pages after the peer's own counter, a push sends this
  * database's counted changes after the last one the peer accepted, and a row that came from a peer is not sent back to it. The apply side is the
- * same as ever (`applyPulledRow`: last write wins by `updatedAt`, every row checked), so `updatedAt` still settles a conflict; it just no longer
+ * same as ever (`applyPulledRow`: merged field by field or newest taken, every row checked), so the rows' own times settle a conflict; they just no longer
  * decides which rows to look at, which is what let a row slip past a cursor taken from another clock.
  */
 
@@ -110,7 +110,7 @@ function knownBeforePull(db: WingLogDb, peer: string, cursor: number | null): Kn
  * Takes what a page says of the peer's counter: its epoch, and the highest number it has shown. When the counter went back (the account was made
  * again, a backup was restored, or a twin met a new sim PC database), nothing after the cursors will ever come, and the push cursors say rows were
  * sent that were not: the peer is started again, so everything is taken and sent, from the first table, so a child is never pulled before a parent
- * it now needs. Last write wins makes that safe, and it costs one full sync.
+ * it now needs. A row already held changes nothing, so that is safe, and it costs one full sync.
  *
  * @param db The database.
  * @param dbPath The database file's path, which says where sync-conflicts.log goes.
@@ -182,7 +182,7 @@ function applyPageRow(
       direction: 'pull',
       table,
       uuid: row.uuid,
-      reason: 'local already had a newer or equal updatedAt (last-write-wins)'
+      reason: 'nothing in it was newer than what is here'
     })
   }
   // Otherwise the peer gave back the row just sent to it (or one this device already took): the same write, so nothing to report.

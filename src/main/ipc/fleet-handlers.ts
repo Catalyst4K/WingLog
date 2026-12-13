@@ -19,7 +19,7 @@ import {
   unretireAircraft,
   updateAircraft
 } from '../db/aircraft-repo'
-import { parseAircraftInput } from '../db/aircraft-validation'
+import { parseAircraftChanges, parseAircraftInput } from '../db/aircraft-validation'
 import { listFlightsByAircraft, listLastParkedByAircraft } from '../db/flight-repo'
 import { listLandingsByAircraft } from '../db/landing-repo'
 import { resolveLandingScore } from '../db/landing-score-resolver'
@@ -64,7 +64,7 @@ export function registerFleetHandlers(
 
   ipcMain.handle(IpcChannels.aircraftUpdate, (_event, input: AircraftUpdate) => {
     const { id, ...rest } = input
-    const result = parseAircraftInput(rest)
+    const result = parseAircraftChanges(rest)
     if ('error' in result) throw new Error(result.error)
     const updated = updateAircraft(db, { id, ...result.data })
     if (!updated) throw new Error(`Aircraft ${id} not found`)

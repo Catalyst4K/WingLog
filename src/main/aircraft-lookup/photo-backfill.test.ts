@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import type { PlanespottersPhoto } from '@shared/ipc'
-import { createAircraft, listAircraft } from '../db/aircraft-repo'
+import { createAircraft, listAircraft, updateAircraft } from '../db/aircraft-repo'
 import { createDb, type WingLogDb } from '../db/client'
 import { getSetting } from '../db/settings-repo'
 import type { AdsbdbResult } from './adsbdb-client'
@@ -205,5 +205,28 @@ describe('backfillAircraftPhotos', () => {
     expect(retry).toHaveBeenCalledTimes(1)
     expect(retry).toHaveBeenCalledWith('G-DOWN')
     expect(getSetting(db, PHOTO_BACKFILL_DONE_KEY)).toBeDefined()
+  })
+})
+
+describe('backfillAircraftPhotos and a change made while it looks', () => {
+  it('writes only the photos, so a type changed during the lookup stays', async () => {
+    const { db } = createDb(':memory:')
+    migrate(db, { migrationsFolder: 'drizzle' })
+    const { id } = createAircraft(db, { registration: 'G-TEST', icaoType: 'A320' })
+
+    await backfillAircraftPhotos(db, {
+      // Sync brings the new type while the service is being asked.
+      fetchAircraft: async () => {
+        updateAircraft(db, { id, icaoType: 'A20N' })
+        return null
+      },
+      fetchPlanespotters: async () => SPOTTERS,
+      pause: async () => {}
+    })
+
+    expect(listAircraft(db)[0]).toMatchObject({
+      icaoType: 'A20N',
+      planespottersPhotoUrl: SPOTTERS.photoUrl
+    })
   })
 })

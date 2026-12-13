@@ -7,7 +7,7 @@ import { and, asc, desc, eq, isNull, ne } from 'drizzle-orm'
 import type { AircraftLandingRow, Landing, NewLanding } from '@shared/ipc'
 import { aircraft, flight, landing } from './schema'
 import type { WingLogDb } from './client'
-import { shouldApplyPulledRow } from './sync-rows'
+import { mergeUpsert, type MergeOutcome } from './merge-upsert'
 
 /**
  * A database row as a Landing.
@@ -199,22 +199,18 @@ export function listAllLandings(db: WingLogDb): (Landing & {
   )
 }
 
-/** See aircraft-repo.ts's upsertAircraftByUuid for the shape/reasoning this mirrors,
- *  including the last-write-wins-against-a-local-edit check.
+/**
+ * Applies a pulled landing row by its sync uuid: merged field by field into the row already here (merge-upsert.ts), or added.
  *
  * @param db The database.
- * @param input The pulled row.
- * @returns False when the local row is as new or newer, so nothing changed.
+ * @param input The pulled row, with `fieldTimes` when the sender keeps them.
+ * @returns What was taken, and whether the row is to be sent on.
  */
 export function upsertLandingByUuid(
   db: WingLogDb,
   input: Omit<typeof landing.$inferInsert, 'id'> & { uuid: string }
-): boolean {
-  const existing = db.select().from(landing).where(eq(landing.uuid, input.uuid)).get()
-  if (!shouldApplyPulledRow(existing, input.updatedAt)) return false
-  if (existing) db.update(landing).set(input).where(eq(landing.uuid, input.uuid)).run()
-  else db.insert(landing).values(input).run()
-  return true
+): MergeOutcome {
+  return mergeUpsert(db, landing, input)
 }
 
 /**

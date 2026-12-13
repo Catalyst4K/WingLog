@@ -2,7 +2,7 @@
  * Keeping and trying again a peer's rows that were refused only because their time is more than a day ahead of this computer's clock
  * (winglog-backend's docs/plans/security-audit-v2.md, step 23). The check itself stays (audit M2: a far-future time would win every
  * conflict), but the cursor moves past every row of a page, so a row refused for a clock that is slow here would never come again. It is kept
- * instead, and applied by the same last-write-wins apply once this computer's clock has caught up, at the next sync with that peer.
+ * instead, and applied the same way once this computer's clock has caught up, at the next sync with that peer.
  */
 
 import type { WingLogDb } from '../db/client'
@@ -12,7 +12,7 @@ import type { SyncRow, SyncTable } from '../backend/sync-client'
 import { applyPulledRow, linkPulledReplacements, logSyncEvent, type ApplyResult } from './sync-engine'
 
 /**
- * Applies the rows kept for a peer and table whose time is no longer ahead of this computer's clock, by last write wins as any pulled row, and
+ * Applies the rows kept for a peer and table whose time is no longer ahead of this computer's clock, as any pulled row is, and
  * forgets each one tried. A row still ahead stays kept, unless its time is now more than a month ahead (the clock was set back, or the row's
  * time was never near it): that one is dropped.
  *

@@ -117,12 +117,8 @@ export async function backfillAircraftPhotos(db: WingLogDb, deps: PhotoBackfillD
     const result = await photosFor(aircraft, { fetchAircraft, fetchPlanespotters })
     hasFailed ||= result.hasFailed
     if (Object.keys(result.fields).length === 0) continue
-    updateAircraft(db, {
-      id: aircraft.id,
-      registration: aircraft.registration,
-      icaoType: aircraft.icaoType,
-      ...result.fields
-    })
+    // Only the photos: the list was read before the lookups, and sync may have changed the rest since.
+    updateAircraft(db, { id: aircraft.id, ...result.fields })
     gained++
   }
 

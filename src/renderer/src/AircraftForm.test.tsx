@@ -705,17 +705,9 @@ describe('AircraftForm', () => {
       await waitFor(() => expect(container.querySelector('img')).toHaveAttribute('src', OWN))
       expect(winglog.aircraftPickPhoto).toHaveBeenCalledTimes(1)
       expect(screen.getByRole('button', { name: 'Choose a different photo…' })).toBeInTheDocument()
-      // The lookup's photo is still on the aircraft; only the pilot's own picture was added.
+      // Only the pilot's own picture was added: the lookup's photo isn't touched, so it isn't sent.
       await user.click(screen.getByText('Save'))
-      await waitFor(() =>
-        expect(onSubmit).toHaveBeenCalledWith(
-          expect.objectContaining({
-            customPhoto: OWN,
-            photoUrl: FULL_AIRCRAFT.photoUrl,
-            photoThumbnailUrl: FULL_AIRCRAFT.photoThumbnailUrl
-          })
-        )
-      )
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ customPhoto: OWN }))
     })
 
     it('removes the pilot’s own picture and goes back to the looked-up photo', async () => {
@@ -890,5 +882,46 @@ describe('AircraftForm', () => {
     expect(screen.getByText('Cancel')).toBeDisabled()
     resolveSubmit()
     await waitFor(() => expect(screen.getByText('Save')).not.toBeDisabled())
+  })
+})
+
+describe('AircraftForm: what an edit sends', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  async function save(current: Aircraft, edit: (inputs: HTMLElement[]) => Promise<void>): Promise<unknown> {
+    window.winglog = buildWinglog()
+    const onSubmit = vi.fn().mockResolvedValue(undefined)
+    const view = render(<AircraftForm initial={FULL_AIRCRAFT} onSubmit={onSubmit} onCancel={vi.fn()} />)
+    // Sync changes the aircraft while the form is open.
+    view.rerender(<AircraftForm initial={current} onSubmit={onSubmit} onCancel={vi.fn()} />)
+    await edit(textInputs(view.container))
+    await userEvent.setup().click(screen.getByText('Save'))
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled())
+    return onSubmit.mock.calls[0]?.[0]
+  }
+
+  it('sends nothing when nothing was changed', async () => {
+    expect(await save(FULL_AIRCRAFT, async () => {})).toEqual({})
+  })
+
+  it('sends a changed field and a cleared one, and nothing else', async () => {
+    const sent = await save(FULL_AIRCRAFT, async (inputs) => {
+      const user = userEvent.setup()
+      await user.clear(inputs[5]!)
+      await user.type(inputs[5]!, 'VHHH')
+      await user.clear(inputs[4]!)
+    })
+
+    expect(sent).toMatchObject({ currentIcao: 'VHHH', simbriefAirframeId: null })
+    expect(sent).not.toHaveProperty('operator')
+    expect(sent).not.toHaveProperty('photoUrl')
+  })
+
+  it('does not put back what changed elsewhere while the form was open', async () => {
+    const elsewhere = { ...FULL_AIRCRAFT, registration: 'G-XWBA', photoUrl: null }
+
+    const sent = await save(elsewhere, async () => {})
+
+    expect(sent).toEqual({})
   })
 })

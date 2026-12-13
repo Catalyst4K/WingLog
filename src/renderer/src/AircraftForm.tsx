@@ -18,6 +18,7 @@ import { Label } from '@/components/ui/label'
 import { AirportSearch } from './AirportSearch'
 import { Combobox } from './components/Combobox'
 import { AirframeProfileField, CustomAirframeField } from './aircraft-form/AirframeFields'
+import { changedFields } from './aircraft-form/changed-fields'
 import { fillFromLookup } from './aircraft-form/lookup-fill'
 import { PhotoField } from './aircraft-form/PhotoField'
 import { asyncHandler, runAsync } from './report-error'
@@ -104,16 +105,38 @@ function hiddenFields(a: Aircraft | undefined): {
 }
 
 /**
- * Adds or edits a Fleet aircraft.
+ * Everything the form sends: what is typed, and the values it carries without showing.
+ *
+ * @param f The typed fields.
+ * @param hidden The photos and the SimBrief airframe's details.
+ * @returns The aircraft as the save would send it.
+ */
+function toSubmission(f: FormState, hidden: ReturnType<typeof hiddenFields>): NewAircraft {
+  const { planespotters, airframeDeveloper, airframeEngines, airframeRegistration, ...photos } = hidden
+  return {
+    ...toNewAircraft(f),
+    ...photos,
+    planespottersPhotoUrl: planespotters?.photoUrl ?? null,
+    planespottersPhotographer: planespotters?.photographer ?? null,
+    planespottersPageUrl: planespotters?.pageUrl ?? null,
+    simbriefAirframeDeveloper: airframeDeveloper,
+    simbriefAirframeEngines: airframeEngines,
+    simbriefAirframeRegistration: airframeRegistration
+  }
+}
+
+/** Adding saves the whole aircraft; editing one saves only the fields that changed. */
+type SaveProps =
+  | { initial: Aircraft; onSubmit: (changes: Partial<NewAircraft>) => Promise<void> }
+  | { initial?: undefined; onSubmit: (data: NewAircraft) => Promise<void> }
+
+/**
+ * Adds or edits a Fleet aircraft. An edit sends only what the pilot changed.
  *
  * @param props The aircraft being edited (or none for a new one), and the save and cancel handlers.
  * @returns The element.
  */
-export function AircraftForm(props: {
-  initial?: Aircraft
-  onSubmit: (data: NewAircraft) => Promise<void>
-  onCancel: () => void
-}): React.JSX.Element {
+export function AircraftForm(props: SaveProps & { onCancel: () => void }): React.JSX.Element {
   const { t } = useTranslation()
   const [form, setForm] = useState<FormState>(props.initial ? toFormState(props.initial) : EMPTY_FORM)
   const [error, setError] = useState<string | null>(null)
@@ -125,6 +148,9 @@ export function AircraftForm(props: {
   // fleet-redesign.md #3, docs/plans/simbrief-airframe-picker.md). Kept out of FormState
   // so toFormState/toNewAircraft don't need to round-trip values nothing renders as input.
   const hidden = hiddenFields(props.initial)
+  const [opened] = useState(
+    () => props.initial && toSubmission(toFormState(props.initial), hiddenFields(props.initial))
+  )
   const [photoThumbnailUrl, setPhotoThumbnailUrl] = useState<string | null>(hidden.photoThumbnailUrl)
   const [photoUrl, setPhotoUrl] = useState<string | null>(hidden.photoUrl)
   const [customPhoto, setCustomPhoto] = useState<string | null>(hidden.customPhoto)
@@ -330,18 +356,17 @@ export function AircraftForm(props: {
     setSubmitting(true)
     setError(null)
     try {
-      await props.onSubmit({
-        ...toNewAircraft(form),
+      const saving = toSubmission(form, {
         photoThumbnailUrl,
         photoUrl,
         customPhoto,
-        planespottersPhotoUrl: planespotters?.photoUrl ?? null,
-        planespottersPhotographer: planespotters?.photographer ?? null,
-        planespottersPageUrl: planespotters?.pageUrl ?? null,
-        simbriefAirframeDeveloper: airframeDeveloper,
-        simbriefAirframeEngines: airframeEngines,
-        simbriefAirframeRegistration: airframeRegistration
+        planespotters,
+        airframeDeveloper,
+        airframeEngines,
+        airframeRegistration
       })
+      if (props.initial) await props.onSubmit(opened ? changedFields(opened, saving) : saving)
+      else await props.onSubmit(saving)
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {

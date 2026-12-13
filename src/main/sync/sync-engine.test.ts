@@ -292,7 +292,7 @@ describe('sync-engine', () => {
     expect(resultB.tables.aircraft.rejected).toContain(syncedUuid)
     const logB = readFileSync(join(dirname(dbPathB), 'sync-conflicts.log'), 'utf-8')
     expect(logB).toContain(syncedUuid)
-    expect(logB).toContain('last-write-wins')
+    expect(logB).toContain('nothing in it was newer than what is here')
 
     // Profile B's genuinely-newer edit must actually reach the server, not just survive
     // locally — otherwise the next device to sync would never see it.
