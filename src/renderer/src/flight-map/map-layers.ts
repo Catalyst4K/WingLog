@@ -47,9 +47,8 @@ export const ensureWorkerReady = lazy((): Promise<void> =>
 // docs/decisions.md M4 tile source entry: OpenFreeMap, no key/quota/backend. positron over liberty: a
 // low-color basemap reads better under a flight track overlay. 'dark' is a real OpenFreeMap style with a near-black
 // background and muted layer colors (docs/plans/settings-ui-page.md), the same URL shape as positron's. The style is picked
-// once at map creation from the active theme (documentElement's `dark` class, toggled by App.tsx) and not re-styled live
-// if the theme changes while a map is mounted: that is rare (only 'system' resolving differently mid-session), since every
-// other theme change happens from Settings, which renders no map.
+// when a map is made, from the active theme (documentElement's `dark` class); a theme change while a map is open makes a new
+// one (FlightMap.tsx).
 const MAP_STYLE_LIGHT = 'https://tiles.openfreemap.org/styles/positron'
 const MAP_STYLE_DARK = 'https://tiles.openfreemap.org/styles/dark'
 
@@ -65,7 +64,7 @@ export function isDarkTheme(): boolean {
 // `text-halo-color` draws a thin outline around each glyph, not a solid background. With a *dark* fill colour the outline is
 // the only part of the letter that isn't dark-on-dark, so on the dark basemap this app's own waypoint and taxiway labels
 // (paint properties fixed at layer creation, independent of the vector style's colours) were illegible. Picked once
-// alongside the basemap style below, and not re-styled live for the same reason.
+// alongside the basemap style below.
 function waypointLabelColors(dark: boolean): { color: string; halo: string } {
   const palette = mapPalette(dark)
   return { color: palette.label, halo: palette.halo }
