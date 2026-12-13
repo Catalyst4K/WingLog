@@ -1,6 +1,6 @@
 /** The map shared by Dispatch, Track and the Logbook: route, waypoints, track, aircraft and overlays. */
 
-import { useMemo } from 'react'
+import { useMemo, useRef, type RefObject } from 'react'
 import type { FlightPhase, MapLanguage, SimTelemetry, TrackPoint } from '@shared/ipc'
 import { cn } from '@/lib/utils'
 import type { TransitionAltitudes, Waypoint } from '@shared/route'
@@ -17,7 +17,10 @@ import { isMapVisible } from './flight-map/map-state'
 import { ErrorBoundary } from './ErrorBoundary'
 import { MapControls, MapPills } from './flight-map/MapOverlays'
 import { MapKey } from './flight-map/MapKey'
+import { useDarkTheme } from './flight-map/use-dark-theme'
 import {
+  useCarriedCamera,
+  type MapCamera,
   useFollowToggle,
   useMapInstance,
   useMapInteraction,
@@ -89,18 +92,22 @@ const NO_ESTIMATE: [number, number][][] = []
  * @returns The element.
  */
 export function FlightMap(props: FlightMapProps): React.JSX.Element {
+  // A map takes its basemap and colours when it is made, so a theme change makes a new one, which takes up the old one's view.
+  const dark = useDarkTheme()
+  const carriedRef = useRef<MapCamera | null>(null)
   return (
     <ErrorBoundary name="map">
-      <FlightMapView {...props} />
+      <FlightMapView key={dark ? 'dark' : 'light'} {...props} carriedRef={carriedRef} />
     </ErrorBoundary>
   )
 }
 
 /**
- * @param props The map's props (FlightMap).
+ * @param props The map's props (FlightMap), and where a map leaves its view for the next.
  * @returns The element.
  */
 function FlightMapView({
+  carriedRef,
   route,
   waypoints = EMPTY_WAYPOINTS,
   procedureNames,
@@ -116,7 +123,7 @@ function FlightMapView({
   depIcao = null,
   arrIcao = null,
   trackLoading = false
-}: FlightMapProps): React.JSX.Element {
+}: FlightMapProps & { carriedRef: RefObject<MapCamera | null> }): React.JSX.Element {
   // Points a resume-track-cleanup pass has flagged as junk (winglog-backend's docs/
   // plans/resume-track-cleanup.md) never get drawn — filtered once here rather than in
   // each effect, so every index-based lookup (last point, [-2] for the animation's
@@ -124,7 +131,7 @@ function FlightMapView({
   const trackPoints = useMemo(() => filterVisibleTrackPoints(rawTrackPoints), [rawTrackPoints])
   const hasAircraft = trackPoints.length > 0
   const { followEnabled, setFollowEnabled, followingAircraftRef } = useFollowToggle(live, hasAircraft)
-  const instance = useMapInstance(live, mapLanguage)
+  const instance = useMapInstance(live, mapLanguage, carriedRef)
   const { mapContainerRef, mapRef, mapReady, framed } = instance
   useRouteLayers(instance, {
     route,
@@ -139,6 +146,8 @@ function FlightMapView({
   useTrailLayers(instance, { trackPoints, route, live, followEnabled })
   useEstimatedTrail(instance, estimatedTrack)
   useMapInteraction(instance, live, followEnabled, hasAircraft)
+  // After the route and trail have framed the new map.
+  useCarriedCamera(instance, carriedRef)
 
   const vfr = useVfrOverlay({
     mapRef,

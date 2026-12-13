@@ -1912,3 +1912,67 @@ describe('FlightMap', () => {
     expect(screen.getByText(/no flight plan on file/)).toBeInTheDocument()
   })
 })
+
+describe('FlightMap: the theme switches while it is open', () => {
+  const LABELS = 'planned-waypoints-label'
+  const props: FlightMapProps = {
+    route: [
+      [-0.5, 51],
+      [2.5, 49]
+    ],
+    waypoints: [WAYPOINT],
+    trackPoints: [point(), point({ id: 2, longitude: -0.4 })],
+    live: false
+  }
+  const view: FakeMapInstance['getCenter'] = () => ({ toArray: () => [113.5, 22.1] })
+
+  /** Switches the `dark` class, as use-display-settings.ts does, and waits for the map that replaces the open one. */
+  async function switchTheme(dark: boolean, instances: FakeMapInstance[]): Promise<FakeMapInstance> {
+    const before = instances.length
+    await act(async () => {
+      document.documentElement.classList.toggle('dark', dark)
+    })
+    await waitFor(() => expect(instances.length).toBe(before + 1))
+    const next = instances[before]!
+    await act(async () => {
+      next.fireStyleLoad()
+    })
+    return next
+  }
+
+  it('draws the other basemap and the layers in its colours, looking where it was, and back again', async () => {
+    const { map, instances } = await renderReady(props)
+    expect(map.style).toBe('https://tiles.openfreemap.org/styles/positron')
+    expect(map.layers[LABELS]?.paint?.['text-color']).toBe('#1c1b19')
+    // Where the pilot has moved to since the map framed the flight.
+    map.getCenter = view
+    map.zoom = 14
+
+    const dark = await switchTheme(true, instances)
+
+    expect(map.remove).toHaveBeenCalled()
+    expect(dark.style).toBe('https://tiles.openfreemap.org/styles/dark')
+    expect(dark.layers[LABELS]?.paint?.['text-color']).toBe('#bdb8ad')
+    expect(dark.sources[TRAIL_SOURCE_ID]!.setData).toHaveBeenCalled()
+    // Put back after the new map has framed the flight for itself, so it has the last word.
+    expect(dark.jumpTo).toHaveBeenLastCalledWith({ center: [113.5, 22.1], zoom: 14 })
+    expect(dark.jumpTo.mock.invocationCallOrder.at(-1)).toBeGreaterThan(
+      dark.fitBounds.mock.invocationCallOrder.at(-1)!
+    )
+
+    const light = await switchTheme(false, instances)
+
+    expect(light.style).toBe('https://tiles.openfreemap.org/styles/positron')
+    expect(light.layers[LABELS]?.paint?.['text-color']).toBe('#1c1b19')
+  })
+
+  it('carries no view from a map that had not drawn its style yet', async () => {
+    const { FlightMap, instances } = await loadFlightMap()
+    render(<FlightMap {...props} />)
+    await waitFor(() => expect(instances.length).toBe(1))
+
+    const dark = await switchTheme(true, instances)
+
+    expect(dark.jumpTo).not.toHaveBeenCalled()
+  })
+})

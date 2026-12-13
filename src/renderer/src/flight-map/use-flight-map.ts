@@ -71,6 +71,12 @@ export function useFollowToggle(
   return { followEnabled, setFollowEnabled, followingAircraftRef }
 }
 
+/** Where a map is looking: carried from a map to the one that replaces it for a theme change. */
+export interface MapCamera {
+  center: [number, number]
+  zoom: number
+}
+
 /** The map instance and what the rest of FlightMap needs to reach it. */
 export interface MapInstance {
   mapContainerRef: RefObject<HTMLDivElement | null>
@@ -94,9 +100,14 @@ export interface MapInstance {
  *
  * @param live Whether this is Track's live map. Never changes across one instance's lifetime.
  * @param mapLanguage The base map's label language.
+ * @param carriedRef Where this map leaves its camera for the one that replaces it.
  * @returns The map instance.
  */
-export function useMapInstance(live: boolean, mapLanguage: MapLanguage): MapInstance {
+export function useMapInstance(
+  live: boolean,
+  mapLanguage: MapLanguage,
+  carriedRef: RefObject<MapCamera | null>
+): MapInstance {
   const mapContainerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<MapLibreMap | null>(null)
   const markerRef = useRef<Marker | null>(null)
@@ -120,6 +131,8 @@ export function useMapInstance(live: boolean, mapLanguage: MapLanguage): MapInst
     if (!mapContainerRef.current) return
     /* v8 ignore stop */
     let cancelled = false
+    // Only a map that drew its style has a view worth carrying on.
+    let isStyled = false
 
     runAsync(
       'FlightMap only',
@@ -144,6 +157,7 @@ export function useMapInstance(live: boolean, mapLanguage: MapLanguage): MapInst
           recolourBasemap(map, dark)
           applyLabelStyle(map, mapLanguageRef.current)
           markerRef.current = addFlightLayers(map, dark)
+          isStyled = true
           setMapReady(true)
         })
       })
@@ -166,6 +180,12 @@ export function useMapInstance(live: boolean, mapLanguage: MapLanguage): MapInst
           zoom: mapRef.current.getZoom()
         }
       }
+      if (isStyled && mapRef.current) {
+        carriedRef.current = {
+          center: mapRef.current.getCenter().toArray() as [number, number],
+          zoom: mapRef.current.getZoom()
+        }
+      }
       mapRef.current?.remove()
       mapRef.current = null
       markerRef.current = null
@@ -179,6 +199,22 @@ export function useMapInstance(live: boolean, mapLanguage: MapLanguage): MapInst
   }, [])
 
   return { mapContainerRef, mapRef, markerRef, hasCenteredRef, mapReady, framed, setFramed }
+}
+
+/**
+ * Puts a replacement map back where the one before it was looking. Called after the other hooks, so it has the last word over their first
+ * framing of the route and track.
+ *
+ * @param instance The map instance.
+ * @param carriedRef The camera left by the map before, if there was one.
+ */
+export function useCarriedCamera(instance: MapInstance, carriedRef: RefObject<MapCamera | null>): void {
+  const { mapRef, mapReady } = instance
+  useEffect(() => {
+    if (!mapReady || !mapRef.current || !carriedRef.current) return
+    mapRef.current.jumpTo(carriedRef.current)
+    carriedRef.current = null
+  }, [mapReady, mapRef, carriedRef])
 }
 
 /**
