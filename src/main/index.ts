@@ -27,7 +27,7 @@ import { registerWindowHandlers } from './ipc/window-handlers'
 import { TrayController } from './window/TrayController'
 import { createElectronTray } from './window/electron-tray'
 import { appIconPath } from './window/app-icon-path'
-import { AppIconSwitcher } from './window/AppIconSwitcher'
+import { keepAppIconsInStep } from './window/electron-app-icons'
 import { E2E_DISPLAY_ENV, E2E_WINDOW_ENV, chooseDisplay, windowShow } from './e2e-window'
 import {
   app,
@@ -35,7 +35,6 @@ import {
   dialog,
   ipcMain,
   Menu,
-  nativeImage,
   nativeTheme,
   screen,
   shell,
@@ -544,40 +543,6 @@ function startWindowBehaviour(
   // macOS: closing hides the window and the Dock shows it again. After the guard, so a close the guard holds is not hidden first.
   const keeper = keepWindowWhenClosed(app, window)
   return controller
-}
-
-/**
- * Keeps the tray icon, the window's taskbar icon and the Dock icon on the mark that suits the system's light or dark setting,
- * now and whenever it changes (winglog-backend's docs/plans/logo-v2.md). The icon the system draws before WingLog runs stays the light mark.
- *
- * @param window The main window.
- * @param trayController Owns the tray icon.
- * @param currentIconPath The picture for the system's setting right now.
- */
-function keepAppIconsInStep(
-  window: BrowserWindow,
-  trayController: TrayController,
-  currentIconPath: () => string
-): void {
-  const switcher = new AppIconSwitcher({
-    platform: currentPlatform(),
-    currentIconPath,
-    setTrayIcon: (path) => trayController.setIcon(path),
-    setWindowIcon: (path) => {
-      if (!window.isDestroyed()) window.setIcon(nativeImage.createFromPath(path))
-    },
-    setDockIcon: (path) => app.dock?.setIcon(nativeImage.createFromPath(path))
-  })
-  switcher.apply()
-  const apply = (): void => switcher.apply()
-  nativeTheme.on('updated', apply)
-  onQuit(app, 'stop icon updates', () => {
-    nativeTheme.off('updated', apply)
-  })
-  if (currentPlatform() === 'darwin') {
-    const stop = switcher.watchMacAppearance(systemPreferences)
-    onQuit(app, 'stop Dock appearance updates', stop)
-  }
 }
 
 /**
