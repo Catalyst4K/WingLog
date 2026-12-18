@@ -29,7 +29,18 @@ import { createElectronTray } from './window/electron-tray'
 import { appIconPath } from './window/app-icon-path'
 import { AppIconSwitcher } from './window/AppIconSwitcher'
 import { E2E_DISPLAY_ENV, E2E_WINDOW_ENV, chooseDisplay, windowShow } from './e2e-window'
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, screen, shell } from 'electron'
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  Menu,
+  nativeImage,
+  nativeTheme,
+  screen,
+  shell,
+  systemPreferences
+} from 'electron'
 import { IpcChannels } from '@shared/ipc'
 import { initLogger, logger } from './logging/logger'
 import { installProcessGuards } from './logging/process-guards'
@@ -491,14 +502,12 @@ function startWindowBehaviour(
   trackingController: TrackingController,
   offer: BackgroundOffer
 ): TrayController {
-  const currentIconPath = (): string =>
-    appIconPath(
-      app.isPackaged,
-      process.resourcesPath,
-      app.getAppPath(),
-      nativeTheme.shouldUseDarkColors,
-      currentPlatform()
-    )
+  const platform = currentPlatform()
+  const currentIconPath = (): string => {
+    const appearance = platform === 'darwin' ? systemPreferences.effectiveAppearance : 'unknown'
+    const dark = appearance === 'unknown' ? nativeTheme.shouldUseDarkColors : appearance === 'dark'
+    return appIconPath(app.isPackaged, process.resourcesPath, app.getAppPath(), dark, platform)
+  }
   const controller = new TrayController({
     window,
     isTrayAvailable: canShowTray(),
@@ -560,7 +569,15 @@ function keepAppIconsInStep(
     setDockIcon: (path) => app.dock?.setIcon(nativeImage.createFromPath(path))
   })
   switcher.apply()
-  nativeTheme.on('updated', () => switcher.apply())
+  const apply = (): void => switcher.apply()
+  nativeTheme.on('updated', apply)
+  onQuit(app, 'stop icon updates', () => {
+    nativeTheme.off('updated', apply)
+  })
+  if (currentPlatform() === 'darwin') {
+    const stop = switcher.watchMacAppearance(systemPreferences)
+    onQuit(app, 'stop Dock appearance updates', stop)
+  }
 }
 
 /**
