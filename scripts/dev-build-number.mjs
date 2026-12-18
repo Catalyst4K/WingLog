@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process'
 import console from 'node:console'
 import { readFileSync } from 'node:fs'
 import process from 'node:process'
+import { cleanMacDevApps } from './mac-dev-cleanup.mjs'
 import { numberHead, tagBuild } from './dev-build-number-lib.mjs'
 
 /**
@@ -30,9 +31,13 @@ function main() {
   }
   console.log(`Dev build ${build.label} (${build.commit})`)
   const env = { ...process.env, WINGLOG_BUILD_LABEL: build.label, WINGLOG_BUILD_COMMIT: build.commit }
+  const started = Date.now()
   const status =
     spawnSync(process.execPath, [npm, 'run', script, '--', ...flags], { stdio: 'inherit', env }).status ?? 1
   if (status === 0) {
+    if (script === 'package:mac:dev:numbered' && process.platform === 'darwin' && !process.env.CI) {
+      cleanMacDevApps(build.label, started)
+    }
     tagBuild(process.cwd(), build)
     console.log(`\nDev build ${build.label} is built. Push its number:\n  git push origin ${build.tag}`)
   }
