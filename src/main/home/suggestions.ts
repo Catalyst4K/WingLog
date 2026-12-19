@@ -1,38 +1,49 @@
 /** Where to fly next: the places usually flown to from where the pilot is now (docs home-page.md, step 1). */
 
 import type { FlightSuggestion, FlightSuggestions, LogbookFlight } from '@shared/ipc'
-import { flightDate, isLater } from './home-flights'
+import { newestFlight } from '@shared/flight-date'
+import { flightDate, isLater, type LatLon } from './home-flights'
 
 const MOST_SUGGESTIONS = 3
 
 /**
- * Whether one flight landed after another: by date, an undated flight ranking below a dated one, and by id when the dates are the same.
+ * The fleet's current airport, for a logbook with no flight yet: that of the first aircraft in service (lowest id) that has one.
  *
- * @param a One flight.
- * @param b The other.
- * @returns True when `a` is the newer.
+ * @param aircraft The fleet, retired aircraft included.
+ * @returns An ICAO code, or null when no aircraft in service has a current airport.
  */
-function isNewer(a: LogbookFlight, b: LogbookFlight): boolean {
-  const dateA = flightDate(a)
-  const dateB = flightDate(b)
-  if (dateA === dateB) return a.id > b.id
-  return isLater(dateA, dateB)
+export function fleetCurrentAirport(
+  aircraft: readonly { id: number; currentIcao: string | null; retiredAt: string | null }[]
+): string | null {
+  const placed = aircraft
+    .filter((a) => a.retiredAt === null && a.currentIcao !== null && a.currentIcao.trim() !== '')
+    .sort((a, b) => a.id - b.id)
+  return placed[0]?.currentIcao?.trim().toUpperCase() ?? null
+}
+
+/** What the suggestions need besides the flights: where an airport is, and the fleet's own idea of where it is. */
+export interface SuggestionPlace {
+  /** An airport's position, or null when it is not in the bundled list. */
+  coords: (icao: string) => LatLon | null
+  /** The current airport of an aircraft in the fleet, for a logbook with no flight yet; null when none has one. */
+  fleetAirport: string | null
 }
 
 /**
- * The pilot's current location is the arrival airport of the newest completed flight; the suggestions are the airports flown to from
- * there before, most flown first, ties by the most recent.
+ * The pilot's current location is the arrival airport of the newest completed flight (with no flight yet, the fleet's current airport);
+ * the suggestions are the airports flown to from there before, most flown first, ties by the most recent.
  *
  * @param flights The completed, not-deleted flights.
- * @returns The current airport, and at most three suggestions.
+ * @param place Where airports are, and the fleet's current airport.
+ * @returns The current airport and its position, and at most three suggestions.
  */
-export function buildSuggestions(flights: readonly LogbookFlight[]): FlightSuggestions {
-  let newest: LogbookFlight | null = null
-  for (const flight of flights) {
-    if (newest === null || isNewer(flight, newest)) newest = flight
-  }
-  if (newest === null) return { from: null, suggestions: [] }
-  const from = newest.arrIcao
+export function buildSuggestions(
+  flights: readonly LogbookFlight[],
+  place: SuggestionPlace
+): FlightSuggestions {
+  const from = newestFlight(flights)?.arrIcao ?? place.fleetAirport
+  if (from === null) return { from: null, fromPosition: null, suggestions: [] }
+  const fromPosition = place.coords(from)
 
   const byDestination = new Map<
     string,
@@ -64,5 +75,5 @@ export function buildSuggestions(flights: readonly LogbookFlight[]): FlightSugge
       (isLater(y.lastFlownUtc, x.lastFlownUtc) ? 1 : 0) ||
       x.icao.localeCompare(y.icao)
   )
-  return { from, suggestions: suggestions.slice(0, MOST_SUGGESTIONS) }
+  return { from, fromPosition, suggestions: suggestions.slice(0, MOST_SUGGESTIONS) }
 }

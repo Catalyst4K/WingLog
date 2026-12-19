@@ -114,7 +114,8 @@ describe('Home IPC handlers', () => {
     const stats = invoke(IpcChannels.logbookGetHomeStats) as HomeStats
     expect(stats.totals.flights).toBe(0)
     expect(invoke(IpcChannels.logbookGetRouteMap)).toEqual({ routes: [], skippedRoutes: 0 })
-    expect(invoke(IpcChannels.logbookGetSuggestions)).toEqual({ from: null, suggestions: [] })
+    // No completed flight is left, so the current airport is the aircraft's own: where the deleted flight left it.
+    expect(invoke(IpcChannels.logbookGetSuggestions)).toMatchObject({ from: 'KJFK', suggestions: [] })
   })
 
   it('suggests where to fly from the newest flight’s arrival', () => {
@@ -124,7 +125,15 @@ describe('Home IPC handlers', () => {
     fly('EDDF', 'EGLL')
     const result = invoke(IpcChannels.logbookGetSuggestions) as FlightSuggestions
     expect(result.from).toBe('EGLL')
+    expect(result.fromPosition?.lat).toBeCloseTo(51.47, 1)
     expect(result.suggestions).toMatchObject([{ icao: 'EDDF', flights: 2 }])
+  })
+
+  it('with no flight yet, starts from the current airport of an aircraft in the fleet', () => {
+    createAircraft(db, { registration: 'G-HOME', icaoType: 'A320', currentIcao: 'EGLL' })
+    const result = invoke(IpcChannels.logbookGetSuggestions) as FlightSuggestions
+    expect(result.from).toBe('EGLL')
+    expect(result.suggestions).toEqual([])
   })
 
   it('opens on Home, and on Track while a flight is planned or in progress', () => {

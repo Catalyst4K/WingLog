@@ -97,8 +97,10 @@ export interface FlightSuggestion {
 
 /** Where the pilot is, and where they usually go from there. */
 export interface FlightSuggestions {
-  /** The arrival airport of the newest completed flight, or null for an empty logbook. */
+  /** The arrival airport of the newest completed flight; for an empty logbook, a fleet aircraft's current airport; else null. */
   from: string | null
+  /** Where `from` is, or null when there is none or it is not in the bundled airport list. */
+  fromPosition: { lat: number; lon: number } | null
   /** At most three, most flown first; empty when there is none. */
   suggestions: FlightSuggestion[]
 }

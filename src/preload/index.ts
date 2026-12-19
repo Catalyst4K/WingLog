@@ -49,20 +49,18 @@ import {
   type Background,
   type TrackPoint,
   type WeightUnit,
-  type WindSpeedUnit
+  type WindSpeedUnit,
+  type AtisRequest,
+  type NetworkAtc,
+  type NetworkControllers,
+  type NetworkTraffic,
+  type SimTraffic,
+  type OnlineNetwork,
+  type OnlineNetworkSettings,
+  type OnlineStatus,
+  type TrafficLayers
 } from '@shared/ipc'
 import type { PlannedRoute, TaxiRoute } from '@shared/live'
-import type {
-  AtisRequest,
-  NetworkAtc,
-  NetworkControllers,
-  NetworkTraffic,
-  SimTraffic,
-  OnlineNetwork,
-  OnlineNetworkSettings,
-  OnlineStatus,
-  TrafficLayers
-} from '@shared/types/online'
 
 const api: WingLogApi = {
   aircraftList: () => ipcRenderer.invoke(IpcChannels.aircraftList),

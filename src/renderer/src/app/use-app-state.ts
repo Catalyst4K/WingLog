@@ -17,6 +17,7 @@ import type {
   SimTelemetry
 } from '@shared/ipc'
 import i18n from '../i18n'
+import type { LogbookTab } from '../logbook/logbook-tabs'
 import {
   emptyProcedureSelection,
   seedProcedureSelectionFromOfp,
@@ -310,12 +311,15 @@ export function useOrphanedFlight(
 
 /** Which tab is showing, the cross-tab hand-offs, and the handlers that navigate. */
 export interface Navigation {
-  /** The tab showing — the chosen one, or Fleet when the chosen tab has since been hidden. */
+  /** The tab showing — the chosen one, or Home when the chosen tab has since been hidden. */
   effectivePage: AppPage
   setPage: (page: AppPage) => void
-  /** A flight Fleet asked Logbook to open, with the aircraft it came from. */
-  pendingLogbookFlight: { flightId: number; fromAircraftId: number } | null
+  /** A flight Fleet or Home asked Logbook to open, with the aircraft it came from (null from Home). */
+  pendingLogbookFlight: { flightId: number; fromAircraftId: number | null } | null
   clearPendingLogbookFlight: () => void
+  /** The Logbook tab Home's totals asked to open (its Stats). */
+  pendingLogbookTab: LogbookTab | null
+  clearPendingLogbookTab: () => void
   /** An aircraft Logbook's "Back" asked Fleet to open. */
   pendingFleetAircraftId: number | null
   clearPendingFleetAircraftId: () => void
@@ -330,12 +334,14 @@ export interface Navigation {
   clearOpenConnectOnStart: () => void
   openConnect: () => void
   goToTab: (page: AppPage) => void
-  openFlightInLogbook: (flightId: number, fromAircraftId: number) => void
+  openFlightInLogbook: (flightId: number, fromAircraftId: number | null) => void
+  /** Opens the Logbook on its Stats tab. */
+  openLogbookStats: () => void
   openFleetAircraft: (aircraftId: number) => void
 }
 
-/** The page the app opens on. Home takes this over when it is built (docs home-page.md, step 2). */
-const FIRST_PAGE: AppPage = 'fleet'
+/** The page the app opens on (docs home-page.md): Home, unless the main process says a flight is planned or in progress. */
+const FIRST_PAGE: AppPage = 'home'
 
 /**
  * Tab navigation, including the Fleet ↔ Logbook hand-offs and the "return to your default
@@ -354,8 +360,9 @@ export function useNavigation(gsxRemoteEnabled: boolean, beyondAtcEnabled: boole
   // landing on Logbook's own list — see openFleetAircraft below for the reverse trip.
   const [pendingLogbookFlight, setPendingLogbookFlight] = useState<{
     flightId: number
-    fromAircraftId: number
+    fromAircraftId: number | null
   } | null>(null)
+  const [pendingLogbookTab, setPendingLogbookTab] = useState<LogbookTab | null>(null)
   // Mirror of the above for the trip back — set when Logbook's "Back" returns to a
   // specific aircraft rather than the Fleet list.
   const [pendingFleetAircraftId, setPendingFleetAircraftId] = useState<number | null>(null)
@@ -398,7 +405,7 @@ export function useNavigation(gsxRemoteEnabled: boolean, beyondAtcEnabled: boole
   // setPage, per this project's own "don't setState-in-effect what you can compute" rule
   // (winglog-backend's docs/decisions.md, the GSX command-bar SimBrief-loading fix).
   const effectivePage: AppPage =
-    (page === 'gsx' && !gsxRemoteEnabled) || (page === 'beyondatc' && !beyondAtcEnabled) ? 'fleet' : page
+    (page === 'gsx' && !gsxRemoteEnabled) || (page === 'beyondatc' && !beyondAtcEnabled) ? FIRST_PAGE : page
 
   /**
    * Always navigates to `targetPage` — including "return to its default view" when
@@ -426,6 +433,8 @@ export function useNavigation(gsxRemoteEnabled: boolean, beyondAtcEnabled: boole
     setPage,
     pendingLogbookFlight,
     clearPendingLogbookFlight: () => setPendingLogbookFlight(null),
+    pendingLogbookTab,
+    clearPendingLogbookTab: () => setPendingLogbookTab(null),
     pendingFleetAircraftId,
     clearPendingFleetAircraftId: () => setPendingFleetAircraftId(null),
     fleetResetSignal,
@@ -440,6 +449,10 @@ export function useNavigation(gsxRemoteEnabled: boolean, beyondAtcEnabled: boole
     goToTab,
     openFlightInLogbook: (flightId, fromAircraftId) => {
       setPendingLogbookFlight({ flightId, fromAircraftId })
+      setPage('logbook')
+    },
+    openLogbookStats: () => {
+      setPendingLogbookTab('stats')
       setPage('logbook')
     },
     openFleetAircraft: (aircraftId) => {

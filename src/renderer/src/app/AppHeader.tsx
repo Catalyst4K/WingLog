@@ -32,6 +32,7 @@ function appTabs(
   beyondAtcEnabled: boolean
 ): { page: AppPage; label: string }[] {
   return [
+    { page: 'home', label: t('app.tabs.home') },
     { page: 'fleet', label: t('app.tabs.fleet') },
     { page: 'dispatch', label: t('app.tabs.dispatch') },
     { page: 'track', label: t('app.tabs.track') },
@@ -43,10 +44,10 @@ function appTabs(
 }
 
 /**
- * The tabs that stay in the bar however narrow the window is; the others go behind "More" (glass-shell.md step 3). Home and Schedule
- * join these when their pages exist (home-page.md, virtual-airline.md; glass round 4, decision 1).
+ * The tabs that stay in the bar however narrow the window is; the others go behind "More" (glass-shell.md step 3). Schedule joins these
+ * when its page exists (virtual-airline.md; glass round 4, decision 1).
  */
-const ALWAYS_SHOWN: AppPage[] = ['fleet', 'dispatch', 'track', 'logbook']
+const ALWAYS_SHOWN: AppPage[] = ['home', 'fleet', 'dispatch', 'track', 'logbook']
 
 /**
  * Splits the tabs into those in the bar and those behind More. More only holds two or more pages: with one, it stays a tab (glass

@@ -25,7 +25,14 @@ describe('AppHeader', () => {
   it('shows text-only tabs: no icon on any of them, and the optional ones only when turned on', () => {
     const { container, rerender } = renderHeader({ state: 'disconnected' })
     const tabs = screen.getAllByRole('tab')
-    expect(tabs.map((tab) => tab.textContent)).toEqual(['Fleet', 'Dispatch', 'Track', 'Logbook', 'Settings'])
+    expect(tabs.map((tab) => tab.textContent)).toEqual([
+      'Home',
+      'Fleet',
+      'Dispatch',
+      'Track',
+      'Logbook',
+      'Settings'
+    ])
     expect(container.querySelectorAll('[role="tab"] svg')).toHaveLength(0)
     rerender(
       <Tabs value="track">
@@ -37,13 +44,14 @@ describe('AppHeader', () => {
         />
       </Tabs>
     )
-    expect(screen.getAllByRole('tab')).toHaveLength(7)
+    expect(screen.getAllByRole('tab')).toHaveLength(8)
   })
 
   it("is a glass bar, the tabs in the app's order with the add-ons between Track and Logbook", () => {
     const { container } = renderHeader({ state: 'disconnected' }, { gsx: true, beyondAtc: true })
     expect(container.querySelector('header')).toHaveClass('glass-bar')
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Home',
       'Fleet',
       'Dispatch',
       'Track',
@@ -198,10 +206,11 @@ describe('AppHeader in a narrow window', () => {
     )
   }
 
-  it('keeps Fleet, Dispatch, Track and Logbook in the bar and folds the rest behind More', async () => {
+  it('keeps Home, Fleet, Dispatch, Track and Logbook in the bar and folds the rest behind More', async () => {
     narrow()
     renderHeader({ state: 'disconnected' }, { gsx: true, beyondAtc: true })
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Home',
       'Fleet',
       'Dispatch',
       'Track',
@@ -244,6 +253,7 @@ describe('AppHeader in a narrow window', () => {
     narrow()
     renderHeader({ state: 'disconnected' })
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Home',
       'Fleet',
       'Dispatch',
       'Track',
@@ -268,7 +278,7 @@ describe('AppHeader in a narrow window', () => {
       vi.fn(() => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }))
     )
     renderHeader({ state: 'disconnected' })
-    expect(screen.getAllByRole('tab')).toHaveLength(5)
+    expect(screen.getAllByRole('tab')).toHaveLength(6)
     expect(screen.queryByRole('button', { name: 'More' })).not.toBeInTheDocument()
   })
 })

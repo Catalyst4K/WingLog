@@ -20,6 +20,7 @@ import type {
   WingLogApi
 } from '@shared/ipc'
 import App from './App'
+import { EMPTY_HOME_STATS, EMPTY_ROUTE_MAP } from './home/test-home-data'
 
 // Unlike other renderer test files (which never render <Toaster>), App.tsx mounts the real
 // one — it re-exports sonner's own Toaster component, so this mock must keep that intact
@@ -474,6 +475,9 @@ function createWinglog(overrides: Partial<WingLogApi> = {}): WingLogApi {
     appGetCapabilities: vi.fn().mockResolvedValue({ runMode: 'host', canHostSim: true, multiDevice: false }),
     appTakeOpenConnectOnStart: vi.fn().mockResolvedValue(false),
     appGetStartPage: vi.fn().mockResolvedValue('home'),
+    logbookGetRouteMap: vi.fn().mockResolvedValue(EMPTY_ROUTE_MAP),
+    logbookGetHomeStats: vi.fn().mockResolvedValue(EMPTY_HOME_STATS),
+    logbookGetSuggestions: vi.fn().mockResolvedValue({ from: null, fromPosition: null, suggestions: [] }),
     settingsGetUpdates: vi.fn().mockResolvedValue({ checkEnabled: true }),
     settingsSetUpdates: vi.fn().mockResolvedValue(undefined),
     settingsGetWindow: vi.fn().mockResolvedValue({ minimizeToTray: false, trayAvailable: true }),
@@ -586,13 +590,24 @@ describe('App', () => {
     expect(screen.getByText('SimConnect: getrennt')).toBeInTheDocument()
   })
 
-  it('shows Fleet by default, with every enabled tab and the SimConnect badge', async () => {
+  it('opens on Home, first of every enabled tab, with the SimConnect badge', async () => {
     setWinglog({
       settingsGetGsxRemote: vi.fn().mockResolvedValue({ enabled: true, host: 'localhost', port: 8744 }),
       settingsGetBeyondAtc: vi.fn().mockResolvedValue({ enabled: true, host: 'localhost' })
     })
     render(<App />)
-    expect(await screen.findByText('Fleet', { selector: 'h1' })).toBeInTheDocument()
+    expect(await screen.findByText('Home', { selector: 'h1' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Home' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Home',
+      'Fleet',
+      'Dispatch',
+      'Track',
+      'Ground services',
+      'BeyondATC',
+      'Logbook',
+      'Settings'
+    ])
     for (const name of [
       'Fleet',
       'Dispatch',
@@ -605,6 +620,18 @@ describe('App', () => {
       expect(screen.getByRole('tab', { name })).toBeInTheDocument()
     }
     expect(screen.getByText('Sim: disconnected')).toBeInTheDocument()
+  })
+
+  it("opens the Logbook's Stats tab from Home's totals", async () => {
+    setWinglog()
+    render(<App />)
+    await screen.findByText('Home', { selector: 'h1' })
+    await userEvent.click(await screen.findByRole('button', { name: /flights/ }))
+    expect(
+      await screen.findByRole('tab', { name: 'Stats', selected: true }, { timeout: 10_000 })
+    ).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Logbook' })).toHaveAttribute('aria-selected', 'true')
+    expect(await screen.findByText('Records and charts start with your first flight.')).toBeInTheDocument()
   })
 
   it('opens Settings → Devices at start when the last run chose to use another PC’s sim', async () => {
@@ -628,7 +655,7 @@ describe('App', () => {
     })
     const user = userEvent.setup()
     render(<App />)
-    await screen.findByText('Fleet', { selector: 'h1' })
+    await screen.findByText('Home', { selector: 'h1' })
     await clickTab(user, 'Logbook')
     await act(async () => answer('track'))
     expect(screen.getByRole('tab', { name: 'Logbook' })).toHaveAttribute('aria-selected', 'true')
@@ -637,13 +664,13 @@ describe('App', () => {
   it('stays on its first page when the main process cannot say where to open', async () => {
     setWinglog({ appGetStartPage: vi.fn().mockRejectedValue(new Error('no answer')) })
     render(<App />)
-    expect(await screen.findByText('Fleet', { selector: 'h1' })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Fleet' })).toHaveAttribute('aria-selected', 'true')
+    expect(await screen.findByText('Home', { selector: 'h1' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Home' })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('hides the GSX Remote Control and BeyondATC tabs until their settings are enabled', async () => {
     render(<App />)
-    await screen.findByText('Fleet', { selector: 'h1' })
+    await screen.findByText('Home', { selector: 'h1' })
     expect(screen.queryByRole('tab', { name: 'Ground services' })).not.toBeInTheDocument()
     expect(screen.queryByRole('tab', { name: 'BeyondATC' })).not.toBeInTheDocument()
   })
@@ -655,7 +682,7 @@ describe('App', () => {
     })
     const user = userEvent.setup()
     render(<App />)
-    await screen.findByText('Fleet', { selector: 'h1' })
+    await screen.findByText('Home', { selector: 'h1' })
 
     // A generous timeout here, not the default ~1s — each of these is a genuine dynamic
     // `import()` (React.lazy) resolving through Suspense for the first time, which is
@@ -702,7 +729,7 @@ describe('App', () => {
     })
     const user = userEvent.setup()
     render(<App />)
-    await screen.findByText('Fleet', { selector: 'h1' })
+    await screen.findByText('Home', { selector: 'h1' })
     expect(await screen.findByText('VATSIM · BAW1')).toBeInTheDocument()
 
     await clickTab(user, 'Logbook')
@@ -740,7 +767,7 @@ describe('App', () => {
       trackingGetActive: vi.fn().mockResolvedValue({ flightId: 1, phase: 'cruise' })
     })
     render(<App />)
-    await screen.findByText('Fleet', { selector: 'h1' })
+    await screen.findByText('Home', { selector: 'h1' })
 
     statusListener?.({ state: 'connecting' })
     expect(await screen.findByText('Sim: connecting')).toBeInTheDocument()
@@ -764,7 +791,7 @@ describe('App', () => {
   it('loads persisted unit and theme settings once on mount', async () => {
     setWinglog({ settingsGetTheme: vi.fn().mockResolvedValue('dark') })
     render(<App />)
-    await screen.findByText('Fleet', { selector: 'h1' })
+    await screen.findByText('Home', { selector: 'h1' })
     await waitFor(() => expect(document.documentElement.classList.contains('dark')).toBe(true))
   })
 
@@ -780,7 +807,7 @@ describe('App', () => {
     })
     const user = userEvent.setup()
     render(<App />)
-    await screen.findByText('Fleet', { selector: 'h1' })
+    await screen.findByText('Home', { selector: 'h1' })
     await clickTab(user, 'Settings')
     await screen.findByText('Units')
     expect(screen.getByRole('button', { name: 'lb' })).toHaveAttribute('aria-pressed', 'true')
@@ -795,7 +822,7 @@ describe('App', () => {
     const winglog = setWinglog()
     const user = userEvent.setup()
     render(<App />)
-    await screen.findByText('Fleet', { selector: 'h1' })
+    await screen.findByText('Home', { selector: 'h1' })
 
     await clickTab(user, 'Settings')
     await screen.findByText('Units')
@@ -823,7 +850,7 @@ describe('App', () => {
     const winglog = setWinglog({ settingsGetBackground: vi.fn().mockResolvedValue('timeOfDay') })
     const user = userEvent.setup()
     render(<App />)
-    await screen.findByText('Fleet', { selector: 'h1' })
+    await screen.findByText('Home', { selector: 'h1' })
     const sky = screen.getByTestId('sky-ground')
     expect(sky).toHaveAttribute('aria-hidden', 'true')
     expect(winglog.settingsGetBackground).toHaveBeenCalled()
@@ -840,7 +867,7 @@ describe('App', () => {
     setWinglog({ settingsGetBackground: vi.fn().mockResolvedValue('plain') })
     const user = userEvent.setup()
     render(<App />)
-    await screen.findByText('Fleet', { selector: 'h1' })
+    await screen.findByText('Home', { selector: 'h1' })
     await clickTab(user, 'Settings')
     const group = await screen.findByRole('group', { name: 'Background' })
     expect(within(group).getByRole('button', { name: 'Plain', pressed: true })).toBeInTheDocument()
@@ -852,7 +879,7 @@ describe('App', () => {
       settingsGetBackground: vi.fn().mockResolvedValue('plain')
     })
     render(<App />)
-    await screen.findByText('Fleet', { selector: 'h1' })
+    await screen.findByText('Home', { selector: 'h1' })
     // Plain in dark is the 22:00 dark sky: top #070C16.
     await waitFor(() => expect(screen.getByTestId('sky-ground').style.background).toContain('rgb(7, 12, 22)'))
   })
@@ -874,7 +901,7 @@ describe('App', () => {
     )
     setWinglog({ settingsGetTheme: vi.fn().mockResolvedValue('system') })
     render(<App />)
-    await screen.findByText('Fleet', { selector: 'h1' })
+    await screen.findByText('Home', { selector: 'h1' })
     expect(document.documentElement.classList.contains('dark')).toBe(false)
 
     matches = true
@@ -952,7 +979,7 @@ describe('App', () => {
     setWinglog({ dispatchGetInProgressFlight: vi.fn().mockResolvedValue({ flight: inProgress, ofp }) })
     const user = userEvent.setup()
     render(<App />)
-    await screen.findByText('Fleet', { selector: 'h1' })
+    await screen.findByText('Home', { selector: 'h1' })
 
     await clickTab(user, 'Dispatch')
     expect(
@@ -978,7 +1005,7 @@ describe('App', () => {
     })
     const user = userEvent.setup()
     render(<App />)
-    await screen.findByText('Fleet', { selector: 'h1' })
+    await screen.findByText('Home', { selector: 'h1' })
 
     await clickTab(user, 'Dispatch')
     expect(
@@ -997,7 +1024,7 @@ describe('App', () => {
     setWinglog({ dispatchFetchOfp: vi.fn().mockResolvedValue(makeOfp()) })
     const user = userEvent.setup()
     render(<App />)
-    await screen.findByText('Fleet', { selector: 'h1' })
+    await screen.findByText('Home', { selector: 'h1' })
 
     await clickTab(user, 'Dispatch')
     await user.click(screen.getByRole('button', { name: 'Fetch latest OFP' }))
@@ -1039,7 +1066,7 @@ describe('App', () => {
   it('does not toast at all on every ordinary launch after the first', async () => {
     setWinglog({ settingsCheckGsxFirstLaunch: vi.fn().mockResolvedValue(null) })
     render(<App />)
-    await screen.findByText('Fleet', { selector: 'h1' })
+    await screen.findByText('Home', { selector: 'h1' })
     expect(toast.success).not.toHaveBeenCalled()
     expect(toast.info).not.toHaveBeenCalled()
   })
@@ -1081,7 +1108,7 @@ describe('App', () => {
       setWinglog()
       const user = userEvent.setup()
       render(<App />)
-      await screen.findByText('Fleet', { selector: 'h1' })
+      await screen.findByText('Home', { selector: 'h1' })
       await clickTab(user, 'Settings')
       // Settings is lazy-loaded; the first load in a cold test worker can take a while.
       await screen.findByText('Units', undefined, { timeout: 10_000 })
@@ -1095,7 +1122,7 @@ describe('App', () => {
     setWinglog()
     const user = userEvent.setup()
     render(<App />)
-    await screen.findByText('Fleet', { selector: 'h1' })
+    await screen.findByText('Home', { selector: 'h1' })
 
     await clickTab(user, 'Settings')
     await screen.findByText('Units')
@@ -1118,7 +1145,8 @@ describe('App', () => {
     })
     const user = userEvent.setup()
     render(<App />)
-    await screen.findByText('G-ABCD')
+    await clickTab(user, 'Fleet')
+    await screen.findByText('G-ABCD', undefined, { timeout: 10000 })
 
     await user.click(screen.getByText('G-ABCD'))
     await user.click(await screen.findByRole('button', { name: /BA900/ }))
@@ -1164,7 +1192,7 @@ describe('App', () => {
     it('shows a global dialog for an important menu (fuel amount) while on another tab', async () => {
       const { push } = withMenuListener()
       render(<App />)
-      await screen.findByText('Fleet', { selector: 'h1' })
+      await screen.findByText('Home', { selector: 'h1' })
 
       push(FUEL_MENU)
 
@@ -1177,7 +1205,7 @@ describe('App', () => {
       const { push, winglog } = withMenuListener()
       const user = userEvent.setup()
       render(<App />)
-      await screen.findByText('Fleet', { selector: 'h1' })
+      await screen.findByText('Home', { selector: 'h1' })
       push(FUEL_MENU)
       await screen.findByText('GSX needs your input')
 
@@ -1189,7 +1217,7 @@ describe('App', () => {
     it('does not show the global dialog for a menu that is not on the important list', async () => {
       const { push } = withMenuListener()
       render(<App />)
-      await screen.findByText('Fleet', { selector: 'h1' })
+      await screen.findByText('Home', { selector: 'h1' })
 
       push({
         menuShown: true,
@@ -1211,7 +1239,7 @@ describe('App', () => {
     it('does not show the global dialog for a matching title while menuShown is false (regression: must not passively wait for the in-sim menu)', async () => {
       const { push } = withMenuListener()
       render(<App />)
-      await screen.findByText('Fleet', { selector: 'h1' })
+      await screen.findByText('Home', { selector: 'h1' })
 
       push({ ...FUEL_MENU, menuShown: false })
 
@@ -1225,7 +1253,7 @@ describe('App', () => {
       })
       const user = userEvent.setup()
       render(<App />)
-      await screen.findByText('Fleet', { selector: 'h1' })
+      await screen.findByText('Home', { selector: 'h1' })
       await clickTab(user, 'Ground services')
       await screen.findByText('Ground services', { selector: 'h1' }, { timeout: 10000 })
 
@@ -1239,7 +1267,7 @@ describe('App', () => {
       const { push } = withMenuListener()
       const user = userEvent.setup()
       render(<App />)
-      await screen.findByText('Fleet', { selector: 'h1' })
+      await screen.findByText('Home', { selector: 'h1' })
       push(FUEL_MENU)
       await screen.findByText('GSX needs your input')
 
@@ -1304,7 +1332,7 @@ describe('App', () => {
       const { pushBoxes, winglog } = withBoxListener()
       const user = userEvent.setup()
       render(<App />)
-      await screen.findByText('Fleet', { selector: 'h1' })
+      await screen.findByText('Home', { selector: 'h1' })
       await openTrackTab(user)
 
       pushBoxes([
@@ -1343,7 +1371,7 @@ describe('App', () => {
       })
       const user = userEvent.setup()
       render(<App />)
-      await screen.findByText('Fleet', { selector: 'h1' })
+      await screen.findByText('Home', { selector: 'h1' })
       await openTrackTab(user)
 
       pushBoxes([
@@ -1388,7 +1416,7 @@ describe('App', () => {
       })
       const user = userEvent.setup()
       render(<App />)
-      await screen.findByText('Fleet', { selector: 'h1' })
+      await screen.findByText('Home', { selector: 'h1' })
       await openTrackTab(user)
 
       pushBoxes([
@@ -1435,7 +1463,7 @@ describe('App', () => {
       })
       const user = userEvent.setup()
       render(<App />)
-      await screen.findByText('Fleet', { selector: 'h1' })
+      await screen.findByText('Home', { selector: 'h1' })
       await openTrackTab(user)
 
       // ILS X 08 selected first, as the old default picked it.
@@ -1492,7 +1520,7 @@ describe('App', () => {
       })
       const user = userEvent.setup()
       render(<App />)
-      await screen.findByText('Fleet', { selector: 'h1' })
+      await screen.findByText('Home', { selector: 'h1' })
       await openTrackTab(user)
 
       pushBoxes([
@@ -1517,7 +1545,7 @@ describe('App', () => {
       })
       const user = userEvent.setup()
       render(<App />)
-      await screen.findByText('Fleet', { selector: 'h1' })
+      await screen.findByText('Home', { selector: 'h1' })
       await openTrackTab(user)
       const callsBefore = vi.mocked(winglog.trackingSetProcedureSelection).mock.calls.length
 
@@ -1542,7 +1570,7 @@ describe('App', () => {
       const { pushBoxes } = withBoxListener()
       const user = userEvent.setup()
       render(<App />)
-      await screen.findByText('Fleet', { selector: 'h1' })
+      await screen.findByText('Home', { selector: 'h1' })
       await openTrackTab(user)
       const star = [
         { title: 'STAR', info: 'AND1' },
@@ -1563,7 +1591,7 @@ describe('App', () => {
       })
       const user = userEvent.setup()
       render(<App />)
-      await screen.findByText('Fleet', { selector: 'h1' })
+      await screen.findByText('Home', { selector: 'h1' })
       await openTrackTab(user)
 
       pushBoxes([{ title: 'Center Frequency', info: '134.7' }])

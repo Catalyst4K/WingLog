@@ -387,6 +387,7 @@
   },
   "app": {
     "tabs": {
+      "home": "Home",
       "fleet": "Vloot",
       "dispatch": "Planning",
       "track": "Volgen",
@@ -997,7 +998,8 @@
     },
     "tabs": {
       "flights": "Vluchten",
-      "landings": "Landingen"
+      "landings": "Landingen",
+      "stats": "Stats"
     },
     "noCompletedFlights": "Nog geen voltooide vluchten. Volg een vlucht of importeer een CSV-logboek via Instellingen → Importeren en exporteren.",
     "flightNotFound": "Vlucht niet gevonden.",
@@ -1444,5 +1446,92 @@
     "navigraphValid": "Navigraph AIRAC {{cycle}}, revisie {{revision}}, geldig tot {{validTo}}",
     "simOwn": "De eigen gegevens van de simulator. De cyclus is niet uit te lezen, dus WingLog volgt de AIRAC-kalender (huidige cyclus {{current}}).",
     "statusCurrent": "Bijgewerkt tot de huidige cyclus ({{current}})."
+  },
+  "home": {
+    "globeLabel_one": "{{count}} route on the globe",
+    "globeLabel_other": "{{count}} routes on the globe",
+    "totals": {
+      "openStats": "Open stats",
+      "flights_one": "flight",
+      "flights_other": "flights",
+      "blockHours": "block hours",
+      "nm": "nm",
+      "airports_one": "airport",
+      "airports_other": "airports",
+      "countries_one": "country",
+      "countries_other": "countries",
+      "aircraft": "aircraft",
+      "noRecords": "Your records start with your first flight"
+    },
+    "records": {
+      "home": {
+        "mostFlownRoute": "Most flown",
+        "longestFlight": "Longest",
+        "favouriteType": "Favourite type",
+        "mostFlownAircraft": "Most flown aircraft",
+        "mostVisitedAirport": "Most visited",
+        "countriesVisited": "Countries visited",
+        "firstFlight": "First flight",
+        "busiestMonth": "Busiest month",
+        "smoothestLanding": "Smoothest landing"
+      },
+      "stats": {
+        "mostFlownRoute": "Most flown route",
+        "longestFlight": "Longest flight",
+        "favouriteType": "Favourite type",
+        "mostFlownAircraft": "Most flown aircraft",
+        "mostVisitedAirport": "Most visited airport",
+        "countriesVisited": "Countries visited",
+        "firstFlight": "First flight",
+        "busiestMonth": "Busiest month",
+        "smoothestLanding": "Smoothest landing"
+      },
+      "times_one": "{{count}} time",
+      "times_other": "{{count}} times",
+      "flights_one": "{{count}} flight",
+      "flights_other": "{{count}} flights",
+      "visits_one": "{{count}} arrival or departure",
+      "visits_other": "{{count}} arrivals and departures",
+      "landingAt": "{{flight}} at {{icao}}"
+    },
+    "flightNow": {
+      "title": "Flight now",
+      "planned": "Planned",
+      "openTrack": "Open Track"
+    },
+    "lastFlight": {
+      "title": "Last flight",
+      "empty": "None yet. Plan your first flight in Dispatch, then fly it with WingLog open.",
+      "openDispatch": "Open Dispatch",
+      "open": "Open it in the Logbook",
+      "block": "Block {{time}}",
+      "landing": "Landing",
+      "score": "score {{score}}"
+    },
+    "fromHere": {
+      "title": "From {{icao}}",
+      "titleNamed": "From {{place}} · {{icao}}",
+      "noAirport": "From the current airport",
+      "mostFlownFirst": "most flown first",
+      "empty": "Your routes from here show up after your first flight.",
+      "none": "No flights from here yet.",
+      "openDispatch": "Plan it in Dispatch"
+    },
+    "pair": {
+      "title": "Pair with your sim PC"
+    }
+  },
+  "logbookStats": {
+    "records": "Records",
+    "takesTurns": "takes turns on Home",
+    "lastMonths": "Last 12 months",
+    "flights": "flights",
+    "mostFlownRoutes": "Most flown routes",
+    "bothWays": "flights, both ways",
+    "aircraftTypes": "Aircraft types",
+    "topOf": "top {{shown}} of {{count}}",
+    "empty": "Records and charts start with your first flight.",
+    "landingsRecorded_one": "{{count}} flight has a landing recorded",
+    "landingsRecorded_other": "{{count}} flights have a landing recorded"
   }
 }

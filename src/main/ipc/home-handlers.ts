@@ -6,12 +6,12 @@ import type { IpcMain } from 'electron'
 import { IpcChannels, type StartPage } from '@shared/ipc'
 import type { WingLogDb } from '../db/client'
 import { getAirportCoords, getAirportCountry } from '../airports/airport-search'
-import { aircraftIdentities } from '../db/aircraft-repo'
+import { aircraftIdentities, listAircraft } from '../db/aircraft-repo'
 import { getInProgressFlight, listCompletedFlights } from '../db/flight-repo'
 import { listCompletedFlightLandingSpeeds } from '../db/landing-repo'
 import { buildHomeStats } from '../home/home-stats'
 import { buildRouteMap } from '../home/route-map'
-import { buildSuggestions } from '../home/suggestions'
+import { buildSuggestions, fleetCurrentAirport } from '../home/suggestions'
 
 /**
  * Where the app opens: on Home, or on Track while a flight is planned or in progress.
@@ -44,7 +44,12 @@ export function registerHomeHandlers(ipcMain: IpcMain, { db }: { db: WingLogDb }
     })
   )
 
-  ipcMain.handle(IpcChannels.logbookGetSuggestions, () => buildSuggestions(listCompletedFlights(db)))
+  ipcMain.handle(IpcChannels.logbookGetSuggestions, () => {
+    const flights = listCompletedFlights(db)
+    // The fleet is read only when the logbook cannot say where the pilot is.
+    const fleetAirport = flights.length === 0 ? fleetCurrentAirport(listAircraft(db)) : null
+    return buildSuggestions(flights, { coords: getAirportCoords, fleetAirport })
+  })
 
   ipcMain.handle(IpcChannels.appGetStartPage, () => startPageFor(db))
 }
