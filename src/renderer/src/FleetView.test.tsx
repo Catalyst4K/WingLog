@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Aircraft, AircraftLanding, Flight, FleetStats, LogbookFlight, WingLogApi } from '@shared/ipc'
 import i18n from './i18n'
@@ -176,6 +176,7 @@ function buildWinglog(overrides: Partial<WingLogApi> = {}): WingLogApi {
     aircraftTypeSearch: vi.fn().mockResolvedValue([]),
     airlineSearch: vi.fn().mockResolvedValue([]),
     airportSearch: vi.fn().mockResolvedValue([]),
+    airportPositions: vi.fn().mockResolvedValue([]),
     ...overrides
   } as WingLogApi
 }
@@ -1132,5 +1133,123 @@ describe('FleetView', () => {
       await screen.findByText('EGLL → EGKK')
       expect(screen.getAllByText('—').length).toBeGreaterThan(0)
     })
+  })
+})
+
+describe('FleetView in glass over the globe (docs glass-lists.md, step 2)', () => {
+  const EGLL = { icao: 'EGLL', lat: 51.4706, lon: -0.4619 }
+  const VHHH = { icao: 'VHHH', lat: 22.3089, lon: 113.915 }
+  const fleet = [
+    makeAircraft({ id: 1, registration: 'G-ONE', currentIcao: 'EGLL' }),
+    makeAircraft({ id: 2, registration: 'B-TWO', currentIcao: 'VHHH' }),
+    makeAircraft({ id: 3, registration: 'G-THREE', currentIcao: 'EGLL' })
+  ]
+
+  it('puts the list in the glass column over the globe, with the aircraft and airports counted at the top right', async () => {
+    const api = setWinglog({
+      aircraftList: vi.fn().mockResolvedValue(fleet),
+      airportPositions: vi.fn().mockResolvedValue([EGLL, VHHH])
+    })
+    render(<FleetView onOpenFlightInLogbook={vi.fn()} />)
+    const column = await screen.findByRole('region', { name: 'Fleet' })
+    expect(column).toHaveClass('glass-panel')
+    expect(within(column).getByText('G-ONE')).toBeInTheDocument()
+    expect(within(column).getByRole('button', { name: 'New aircraft' })).toBeInTheDocument()
+    expect(screen.getByTestId('route-globe')).toBeInTheDocument()
+    expect(screen.getByTestId('list-count-card')).toHaveTextContent('3 aircraft')
+    expect(screen.getByTestId('list-count-card')).toHaveTextContent('2 airports')
+    await waitFor(() => expect(api.airportPositions).toHaveBeenCalledWith(['EGLL', 'VHHH']))
+  })
+
+  it('has no globe and no count card with no aircraft, only the column with its empty line', async () => {
+    setWinglog()
+    render(<FleetView onOpenFlightInLogbook={vi.fn()} />)
+    const column = await screen.findByRole('region', { name: 'Fleet' })
+    expect(within(column).getByText(/No active aircraft/)).toBeInTheDocument()
+    expect(screen.queryByTestId('route-globe')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('list-count-card')).not.toBeInTheDocument()
+  })
+
+  it('marks the row the pointer rests on once the rest is over, and not before; the globe stays there after the pointer leaves', async () => {
+    setWinglog({
+      aircraftList: vi.fn().mockResolvedValue(fleet),
+      airportPositions: vi.fn().mockResolvedValue([EGLL, VHHH])
+    })
+    render(<FleetView onOpenFlightInLogbook={vi.fn()} />)
+    await screen.findByText('B-TWO')
+    // The rows only follow the pointer once the airports' positions are in.
+    await waitFor(() => expect(screen.getByText('B-TWO').closest('tr')).toHaveAttribute('tabindex', '0'))
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+    try {
+      const row = screen.getByText('B-TWO').closest('tr') as HTMLElement
+      // Sweeping across a row moves nothing.
+      fireEvent.pointerEnter(screen.getByText('G-ONE').closest('tr') as HTMLElement)
+      act(() => vi.advanceTimersByTime(60))
+      fireEvent.pointerLeave(screen.getByText('G-ONE').closest('tr') as HTMLElement)
+      fireEvent.pointerEnter(row)
+      act(() => vi.advanceTimersByTime(100))
+      expect(row).toHaveAttribute('data-pinned', 'false')
+      act(() => vi.advanceTimersByTime(60))
+      expect(row).toHaveAttribute('data-pinned', 'true')
+      expect(screen.getByText('G-ONE').closest('tr')).toHaveAttribute('data-pinned', 'false')
+      fireEvent.pointerLeave(row)
+      act(() => vi.advanceTimersByTime(500))
+      expect(row).toHaveAttribute('data-pinned', 'true')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('still opens the aircraft from the whole row, by a click or by Enter from the keyboard', async () => {
+    setWinglog({ aircraftList: vi.fn().mockResolvedValue(fleet) })
+    const user = userEvent.setup()
+    const { unmount } = render(<FleetView onOpenFlightInLogbook={vi.fn()} />)
+    await user.click(await screen.findByText('B-TWO'))
+    expect(await screen.findByRole('heading', { name: 'B-TWO A320' })).toBeInTheDocument()
+    unmount()
+
+    render(<FleetView onOpenFlightInLogbook={vi.fn()} />)
+    const row = (await screen.findByText('G-ONE')).closest('tr') as HTMLElement
+    row.focus()
+    await user.keyboard('{Enter}')
+    expect(await screen.findByRole('heading', { name: 'G-ONE A320' })).toBeInTheDocument()
+  })
+
+  it('sets Delete apart from the other actions on the aircraft page, in red', async () => {
+    setWinglog({ aircraftList: vi.fn().mockResolvedValue([makeAircraft()]) })
+    render(<FleetView onOpenFlightInLogbook={vi.fn()} initialAircraftId={1} />)
+    const del = await screen.findByRole('button', { name: 'Delete' })
+    const apart = screen.getByTestId('delete-apart')
+    expect(apart).toContainElement(del)
+    expect(apart).toHaveClass('border-l')
+    expect(within(apart).getAllByRole('button')).toHaveLength(1)
+    expect(del).toHaveAttribute('data-variant', 'destructive')
+    expect(screen.getByRole('button', { name: 'Edit' })).not.toHaveAttribute('data-variant', 'destructive')
+  })
+
+  it('opens a landing’s flight from the aircraft’s landing history', async () => {
+    const onOpenFlightInLogbook = vi.fn()
+    setWinglog({
+      aircraftList: vi.fn().mockResolvedValue([makeAircraft()]),
+      fleetListLandings: vi.fn().mockResolvedValue([makeLanding({ flightId: 42 })])
+    })
+    const user = userEvent.setup()
+    render(<FleetView onOpenFlightInLogbook={onOpenFlightInLogbook} initialAircraftId={1} />)
+    await user.click(await screen.findByText(/27L/))
+    expect(onOpenFlightInLogbook).toHaveBeenCalledWith(42, 1)
+  })
+
+  it('draws the form as one glass panel: its title under the rule, Cancel then Save at the bottom', async () => {
+    setWinglog({ aircraftList: vi.fn().mockResolvedValue([makeAircraft()]) })
+    const user = userEvent.setup()
+    render(<FleetView onOpenFlightInLogbook={vi.fn()} />)
+    await user.click(await screen.findByRole('button', { name: 'New aircraft' }))
+    const title = await screen.findByRole('heading', { name: 'New aircraft' })
+    const form = title.closest('form') as HTMLElement
+    expect(form).toHaveClass('glass-panel')
+    const buttons = within(form)
+      .getAllByRole('button')
+      .map((b) => b.textContent)
+    expect(buttons.slice(-2)).toEqual(['Cancel', 'Save'])
   })
 })

@@ -59,6 +59,8 @@ export function RouteGlobe(props: {
   routes: readonly GlobeRoute[]
   /** The flight planned or under way, drawn as a dashed magenta arc; null for none. */
   planned: { a: LonLat; b: LonLat } | null
+  /** One route drawn bold over the others (the flight a list rests on); null or absent for none. */
+  highlight?: { a: LonLat; b: LonLat } | null
   airports: readonly GlobeAirport[]
   /** Where the view looks at the start, and after a double-click. */
   openingCentre: LonLat
@@ -96,12 +98,18 @@ export function RouteGlobe(props: {
     () => (props.planned ? prepareArc(props.planned.a, props.planned.b, PLANNED_LIFT) : null),
     [props.planned]
   )
+  const highlightA = props.highlight?.a
+  const highlightB = props.highlight?.b
+  const highlight = useMemo(
+    () => (highlightA && highlightB ? prepareArc(highlightA, highlightB) : null),
+    [highlightA, highlightB]
+  )
   const airports = props.airports as readonly DrawnAirport[]
 
   // Everything a frame reads, kept current for the drawing, which runs outside React's renders.
-  const latest = useRef({ routes, planned, airports, dark, layout: props.layout })
+  const latest = useRef({ routes, planned, highlight, airports, dark, layout: props.layout })
   useEffect(() => {
-    latest.current = { routes, planned, airports, dark, layout: props.layout }
+    latest.current = { routes, planned, highlight, airports, dark, layout: props.layout }
   })
 
   // One frame at a time: a request while one is waiting changes nothing, since the frame reads everything when it is drawn.
@@ -133,7 +141,7 @@ export function RouteGlobe(props: {
     view.current = { rotation: rotationFor([openingLon, openingLat]), zoom: 1 }
     requestDraw.current()
   }, [openingLon, openingLat])
-  useEffect(() => requestDraw.current(), [routes, planned, airports, dark, props.layout])
+  useEffect(() => requestDraw.current(), [routes, planned, highlight, airports, dark, props.layout])
 
   // A turn to a place a page asked for: from the view as it is now (so a second turn mid-way bends from there), over 450 ms, easing out;
   // with reduced motion, no turning, a 120 ms crossfade instead. A drag or a wheel turn takes over from it.
@@ -232,6 +240,7 @@ function prefersReducedMotion(): boolean {
  * @param latest The routes, the planned arc, the airports, the theme and the layout.
  * @param latest.routes The routes, prepared.
  * @param latest.planned The planned arc, prepared.
+ * @param latest.highlight The highlighted route, prepared.
  * @param latest.airports The airports.
  * @param latest.dark Whether the dark theme is on.
  * @param latest.layout Where the globe sits.
@@ -243,6 +252,7 @@ function paint(
   latest: {
     routes: readonly DrawnRoute[]
     planned: DrawnRoute['arc'] | null
+    highlight: DrawnRoute['arc'] | null
     airports: readonly DrawnAirport[]
     dark: boolean
     layout: (width: number, height: number) => GlobeLayout
@@ -268,6 +278,7 @@ function paint(
       land: LAND,
       routes: latest.routes,
       planned: latest.planned,
+      highlight: latest.highlight,
       airports: latest.airports
     },
     globePalette(latest.dark)

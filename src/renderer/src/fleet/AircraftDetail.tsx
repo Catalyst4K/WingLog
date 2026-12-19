@@ -1,6 +1,6 @@
 /** An aircraft's detail page. */
 
-import { Archive, ArchiveRestore, ArrowLeft, ArrowRightLeft, Pencil, Trash2 } from 'lucide-react'
+import { ChevronLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { isRetired } from '@shared/aircraft'
 import type { Aircraft, AircraftLastParked, FleetStats } from '@shared/ipc'
@@ -9,10 +9,11 @@ import { photoSourcesOf } from '@shared/aircraft-photo'
 import { AircraftPhoto } from '../AircraftPhoto'
 import { AircraftFlightsCard, LandingHistoryCard, SimBriefProfileCard } from './DetailCards'
 import { AirlineLogo } from '../AirlineLogo'
-import { formatDate, useLocationLabel } from './fleet-format'
+import { formatDate, formatDay, useLocationLabel } from './fleet-format'
 
 /**
- * The detail page's button row: back on the left, then edit, replace, retire or unretire, and delete.
+ * The detail page's button row (board 05): Back on the left; Edit, Replace… and Retire (or Un-retire) on the right, and Delete set apart
+ * after a divider, in red.
  *
  * @param props What the aircraft's state allows, and the handlers.
  * @returns The element.
@@ -30,38 +31,35 @@ function DetailActions(props: {
   const { t } = useTranslation()
   const { retired, replaced } = props
   return (
-    <div className="flex items-center justify-between">
+    <div className="flex flex-wrap items-center justify-between gap-2">
       <Button type="button" variant="ghost" size="sm" onClick={props.onBack} className="w-fit">
-        <ArrowLeft />
+        <ChevronLeft />
         {t('fleetView.detail.backToFleet')}
       </Button>
-      <div className="flex gap-2">
+      <div className="flex items-center gap-2">
         <Button type="button" variant="outline" size="sm" onClick={props.onEdit}>
-          <Pencil />
           {t('fleetView.detail.edit')}
         </Button>
         {!retired && (
           <Button type="button" variant="outline" size="sm" onClick={props.onReplace}>
-            <ArrowRightLeft />
             {t('fleetView.detail.replace')}
           </Button>
         )}
         {!retired && (
           <Button type="button" variant="outline" size="sm" onClick={props.onRetire}>
-            <Archive />
             {t('fleetView.detail.retire')}
           </Button>
         )}
         {retired && !replaced && (
           <Button type="button" variant="outline" size="sm" onClick={props.onUnretire}>
-            <ArchiveRestore />
             {t('fleetView.detail.unretire')}
           </Button>
         )}
-        <Button type="button" variant="destructive" size="sm" onClick={props.onDelete}>
-          <Trash2 />
-          {t('fleetView.detail.delete')}
-        </Button>
+        <span data-testid="delete-apart" className="ml-1 flex border-l border-border pl-3">
+          <Button type="button" variant="destructive" size="sm" onClick={props.onDelete}>
+            {t('fleetView.detail.delete')}
+          </Button>
+        </span>
       </div>
     </div>
   )
@@ -85,7 +83,7 @@ function RetirementNote(props: {
   if (a.replacedByAircraftId === null) {
     if (!isRetired(a)) return null
     return (
-      <p className="rounded-md bg-muted p-2 text-sm text-muted-foreground">
+      <p className="glass-panel m-0 px-3 py-2 text-sm text-muted-foreground">
         {t('fleetView.detail.retiredNote', {
           date: a.retiredAt ? t('fleetView.detail.retiredOn', { date: formatDate(a.retiredAt) }) : ''
         })}
@@ -93,7 +91,7 @@ function RetirementNote(props: {
     )
   }
   return (
-    <p className="rounded-md bg-muted p-2 text-sm text-muted-foreground">
+    <p className="glass-panel m-0 px-3 py-2 text-sm text-muted-foreground">
       {t('fleetView.detail.replacedPrefix')}{' '}
       {replacedBy ? (
         <button
@@ -127,9 +125,9 @@ function Figure(props: { label: string; children: React.ReactNode }): React.JSX.
 }
 
 /**
- * An aircraft's detail page, as on the design canvas (r3-fleet): the actions, the retired / replaced note, then two columns. On the left
- * the photo, the registration large with its type and airline, four figures between hairlines, and the SimBrief profile row; on the right
- * its flights and its landing history as plain lists.
+ * An aircraft's detail page, round 3's layout in glass (docs glass-lists.md, board 05): the actions, the retired / replaced note, then
+ * two glass panels. On the left the photo, the registration large with its type and airline, four figures between hairlines, and the
+ * SimBrief profile row; on the right its flights and its landing history, each row opening the flight.
  *
  * @param props The aircraft, its stats, where it last parked, what replaced it, and the handlers.
  * @returns The element.
@@ -168,8 +166,8 @@ export function AircraftDetail(props: {
 
       <RetirementNote aircraft={a} replacedBy={props.replacedBy} onViewAircraft={props.onViewAircraft} />
 
-      <div className="flex flex-col gap-7 @3xl:flex-row @3xl:items-start">
-        <section className="@container min-w-0 @3xl:flex-[1.25_1_0]" aria-label={a.registration}>
+      <div className="flex flex-col gap-4 @3xl:flex-row @3xl:items-start">
+        <section className="glass-panel @container min-w-0 p-4 @3xl:flex-[1_1_0]" aria-label={a.registration}>
           <AircraftPhoto sources={photoSourcesOf(a)} alt={`${a.registration} ${a.icaoType}`} />
           <div className="mt-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <h2 className="m-0 flex flex-wrap items-center gap-x-3">
@@ -181,7 +179,7 @@ export function AircraftDetail(props: {
             </h2>
             <span className="text-[15px]">{a.operator}</span>
           </div>
-          <dl className="mt-4 mb-0 grid grid-cols-2 gap-x-5 gap-y-3 border-y border-border py-3.5 @lg:grid-cols-4">
+          <dl className="mt-4 mb-0 grid grid-cols-2 gap-x-5 gap-y-3 border-y border-border py-3.5">
             <Figure label={t('fleetView.detail.fields.currentAirport')}>
               {locationLabel(currentIcao, props.lastParked)}
             </Figure>
@@ -190,17 +188,17 @@ export function AircraftDetail(props: {
             </Figure>
             <Figure label={t('fleetView.detail.fields.flights')}>{s?.totalCycles ?? 0}</Figure>
             <Figure label={t('fleetView.detail.fields.lastFlight')}>
-              {formatDate(s?.lastFlightInUtc ?? null)}
+              {formatDay(s?.lastFlightInUtc ?? null)}
             </Figure>
           </dl>
           <SimBriefProfileCard aircraft={a} />
         </section>
         <section
-          className="flex min-w-0 flex-col gap-6 @3xl:flex-[1_1_0]"
+          className="glass-panel flex min-w-0 flex-col gap-6 px-4 pt-1 pb-4 @3xl:flex-[1.4_1_0]"
           aria-label={t('fleetView.flights.cardTitle')}
         >
           <AircraftFlightsCard aircraftId={a.id} onOpenFlight={props.onOpenFlight} />
-          <LandingHistoryCard aircraftId={a.id} />
+          <LandingHistoryCard aircraftId={a.id} onOpenFlight={props.onOpenFlight} />
         </section>
       </div>
     </div>

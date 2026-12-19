@@ -15,6 +15,18 @@ export function formatDate(iso: string | null): string {
 }
 
 /**
+ * A day in the user's locale, as the aircraft page shows a flight's date (board 05: "17 Dec 2026").
+ *
+ * @param iso An ISO timestamp, or null.
+ * @returns The day, or a dash when there is none.
+ */
+export function formatDay(iso: string | null): string {
+  return iso
+    ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+    : '—'
+}
+
+/**
  * "VHHH · stand N32" — the stand only when it's at the airport the aircraft is at now
  * (stand-positions.md).
  *

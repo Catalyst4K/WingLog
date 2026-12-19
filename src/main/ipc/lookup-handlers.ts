@@ -10,7 +10,7 @@ import { planespottersUserAgent } from '../aircraft-lookup/planespotters-client'
 import { searchAircraftTypes } from '../aircraft-lookup/icao-types'
 import { fetchAirframesForType } from '../simbrief/simbrief-airframes'
 import { createCustomAirframeFromShare } from '../simbrief/simbrief-generate'
-import { searchAirports } from '../airports/airport-search'
+import { airportPositions, searchAirports } from '../airports/airport-search'
 import { listAirfields } from '../airports/airfields'
 import { searchAirlines, findAirlineByIcao } from '../airlines/airline-search'
 import { fetchMetars, resolveMetarUrl } from '../weather/metar-client'
@@ -39,6 +39,8 @@ export function registerLookupHandlers(ipcMain: IpcMain): void {
   ipcMain.handle(IpcChannels.airportSearch, (_event, query: string) => searchAirports(query))
 
   ipcMain.handle(IpcChannels.airportListAirfields, () => listAirfields())
+
+  ipcMain.handle(IpcChannels.airportPositions, (_event, icaos: unknown) => airportPositions(icaos))
 
   ipcMain.handle(IpcChannels.airlineSearch, (_event, query: string) => searchAirlines(query))
 

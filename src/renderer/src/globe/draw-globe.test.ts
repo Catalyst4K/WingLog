@@ -129,4 +129,34 @@ describe('drawGlobe', () => {
     const radii = callsOf(log, 'arc').map((args) => args[2])
     expect(radii).toEqual(expect.arrayContaining([7, 3.6, 2.2]))
   })
+
+  it('draws the highlighted route bold in ink over its edging, and none when there is no highlight', () => {
+    const widthsOf = (highlight: GlobeScene['highlight']): unknown[] => {
+      const { ctx, log } = recordingContext()
+      drawGlobe(
+        ctx,
+        { width: 1280, height: 824 },
+        scene({ routes: [], airports: [], highlight }),
+        globePalette(false)
+      )
+      return setsOf(log, 'lineWidth')
+    }
+    expect(widthsOf(prepareArc(VHHH, WSSS))).toEqual(expect.arrayContaining([2.6, 2.6 + 1.7]))
+    expect(widthsOf(null)).not.toContain(2.6)
+  })
+
+  it('draws each line of a label under the last', () => {
+    const { ctx, log } = recordingContext()
+    drawGlobe(
+      ctx,
+      { width: 1280, height: 824 },
+      scene({ routes: [], airports: [{ position: VHHH, label: 'VHHH\nB-HSL\nF-WWTD', isCurrent: false }] }),
+      globePalette(false)
+    )
+    const lines = callsOf(log, 'fillText')
+    expect(lines.map((args) => args[0])).toEqual(['VHHH', 'B-HSL', 'F-WWTD'])
+    const ys = lines.map((args) => args[2] as number)
+    expect(ys[1] - ys[0]).toBe(13)
+    expect(ys[2] - ys[1]).toBe(13)
+  })
 })

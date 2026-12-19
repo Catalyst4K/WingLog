@@ -31,4 +31,31 @@ describe('ListColumn', () => {
     render(<ListColumn>the list</ListColumn>)
     expect(screen.queryByTestId('list-count-card')).not.toBeInTheDocument()
   })
+
+  it('keeps the header above the list, which scrolls on its own, and is as tall as its list up to the page', () => {
+    render(
+      <ListColumn header={<p>the tabs</p>}>
+        <p>the list</p>
+      </ListColumn>
+    )
+    const column = screen.getByTestId('list-column')
+    expect(column).toHaveClass('absolute', 'max-h-[calc(100%-2rem)]')
+    expect(column).not.toHaveClass('bottom-4')
+    expect(column.firstElementChild).toHaveTextContent('the tabs')
+    expect(screen.getByTestId('list-column-body')).toHaveClass('overflow-y-auto')
+    expect(screen.getByTestId('list-column-body')).toHaveTextContent('the list')
+  })
+
+  it('sits in the page’s flow with no count card in a narrow window, the page scrolling instead', () => {
+    render(
+      <ListColumn narrow countCard={<span>12 aircraft</span>}>
+        <p>the list</p>
+      </ListColumn>
+    )
+    const column = screen.getByTestId('list-column')
+    expect(column).toHaveClass('relative')
+    expect(column).not.toHaveClass('absolute')
+    expect(screen.getByTestId('list-column-body')).not.toHaveClass('overflow-y-auto')
+    expect(screen.queryByTestId('list-count-card')).not.toBeInTheDocument()
+  })
 })
