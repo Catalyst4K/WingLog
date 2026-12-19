@@ -6,6 +6,9 @@ for (const [locale, label, language, settings, track] of [
   ['pt-BR', 'Português (Brasil)', 'Idioma do aplicativo', 'Configurações', 'Monitorar'],
   ['nl-BE', 'Nederlands (België)', 'App-taal', 'Instellingen', 'Volgen'],
   ['nl-NL', 'Nederlands (Nederland)', 'App-taal', 'Instellingen', 'Volgen'],
+  ['ja', '日本語', 'アプリの言語', '設定', '飛行記録'],
+  ['ko', '한국어', '앱 언어', '설정', '비행 기록'],
+  ['zh-HK', '繁體中文（香港）', '應用程式語言', '設定', '追蹤'],
   ['uk', 'Українська', 'Мова програми', 'Налаштування', 'Відстеження']
 ] as const) {
   test(`language and layout: ${locale}`, async () => {
@@ -31,6 +34,7 @@ for (const [locale, label, language, settings, track] of [
         await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width)
       }
       await resize(1200)
+      await expect(page.locator('html')).toHaveAttribute('lang', locale)
       await page.getByRole('tab', { name: settings, exact: true }).click()
       await expect(page.getByRole('combobox', { name: language, exact: true })).toContainText(label)
       await page.getByRole('tab', { name: track, exact: true }).click()

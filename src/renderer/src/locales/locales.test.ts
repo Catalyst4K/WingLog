@@ -9,6 +9,9 @@ import es from './es/common.json'
 import fr from './fr/common.json'
 import itLocale from './it/common.json'
 import ru from './ru/common.json'
+import ja from './ja/common.json'
+import ko from './ko/common.json'
+import zhHK from './zh-HK/common.json'
 import zhCN from './zh-CN/common.json'
 import zhTW from './zh-TW/common.json'
 import nlBE from './nl-BE/common.json'
@@ -16,8 +19,8 @@ import nlNL from './nl-NL/common.json'
 import ptBR from './pt-BR/common.json'
 import uk from './uk/common.json'
 
-const FIRST_BATCH = { 'nl-BE': nlBE, 'nl-NL': nlNL, 'pt-BR': ptBR, uk }
-const CATALOGUES: Record<string, unknown> = { de, es, fr, it: itLocale, ru, 'zh-CN': zhCN, 'zh-TW': zhTW, ...FIRST_BATCH }
+const EXPANSION_CATALOGUES = { 'nl-BE': nlBE, 'nl-NL': nlNL, 'pt-BR': ptBR, uk, ja, ko, 'zh-HK': zhHK }
+const CATALOGUES: Record<string, unknown> = { de, es, fr, it: itLocale, ru, 'zh-CN': zhCN, 'zh-TW': zhTW, ...EXPANSION_CATALOGUES }
 
 // i18next plural suffixes (CLDR categories) — a key like "excludedCount_one" and
 // "excludedCount_few" are the same logical string in different languages' plural forms, not
@@ -72,6 +75,7 @@ function interpolationKeys(
     }
     if (typeof value !== 'string' || !value.trim()) throw new Error(`Missing text at ${path}`)
     const tokens = (value.match(/{{[^{}]+}}/g) ?? []).sort()
+    if (categories && path.endsWith('_one') && !categories.includes('one')) continue
     if (categories && path.endsWith('_other')) {
       for (const category of categories) {
         if (category !== 'one') result[path.replace(/_other$/, '_' + category)] = tokens
@@ -83,7 +87,7 @@ function interpolationKeys(
   return result
 }
 
-it.each(Object.entries(FIRST_BATCH))('%s preserves placeholders in every plural form and label', (locale, catalogue) => {
+it.each(Object.entries(EXPANSION_CATALOGUES))('%s preserves placeholders in every plural form and label', (locale, catalogue) => {
   const { pluralCategories } = new Intl.PluralRules(locale).resolvedOptions()
   expect(interpolationKeys(catalogue)).toEqual(interpolationKeys(en, pluralCategories))
 })

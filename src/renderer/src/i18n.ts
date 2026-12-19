@@ -17,6 +17,9 @@ import nlNL from './locales/nl-NL/common.json'
 import nlBE from './locales/nl-BE/common.json'
 import ptBR from './locales/pt-BR/common.json'
 import uk from './locales/uk/common.json'
+import ja from './locales/ja/common.json'
+import ko from './locales/ko/common.json'
+import zhHK from './locales/zh-HK/common.json'
 import zhCN from './locales/zh-CN/common.json'
 import zhTW from './locales/zh-TW/common.json'
 
@@ -35,6 +38,9 @@ void i18n.use(initReactI18next).init({
     'nl-BE': { common: nlBE },
     'pt-BR': { common: ptBR },
     uk: { common: uk },
+    ja: { common: ja },
+    ko: { common: ko },
+    'zh-HK': { common: zhHK },
     'zh-CN': { common: zhCN },
     'zh-TW': { common: zhTW }
   },

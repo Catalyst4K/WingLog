@@ -45,7 +45,7 @@ describe('usePcSettings', () => {
     })
   })
 
-  it.each(['pt-BR', 'nl-BE', 'nl-NL', 'uk'])(
+  it.each(['pt-BR', 'nl-BE', 'nl-NL', 'uk', 'ja', 'ko', 'zh-HK'])(
     'accepts the PC language %s on the second screen',
     async (appLanguage) => {
       const { link } = fakeLink({

@@ -26,13 +26,23 @@
 @custom-variant data-horizontal (&[data-orientation='horizontal']);
 @custom-variant data-vertical (&[data-orientation='vertical']);
 
+:root:lang(ja) {
+  --regional-font: 'Hiragino Sans', 'Yu Gothic UI', 'Meiryo', sans-serif;
+}
+:root:lang(ko) {
+  --regional-font: 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+}
+:root:lang(zh-HK) {
+  --regional-font: 'PingFang HK', 'Microsoft JhengHei UI', sans-serif;
+}
+
 @theme inline {
   /* Two typefaces, each with a job (v2 design, Round 6): Golos Text for anything bold or a title (tabs, headings, buttons, the flight number,
    * the ETA); Fira Sans for running text and labels, Fira Mono for idents, times, routes and figures. Vendored in ./fonts, no network. */
-  --font-sans: 'Fira Sans', system-ui, sans-serif;
-  --font-display: 'Golos Text', 'Fira Sans', system-ui, sans-serif;
+  --font-sans: 'Fira Sans', var(--regional-font, system-ui), sans-serif;
+  --font-display: 'Golos Text', 'Fira Sans', var(--regional-font, system-ui), sans-serif;
   --font-heading: var(--font-display);
-  --font-mono: 'Fira Mono', ui-monospace, monospace;
+  --font-mono: 'Fira Mono', var(--regional-font, ui-monospace), monospace;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);

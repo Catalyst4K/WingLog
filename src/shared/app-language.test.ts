@@ -21,8 +21,8 @@ describe('resolveAppLanguage', () => {
   })
 
   it("falls back to English for 'system' when the OS locale isn't a supported language", () => {
-    expect(resolveAppLanguage('system', 'ja-JP')).toBe('en')
-    expect(resolveAppLanguage('system', 'ko-KR')).toBe('en')
+    expect(resolveAppLanguage('system', 'sv-SE')).toBe('en')
+    expect(resolveAppLanguage('system', 'pl-PL')).toBe('en')
   })
 
   it("falls back to English for 'system' rather than throwing on a malformed locale string", () => {
@@ -36,7 +36,10 @@ describe('resolveAppLanguage', () => {
     ['nl', 'nl-NL'],
     ['NL-Latn-be', 'nl-BE'],
     ['pt-PT', 'en'],
-    ['zh-Hant-HK', 'zh-TW'],
+    ['ja-JP', 'ja'],
+    ['ko-KR', 'ko'],
+    ['zh-Hant-HK', 'zh-HK'],
+    ['ZH-hk', 'zh-HK'],
     ['pt-BR', 'pt-BR'],
     ['nl-BE', 'nl-BE'],
     ['nl-NL', 'nl-NL'],
@@ -49,16 +52,17 @@ describe('resolveAppLanguage', () => {
     expect(resolveAppLanguage('system', 'DE-de')).toBe('de')
   })
 
-  describe('Chinese: zh-CN and zh-TW share a primary subtag, so region/script decides', () => {
+  describe('Chinese locale resolution by region and script', () => {
     it('resolves mainland/Singapore-shaped locales to Simplified (zh-CN)', () => {
       expect(resolveAppLanguage('system', 'zh-CN')).toBe('zh-CN')
       expect(resolveAppLanguage('system', 'zh-SG')).toBe('zh-CN')
     })
 
-    it('resolves Taiwan/Hong Kong/Macau-shaped locales, and an explicit Hant script tag, to Traditional (zh-TW)', () => {
+    it('chooses Hong Kong for HK and retains the Taiwan catalogue for Macau and bare Hant', () => {
       expect(resolveAppLanguage('system', 'zh-TW')).toBe('zh-TW')
-      expect(resolveAppLanguage('system', 'zh-HK')).toBe('zh-TW')
+      expect(resolveAppLanguage('system', 'zh-HK')).toBe('zh-HK')
       expect(resolveAppLanguage('system', 'zh-MO')).toBe('zh-TW')
+      expect(resolveAppLanguage('system', 'zh-Hant')).toBe('zh-TW')
       expect(resolveAppLanguage('system', 'zh-Hant-TW')).toBe('zh-TW')
     })
 
@@ -71,7 +75,8 @@ describe('resolveAppLanguage', () => {
       expect(resolveAppLanguage('system', 'ZH-tw')).toBe('zh-TW')
     })
 
-    it('an explicit override for either Chinese catalogue wins outright, regardless of the system locale', () => {
+    it('an explicit override for any Chinese catalogue wins outright, regardless of the system locale', () => {
+      expect(resolveAppLanguage('zh-HK', 'zh-TW')).toBe('zh-HK')
       expect(resolveAppLanguage('zh-CN', 'zh-TW')).toBe('zh-CN')
       expect(resolveAppLanguage('zh-TW', 'zh-CN')).toBe('zh-TW')
     })
