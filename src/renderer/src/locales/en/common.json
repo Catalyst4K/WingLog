@@ -445,7 +445,7 @@
       "dismiss": "Dismiss"
     },
     "whatsNewTitle": "New in WingLog 2.0",
-    "whatsNewBody": "Home, your own airlines and the Schedule. The full list is in Settings › About and updates."
+    "whatsNewBody": "Home, your own airlines and the Schedule. The full list is in Settings → About and updates."
   },
   "fleetView": {
     "atStand": "stand {{stand}}",

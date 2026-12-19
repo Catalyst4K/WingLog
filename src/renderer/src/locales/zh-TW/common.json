@@ -258,7 +258,7 @@
       "label": "背景",
       "note": "天空會根據此電腦時鐘顯示的時間而變化。",
       "timeOfDay": "隨時間變化",
-      "plain": "純色"
+      "plain": "固定"
     },
     "pageLede": {
       "general": "單位、語言、WingLog 的外觀與記錄方式。",
@@ -439,7 +439,7 @@
       "dismiss": "忽略"
     },
     "whatsNewTitle": "WingLog 2.0 新功能",
-    "whatsNewBody": "首頁、你自己的航空公司和時間表。完整清單請見 設定 › 關於和更新。"
+    "whatsNewBody": "首頁、自建航空公司和時刻表。完整清單請見「設定 → 關於和更新」。"
   },
   "fleetView": {
     "atStand": "機位 {{stand}}",

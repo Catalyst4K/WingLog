@@ -108,7 +108,7 @@ test('automatic tracking start and finish can each be switched off, and stay off
 })
 
 test('the Background setting defaults to Time of day, saves, and stays Plain after a restart', async () => {
-  // Settings › General › Appearance (winglog-backend's docs/plans/glass-shell.md step 2).
+  // Settings › General › Appearance (glass-shell.md step 2, in DevVault).
   const userDataDir = mkdtempSync(join(tmpdir(), 'winglog-e2e-background-'))
   try {
     const first = await launchApp({ userDataDir })

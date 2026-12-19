@@ -270,7 +270,7 @@
       "label": "Plano de fundo",
       "note": "O céu acompanha a hora do dia no relógio deste computador.",
       "timeOfDay": "Hora do dia",
-      "plain": "Liso"
+      "plain": "Fixo"
     },
     "pageLede": {
       "general": "Unidades, idioma, aparência e monitoramento de voos.",
@@ -452,7 +452,7 @@
       "dismiss": "Dispensar"
     },
     "whatsNewTitle": "Novidades do WingLog 2.0",
-    "whatsNewBody": "Início, suas próprias companhias aéreas e a Agenda. A lista completa está em Configurações › Sobre e atualizações."
+    "whatsNewBody": "Início, suas próprias companhias aéreas e a Agenda. A lista completa está em Configurações → Sobre e atualizações."
   },
   "fleetView": {
     "atStand": "posição {{stand}}",

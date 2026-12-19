@@ -262,7 +262,7 @@
     },
     "background": {
       "label": "Hintergrund",
-      "note": "Der Himmel folgt der Tageszeit der Uhr dieses Computers.",
+      "note": "Der Himmel folgt der Tageszeit laut der Uhr dieses Computers.",
       "timeOfDay": "Tageszeit",
       "plain": "Schlicht"
     },
@@ -445,7 +445,7 @@
       "dismiss": "Verwerfen"
     },
     "whatsNewTitle": "Neu in WingLog 2.0",
-    "whatsNewBody": "Startseite, eigene Airlines und der Flugplan. Die vollständige Liste findest du unter Einstellungen › Info und Updates."
+    "whatsNewBody": "Startseite, eigene Airlines und geplante Flüge. Die vollständige Liste findest du unter Einstellungen → Info und Updates."
   },
   "fleetView": {
     "atStand": "Position {{stand}}",

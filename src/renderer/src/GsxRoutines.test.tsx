@@ -481,7 +481,11 @@ describe('GsxRoutines', () => {
       expect(api.gsxRoutinesDelete).not.toHaveBeenCalled()
       const confirmation = within(dialog).getByTestId('gsx-routine-delete-confirmation')
       expect(confirmation).toHaveTextContent('Delete “A320 turnaround”? This can’t be undone.')
-      await userEvent.click(within(confirmation).getByRole('button', { name: 'Delete' }))
+      // It can't be undone: the red outline, not a filled block.
+      const confirmDelete = within(confirmation).getByRole('button', { name: 'Delete' })
+      expect(confirmDelete).toHaveClass('text-destructive')
+      expect(confirmDelete).not.toHaveClass('bg-destructive')
+      await userEvent.click(confirmDelete)
       await waitFor(() => expect(api.gsxRoutinesDelete).toHaveBeenCalledWith('my-turnaround'))
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
       expect(screen.queryByRole('button', { name: 'A320 turnaround' })).toBeNull()

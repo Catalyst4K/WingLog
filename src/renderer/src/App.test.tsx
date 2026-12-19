@@ -862,6 +862,11 @@ describe('App', () => {
 
     expect(await screen.findByText('Resume tracking?')).toBeInTheDocument()
     expect(screen.getByText(/WingLog closed while BAW31 was being tracked/)).toBeInTheDocument()
+    // Discard deletes the flight: it is red and on the left, and Resume (not Discard) has focus, so Enter can't delete it.
+    const buttons = within(screen.getByRole('alertdialog')).getAllByRole('button')
+    expect(buttons[0]).toHaveTextContent('Discard')
+    expect(buttons[0]).toHaveClass('text-destructive')
+    expect(screen.getByRole('button', { name: 'Resume tracking' })).toHaveFocus()
 
     await user.click(screen.getByRole('button', { name: 'Resume tracking' }))
     expect(winglog.trackingResumeOrphaned).toHaveBeenCalledWith(5)
@@ -1036,7 +1041,7 @@ describe('App', () => {
       await waitFor(() =>
         expect(toast.info).toHaveBeenCalledWith('New in WingLog 2.0', {
           description:
-            'Home, your own airlines and the Schedule. The full list is in Settings › About and updates.',
+            'Home, your own airlines and the Schedule. The full list is in Settings → About and updates.',
           duration: 15_000
         })
       )
