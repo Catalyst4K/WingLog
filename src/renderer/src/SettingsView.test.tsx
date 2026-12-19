@@ -797,7 +797,7 @@ describe('SettingsView', () => {
       const appearance = (await screen.findByRole('heading', { name: 'Appearance' })).closest(
         'section'
       ) as HTMLElement
-      expect(within(appearance).getByRole('group', { name: 'Appearance' })).toBeInTheDocument()
+      expect(within(appearance).getByRole('group', { name: 'Theme' })).toBeInTheDocument()
       const background = within(appearance).getByRole('group', { name: 'Background' })
       expect(within(background).getByRole('button', { name: 'Plain', pressed: true })).toBeInTheDocument()
       expect(

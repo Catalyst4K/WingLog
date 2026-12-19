@@ -84,7 +84,6 @@
     },
     "theme": {
       "cardTitle": "Тема",
-      "appearance": "Внешний вид",
       "light": "Светлая",
       "dark": "Тёмная",
       "system": "Системная"

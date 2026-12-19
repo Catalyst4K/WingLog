@@ -75,7 +75,6 @@
     },
     "theme": {
       "cardTitle": "테마",
-      "appearance": "화면 모드",
       "light": "라이트",
       "dark": "다크",
       "system": "시스템"

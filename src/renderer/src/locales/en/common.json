@@ -78,7 +78,6 @@
     },
     "theme": {
       "cardTitle": "Theme",
-      "appearance": "Appearance",
       "light": "Light",
       "dark": "Dark",
       "system": "System"

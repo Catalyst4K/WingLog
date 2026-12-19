@@ -127,7 +127,7 @@ function InterfacePanel(props: AppWideSettings): React.JSX.Element {
 
       <SettingsCard title={t('settingsView.appearance.cardTitle')}>
         <SegmentedRow
-          label={t('settingsView.theme.appearance')}
+          label={t('settingsView.theme.cardTitle')}
           value={props.theme}
           options={[
             { value: 'light', label: t('settingsView.theme.light') },

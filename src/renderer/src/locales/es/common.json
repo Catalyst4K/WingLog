@@ -79,7 +79,6 @@
     },
     "theme": {
       "cardTitle": "Tema",
-      "appearance": "Apariencia",
       "light": "Claro",
       "dark": "Oscuro",
       "system": "Sistema"
