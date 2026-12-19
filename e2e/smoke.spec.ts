@@ -12,9 +12,10 @@ test('the app launches, migrates its isolated database, and renders a first scre
   const { window, cleanup } = await launchApp()
   try {
     await expect(window).toHaveTitle('WingLog')
-    // Fleet is the default landing view (App.tsx) — its own heading proves the renderer
-    // actually mounted and rendered real content, not just an empty window.
-    await expect(window.getByRole('heading', { name: 'Fleet' })).toBeVisible()
+    // Home is the default landing view (use-app-state.ts's FIRST_PAGE): its totals prove the
+    // renderer actually mounted and rendered real content, not just an empty window.
+    await expect(window.getByRole('tab', { name: 'Home' })).toHaveAttribute('aria-selected', 'true')
+    await expect(window.getByRole('button', { name: /flights/ })).toBeVisible()
   } finally {
     await cleanup()
   }

@@ -401,6 +401,7 @@
   },
   "app": {
     "tabs": {
+      "home": "Головна",
       "fleet": "Флот",
       "dispatch": "Планування",
       "track": "Відстеження",
@@ -1019,7 +1020,8 @@
     },
     "tabs": {
       "flights": "Польоти",
-      "landings": "Посадки"
+      "landings": "Посадки",
+      "stats": "Статистика"
     },
     "noCompletedFlights": "Завершених польотів ще немає. Почніть відстежувати політ або імпортуйте журнал у форматі CSV у розділі «Налаштування → Імпорт та експорт».",
     "flightNotFound": "Політ не знайдено.",
@@ -1468,5 +1470,119 @@
     "navigraphValid": "Navigraph AIRAC {{cycle}}, редакція {{revision}}, чинний до {{validTo}}",
     "simOwn": "Власні дані симулятора. Цикл неможливо зчитати, тому WingLog використовує календар AIRAC (поточний цикл — {{current}}).",
     "statusCurrent": "Дані відповідають поточному циклу ({{current}})."
+  },
+  "home": {
+    "globeLabel_one": "{{count}} маршрут на глобусі",
+    "globeLabel_few": "{{count}} маршрути на глобусі",
+    "globeLabel_many": "{{count}} маршрутів на глобусі",
+    "globeLabel_other": "{{count}} маршруту на глобусі",
+    "totals": {
+      "openStats": "Відкрити статистику",
+      "flights_one": "політ",
+      "flights_few": "польоти",
+      "flights_many": "польотів",
+      "flights_other": "польоту",
+      "blockHours_one": "блок-година",
+      "blockHours_few": "блок-години",
+      "blockHours_many": "блок-годин",
+      "blockHours_other": "блок-години",
+      "nm_one": "nm",
+      "nm_few": "nm",
+      "nm_many": "nm",
+      "nm_other": "nm",
+      "airports_one": "аеропорт",
+      "airports_few": "аеропорти",
+      "airports_many": "аеропортів",
+      "airports_other": "аеропорту",
+      "countries_one": "країна",
+      "countries_few": "країни",
+      "countries_many": "країн",
+      "countries_other": "країни",
+      "aircraft_one": "літак",
+      "aircraft_few": "літаки",
+      "aircraft_many": "літаків",
+      "aircraft_other": "літака",
+      "noRecords": "Ваші рекорди почнуться з першого польоту"
+    },
+    "records": {
+      "home": {
+        "mostFlownRoute": "Найчастіше",
+        "longestFlight": "Найдовший",
+        "favouriteType": "Улюблений тип",
+        "mostFlownAircraft": "Найчастіший літак",
+        "mostVisitedAirport": "Найвідвідуваніший",
+        "countriesVisited": "Відвідано країн",
+        "firstFlight": "Перший політ",
+        "busiestMonth": "Найактивніший місяць",
+        "smoothestLanding": "Найм’якша посадка"
+      },
+      "stats": {
+        "mostFlownRoute": "Найчастіший маршрут",
+        "longestFlight": "Найдовший політ",
+        "favouriteType": "Улюблений тип",
+        "mostFlownAircraft": "Найчастіший літак",
+        "mostVisitedAirport": "Найвідвідуваніший аеропорт",
+        "countriesVisited": "Відвідано країн",
+        "firstFlight": "Перший політ",
+        "busiestMonth": "Найактивніший місяць",
+        "smoothestLanding": "Найм’якша посадка"
+      },
+      "times_one": "{{count}} раз",
+      "times_few": "{{count}} рази",
+      "times_many": "{{count}} разів",
+      "times_other": "{{count}} разу",
+      "flights_one": "{{count}} політ",
+      "flights_few": "{{count}} польоти",
+      "flights_many": "{{count}} польотів",
+      "flights_other": "{{count}} польоту",
+      "visits_one": "Прибуття та виліти: {{count}}",
+      "visits_few": "Прибуття та виліти: {{count}}",
+      "visits_many": "Прибуття та виліти: {{count}}",
+      "visits_other": "Прибуття та виліти: {{count}}",
+      "landingAt": "{{flight}}, {{icao}}"
+    },
+    "flightNow": {
+      "title": "Поточний політ",
+      "planned": "Заплановано",
+      "openTrack": "Відкрити «Відстеження»"
+    },
+    "lastFlight": {
+      "title": "Останній політ",
+      "empty": "Поки немає. Сплануйте перший політ у «Плануванні» та виконайте його з відкритим WingLog.",
+      "openDispatch": "Відкрити «Планування»",
+      "open": "Відкрити в журналі польотів",
+      "block": "Блок-час {{time}}",
+      "landing": "Посадка",
+      "score": "оцінка {{score}}"
+    },
+    "fromHere": {
+      "title": "З {{icao}}",
+      "titleNamed": "З {{place}} · {{icao}}",
+      "noAirport": "З поточного аеропорту",
+      "mostFlownFirst": "спочатку найчастіші",
+      "empty": "Ваші маршрути звідси з’являться після першого польоту.",
+      "none": "Польотів звідси ще немає.",
+      "openDispatch": "Відкрити «Планування»"
+    },
+    "pair": {
+      "title": "Створити пару з ПК із симулятором"
+    },
+    "loadFailed": "Не вдалося прочитати журнал польотів.",
+    "retry": "Спробувати ще раз"
+  },
+  "logbookStats": {
+    "records": "Рекорди",
+    "takesTurns": "по черзі на головній",
+    "lastMonths": "Останні 12 місяців",
+    "flights": "польоти",
+    "mostFlownRoutes": "Найчастіші маршрути",
+    "bothWays": "польоти, в обидва боки",
+    "aircraftTypes": "Типи літаків",
+    "topOf": "перші {{shown}} із {{count}}",
+    "empty": "Рекорди й графіки з’являться після першого польоту.",
+    "landingsRecorded_one": "Посадку записано для {{count}} польоту",
+    "landingsRecorded_few": "Посадку записано для {{count}} польотів",
+    "landingsRecorded_many": "Посадку записано для {{count}} польотів",
+    "landingsRecorded_other": "Посадку записано для {{count}} польоту"
   }
 }

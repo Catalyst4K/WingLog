@@ -380,6 +380,7 @@
   },
   "app": {
     "tabs": {
+      "home": "ホーム",
       "fleet": "機材",
       "dispatch": "運航計画",
       "track": "飛行記録",
@@ -986,7 +987,8 @@
     },
     "tabs": {
       "flights": "フライト",
-      "landings": "着陸"
+      "landings": "着陸",
+      "stats": "統計"
     },
     "noCompletedFlights": "完了したフライトはまだありません。飛行を記録するか「設定 → インポートとエクスポート」でCSVログブックを読み込んでください。",
     "flightNotFound": "フライトが見つかりません。",
@@ -1432,5 +1434,86 @@
     "navigraphValid": "Navigraph AIRAC {{cycle}}、改訂 {{revision}}、有効期限 {{validTo}}",
     "simOwn": "シム標準データです。サイクルを読み取れないためAIRACカレンダーを使用します（現行 {{current}}）。",
     "statusCurrent": "現行サイクル（{{current}}）と一致しています。"
+  },
+  "home": {
+    "globeLabel_other": "地球儀上のルート {{count}} 件",
+    "totals": {
+      "openStats": "統計を開く",
+      "flights_other": "フライト",
+      "blockHours_other": "ブロック時間",
+      "nm_other": "nm",
+      "airports_other": "空港",
+      "countries_other": "か国",
+      "aircraft_other": "機",
+      "noRecords": "最初のフライトから記録が始まります"
+    },
+    "records": {
+      "home": {
+        "mostFlownRoute": "最多ルート",
+        "longestFlight": "最長",
+        "favouriteType": "お気に入りの機種",
+        "mostFlownAircraft": "最多搭乗機",
+        "mostVisitedAirport": "最多訪問",
+        "countriesVisited": "訪れた国",
+        "firstFlight": "初フライト",
+        "busiestMonth": "最多の月",
+        "smoothestLanding": "最もなめらかな着陸"
+      },
+      "stats": {
+        "mostFlownRoute": "最も多く飛んだルート",
+        "longestFlight": "最長フライト",
+        "favouriteType": "お気に入りの機種",
+        "mostFlownAircraft": "最も多く飛んだ機体",
+        "mostVisitedAirport": "最も多く訪れた空港",
+        "countriesVisited": "訪れた国",
+        "firstFlight": "初フライト",
+        "busiestMonth": "フライトが最も多い月",
+        "smoothestLanding": "最もなめらかな着陸"
+      },
+      "times_other": "{{count}} 回",
+      "flights_other": "{{count}} フライト",
+      "visits_other": "到着と出発 {{count}} 回",
+      "landingAt": "{{flight}}、{{icao}}"
+    },
+    "flightNow": {
+      "title": "現在のフライト",
+      "planned": "計画済み",
+      "openTrack": "飛行記録を開く"
+    },
+    "lastFlight": {
+      "title": "前回のフライト",
+      "empty": "まだありません。運航計画で最初のフライトを計画し、WingLog を開いたまま飛んでください。",
+      "openDispatch": "運航計画を開く",
+      "open": "ログブックで開く",
+      "block": "ブロックタイム {{time}}",
+      "landing": "着陸",
+      "score": "スコア {{score}}"
+    },
+    "fromHere": {
+      "title": "{{icao}} 発",
+      "titleNamed": "{{place}} · {{icao}} 発",
+      "noAirport": "現在の空港から",
+      "mostFlownFirst": "飛行回数の多い順",
+      "empty": "ここからのルートは、最初のフライトの後に表示されます。",
+      "none": "ここからのフライトはまだありません。",
+      "openDispatch": "運航計画を開く"
+    },
+    "pair": {
+      "title": "シムPCとペアリング"
+    },
+    "loadFailed": "ログブックを読み込めませんでした。",
+    "retry": "再試行"
+  },
+  "logbookStats": {
+    "records": "記録",
+    "takesTurns": "ホームで順番に表示",
+    "lastMonths": "直近 12 か月",
+    "flights": "フライト",
+    "mostFlownRoutes": "最も多く飛んだルート",
+    "bothWays": "フライト、往復合計",
+    "aircraftTypes": "機種",
+    "topOf": "{{count}} 件中上位 {{shown}} 件",
+    "empty": "記録とグラフは、最初のフライトから始まります。",
+    "landingsRecorded_other": "着陸が記録されているフライト：{{count}} 件"
   }
 }

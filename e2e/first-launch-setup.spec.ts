@@ -34,7 +34,7 @@ test('a new install gets the setup once, its choices stick, and About reopens it
     const second = await launchApp({ userDataDir, keepSetup: true })
     try {
       const page = second.window
-      await expect(page.getByText('Fleet', { exact: true }).first()).toBeVisible()
+      await expect(page.getByRole('tab', { name: 'Home' })).toHaveAttribute('aria-selected', 'true')
       await expect(page.getByRole('dialog')).toBeHidden()
       await page.getByRole('tab', { name: 'Settings' }).click()
       await page.getByRole('tab', { name: 'About' }).click()

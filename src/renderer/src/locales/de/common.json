@@ -387,6 +387,7 @@
   },
   "app": {
     "tabs": {
+      "home": "Start",
       "fleet": "Flotte",
       "dispatch": "Flugplanung",
       "track": "Flugverfolgung",
@@ -997,7 +998,8 @@
     },
     "tabs": {
       "flights": "Flüge",
-      "landings": "Landungen"
+      "landings": "Landungen",
+      "stats": "Statistik"
     },
     "noCompletedFlights": "Noch keine abgeschlossenen Flüge — einen tracken oder ein CSV-Logbuch über Einstellungen → Import und Export importieren.",
     "flightNotFound": "Flug nicht gefunden.",
@@ -1444,5 +1446,97 @@
     "navigraphValid": "Navigraph AIRAC {{cycle}}, Revision {{revision}}, gültig bis {{validTo}}",
     "simOwn": "Die eigenen Daten des Simulators. Ihr Zyklus lässt sich nicht lesen, daher richtet sich WingLog nach dem AIRAC-Kalender (aktueller Zyklus {{current}}).",
     "statusCurrent": "Auf dem Stand des aktuellen Zyklus ({{current}})."
+  },
+  "home": {
+    "globeLabel_one": "{{count}} Route auf dem Globus",
+    "globeLabel_other": "{{count}} Routen auf dem Globus",
+    "totals": {
+      "openStats": "Statistik öffnen",
+      "flights_one": "Flug",
+      "flights_other": "Flüge",
+      "blockHours_one": "Blockstunde",
+      "blockHours_other": "Blockstunden",
+      "nm_one": "nm",
+      "nm_other": "nm",
+      "airports_one": "Flughafen",
+      "airports_other": "Flughäfen",
+      "countries_one": "Land",
+      "countries_other": "Länder",
+      "aircraft_one": "Flugzeug",
+      "aircraft_other": "Flugzeuge",
+      "noRecords": "Deine Rekorde beginnen mit deinem ersten Flug"
+    },
+    "records": {
+      "home": {
+        "mostFlownRoute": "Meistgeflogen",
+        "longestFlight": "Längster",
+        "favouriteType": "Lieblingstyp",
+        "mostFlownAircraft": "Meistgeflogenes Flugzeug",
+        "mostVisitedAirport": "Meistbesucht",
+        "countriesVisited": "Besuchte Länder",
+        "firstFlight": "Erster Flug",
+        "busiestMonth": "Stärkster Monat",
+        "smoothestLanding": "Weichste Landung"
+      },
+      "stats": {
+        "mostFlownRoute": "Meistgeflogene Route",
+        "longestFlight": "Längster Flug",
+        "favouriteType": "Lieblingstyp",
+        "mostFlownAircraft": "Meistgeflogenes Flugzeug",
+        "mostVisitedAirport": "Meistbesuchter Flughafen",
+        "countriesVisited": "Besuchte Länder",
+        "firstFlight": "Erster Flug",
+        "busiestMonth": "Stärkster Monat",
+        "smoothestLanding": "Weichste Landung"
+      },
+      "times_one": "{{count}} Mal",
+      "times_other": "{{count}} Mal",
+      "flights_one": "{{count}} Flug",
+      "flights_other": "{{count}} Flüge",
+      "visits_one": "{{count}} Ankunft oder Abflug",
+      "visits_other": "{{count}} Ankünfte und Abflüge",
+      "landingAt": "{{flight}} in {{icao}}"
+    },
+    "flightNow": {
+      "title": "Aktueller Flug",
+      "planned": "Geplant",
+      "openTrack": "Flugverfolgung öffnen"
+    },
+    "lastFlight": {
+      "title": "Letzter Flug",
+      "empty": "Noch keiner. Plane deinen ersten Flug in der Flugplanung und fliege ihn dann bei geöffnetem WingLog.",
+      "openDispatch": "Flugplanung öffnen",
+      "open": "Im Logbuch öffnen",
+      "block": "Block {{time}}",
+      "landing": "Landung",
+      "score": "Bewertung {{score}}"
+    },
+    "fromHere": {
+      "title": "Ab {{icao}}",
+      "titleNamed": "Ab {{place}} · {{icao}}",
+      "noAirport": "Ab dem aktuellen Flughafen",
+      "mostFlownFirst": "meistgeflogene zuerst",
+      "empty": "Deine Routen ab hier erscheinen nach deinem ersten Flug.",
+      "none": "Noch keine Flüge ab hier.",
+      "openDispatch": "Flugplanung öffnen"
+    },
+    "pair": {
+      "title": "Mit deinem Sim-PC koppeln"
+    },
+    "loadFailed": "Dein Logbuch konnte nicht gelesen werden.",
+    "retry": "Erneut versuchen"
+  },
+  "logbookStats": {
+    "records": "Rekorde",
+    "takesTurns": "im Wechsel auf Start",
+    "lastMonths": "Letzte 12 Monate",
+    "flights": "Flüge",
+    "mostFlownRoutes": "Meistgeflogene Routen",
+    "bothWays": "Flüge, in beide Richtungen",
+    "aircraftTypes": "Flugzeugtypen",
+    "topOf": "Top {{shown}} von {{count}}",
+    "empty": "Rekorde und Diagramme beginnen mit deinem ersten Flug.",
+    "landingsRecorded_one": "Bei {{count}} Flug ist eine Landung erfasst",
+    "landingsRecorded_other": "Bei {{count}} Flügen ist eine Landung erfasst"
   }
 }

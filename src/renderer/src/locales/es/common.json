@@ -390,6 +390,7 @@
   },
   "app": {
     "tabs": {
+      "home": "Inicio",
       "fleet": "Flota",
       "dispatch": "Despacho",
       "track": "Seguimiento",
@@ -1000,7 +1001,8 @@
     },
     "tabs": {
       "flights": "Vuelos",
-      "landings": "Aterrizajes"
+      "landings": "Aterrizajes",
+      "stats": "Estadísticas"
     },
     "noCompletedFlights": "Aún no hay vuelos completados — registra uno, o importa un CSV de bitácora desde Ajustes → Importar y exportar.",
     "flightNotFound": "Vuelo no encontrado.",
@@ -1447,5 +1449,108 @@
     "navigraphValid": "Navigraph AIRAC {{cycle}}, revisión {{revision}}, válido hasta {{validTo}}",
     "simOwn": "Los datos propios del simulador. No se puede leer su ciclo, así que WingLog se guía por el calendario AIRAC (ciclo actual {{current}}).",
     "statusCurrent": "Al día con el ciclo actual ({{current}})."
+  },
+  "home": {
+    "globeLabel_one": "{{count}} ruta en el globo",
+    "globeLabel_many": "{{count}} rutas en el globo",
+    "globeLabel_other": "{{count}} rutas en el globo",
+    "totals": {
+      "openStats": "Abrir estadísticas",
+      "flights_one": "vuelo",
+      "flights_many": "vuelos",
+      "flights_other": "vuelos",
+      "blockHours_one": "hora de bloque",
+      "blockHours_many": "horas de bloque",
+      "blockHours_other": "horas de bloque",
+      "nm_one": "nm",
+      "nm_many": "nm",
+      "nm_other": "nm",
+      "airports_one": "aeropuerto",
+      "airports_many": "aeropuertos",
+      "airports_other": "aeropuertos",
+      "countries_one": "país",
+      "countries_many": "países",
+      "countries_other": "países",
+      "aircraft_one": "aeronave",
+      "aircraft_many": "aeronaves",
+      "aircraft_other": "aeronaves",
+      "noRecords": "Tus récords empiezan con tu primer vuelo"
+    },
+    "records": {
+      "home": {
+        "mostFlownRoute": "Más volada",
+        "longestFlight": "Más largo",
+        "favouriteType": "Tipo favorito",
+        "mostFlownAircraft": "Aeronave más volada",
+        "mostVisitedAirport": "Más visitado",
+        "countriesVisited": "Países visitados",
+        "firstFlight": "Primer vuelo",
+        "busiestMonth": "Mes más activo",
+        "smoothestLanding": "Aterrizaje más suave"
+      },
+      "stats": {
+        "mostFlownRoute": "Ruta más volada",
+        "longestFlight": "Vuelo más largo",
+        "favouriteType": "Tipo favorito",
+        "mostFlownAircraft": "Aeronave más volada",
+        "mostVisitedAirport": "Aeropuerto más visitado",
+        "countriesVisited": "Países visitados",
+        "firstFlight": "Primer vuelo",
+        "busiestMonth": "Mes más activo",
+        "smoothestLanding": "Aterrizaje más suave"
+      },
+      "times_one": "{{count}} vez",
+      "times_many": "{{count}} veces",
+      "times_other": "{{count}} veces",
+      "flights_one": "{{count}} vuelo",
+      "flights_many": "{{count}} vuelos",
+      "flights_other": "{{count}} vuelos",
+      "visits_one": "{{count}} llegada o salida",
+      "visits_many": "{{count}} llegadas y salidas",
+      "visits_other": "{{count}} llegadas y salidas",
+      "landingAt": "{{flight}} en {{icao}}"
+    },
+    "flightNow": {
+      "title": "Vuelo actual",
+      "planned": "Planificado",
+      "openTrack": "Abrir Seguimiento"
+    },
+    "lastFlight": {
+      "title": "Último vuelo",
+      "empty": "Todavía ninguno. Planifica tu primer vuelo en Despacho y vuélalo con WingLog abierto.",
+      "openDispatch": "Abrir Despacho",
+      "open": "Abrir en la bitácora",
+      "block": "Bloque {{time}}",
+      "landing": "Aterrizaje",
+      "score": "puntuación {{score}}"
+    },
+    "fromHere": {
+      "title": "Desde {{icao}}",
+      "titleNamed": "Desde {{place}} · {{icao}}",
+      "noAirport": "Desde el aeropuerto actual",
+      "mostFlownFirst": "las más voladas primero",
+      "empty": "Tus rutas desde aquí aparecerán después de tu primer vuelo.",
+      "none": "Aún no hay vuelos desde aquí.",
+      "openDispatch": "Abrir Despacho"
+    },
+    "pair": {
+      "title": "Vincular con tu PC del simulador"
+    },
+    "loadFailed": "No se pudo leer tu bitácora.",
+    "retry": "Reintentar"
+  },
+  "logbookStats": {
+    "records": "Récords",
+    "takesTurns": "rota en Inicio",
+    "lastMonths": "Últimos 12 meses",
+    "flights": "vuelos",
+    "mostFlownRoutes": "Rutas más voladas",
+    "bothWays": "vuelos, en ambos sentidos",
+    "aircraftTypes": "Tipos de aeronave",
+    "topOf": "los {{shown}} primeros de {{count}}",
+    "empty": "Los récords y los gráficos empiezan con tu primer vuelo.",
+    "landingsRecorded_one": "{{count}} vuelo tiene un aterrizaje registrado",
+    "landingsRecorded_many": "{{count}} vuelos tienen un aterrizaje registrado",
+    "landingsRecorded_other": "{{count}} vuelos tienen un aterrizaje registrado"
   }
 }

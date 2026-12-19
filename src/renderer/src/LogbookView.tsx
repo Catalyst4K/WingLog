@@ -24,6 +24,8 @@ import { SORT_KEYS, compareFlights, type SortKey } from './logbook/sorting'
 import { filterByOnline, hasOnlineFlights, ONLINE_FILTERS, type OnlineFilter } from './logbook/online-filter'
 import { FlightsTable, LogbookStatsStrip } from './logbook/FlightsTable'
 import { LandingsTable } from './logbook/LandingsTable'
+import { StatsView } from './logbook/StatsView'
+import type { LogbookTab } from './logbook/logbook-tabs'
 
 type View = { kind: 'list' } | { kind: 'detail'; id: number }
 
@@ -57,6 +59,10 @@ export function LogbookView(props: {
   resetSignal?: number
   /** Opens Connect to a sim PC, offered by a client that has none while its logbook is empty. */
   onConnect?: () => void
+  /** The tab to open on, set when Home's totals opened the Stats tab; Flights when not set. */
+  initialTab?: LogbookTab | null
+  /** Called once initialTab has been taken, as onInitialFlightConsumed is. */
+  onInitialTabConsumed?: () => void
 }): React.JSX.Element {
   const { t } = useTranslation()
   const [flights, setFlights] = useState<LogbookFlight[]>([])
@@ -68,6 +74,7 @@ export function LogbookView(props: {
     props.initialFlightId != null ? { kind: 'detail', id: props.initialFlightId } : { kind: 'list' }
   )
   const [loading, setLoading] = useState(true)
+  const [tab, setTab] = useState<LogbookTab>(props.initialTab ?? 'flights')
   useResetSignal(props.resetSignal, () => setView({ kind: 'list' }))
   // Captured once at mount, independent of the props themselves — App.tsx clears
   // pendingLogbookFlight (nulling these props) right after consuming them, but "was this
@@ -78,6 +85,7 @@ export function LogbookView(props: {
 
   useEffect(() => {
     if (props.initialFlightId != null) props.onInitialFlightConsumed?.()
+    if (props.initialTab != null) props.onInitialTabConsumed?.()
     // Only ever meant to run once, against the initial prop value — see the state
     // initializer above, which already captured it.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, for the initial prop
@@ -194,14 +202,18 @@ export function LogbookView(props: {
     <div className="@container flex flex-col gap-6">
       <h1 className="sr-only">{t('logbookView.title')}</h1>
 
-      <FolderTabs defaultValue="flights" className="gap-0">
+      <FolderTabs value={tab} onValueChange={(value) => setTab(value as LogbookTab)} className="gap-0">
         {/* As on the canvas (r3-logbook): the tabs on the left, the totals quiet on the right of the same row. */}
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <FolderTabsList className="w-auto">
             <FolderTabsTrigger value="flights">{t('logbookView.tabs.flights')}</FolderTabsTrigger>
             <FolderTabsTrigger value="landings">{t('logbookView.tabs.landings')}</FolderTabsTrigger>
+            <FolderTabsTrigger value="stats">{t('logbookView.tabs.stats')}</FolderTabsTrigger>
           </FolderTabsList>
-          {!loading && flights.length > 0 && <LogbookStatsStrip stats={stats} flightCount={flights.length} />}
+          {/* The Stats tab shows the totals itself. */}
+          {!loading && flights.length > 0 && tab !== 'stats' && (
+            <LogbookStatsStrip stats={stats} flightCount={flights.length} />
+          )}
         </div>
 
         <FolderTabsContent value="flights" className="pt-4">
@@ -247,6 +259,10 @@ export function LogbookView(props: {
 
         <FolderTabsContent value="landings" className="pt-4">
           <LandingsTable landings={allLandings} onOpenFlight={(id) => setView({ kind: 'detail', id })} />
+        </FolderTabsContent>
+
+        <FolderTabsContent value="stats" className="pt-4">
+          <StatsView onOpenFlight={(id) => setView({ kind: 'detail', id })} />
         </FolderTabsContent>
       </FolderTabs>
     </div>

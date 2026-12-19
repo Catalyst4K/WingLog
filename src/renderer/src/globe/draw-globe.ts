@@ -1,0 +1,250 @@
+/**
+ * Draws one frame of the route globe on a canvas (docs home-page.md, step 2, D3, and the boards' round 2 look): the glow, the shaded sea,
+ * the graticule and land through d3-geo's orthographic projection, the darkened edge, then the routes in six weight bands (each band's
+ * pale edging, then its lines), the planned flight as a dashed magenta arc, and the airports with a few labels. No ground shadows.
+ */
+
+import { geoGraticule10, geoOrthographic, geoPath, type GeoPermissibleObjects } from 'd3-geo'
+import {
+  WEIGHT_BANDS,
+  isVisible,
+  projectArc,
+  projectPoint,
+  type GlobeFrame,
+  type LonLat,
+  type PreparedArc,
+  type ScreenPoint
+} from './globe-geometry'
+import type { GlobePalette } from './globe-palette'
+
+/** A route as drawn: its prepared arc and its weight band. */
+export interface DrawnRoute {
+  arc: PreparedArc
+  band: number
+}
+
+/** An airport as drawn: a dot, labelled with its code when `label` is set, ringed when it is the current location. */
+export interface DrawnAirport {
+  position: LonLat
+  label: string | null
+  isCurrent: boolean
+}
+
+/** Everything one frame shows. */
+export interface GlobeScene {
+  frame: GlobeFrame
+  land: GeoPermissibleObjects
+  routes: readonly DrawnRoute[]
+  planned: PreparedArc | null
+  airports: readonly DrawnAirport[]
+}
+
+/** The glow reaches this far past the globe's edge, as a multiple of its radius. */
+const HALO_REACH = 1.066
+/** Where the glow starts inside it, as a share of its reach. */
+const HALO_START = 0.938
+/** Where the sea is lit from, as a share of the radius left of and above the centre, and how far its light spreads. */
+const SEA_LIGHT_X = 0.35
+const SEA_LIGHT_Y = 0.4
+const SEA_LIGHT_SPREAD = 1.45
+/** Where the edge starts darkening, as a share of the radius. */
+const LIMB_START = 0.72
+
+const GRATICULE_WIDTH_PX = 0.8
+const COAST_WIDTH_PX = 0.7
+/** A route's line width in its lightest band, and how much each band adds, in pixels; its edging is this much wider. */
+const ROUTE_WIDTH_PX = 0.9
+const ROUTE_WIDTH_PER_BAND_PX = 0.38
+const ROUTE_EDGE_EXTRA_PX = 1.7
+const ROUTE_OPACITY = 0.85
+const ROUTE_EDGE_OPACITY = 0.7
+const PLANNED_WIDTH_PX = 2.4
+const PLANNED_DASH_PX = [7, 5]
+/** An airport's dot, a labelled one's, and the ring round the current location, in pixels. */
+const AIRPORT_DOT_PX = 2.2
+const LABELLED_DOT_PX = 3.6
+const CURRENT_RING_PX = 7
+const LABEL_FONT = "700 12.5px 'Fira Mono', monospace"
+const LABEL_HALO_PX = 3.5
+const LABEL_OFFSET: ScreenPoint = [8, -6]
+
+/**
+ * Draws a frame. The canvas is expected to be scaled already for the device pixel ratio, so everything here is in CSS pixels.
+ *
+ * @param ctx The canvas's 2D context.
+ * @param size The canvas's size in CSS pixels.
+ * @param scene What to draw.
+ * @param palette The theme's colours.
+ */
+export function drawGlobe(
+  ctx: CanvasRenderingContext2D,
+  size: { width: number; height: number },
+  scene: GlobeScene,
+  palette: GlobePalette
+): void {
+  ctx.clearRect(0, 0, size.width, size.height)
+  drawSphere(ctx, scene, palette)
+  drawRoutes(ctx, scene, palette)
+  drawAirports(ctx, scene, palette)
+}
+
+/**
+ * The glow, the shaded sea, the graticule, the land and the darkened edge.
+ *
+ * @param ctx The context.
+ * @param scene The frame and the land.
+ * @param palette The colours.
+ */
+function drawSphere(ctx: CanvasRenderingContext2D, scene: GlobeScene, palette: GlobePalette): void {
+  const { cx, cy, r, rotation } = scene.frame
+  const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * HALO_REACH)
+  halo.addColorStop(HALO_START, palette.halo)
+  halo.addColorStop(1, 'rgba(0, 0, 0, 0)')
+  ctx.fillStyle = halo
+  circle(ctx, cx, cy, r * HALO_REACH)
+  ctx.fill()
+
+  const litX = cx - r * SEA_LIGHT_X
+  const litY = cy - r * SEA_LIGHT_Y
+  const sea = ctx.createRadialGradient(litX, litY, 0, litX, litY, r * SEA_LIGHT_SPREAD)
+  sea.addColorStop(0, palette.seaLit)
+  sea.addColorStop(1, palette.seaDeep)
+  ctx.fillStyle = sea
+  circle(ctx, cx, cy, r)
+  ctx.fill()
+
+  const projection = geoOrthographic()
+    .scale(r)
+    .translate([cx, cy])
+    .rotate(rotation)
+    .clipAngle(90)
+    .precision(0.3)
+  const path = geoPath(projection, ctx)
+  ctx.beginPath()
+  path(geoGraticule10())
+  ctx.strokeStyle = palette.graticule
+  ctx.lineWidth = GRATICULE_WIDTH_PX
+  ctx.stroke()
+
+  ctx.beginPath()
+  path(scene.land)
+  ctx.fillStyle = palette.land
+  ctx.fill()
+  ctx.strokeStyle = palette.coast
+  ctx.lineWidth = COAST_WIDTH_PX
+  ctx.lineJoin = 'round'
+  ctx.stroke()
+
+  const limb = ctx.createRadialGradient(cx, cy, 0, cx, cy, r)
+  limb.addColorStop(LIMB_START, 'rgba(0, 0, 0, 0)')
+  limb.addColorStop(1, palette.limb)
+  ctx.fillStyle = limb
+  circle(ctx, cx, cy, r)
+  ctx.fill()
+}
+
+/**
+ * The routes, band by band from the lightest, each band's edging under its lines; then the planned flight on top.
+ *
+ * @param ctx The context.
+ * @param scene The frame, the routes and the planned flight.
+ * @param palette The colours.
+ */
+function drawRoutes(ctx: CanvasRenderingContext2D, scene: GlobeScene, palette: GlobePalette): void {
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  for (let band = 0; band < WEIGHT_BANDS; band++) {
+    const parts = scene.routes
+      .filter((route) => route.band === band)
+      .flatMap((route) => projectArc(route.arc, scene.frame))
+    if (parts.length === 0) continue
+    const width = ROUTE_WIDTH_PX + band * ROUTE_WIDTH_PER_BAND_PX
+    strokeParts(ctx, parts, palette.routeEdge, width + ROUTE_EDGE_EXTRA_PX, ROUTE_EDGE_OPACITY)
+    strokeParts(ctx, parts, palette.ink, width, ROUTE_OPACITY)
+  }
+  if (scene.planned) {
+    ctx.setLineDash(PLANNED_DASH_PX)
+    strokeParts(ctx, projectArc(scene.planned, scene.frame), palette.plan, PLANNED_WIDTH_PX, 1)
+    ctx.setLineDash([])
+  }
+}
+
+/**
+ * The airports on the near side: a dot each, the labelled ones larger with their code, the current location ringed.
+ *
+ * @param ctx The context.
+ * @param scene The frame and the airports.
+ * @param palette The colours.
+ */
+function drawAirports(ctx: CanvasRenderingContext2D, scene: GlobeScene, palette: GlobePalette): void {
+  ctx.font = LABEL_FONT
+  ctx.textBaseline = 'alphabetic'
+  for (const airport of scene.airports) {
+    const { point, z } = projectPoint(airport.position, scene.frame)
+    if (!isVisible(z)) continue
+    const [x, y] = point
+    ctx.globalAlpha = 1
+    if (airport.isCurrent) {
+      circle(ctx, x, y, CURRENT_RING_PX)
+      ctx.strokeStyle = palette.ink
+      ctx.lineWidth = 1.4
+      ctx.stroke()
+    }
+    circle(ctx, x, y, airport.label || airport.isCurrent ? LABELLED_DOT_PX : AIRPORT_DOT_PX)
+    ctx.fillStyle = palette.ink
+    ctx.fill()
+    ctx.strokeStyle = palette.labelHalo
+    ctx.lineWidth = 1.2
+    ctx.stroke()
+    if (airport.label) {
+      const lx = x + LABEL_OFFSET[0]
+      const ly = y + LABEL_OFFSET[1]
+      ctx.strokeStyle = palette.labelHalo
+      ctx.lineWidth = LABEL_HALO_PX
+      ctx.strokeText(airport.label, lx, ly)
+      ctx.fillStyle = palette.ink
+      ctx.fillText(airport.label, lx, ly)
+    }
+  }
+}
+
+/**
+ * Strokes lines of points in one colour, width and opacity.
+ *
+ * @param ctx The context.
+ * @param parts Each line's points.
+ * @param colour The colour.
+ * @param widthPx The width, in pixels.
+ * @param opacity The opacity, 0 to 1.
+ */
+function strokeParts(
+  ctx: CanvasRenderingContext2D,
+  parts: readonly ScreenPoint[][],
+  colour: string,
+  widthPx: number,
+  opacity: number
+): void {
+  ctx.beginPath()
+  for (const part of parts) {
+    ctx.moveTo(part[0][0], part[0][1])
+    for (let i = 1; i < part.length; i++) ctx.lineTo(part[i][0], part[i][1])
+  }
+  ctx.globalAlpha = opacity
+  ctx.strokeStyle = colour
+  ctx.lineWidth = widthPx
+  ctx.stroke()
+  ctx.globalAlpha = 1
+}
+
+/**
+ * Starts a path that is one circle.
+ *
+ * @param ctx The context.
+ * @param x The centre's x, in pixels.
+ * @param y The centre's y, in pixels.
+ * @param radius The radius, in pixels.
+ */
+function circle(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number): void {
+  ctx.beginPath()
+  ctx.arc(x, y, radius, 0, Math.PI * 2)
+}

@@ -381,6 +381,7 @@
   },
   "app": {
     "tabs": {
+      "home": "首页",
       "fleet": "机队",
       "dispatch": "签派",
       "track": "追踪",
@@ -987,7 +988,8 @@
     },
     "tabs": {
       "flights": "航班",
-      "landings": "落地"
+      "landings": "落地",
+      "stats": "统计"
     },
     "noCompletedFlights": "暂无已完成的航班 — 去追踪一次飞行，或从“设置 → 导入和导出”导入 CSV 飞行日志。",
     "flightNotFound": "未找到该航班。",
@@ -1433,5 +1435,86 @@
     "navigraphValid": "Navigraph AIRAC {{cycle}}，修订 {{revision}}，有效至 {{validTo}}",
     "simOwn": "模拟器自带的数据。无法读取其周期，因此 WingLog 以 AIRAC 日历为准（当前周期 {{current}}）。",
     "statusCurrent": "已是当前周期（{{current}}）。"
+  },
+  "home": {
+    "globeLabel_other": "地球仪上的 {{count}} 条航线",
+    "totals": {
+      "openStats": "打开统计",
+      "flights_other": "航班",
+      "blockHours_other": "轮挡小时",
+      "nm_other": "nm",
+      "airports_other": "个机场",
+      "countries_other": "个国家",
+      "aircraft_other": "架飞机",
+      "noRecords": "你的纪录从第一个航班开始"
+    },
+    "records": {
+      "home": {
+        "mostFlownRoute": "飞得最多",
+        "longestFlight": "最长",
+        "favouriteType": "最爱机型",
+        "mostFlownAircraft": "飞得最多的飞机",
+        "mostVisitedAirport": "到访最多",
+        "countriesVisited": "到访国家",
+        "firstFlight": "首个航班",
+        "busiestMonth": "最忙的月份",
+        "smoothestLanding": "最平稳的落地"
+      },
+      "stats": {
+        "mostFlownRoute": "飞得最多的航线",
+        "longestFlight": "最长的航班",
+        "favouriteType": "最爱机型",
+        "mostFlownAircraft": "飞得最多的飞机",
+        "mostVisitedAirport": "到访最多的机场",
+        "countriesVisited": "到访国家",
+        "firstFlight": "首个航班",
+        "busiestMonth": "最忙的月份",
+        "smoothestLanding": "最平稳的落地"
+      },
+      "times_other": "{{count}} 次",
+      "flights_other": "{{count}} 个航班",
+      "visits_other": "起降 {{count}} 次",
+      "landingAt": "{{flight}}，{{icao}}"
+    },
+    "flightNow": {
+      "title": "当前航班",
+      "planned": "已计划",
+      "openTrack": "打开追踪"
+    },
+    "lastFlight": {
+      "title": "上一个航班",
+      "empty": "还没有。先在签派中计划你的第一个航班，然后保持 WingLog 打开并飞行。",
+      "openDispatch": "打开签派",
+      "open": "在飞行日志中打开",
+      "block": "轮挡时间 {{time}}",
+      "landing": "落地",
+      "score": "评分 {{score}}"
+    },
+    "fromHere": {
+      "title": "从 {{icao}} 出发",
+      "titleNamed": "从 {{place}} · {{icao}} 出发",
+      "noAirport": "从当前机场出发",
+      "mostFlownFirst": "飞得最多的在前",
+      "empty": "从这里出发的航线会在你的第一个航班之后显示。",
+      "none": "还没有从这里出发的航班。",
+      "openDispatch": "打开签派"
+    },
+    "pair": {
+      "title": "与模拟器电脑配对"
+    },
+    "loadFailed": "无法读取你的飞行日志。",
+    "retry": "重试"
+  },
+  "logbookStats": {
+    "records": "纪录",
+    "takesTurns": "轮流显示在首页",
+    "lastMonths": "最近 12 个月",
+    "flights": "航班",
+    "mostFlownRoutes": "飞得最多的航线",
+    "bothWays": "航班，双向合计",
+    "aircraftTypes": "机型",
+    "topOf": "共 {{count}} 项，显示前 {{shown}} 项",
+    "empty": "纪录和图表从你的第一个航班开始。",
+    "landingsRecorded_other": "{{count}} 个航班记录了落地"
   }
 }

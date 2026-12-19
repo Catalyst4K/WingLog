@@ -41,5 +41,13 @@ describe('channelKind', () => {
     expect(channelKind('aircraftList')).toBe('query')
     expect(channelKind('settingsGetTheme')).toBe('query')
     expect(channelKind('settingsGetBackground')).toBe('query')
+    for (const key of [
+      'logbookGetRouteMap',
+      'logbookGetHomeStats',
+      'logbookGetSuggestions',
+      'appGetStartPage'
+    ] as const) {
+      expect(channelKind(key), key).toBe('query')
+    }
   })
 })

@@ -387,6 +387,7 @@
   },
   "app": {
     "tabs": {
+      "home": "Start",
       "fleet": "Vloot",
       "dispatch": "Planning",
       "track": "Volgen",
@@ -997,7 +998,8 @@
     },
     "tabs": {
       "flights": "Vluchten",
-      "landings": "Landingen"
+      "landings": "Landingen",
+      "stats": "Statistieken"
     },
     "noCompletedFlights": "Nog geen voltooide vluchten. Volg een vlucht of importeer een CSV-logboek via Instellingen → Importeren en exporteren.",
     "flightNotFound": "Vlucht niet gevonden.",
@@ -1444,5 +1446,97 @@
     "navigraphValid": "Navigraph AIRAC {{cycle}}, revisie {{revision}}, geldig tot {{validTo}}",
     "simOwn": "De eigen gegevens van de simulator. De cyclus is niet uit te lezen, dus WingLog volgt de AIRAC-kalender (huidige cyclus {{current}}).",
     "statusCurrent": "Bijgewerkt tot de huidige cyclus ({{current}})."
+  },
+  "home": {
+    "globeLabel_one": "{{count}} route op de wereldbol",
+    "globeLabel_other": "{{count}} routes op de wereldbol",
+    "totals": {
+      "openStats": "Statistieken openen",
+      "flights_one": "vlucht",
+      "flights_other": "vluchten",
+      "blockHours_one": "blokuur",
+      "blockHours_other": "blokuren",
+      "nm_one": "nm",
+      "nm_other": "nm",
+      "airports_one": "luchthaven",
+      "airports_other": "luchthavens",
+      "countries_one": "land",
+      "countries_other": "landen",
+      "aircraft_one": "toestel",
+      "aircraft_other": "toestellen",
+      "noRecords": "Je records beginnen met je eerste vlucht"
+    },
+    "records": {
+      "home": {
+        "mostFlownRoute": "Meest gevlogen",
+        "longestFlight": "Langste",
+        "favouriteType": "Favoriet type",
+        "mostFlownAircraft": "Meest gevlogen toestel",
+        "mostVisitedAirport": "Meest bezocht",
+        "countriesVisited": "Bezochte landen",
+        "firstFlight": "Eerste vlucht",
+        "busiestMonth": "Drukste maand",
+        "smoothestLanding": "Zachtste landing"
+      },
+      "stats": {
+        "mostFlownRoute": "Meest gevlogen route",
+        "longestFlight": "Langste vlucht",
+        "favouriteType": "Favoriet type",
+        "mostFlownAircraft": "Meest gevlogen toestel",
+        "mostVisitedAirport": "Meest bezochte luchthaven",
+        "countriesVisited": "Bezochte landen",
+        "firstFlight": "Eerste vlucht",
+        "busiestMonth": "Drukste maand",
+        "smoothestLanding": "Zachtste landing"
+      },
+      "times_one": "{{count}} keer",
+      "times_other": "{{count}} keer",
+      "flights_one": "{{count}} vlucht",
+      "flights_other": "{{count}} vluchten",
+      "visits_one": "{{count}} aankomst of vertrek",
+      "visits_other": "{{count}} aankomsten en vertrekken",
+      "landingAt": "{{flight}} op {{icao}}"
+    },
+    "flightNow": {
+      "title": "Huidige vlucht",
+      "planned": "Gepland",
+      "openTrack": "Volgen openen"
+    },
+    "lastFlight": {
+      "title": "Laatste vlucht",
+      "empty": "Nog geen. Plan je eerste vlucht in Planning en vlieg hem met WingLog open.",
+      "openDispatch": "Planning openen",
+      "open": "Openen in het logboek",
+      "block": "Bloktijd {{time}}",
+      "landing": "Landing",
+      "score": "score {{score}}"
+    },
+    "fromHere": {
+      "title": "Vanaf {{icao}}",
+      "titleNamed": "Vanaf {{place}} · {{icao}}",
+      "noAirport": "Vanaf de huidige luchthaven",
+      "mostFlownFirst": "meest gevlogen eerst",
+      "empty": "Je routes vanaf hier verschijnen na je eerste vlucht.",
+      "none": "Nog geen vluchten vanaf hier.",
+      "openDispatch": "Planning openen"
+    },
+    "pair": {
+      "title": "Koppelen met je sim-pc"
+    },
+    "loadFailed": "Je logboek kon niet worden gelezen.",
+    "retry": "Opnieuw proberen"
+  },
+  "logbookStats": {
+    "records": "Records",
+    "takesTurns": "wisselt af op Start",
+    "lastMonths": "Laatste 12 maanden",
+    "flights": "vluchten",
+    "mostFlownRoutes": "Meest gevlogen routes",
+    "bothWays": "vluchten, beide richtingen",
+    "aircraftTypes": "Toesteltypes",
+    "topOf": "top {{shown}} van {{count}}",
+    "empty": "Records en grafieken beginnen met je eerste vlucht.",
+    "landingsRecorded_one": "{{count}} vlucht heeft een vastgelegde landing",
+    "landingsRecorded_other": "{{count}} vluchten hebben een vastgelegde landing"
   }
 }

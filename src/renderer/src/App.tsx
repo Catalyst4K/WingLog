@@ -9,7 +9,7 @@ import { StorageBanner } from './StorageBanner'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs } from '@/components/ui/tabs'
 import { Toaster } from '@/components/ui/sonner'
-import { FleetView } from './FleetView'
+import { HomeView } from './home/HomeView'
 import { asyncHandler, runAsync } from './report-error'
 import { AppHeader } from './app/AppHeader'
 import { AtcClearanceDialog, ImportantGsxMenuDialog, OrphanedFlightDialog } from './app/AppDialogs'
@@ -31,22 +31,25 @@ import { ErrorBoundary } from './ErrorBoundary'
 import { SkyGround } from './sky/SkyGround'
 import { useDisplaySettings, type DisplaySettings } from './app/use-display-settings'
 
-// Fleet is the default/first tab, so it's the one view kept eager — every other tab is
+// Home is the default/first tab, so it's the one view kept eager — every other tab is
 // lazy so its JS (and, for Track/Logbook, the maplibre-gl and recharts they pull in —
 // together the two heaviest dependencies in the app) doesn't get parsed and evaluated
 // until the user actually visits it. docs/decisions.md, memory-usage entry.
+const loadFleetView = () => import('./FleetView').then((m) => ({ default: m.FleetView }))
 const loadDispatchView = () => import('./DispatchView').then((m) => ({ default: m.DispatchView }))
 const loadTrackView = () => import('./TrackView').then((m) => ({ default: m.TrackView }))
 const loadGsxRemoteView = () => import('./GsxRemoteView').then((m) => ({ default: m.GsxRemoteView }))
 const loadBeyondAtcView = () => import('./BeyondAtcView').then((m) => ({ default: m.BeyondAtcView }))
 const loadLogbookView = () => import('./LogbookView').then((m) => ({ default: m.LogbookView }))
 const loadSettingsView = () => import('./SettingsView').then((m) => ({ default: m.SettingsView }))
+const fleetView = lazyView(loadFleetView)
 const dispatchView = lazyView(loadDispatchView)
 const trackView = lazyView(loadTrackView)
 const gsxRemoteView = lazyView(loadGsxRemoteView)
 const beyondAtcView = lazyView(loadBeyondAtcView)
 const logbookView = lazyView(loadLogbookView)
 const settingsView = lazyView(loadSettingsView)
+const FleetView = fleetView.View
 const DispatchView = dispatchView.View
 const TrackView = trackView.View
 const GsxRemoteView = gsxRemoteView.View
@@ -89,6 +92,7 @@ function usePrefetchViews(): void {
     const cancelIdle: (handle: number) => void =
       typeof window.cancelIdleCallback === 'function' ? window.cancelIdleCallback : window.clearTimeout
     const handle = idle(() => {
+      runAsync('preload Fleet view', fleetView.preload())
       runAsync('preload Dispatch view', dispatchView.preload())
       runAsync('preload Track view', trackView.preload())
       runAsync('preload GsxRemote view', gsxRemoteView.preload())
@@ -132,7 +136,7 @@ function displaySettingsProps(
 }
 
 /**
- * The page for the current tab. Fleet renders straight away; the lazy views wait in Suspense.
+ * The page for the current tab. Home renders straight away; the lazy views wait in Suspense.
  *
  * @param props The navigation state, display settings, flight plan, live telemetry, and the
  *   handler that reopens first-launch setup.
@@ -149,16 +153,25 @@ function CurrentPage(props: {
   const page = nav.effectivePage
   return (
     <>
-      {page === 'fleet' && (
-        <FleetView
-          onOpenFlightInLogbook={nav.openFlightInLogbook}
-          initialAircraftId={nav.pendingFleetAircraftId}
-          onInitialAircraftConsumed={nav.clearPendingFleetAircraftId}
-          resetSignal={nav.fleetResetSignal}
+      {page === 'home' && (
+        <HomeView
+          onOpenTrack={() => nav.setPage('track')}
+          onOpenDispatch={() => nav.setPage('dispatch')}
+          onOpenFlight={(flightId) => nav.openFlightInLogbook(flightId, null)}
+          onOpenStats={nav.openLogbookStats}
           onConnect={nav.openConnect}
         />
       )}
       <Suspense fallback={<PageSkeleton />}>
+        {page === 'fleet' && (
+          <FleetView
+            onOpenFlightInLogbook={nav.openFlightInLogbook}
+            initialAircraftId={nav.pendingFleetAircraftId}
+            onInitialAircraftConsumed={nav.clearPendingFleetAircraftId}
+            resetSignal={nav.fleetResetSignal}
+            onConnect={nav.openConnect}
+          />
+        )}
         {page === 'dispatch' && (
           <DispatchView
             weightUnit={settings.weightUnit}
@@ -196,6 +209,8 @@ function CurrentPage(props: {
             initialFlightId={nav.pendingLogbookFlight?.flightId ?? null}
             initialFlightOriginAircraftId={nav.pendingLogbookFlight?.fromAircraftId ?? null}
             onInitialFlightConsumed={nav.clearPendingLogbookFlight}
+            initialTab={nav.pendingLogbookTab}
+            onInitialTabConsumed={nav.clearPendingLogbookTab}
             onBackToAircraft={nav.openFleetAircraft}
             resetSignal={nav.logbookResetSignal}
             onConnect={nav.openConnect}
@@ -228,7 +243,11 @@ export default function App(): React.JSX.Element {
   const settings = useDisplaySettings()
   const plan = useFlightPlan()
   const nav = useNavigation(settings.gsxRemoteEnabled, settings.beyondAtcEnabled)
-  const orphaned = useOrphanedFlight(plan, () => nav.setPage('track'))
+  const orphaned = useOrphanedFlight(
+    plan,
+    () => nav.setPage('track'),
+    () => nav.leaveStartTrack()
+  )
   // Accepting a clearance changes the choice like any other change: sent to the main process, which tells every screen.
   const atcClearance = useAtcClearancePrompt(
     plan.procedureSelection,
@@ -275,7 +294,14 @@ export default function App(): React.JSX.Element {
             the header above away with it) instead of just this div
             (flight-test-findings-2026-09-06.md #7 — confirmed live: the outer <main> was
             measurably taller than the viewport, not this div). */}
-        <div className="min-h-0 flex-1 overflow-auto p-4 sm:p-8">
+        {/* Home's globe fills the page to its edges, under its own glass; every other page sits in the padded, scrolling frame. */}
+        <div
+          className={
+            nav.effectivePage === 'home'
+              ? 'relative min-h-0 flex-1 overflow-hidden'
+              : 'min-h-0 flex-1 overflow-auto p-4 sm:p-8'
+          }
+        >
           <ErrorBoundary name={nav.effectivePage} resetKey={nav.effectivePage}>
             <AtcClearanceBackupContext.Provider value={clearanceBackup}>
               <CurrentPage

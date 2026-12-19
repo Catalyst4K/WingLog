@@ -13,6 +13,7 @@ import { launchApp } from './launch-app'
 test('create, view, edit, and delete an aircraft', async () => {
   const { window, cleanup } = await launchApp()
   try {
+    await window.getByRole('tab', { name: 'Fleet' }).click()
     await expect(window.getByRole('heading', { name: 'Fleet' })).toBeVisible()
     await expect(window.getByText('No active aircraft')).toBeVisible()
 
@@ -60,6 +61,7 @@ test('create, view, edit, and delete an aircraft', async () => {
 test('retire an aircraft, find it under Retired, then un-retire it', async () => {
   const { window, cleanup } = await launchApp()
   try {
+    await window.getByRole('tab', { name: 'Fleet' }).click()
     await window.getByRole('button', { name: 'New aircraft' }).click()
     await window.getByRole('textbox').first().fill('G-RETI')
     await window.getByPlaceholder('e.g. A350, Boeing, B77W, or type an ICAO code').fill('A320')

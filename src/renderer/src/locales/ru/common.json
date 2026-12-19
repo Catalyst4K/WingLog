@@ -407,6 +407,7 @@
   },
   "app": {
     "tabs": {
+      "home": "Главная",
       "fleet": "Флот",
       "dispatch": "Диспетчеризация",
       "track": "Трек",
@@ -1028,7 +1029,8 @@
     },
     "tabs": {
       "flights": "Рейсы",
-      "landings": "Посадки"
+      "landings": "Посадки",
+      "stats": "Статистика"
     },
     "noCompletedFlights": "Пока нет завершённых рейсов — начните отслеживание или импортируйте CSV-логбук через Настройки → Импорт и экспорт.",
     "flightNotFound": "Рейс не найден.",
@@ -1477,5 +1479,119 @@
     "navigraphValid": "Navigraph AIRAC {{cycle}}, ревизия {{revision}}, действует до {{validTo}}",
     "simOwn": "Собственные данные симулятора. Их цикл прочитать нельзя, поэтому WingLog ориентируется на календарь AIRAC (текущий цикл {{current}}).",
     "statusCurrent": "Соответствует текущему циклу ({{current}})."
+  },
+  "home": {
+    "globeLabel_one": "{{count}} маршрут на глобусе",
+    "globeLabel_few": "{{count}} маршрута на глобусе",
+    "globeLabel_many": "{{count}} маршрутов на глобусе",
+    "globeLabel_other": "{{count}} маршрута на глобусе",
+    "totals": {
+      "openStats": "Открыть статистику",
+      "flights_one": "рейс",
+      "flights_few": "рейса",
+      "flights_many": "рейсов",
+      "flights_other": "рейса",
+      "blockHours_one": "блок-час",
+      "blockHours_few": "блок-часа",
+      "blockHours_many": "блок-часов",
+      "blockHours_other": "блок-часа",
+      "nm_one": "nm",
+      "nm_few": "nm",
+      "nm_many": "nm",
+      "nm_other": "nm",
+      "airports_one": "аэропорт",
+      "airports_few": "аэропорта",
+      "airports_many": "аэропортов",
+      "airports_other": "аэропорта",
+      "countries_one": "страна",
+      "countries_few": "страны",
+      "countries_many": "стран",
+      "countries_other": "страны",
+      "aircraft_one": "самолёт",
+      "aircraft_few": "самолёта",
+      "aircraft_many": "самолётов",
+      "aircraft_other": "самолёта",
+      "noRecords": "Ваши рекорды начнутся с первого рейса"
+    },
+    "records": {
+      "home": {
+        "mostFlownRoute": "Чаще всего",
+        "longestFlight": "Самый длинный",
+        "favouriteType": "Любимый тип",
+        "mostFlownAircraft": "Самый частый борт",
+        "mostVisitedAirport": "Самый посещаемый",
+        "countriesVisited": "Посещено стран",
+        "firstFlight": "Первый рейс",
+        "busiestMonth": "Самый насыщенный месяц",
+        "smoothestLanding": "Самая мягкая посадка"
+      },
+      "stats": {
+        "mostFlownRoute": "Самый частый маршрут",
+        "longestFlight": "Самый длинный рейс",
+        "favouriteType": "Любимый тип",
+        "mostFlownAircraft": "Самый частый борт",
+        "mostVisitedAirport": "Самый посещаемый аэропорт",
+        "countriesVisited": "Посещено стран",
+        "firstFlight": "Первый рейс",
+        "busiestMonth": "Самый насыщенный месяц",
+        "smoothestLanding": "Самая мягкая посадка"
+      },
+      "times_one": "{{count}} раз",
+      "times_few": "{{count}} раза",
+      "times_many": "{{count}} раз",
+      "times_other": "{{count}} раза",
+      "flights_one": "{{count}} рейс",
+      "flights_few": "{{count}} рейса",
+      "flights_many": "{{count}} рейсов",
+      "flights_other": "{{count}} рейса",
+      "visits_one": "Прилёты и вылеты: {{count}}",
+      "visits_few": "Прилёты и вылеты: {{count}}",
+      "visits_many": "Прилёты и вылеты: {{count}}",
+      "visits_other": "Прилёты и вылеты: {{count}}",
+      "landingAt": "{{flight}}, {{icao}}"
+    },
+    "flightNow": {
+      "title": "Текущий рейс",
+      "planned": "Запланирован",
+      "openTrack": "Открыть «Трек»"
+    },
+    "lastFlight": {
+      "title": "Последний рейс",
+      "empty": "Пока нет. Спланируйте первый рейс в разделе «Диспетчеризация» и выполните его при открытом WingLog.",
+      "openDispatch": "Открыть «Диспетчеризацию»",
+      "open": "Открыть в логбуке",
+      "block": "Блок {{time}}",
+      "landing": "Посадка",
+      "score": "оценка {{score}}"
+    },
+    "fromHere": {
+      "title": "Из {{icao}}",
+      "titleNamed": "Из {{place}} · {{icao}}",
+      "noAirport": "Из текущего аэропорта",
+      "mostFlownFirst": "сначала самые частые",
+      "empty": "Ваши маршруты отсюда появятся после первого рейса.",
+      "none": "Рейсов отсюда пока нет.",
+      "openDispatch": "Открыть «Диспетчеризацию»"
+    },
+    "pair": {
+      "title": "Сопряжение с ПК симулятора"
+    },
+    "loadFailed": "Не удалось прочитать логбук.",
+    "retry": "Повторить"
+  },
+  "logbookStats": {
+    "records": "Рекорды",
+    "takesTurns": "по очереди на главной",
+    "lastMonths": "Последние 12 месяцев",
+    "flights": "рейсы",
+    "mostFlownRoutes": "Самые частые маршруты",
+    "bothWays": "рейсы, в обе стороны",
+    "aircraftTypes": "Типы воздушных судов",
+    "topOf": "первые {{shown}} из {{count}}",
+    "empty": "Рекорды и графики появятся после первого рейса.",
+    "landingsRecorded_one": "Посадка записана для {{count}} рейса",
+    "landingsRecorded_few": "Посадка записана для {{count}} рейсов",
+    "landingsRecorded_many": "Посадка записана для {{count}} рейсов",
+    "landingsRecorded_other": "Посадка записана для {{count}} рейса"
   }
 }

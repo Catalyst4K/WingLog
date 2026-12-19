@@ -3,6 +3,15 @@
 Every completed flight lands in the Logbook. The top of the page shows your totals: flights, flight
 hours and miles flown.
 
+## Stats
+
+The **Stats** tab lists your records: most flown route, longest flight, favourite aircraft type, most
+flown aircraft, most visited airport, countries visited, first flight, busiest month and smoothest
+landing. A record WingLog can't work out yet is left out. Beside the list (or under it in a narrow
+window) are your flights over the last 12 months, your most flown routes and your aircraft types.
+Click your longest flight, first flight or smoothest landing to open it. The records marked with a dot
+take turns on Home, one each time you open it.
+
 ## Flights and Landings
 
 - **Flights** lists every flight. Sort by date, flight number, route, aircraft, block time, fuel

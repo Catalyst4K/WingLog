@@ -394,6 +394,7 @@
   },
   "app": {
     "tabs": {
+      "home": "Início",
       "fleet": "Frota",
       "dispatch": "Planejar",
       "track": "Monitorar",
@@ -1008,7 +1009,8 @@
     },
     "tabs": {
       "flights": "Voos",
-      "landings": "Pousos"
+      "landings": "Pousos",
+      "stats": "Estatísticas"
     },
     "noCompletedFlights": "Nenhum voo concluído ainda. Monitore um voo ou importe um diário de bordo em CSV em Configurações → Importar e exportar.",
     "flightNotFound": "Voo não encontrado.",
@@ -1456,5 +1458,108 @@
     "navigraphValid": "Navigraph AIRAC {{cycle}}, revisão {{revision}}, válido até {{validTo}}",
     "simOwn": "Dados do próprio simulador. Como não é possível ler o ciclo, o WingLog segue o calendário AIRAC (ciclo atual: {{current}}).",
     "statusCurrent": "Dados atualizados para o ciclo atual ({{current}})."
+  },
+  "home": {
+    "globeLabel_one": "{{count}} rota no globo",
+    "globeLabel_many": "{{count}} rotas no globo",
+    "globeLabel_other": "{{count}} rotas no globo",
+    "totals": {
+      "openStats": "Abrir estatísticas",
+      "flights_one": "voo",
+      "flights_many": "voos",
+      "flights_other": "voos",
+      "blockHours_one": "hora de calço a calço",
+      "blockHours_many": "horas de calço a calço",
+      "blockHours_other": "horas de calço a calço",
+      "nm_one": "nm",
+      "nm_many": "nm",
+      "nm_other": "nm",
+      "airports_one": "aeroporto",
+      "airports_many": "aeroportos",
+      "airports_other": "aeroportos",
+      "countries_one": "país",
+      "countries_many": "países",
+      "countries_other": "países",
+      "aircraft_one": "aeronave",
+      "aircraft_many": "aeronaves",
+      "aircraft_other": "aeronaves",
+      "noRecords": "Seus recordes começam com o seu primeiro voo"
+    },
+    "records": {
+      "home": {
+        "mostFlownRoute": "Mais voada",
+        "longestFlight": "Mais longo",
+        "favouriteType": "Tipo favorito",
+        "mostFlownAircraft": "Aeronave mais usada",
+        "mostVisitedAirport": "Mais visitado",
+        "countriesVisited": "Países visitados",
+        "firstFlight": "Primeiro voo",
+        "busiestMonth": "Mês mais movimentado",
+        "smoothestLanding": "Pouso mais suave"
+      },
+      "stats": {
+        "mostFlownRoute": "Rota mais voada",
+        "longestFlight": "Voo mais longo",
+        "favouriteType": "Tipo favorito",
+        "mostFlownAircraft": "Aeronave mais usada",
+        "mostVisitedAirport": "Aeroporto mais visitado",
+        "countriesVisited": "Países visitados",
+        "firstFlight": "Primeiro voo",
+        "busiestMonth": "Mês mais movimentado",
+        "smoothestLanding": "Pouso mais suave"
+      },
+      "times_one": "{{count}} vez",
+      "times_many": "{{count}} vezes",
+      "times_other": "{{count}} vezes",
+      "flights_one": "{{count}} voo",
+      "flights_many": "{{count}} voos",
+      "flights_other": "{{count}} voos",
+      "visits_one": "{{count}} chegada ou partida",
+      "visits_many": "{{count}} chegadas e partidas",
+      "visits_other": "{{count}} chegadas e partidas",
+      "landingAt": "{{flight}} em {{icao}}"
+    },
+    "flightNow": {
+      "title": "Voo atual",
+      "planned": "Planejado",
+      "openTrack": "Abrir Monitorar"
+    },
+    "lastFlight": {
+      "title": "Último voo",
+      "empty": "Nenhum ainda. Planeje seu primeiro voo em Planejar e voe com o WingLog aberto.",
+      "openDispatch": "Abrir Planejar",
+      "open": "Abrir no diário de bordo",
+      "block": "Calço a calço {{time}}",
+      "landing": "Pouso",
+      "score": "nota {{score}}"
+    },
+    "fromHere": {
+      "title": "De {{icao}}",
+      "titleNamed": "De {{place}} · {{icao}}",
+      "noAirport": "Do aeroporto atual",
+      "mostFlownFirst": "mais voadas primeiro",
+      "empty": "Suas rotas a partir daqui aparecem depois do seu primeiro voo.",
+      "none": "Ainda não há voos a partir daqui.",
+      "openDispatch": "Abrir Planejar"
+    },
+    "pair": {
+      "title": "Parear com o PC do simulador"
+    },
+    "loadFailed": "Não foi possível ler seu diário de bordo.",
+    "retry": "Tentar novamente"
+  },
+  "logbookStats": {
+    "records": "Recordes",
+    "takesTurns": "se alterna no Início",
+    "lastMonths": "Últimos 12 meses",
+    "flights": "voos",
+    "mostFlownRoutes": "Rotas mais voadas",
+    "bothWays": "voos, nos dois sentidos",
+    "aircraftTypes": "Tipos de aeronave",
+    "topOf": "os {{shown}} primeiros de {{count}}",
+    "empty": "Recordes e gráficos começam com o seu primeiro voo.",
+    "landingsRecorded_one": "{{count}} voo tem um pouso registrado",
+    "landingsRecorded_many": "{{count}} voos têm um pouso registrado",
+    "landingsRecorded_other": "{{count}} voos têm um pouso registrado"
   }
 }
