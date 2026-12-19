@@ -448,6 +448,7 @@
     "whatsNewBody": "Startseite, eigene Airlines und geplante Flüge. Die vollständige Liste findest du unter Einstellungen → Info und Updates."
   },
   "fleetView": {
+    "globeLabel": "Where your aircraft are",
     "atStand": "Position {{stand}}",
     "title": "Flotte",
     "newAircraft": "Neues Flugzeug",

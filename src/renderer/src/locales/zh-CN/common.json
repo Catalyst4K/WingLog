@@ -442,6 +442,7 @@
     "whatsNewBody": "首页、自建航空公司和时刻表。完整列表见“设置 → 关于和更新”。"
   },
   "fleetView": {
+    "globeLabel": "Where your aircraft are",
     "atStand": "机位 {{stand}}",
     "title": "机队",
     "newAircraft": "新增飞机",

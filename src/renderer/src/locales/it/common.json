@@ -451,6 +451,7 @@
     "whatsNewBody": "Home, le tue compagnie aeree e il Programma voli. L’elenco completo è in Impostazioni → Informazioni e aggiornamenti."
   },
   "fleetView": {
+    "globeLabel": "Where your aircraft are",
     "atStand": "piazzola {{stand}}",
     "title": "Flotta",
     "newAircraft": "Nuovo aeromobile",

@@ -9,7 +9,7 @@ import { SectionHeading } from '@/components/SectionHeading'
 import { AirlineLogo } from '../AirlineLogo'
 import { LandingScoreBadge } from '../LandingScoreBadge'
 import { formatMinutes, msToFpm, msToKt } from '../units'
-import { formatDay } from './fleet-format'
+import { formatDay } from '../format-day'
 import { runAsync } from '../report-error'
 
 /**

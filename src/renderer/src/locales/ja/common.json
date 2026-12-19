@@ -441,6 +441,7 @@
     "whatsNewBody": "ホーム、オリジナルの航空会社、スケジュール。すべての変更点は「設定 → 情報と更新」で確認できます。"
   },
   "fleetView": {
+    "globeLabel": "Where your aircraft are",
     "atStand": "スポット {{stand}}",
     "title": "機材",
     "newAircraft": "機体を追加",

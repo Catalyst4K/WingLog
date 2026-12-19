@@ -448,6 +448,7 @@
     "whatsNewBody": "Home, je eigen luchtvaartmaatschappijen en het Schema. De volledige lijst staat onder Instellingen → Over en updates."
   },
   "fleetView": {
+    "globeLabel": "Where your aircraft are",
     "atStand": "standplaats {{stand}}",
     "title": "Vloot",
     "newAircraft": "Nieuw toestel",

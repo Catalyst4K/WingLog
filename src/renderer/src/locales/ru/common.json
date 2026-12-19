@@ -468,6 +468,7 @@
     "whatsNewBody": "Главная, свои авиакомпании и Расписание. Полный список — в разделе Настройки → О программе и обновления."
   },
   "fleetView": {
+    "globeLabel": "Where your aircraft are",
     "atStand": "стоянка {{stand}}",
     "title": "Флот",
     "newAircraft": "Новое воздушное судно",

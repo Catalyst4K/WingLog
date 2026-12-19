@@ -448,6 +448,7 @@
     "whatsNewBody": "Home, your own airlines and the Schedule. The full list is in Settings → About and updates."
   },
   "fleetView": {
+    "globeLabel": "Where your aircraft are",
     "atStand": "stand {{stand}}",
     "title": "Fleet",
     "newAircraft": "New aircraft",

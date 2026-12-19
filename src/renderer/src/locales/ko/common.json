@@ -441,6 +441,7 @@
     "whatsNewBody": "홈, 나만의 항공사, 스케줄. 전체 목록은 설정 → 정보 및 업데이트에서 확인할 수 있습니다."
   },
   "fleetView": {
+    "globeLabel": "Where your aircraft are",
     "atStand": "주기장 {{stand}}",
     "title": "보유 항공기",
     "newAircraft": "항공기 추가",

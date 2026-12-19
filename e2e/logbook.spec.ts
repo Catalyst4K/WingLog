@@ -72,13 +72,40 @@ test('a narrow window’s list rows say what their figures are, since they have 
   }
 })
 
+// The glass lists (docs glass-lists.md, steps 2 and 3): resting on a row turns the globe behind the list to it and marks the row; the
+// row still opens its page. With reduced motion the globe cuts instead of turning, and the row is marked all the same.
+for (const motion of ['no-preference', 'reduce'] as const) {
+  test(`resting on a Fleet row and a Logbook row turns the globe to it, and the row still opens (motion: ${motion})`, async () => {
+    const { window, cleanup } = await launchApp({ userDataDir })
+    try {
+      await window.emulateMedia({ reducedMotion: motion })
+      await window.getByRole('tab', { name: 'Fleet' }).click()
+      await expect(window.getByTestId('route-globe')).toBeVisible()
+      const aircraft = window.getByRole('row', { name: /G-TEST/ })
+      await aircraft.hover()
+      await expect(aircraft).toHaveAttribute('data-pinned', 'true')
+
+      await window.getByRole('tab', { name: 'Logbook' }).click()
+      await expect(window.getByTestId('list-count-card')).toContainText('flights')
+      await expect(window.getByTestId('route-globe')).toBeVisible()
+      const flight = window.getByRole('row', { name: /EGLL.*EGCC/ })
+      await flight.hover()
+      await expect(flight).toHaveAttribute('data-pinned', 'true')
+      await flight.click()
+      await expect(window.getByText('EGLL → EGCC')).toBeVisible()
+    } finally {
+      await cleanup()
+    }
+  })
+}
+
 test('browses to a completed flight, sees its landing/track detail, and deletes it', async () => {
   const { window, cleanup } = await launchApp({ userDataDir })
   try {
     await window.getByRole('tab', { name: 'Logbook' }).click()
     await expect(window.getByRole('heading', { name: 'Logbook' })).toBeVisible()
-    // The totals are one quiet line of figures on the tabs row (v2): the flight count, then the block time and the distance.
-    await expect(window.getByText('flights', { exact: true })).toBeVisible()
+    // The totals stack in the count card at the top right, over the globe (board 12).
+    await expect(window.getByTestId('list-count-card')).toContainText('flights')
 
     // The seeded flight — G-TEST, EGLL -> EGCC
     const row = window.getByRole('row', { name: /EGLL.*EGCC/ })

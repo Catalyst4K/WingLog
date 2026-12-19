@@ -9,7 +9,8 @@ import { photoSourcesOf } from '@shared/aircraft-photo'
 import { AircraftPhoto } from '../AircraftPhoto'
 import { AircraftFlightsCard, LandingHistoryCard, SimBriefProfileCard } from './DetailCards'
 import { AirlineLogo } from '../AirlineLogo'
-import { formatDate, formatDay, useLocationLabel } from './fleet-format'
+import { formatDate, useLocationLabel } from './fleet-format'
+import { formatDay } from '../format-day'
 
 /**
  * The detail page's button row (board 05): Back on the left; Edit, Replace… and Retire (or Un-retire) on the right, and Delete set apart

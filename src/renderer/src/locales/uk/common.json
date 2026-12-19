@@ -462,6 +462,7 @@
     "whatsNewBody": "Головна, власні авіакомпанії та Розклад. Повний список — у розділі «Налаштування → Про програму й оновлення»."
   },
   "fleetView": {
+    "globeLabel": "Where your aircraft are",
     "atStand": "стоянка {{stand}}",
     "title": "Флот",
     "newAircraft": "Новий літак",

@@ -17,13 +17,18 @@ export const SORT_KEYS: SortKey[] = ['date', 'flight', 'route', 'aircraft', 'blo
  */
 export function sortColumns(t: TFunction): { key: SortKey; label: string; className?: string }[] {
   return [
-    { key: 'date', label: t('logbookView.sortColumns.date'), className: 'w-[168px]' },
-    { key: 'flight', label: t('logbookView.sortColumns.flight'), className: 'w-[140px]' },
+    // Sized for the 724 px glass column (board 12): the route takes what is left.
+    { key: 'date', label: t('logbookView.sortColumns.date'), className: 'w-[96px]' },
+    { key: 'flight', label: t('logbookView.sortColumns.flight'), className: 'w-[172px]' },
     { key: 'route', label: t('logbookView.sortColumns.route') },
-    { key: 'aircraft', label: t('logbookView.sortColumns.aircraft'), className: 'w-[150px]' },
-    { key: 'block', label: t('logbookView.sortColumns.block'), className: 'w-[90px] text-right' },
-    { key: 'fuel', label: t('logbookView.sortColumns.fuelBurn'), className: 'w-[120px] text-right' },
-    { key: 'score', label: t('logbookView.sortColumns.landingScore'), className: 'w-[150px] text-right' }
+    { key: 'aircraft', label: t('logbookView.sortColumns.aircraft'), className: 'w-[72px]' },
+    { key: 'block', label: t('logbookView.sortColumns.block'), className: 'w-[76px] text-right' },
+    { key: 'fuel', label: t('logbookView.sortColumns.fuelBurn'), className: 'w-[100px] text-right' },
+    {
+      key: 'score',
+      label: t('logbookView.sortColumns.landingScore'),
+      className: 'w-[72px] text-right whitespace-normal leading-tight'
+    }
   ]
 }
 

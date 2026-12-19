@@ -451,6 +451,7 @@
     "whatsNewBody": "Inicio, tus propias aerolíneas y la Programación. La lista completa está en Ajustes → Acerca de y actualizaciones."
   },
   "fleetView": {
+    "globeLabel": "Where your aircraft are",
     "atStand": "puesto {{stand}}",
     "title": "Flota",
     "newAircraft": "Nueva aeronave",

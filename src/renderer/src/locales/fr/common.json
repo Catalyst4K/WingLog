@@ -451,6 +451,7 @@
     "whatsNewBody": "Accueil, vos propres compagnies aériennes et le Planning. La liste complète se trouve dans Paramètres → À propos et mises à jour."
   },
   "fleetView": {
+    "globeLabel": "Where your aircraft are",
     "atStand": "poste {{stand}}",
     "title": "Flotte",
     "newAircraft": "Nouvel appareil",

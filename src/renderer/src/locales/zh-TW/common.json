@@ -442,6 +442,7 @@
     "whatsNewBody": "首頁、自建航空公司和時刻表。完整清單請見「設定 → 關於和更新」。"
   },
   "fleetView": {
+    "globeLabel": "Where your aircraft are",
     "atStand": "機位 {{stand}}",
     "title": "機隊",
     "newAircraft": "新增飛機",

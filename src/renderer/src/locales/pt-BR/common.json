@@ -455,6 +455,7 @@
     "whatsNewBody": "Início, suas próprias companhias aéreas e a Agenda. A lista completa está em Configurações → Sobre e atualizações."
   },
   "fleetView": {
+    "globeLabel": "Where your aircraft are",
     "atStand": "posição {{stand}}",
     "title": "Frota",
     "newAircraft": "Nova aeronave",
