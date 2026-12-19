@@ -1034,10 +1034,13 @@ describe('App', () => {
       setWinglog({ setupGetState: vi.fn().mockResolvedValue({ show: false, whatsNew: true }) })
       render(<App />)
       await waitFor(() =>
-        expect(toast.info).toHaveBeenCalledWith(expect.stringContaining('New in WingLog 1.5'), {
+        expect(toast.info).toHaveBeenCalledWith('New in WingLog 2.0', {
+          description:
+            'Home, your own airlines and the Schedule. The full list is in Settings › About and updates.',
           duration: 15_000
         })
       )
+      expect(toast.info).toHaveBeenCalledTimes(1)
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
 

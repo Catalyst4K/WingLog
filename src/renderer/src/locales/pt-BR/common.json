@@ -444,8 +444,7 @@
       "title": "Atualizar procedimento conforme a autorização do ATC?",
       "update": "Atualizar",
       "dismiss": "Dispensar"
-    },
-    "whatsNew": "Novidades no WingLog 1.5: segunda tela no celular ou tablet, atualizações com um clique, aviso de pouco espaço em disco e uma linha de táxi mais precisa. Ative a segunda tela em Configurações → Dispositivos."
+    }
   },
   "fleetView": {
     "atStand": "posição {{stand}}",

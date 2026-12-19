@@ -478,7 +478,11 @@ export function useFirstLaunchSetup(): { setupOpen: boolean; setSetupOpen: (open
         .setupGetState()
         .then(async (setup) => {
           if (setup.show) setSetupOpen(true)
-          if (setup.whatsNew) toast.info(i18n.t('app.whatsNew'), { duration: 15_000 })
+          if (setup.whatsNew)
+            toast.info(i18n.t('app.whatsNewTitle'), {
+              description: i18n.t('app.whatsNewBody'),
+              duration: 15_000
+            })
           // A no-op (returns null) on every launch after the app's actual first-ever one —
           // see settingsCheckGsxFirstLaunch's doc comment.
           const result = await winglogApi().settingsCheckGsxFirstLaunch()

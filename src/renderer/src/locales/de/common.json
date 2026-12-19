@@ -437,8 +437,7 @@
       "title": "Verfahren anhand der ATC-Freigabe aktualisieren?",
       "update": "Aktualisieren",
       "dismiss": "Verwerfen"
-    },
-    "whatsNew": "Neu in WingLog 1.5: ein zweiter Bildschirm für Handy oder Tablet, Updates mit einem Klick, eine Warnung bei wenig Speicherplatz und eine genauere Rollroute. Den zweiten Bildschirm aktivierst du unter Einstellungen → Geräte."
+    }
   },
   "fleetView": {
     "atStand": "Position {{stand}}",

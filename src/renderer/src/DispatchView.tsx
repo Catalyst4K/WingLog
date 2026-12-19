@@ -206,8 +206,8 @@ export function DispatchView(props: {
     const ok = await confirm({
       title: t('dispatchView.discardThisPlan'),
       description: t('dispatchView.canFetchAgain'),
-      confirmLabel: t('dispatchView.discardPlan'),
-      destructive: true
+      // Not red: the plan can be fetched again (glass round 4, decision 8).
+      confirmLabel: t('dispatchView.discardPlan')
     })
     if (!ok) return
     setAirframeCapture(null)

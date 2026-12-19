@@ -18,15 +18,16 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }}
       style={
         {
-          '--normal-bg': 'var(--popover)',
+          // The solid glass (glass-shell.md step 4): readable over anything, the sky faintly through it.
+          '--normal-bg': 'var(--glass-solid)',
           '--normal-text': 'var(--popover-foreground)',
-          '--normal-border': 'var(--border)',
-          '--border-radius': 'var(--radius)'
+          '--normal-border': 'var(--glass-edge)',
+          '--border-radius': '10px'
         } as React.CSSProperties
       }
       toastOptions={{
         classNames: {
-          toast: 'cn-toast'
+          toast: 'cn-toast backdrop-blur-[14px] shadow-(--glass-shadow)'
         }
       }}
       {...props}

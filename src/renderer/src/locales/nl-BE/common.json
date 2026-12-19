@@ -437,8 +437,7 @@
       "title": "Procedure bijwerken volgens de ATC-klaring?",
       "update": "Bijwerken",
       "dismiss": "Negeren"
-    },
-    "whatsNew": "Nieuw in WingLog 1.5: een tweede scherm op je gsm of tablet, updates met één klik, een waarschuwing bij weinig schijfruimte en een nauwkeurigere taxilijn. Zet het tweede scherm aan via Instellingen → Toestellen."
+    }
   },
   "fleetView": {
     "atStand": "standplaats {{stand}}",

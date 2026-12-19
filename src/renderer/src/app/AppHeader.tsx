@@ -83,7 +83,7 @@ function MoreTabs(props: {
         <button
           type="button"
           className={cn(
-            'relative inline-flex h-8 shrink-0 items-center gap-1 px-[9px] text-[0.9375rem] font-medium whitespace-nowrap outline-none sm:h-14',
+            'relative inline-flex h-8 shrink-0 items-center gap-1 px-[9px] font-display text-[0.9375rem] font-medium tracking-[-0.01em] whitespace-nowrap outline-none sm:h-14',
             'after:absolute after:inset-x-0 after:bottom-[-5px] after:h-0.5 after:bg-foreground sm:after:bottom-0',
             active ? 'font-semibold text-foreground' : 'text-foreground/60 after:opacity-0',
             'hover:text-foreground focus-visible:text-foreground'

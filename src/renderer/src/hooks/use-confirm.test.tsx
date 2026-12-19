@@ -41,6 +41,28 @@ describe('useConfirm', () => {
     expect(screen.getByText('Zurück')).toBeInTheDocument()
   })
 
+  it('sets a destructive action apart: red, on the left, Back on the right, on the solid glass', async () => {
+    const user = userEvent.setup()
+    render(<Harness destructive />)
+    await user.click(screen.getByText('Ask'))
+    const dialog = screen.getByRole('alertdialog')
+    expect(dialog).toHaveClass('glass-solid')
+    const buttons = screen.getAllByRole('button').filter((b) => dialog.contains(b))
+    expect(buttons.map((b) => b.textContent)).toEqual(['Delete flight', 'Back'])
+    expect(buttons[0]).toHaveClass('text-destructive')
+    expect(buttons[0]!.parentElement).toHaveClass('sm:justify-between')
+  })
+
+  it('keeps an ordinary confirmation plain: Back, then the action, neither red', async () => {
+    const user = userEvent.setup()
+    render(<Harness />)
+    await user.click(screen.getByText('Ask'))
+    const dialog = screen.getByRole('alertdialog')
+    const buttons = screen.getAllByRole('button').filter((b) => dialog.contains(b))
+    expect(buttons.map((b) => b.textContent)).toEqual(['Back', 'Delete flight'])
+    for (const button of buttons) expect(button).not.toHaveClass('text-destructive')
+  })
+
   it('renders no dialog content until confirm() is called', () => {
     render(<Harness />)
     expect(screen.queryByText('Delete this flight?')).not.toBeInTheDocument()
