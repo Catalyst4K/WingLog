@@ -13,7 +13,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useDataChanged } from '../app/use-data-changed'
 import { winglogApi } from '../data/winglog-api'
 import { ALL_RECORDS, ROTATING_FACTS, recordWords, type RecordKey } from '../home/home-facts'
-import { runAsync } from '../report-error'
+import { reportError } from '../report-error'
+import { LoadFailedCard } from '../home/HomePane'
 
 const MINUTES_PER_HOUR = 60
 
@@ -25,11 +26,24 @@ const MINUTES_PER_HOUR = 60
  */
 export function StatsView(props: { onOpenFlight: (flightId: number) => void }): React.JSX.Element {
   const [stats, setStats] = useState<HomeStats | null>(null)
-  const reload = (): void =>
-    runAsync('StatsView logbookGetHomeStats', winglogApi().logbookGetHomeStats().then(setStats))
+  const [failed, setFailed] = useState(false)
+  const reload = (): void => {
+    winglogApi()
+      .logbookGetHomeStats()
+      .then(
+        (next) => {
+          setStats(next)
+          setFailed(false)
+        },
+        (error: unknown) => {
+          reportError('StatsView logbookGetHomeStats', error)
+          setFailed(true)
+        }
+      )
+  }
   useEffect(reload, [])
   useDataChanged(reload)
-  if (!stats) return <Skeleton className="h-40 w-full" />
+  if (!stats) return failed ? <LoadFailedCard onRetry={reload} /> : <Skeleton className="h-40 w-full" />
   return <Stats stats={stats} onOpenFlight={props.onOpenFlight} />
 }
 
@@ -88,13 +102,15 @@ function Totals(props: { stats: HomeStats }): React.JSX.Element {
   const { t, i18n } = useTranslation()
   const number = new Intl.NumberFormat(i18n.language)
   const { totals } = props.stats
+  const hours = Math.floor(totals.blockMinutes / MINUTES_PER_HOUR)
+  const nm = Math.round(totals.nm)
   const cells: [number, string][] = [
     [totals.flights, t('home.totals.flights', { count: totals.flights })],
-    [Math.floor(totals.blockMinutes / MINUTES_PER_HOUR), t('home.totals.blockHours')],
-    [Math.round(totals.nm), t('home.totals.nm')],
+    [hours, t('home.totals.blockHours', { count: hours })],
+    [nm, t('home.totals.nm', { count: nm })],
     [totals.airports, t('home.totals.airports', { count: totals.airports })],
     [totals.countries, t('home.totals.countries', { count: totals.countries })],
-    [totals.aircraft, t('home.totals.aircraft')]
+    [totals.aircraft, t('home.totals.aircraft', { count: totals.aircraft })]
   ]
   return (
     <dl className="m-0 flex flex-wrap gap-x-8 gap-y-3">
@@ -136,7 +152,12 @@ function Records(props: { stats: HomeStats; onOpenFlight: (flightId: number) => 
             <>
               <span className="w-40 shrink-0 text-sm text-muted-foreground">
                 {words.label}
-                {rotating.has(key) && <span aria-hidden="true"> •</span>}
+                {rotating.has(key) && (
+                  <>
+                    <span aria-hidden="true"> •</span>
+                    <span className="sr-only">, {t('logbookStats.takesTurns')}</span>
+                  </>
+                )}
               </span>
               <span className="min-w-0 flex-1 text-sm">
                 <b className="font-semibold">{words.value}</b>

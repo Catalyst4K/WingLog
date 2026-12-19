@@ -16,7 +16,7 @@ import type {
 import { newestFlight } from '@shared/flight-date'
 import { winglogApi } from '../data/winglog-api'
 import { useDataChanged } from '../app/use-data-changed'
-import { reportError, runAsync } from '../report-error'
+import { reportError } from '../report-error'
 import type { LonLat } from '../globe/globe-geometry'
 
 /** The flight planned or under way, with its aircraft and its arc's two ends. */
@@ -47,27 +47,60 @@ export interface HomeData {
   places: Record<string, string>
 }
 
+/** Home's data as read so far. */
+export interface HomeDataState {
+  /** The data, or null until it has been read once. */
+  data: HomeData | null
+  /** True when the last read failed (the error is reported); the data last read, if any, still shows. */
+  failed: boolean
+  /** Reads it all again. */
+  reload: () => void
+}
+
 /**
- * Reads everything Home shows.
+ * Reads everything Home shows, and again when another WingLog changes the data behind it.
  *
- * @returns The data, or null until it has been read once.
+ * @returns The data, whether the last read failed, and a way to read again.
  */
-export function useHomeData(): HomeData | null {
+export function useHomeData(): HomeDataState {
   const [data, setData] = useState<HomeData | null>(null)
+  const [failed, setFailed] = useState(false)
   const generation = useRef(0)
   const reload = (): void => {
     const mine = ++generation.current
-    runAsync(
-      'HomeView reload',
-      readHomeData().then((next) => {
+    readHomeData().then(
+      (next) => {
         // A later read has started meanwhile: its answer is the one to show.
-        if (mine === generation.current) setData(next)
-      })
+        if (mine !== generation.current) return
+        setData(next)
+        setFailed(false)
+      },
+      (error: unknown) => {
+        reportError('HomeView reload', error)
+        if (mine === generation.current) setFailed(true)
+      }
     )
   }
   useEffect(reload, [])
   useDataChanged(reload)
-  return data
+  return { data, failed, reload }
+}
+
+/**
+ * A read the page can do without: its failure is reported and the fallback shown instead.
+ *
+ * @param where Where it is read, for the report.
+ * @param read The read.
+ * @param fallback What to show without it.
+ * @returns The answer, or the fallback.
+ */
+async function optional<T>(where: string, read: Promise<T>, fallback: T): Promise<T> {
+  try {
+    return await read
+  } catch (error) {
+    reportError(where, error)
+    return fallback
+  }
 }
 
 /**
@@ -86,14 +119,21 @@ async function readHomeData(): Promise<HomeData> {
     api.flightList(),
     api.logbookListCompletedFlights(),
     api.aircraftList(),
-    api.logbookListFlightScores()
+    // The scores, the touchdown, the planned arc and the place names only add to what shows: without them the page still stands.
+    optional('HomeView logbookListFlightScores', api.logbookListFlightScores(), [])
   ])
   const aircraftFor = (id: number | null): Aircraft | null => aircraft.find((a) => a.id === id) ?? null
   const last = newestFlight(flights)
   const now = allFlights.find((f) => f.status === 'planned' || f.status === 'active') ?? null
   const [landings, nowRoute, places] = await Promise.all([
-    last ? api.logbookListLandings(last.id) : Promise.resolve([]),
-    now ? api.logbookGreatCircleRoute(now.depIcao, now.arrIcao) : Promise.resolve(null),
+    last ? optional('HomeView logbookListLandings', api.logbookListLandings(last.id), []) : [],
+    now
+      ? optional(
+          'HomeView logbookGreatCircleRoute',
+          api.logbookGreatCircleRoute(now.depIcao, now.arrIcao),
+          null
+        )
+      : null,
     placeNames([suggestions.from, ...suggestions.suggestions.map((s) => s.icao)])
   ])
   return {

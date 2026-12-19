@@ -949,6 +949,21 @@ describe('App', () => {
     await waitFor(() => expect(screen.queryByText('Continue this flight?')).not.toBeInTheDocument())
   })
 
+  it('opens on Track for a flight left planned, and goes back to Home when it is discarded', async () => {
+    const orphan = makeFlight({ id: 6, status: 'planned' })
+    setWinglog({
+      trackingGetOrphanedFlight: vi.fn().mockResolvedValue(orphan),
+      appGetStartPage: vi.fn().mockResolvedValue('track')
+    })
+    const user = userEvent.setup()
+    render(<App />)
+    await screen.findByText('Continue this flight?')
+    expect(await screen.findByText('Track', { selector: 'h1' })).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Discard flight' }))
+    expect(await screen.findByText('Home', { selector: 'h1' })).toBeInTheDocument()
+  })
+
   it('clears a matching in-progress Dispatch view when its orphaned flight is discarded', async () => {
     const ofp = makeOfp({ ofpId: 'ofp-42' })
     const orphan = makeFlight({ id: 7, status: 'planned', ofpId: 'ofp-42' })

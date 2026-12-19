@@ -24,10 +24,12 @@ export function HomeTotals(props: {
   const number = new Intl.NumberFormat(i18n.language)
   const { totals } = props.stats
   const fact = props.fact ? recordWords(props.stats.records, props.fact, t, i18n.language, 'home') : null
+  const hours = Math.floor(totals.blockMinutes / MINUTES_PER_HOUR)
+  const nm = Math.round(totals.nm)
   const big: [string, string][] = [
     [number.format(totals.flights), t('home.totals.flights', { count: totals.flights })],
-    [number.format(Math.floor(totals.blockMinutes / MINUTES_PER_HOUR)), t('home.totals.blockHours')],
-    [number.format(Math.round(totals.nm)), t('home.totals.nm')]
+    [number.format(hours), t('home.totals.blockHours', { count: hours })],
+    [number.format(nm), t('home.totals.nm', { count: nm })]
   ]
   return (
     <button
@@ -53,7 +55,7 @@ export function HomeTotals(props: {
         <span className="text-foreground tabular-nums">{number.format(totals.airports)}</span>{' '}
         {t('home.totals.airports', { count: totals.airports })} ·{' '}
         <span className="text-foreground tabular-nums">{number.format(totals.aircraft)}</span>{' '}
-        {t('home.totals.aircraft')}
+        {t('home.totals.aircraft', { count: totals.aircraft })}
         {totals.flights === 0 ? (
           <> · {t('home.totals.noRecords')}</>
         ) : (

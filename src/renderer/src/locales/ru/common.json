@@ -1491,8 +1491,14 @@
       "flights_few": "flights",
       "flights_many": "flights",
       "flights_other": "flights",
-      "blockHours": "block hours",
-      "nm": "nm",
+      "blockHours_one": "block hour",
+      "blockHours_few": "block hours",
+      "blockHours_many": "block hours",
+      "blockHours_other": "block hours",
+      "nm_one": "nm",
+      "nm_few": "nm",
+      "nm_many": "nm",
+      "nm_other": "nm",
       "airports_one": "airport",
       "airports_few": "airports",
       "airports_many": "airports",
@@ -1501,7 +1507,10 @@
       "countries_few": "countries",
       "countries_many": "countries",
       "countries_other": "countries",
-      "aircraft": "aircraft",
+      "aircraft_one": "aircraft",
+      "aircraft_few": "aircraft",
+      "aircraft_many": "aircraft",
+      "aircraft_other": "aircraft",
       "noRecords": "Your records start with your first flight"
     },
     "records": {
@@ -1566,7 +1575,9 @@
     },
     "pair": {
       "title": "Pair with your sim PC"
-    }
+    },
+    "loadFailed": "Couldn't read your logbook.",
+    "retry": "Try again"
   },
   "logbookStats": {
     "records": "Records",

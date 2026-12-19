@@ -16,6 +16,7 @@ import { displayIcao } from '../display-icao'
 import { flightLabel } from '../flight-label'
 import { formatDuration } from '../track-times'
 import { msToFpm } from '../units'
+import { shortDate } from './home-facts'
 import type { FlightNow, HomeData, LastFlight } from './use-home-data'
 
 const MS_PER_MINUTE = 60_000
@@ -82,6 +83,24 @@ export function PairCard(props: { onConnect: () => void }): React.JSX.Element {
       <p className="m-0 text-sm text-muted-foreground">{t('clientEmpty.unpaired')}</p>
       <Button type="button" className="w-full" onClick={props.onConnect}>
         {t('settingsView.addDevice.connectTitle')}
+      </Button>
+    </div>
+  )
+}
+
+/**
+ * What Home shows when its first read failed: a line saying so, and Try again.
+ *
+ * @param props What reads it all again.
+ * @returns The element.
+ */
+export function LoadFailedCard(props: { onRetry: () => void }): React.JSX.Element {
+  const { t } = useTranslation()
+  return (
+    <div role="alert" className="flex flex-col items-start gap-3 py-2.5">
+      <p className="m-0 text-sm">{t('home.loadFailed')}</p>
+      <Button type="button" variant="outline" onClick={props.onRetry}>
+        {t('home.retry')}
       </Button>
     </div>
   )
@@ -301,21 +320,4 @@ function FromHereSection(props: {
       )}
     </section>
   )
-}
-
-/**
- * A date as the pane's corner says it: the day and month, with the year when it isn't this year.
- *
- * @param iso An ISO date-time.
- * @param language The app's language.
- * @returns For example "17 Dec".
- */
-function shortDate(iso: string, language: string): string {
-  const date = new Date(iso)
-  const thisYear = date.getFullYear() === new Date().getFullYear()
-  return date.toLocaleDateString(language, {
-    day: 'numeric',
-    month: 'short',
-    ...(thisYear ? {} : { year: 'numeric' })
-  })
 }

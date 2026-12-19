@@ -80,7 +80,8 @@ export const HOME_STATS: HomeStats = {
       depIcao: 'VHHH',
       arrIcao: 'WSSS',
       dateUtc: '2026-12-17T10:40:00.000Z',
-      verticalSpeedFpm: -88
+      // -88 fpm
+      verticalSpeedMs: -0.447
     }
   },
   flightsWithLanding: 2,

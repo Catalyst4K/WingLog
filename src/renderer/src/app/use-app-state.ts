@@ -261,11 +261,13 @@ export function useFlightPlan(): FlightPlan {
  *
  * @param plan The flight plan, which resuming or discarding updates.
  * @param onResumed Called after the flight is resumed, to show Track.
+ * @param onDiscarded Called after the flight is discarded: the app opened on Track for it, so it goes back to the first page.
  * @returns The flight (null when there's none or it's been answered), and the prompt's handlers.
  */
 export function useOrphanedFlight(
   plan: FlightPlan,
-  onResumed: () => void
+  onResumed: () => void,
+  onDiscarded: () => void = () => {}
 ): {
   orphanedFlight: Flight | null
   onClose: () => void
@@ -304,6 +306,7 @@ export function useOrphanedFlight(
         plan.onDispatchOfpChange(null)
         plan.setDispatchedOfpId(null)
       }
+      onDiscarded()
       setOrphanedFlight(null)
     }
   }
@@ -314,6 +317,8 @@ export interface Navigation {
   /** The tab showing — the chosen one, or Home when the chosen tab has since been hidden. */
   effectivePage: AppPage
   setPage: (page: AppPage) => void
+  /** Back to the first page from Track, for a launch that opened on Track for a flight since discarded. */
+  leaveStartTrack: () => void
   /** A flight Fleet or Home asked Logbook to open, with the aircraft it came from (null from Home). */
   pendingLogbookFlight: { flightId: number; fromAircraftId: number | null } | null
   clearPendingLogbookFlight: () => void
@@ -431,6 +436,7 @@ export function useNavigation(gsxRemoteEnabled: boolean, beyondAtcEnabled: boole
   return {
     effectivePage,
     setPage,
+    leaveStartTrack: () => setPage((current) => (current === 'track' ? FIRST_PAGE : current)),
     pendingLogbookFlight,
     clearPendingLogbookFlight: () => setPendingLogbookFlight(null),
     pendingLogbookTab,

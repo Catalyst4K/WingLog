@@ -122,6 +122,45 @@ describe('RouteGlobe', () => {
     expect(context.frames()).toBe(before + 2)
   })
 
+  it('leaves a plain scroll to the page where zoom needs Ctrl, and zooms with Ctrl', () => {
+    const { canvas } = renderGlobe({ zoomNeedsCtrl: true })
+    const before = context.frames()
+    const plain = new WheelEvent('wheel', { deltaY: -120, cancelable: true })
+    act(() => {
+      canvas.dispatchEvent(plain)
+    })
+    expect(plain.defaultPrevented).toBe(false)
+    expect(context.frames()).toBe(before)
+    const pinch = new WheelEvent('wheel', { deltaY: -120, ctrlKey: true, cancelable: true })
+    act(() => {
+      canvas.dispatchEvent(pinch)
+    })
+    expect(pinch.defaultPrevented).toBe(true)
+    expect(context.frames()).toBe(before + 1)
+  })
+
+  it('turns to a new opening view only until the user has moved the globe', () => {
+    const props = {
+      routes: [],
+      planned: null,
+      airports: [],
+      layout: LAYOUT,
+      label: 'globe'
+    }
+    const { rerender } = render(<RouteGlobe {...props} openingCentre={[0, 30]} />)
+    const canvas = screen.getByRole('img', { name: 'globe' })
+    let before = context.frames()
+    rerender(<RouteGlobe {...props} openingCentre={[60, 30]} />)
+    expect(context.frames()).toBe(before + 1)
+
+    fireEvent.pointerDown(canvas, { pointerId: 1, button: 0, clientX: 100, clientY: 100 })
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 160, clientY: 100 })
+    fireEvent.pointerUp(canvas, { pointerId: 1 })
+    before = context.frames()
+    rerender(<RouteGlobe {...props} openingCentre={[100, 20]} />)
+    expect(context.frames()).toBe(before)
+  })
+
   it('draws a planned flight and the new routes when they change', () => {
     const { rerender } = render(
       <RouteGlobe

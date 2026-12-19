@@ -243,7 +243,11 @@ export default function App(): React.JSX.Element {
   const settings = useDisplaySettings()
   const plan = useFlightPlan()
   const nav = useNavigation(settings.gsxRemoteEnabled, settings.beyondAtcEnabled)
-  const orphaned = useOrphanedFlight(plan, () => nav.setPage('track'))
+  const orphaned = useOrphanedFlight(
+    plan,
+    () => nav.setPage('track'),
+    () => nav.leaveStartTrack()
+  )
   // Accepting a clearance changes the choice like any other change: sent to the main process, which tells every screen.
   const atcClearance = useAtcClearancePrompt(
     plan.procedureSelection,

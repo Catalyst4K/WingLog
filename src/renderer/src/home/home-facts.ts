@@ -6,6 +6,7 @@
 import type { TFunction } from 'i18next'
 import type { HomeRecords } from '@shared/ipc'
 import { formatDuration } from '../track-times'
+import { msToFpm } from '../units'
 
 /** A record by name: the seven that take turns on Home, then the two only the Stats view shows. */
 export type RecordKey = keyof HomeRecords
@@ -145,7 +146,7 @@ const SAY: Record<RecordKey, (records: HomeRecords, saying: Saying) => Said | nu
     },
   smoothestLanding: ({ smoothestLanding: landing }, { t }) =>
     landing && {
-      value: `${Math.round(landing.verticalSpeedFpm)} fpm`,
+      value: `${Math.round(msToFpm(landing.verticalSpeedMs))} fpm`,
       detail: t('home.records.landingAt', {
         flight: landing.flightNumber ?? flightAndRoute(landing),
         icao: landing.arrIcao
@@ -196,5 +197,25 @@ export function formatMonth(month: string, language: string): string {
     month: 'long',
     year: 'numeric',
     timeZone: 'UTC'
+  })
+}
+
+/**
+ * A date as the pane's corner says it: the day and month, with the year when it isn't this year. In UTC, as the Stats view gives dates,
+ * so the two never disagree by a day.
+ *
+ * @param iso An ISO date-time.
+ * @param language The app's language.
+ * @param now The time now, given so a test can choose.
+ * @returns For example "17 Dec".
+ */
+export function shortDate(iso: string, language: string, now: Date = new Date()): string {
+  const date = new Date(iso)
+  const thisYear = date.getUTCFullYear() === now.getUTCFullYear()
+  return date.toLocaleDateString(language, {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+    ...(thisYear ? {} : { year: 'numeric' })
   })
 }

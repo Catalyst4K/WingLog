@@ -1441,11 +1441,11 @@
     "totals": {
       "openStats": "Open stats",
       "flights_other": "flights",
-      "blockHours": "block hours",
-      "nm": "nm",
+      "blockHours_other": "block hours",
+      "nm_other": "nm",
       "airports_other": "airports",
       "countries_other": "countries",
-      "aircraft": "aircraft",
+      "aircraft_other": "aircraft",
       "noRecords": "Your records start with your first flight"
     },
     "records": {
@@ -1501,7 +1501,9 @@
     },
     "pair": {
       "title": "Pair with your sim PC"
-    }
+    },
+    "loadFailed": "Couldn't read your logbook.",
+    "retry": "Try again"
   },
   "logbookStats": {
     "records": "Records",

@@ -6,7 +6,6 @@ import { flightDate, isLater, monthOf, pairOf, type AirportLookups } from './hom
 
 const MONTHS_SHOWN = 12
 const TOP_COUNT = 5
-const FPM_PER_MS = 196.850394
 
 /** Everything the stats are worked out from. */
 export interface HomeStatsSources {
@@ -138,7 +137,7 @@ function smoothestLanding(sources: HomeStatsSources): HomeRecords['smoothestLand
     const tie = best !== null && landing.verticalSpeedMs === best.speedMs && flight.id < best.flight.id
     if (smoother || tie) best = { flight, speedMs: landing.verticalSpeedMs }
   }
-  return best && { ...refOf(best.flight), verticalSpeedFpm: Math.round(best.speedMs * FPM_PER_MS) }
+  return best && { ...refOf(best.flight), verticalSpeedMs: best.speedMs }
 }
 
 /** Everything counted while the flights are read once. */

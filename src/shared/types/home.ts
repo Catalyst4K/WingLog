@@ -57,8 +57,8 @@ export interface HomeRecords {
   firstFlight: HomeFlightRef | null
   /** `month` is YYYY-MM. */
   busiestMonth: { month: string; flights: number } | null
-  /** The landing nearest 0 fpm going down, in feet a minute (negative). */
-  smoothestLanding: (HomeFlightRef & { verticalSpeedFpm: number }) | null
+  /** The landing nearest 0 going down, in metres a second (negative); the renderer shows it in fpm. */
+  smoothestLanding: (HomeFlightRef & { verticalSpeedMs: number }) | null
 }
 
 /** Home's totals box and the whole Stats view, in one call. */

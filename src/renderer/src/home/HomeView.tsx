@@ -12,7 +12,7 @@ import { useNarrowWindow } from '../hooks/use-narrow-window'
 import { RouteGlobe } from '../globe/RouteGlobe'
 import { pickFact } from './home-facts'
 import { homeGlobeInputs, narrowLayout, wideLayout, NARROW_MAX_RADIUS_PX, PANE_WIDTH_PX } from './home-globe'
-import { HomePane, PairCard, type PaneActions } from './HomePane'
+import { HomePane, LoadFailedCard, PairCard, type PaneActions } from './HomePane'
 import { HomeTotals } from './HomeTotals'
 import { useGlassFade } from './use-glass-fade'
 import { useHomeData } from './use-home-data'
@@ -30,7 +30,7 @@ export function HomeView(
   props: PaneActions & { onOpenStats: () => void; onConnect: () => void }
 ): React.JSX.Element {
   const { t } = useTranslation()
-  const data = useHomeData()
+  const { data, failed, reload } = useHomeData()
   const pairing = useClientPairing()
   const narrow = useNarrowWindow()
   const fade = useGlassFade()
@@ -52,6 +52,8 @@ export function HomeView(
       airports={globe.airports}
       openingCentre={globe.openingCentre}
       layout={narrow ? narrowLayout : wideLayout}
+      // Narrow, the page scrolls to the sheet under the globe: a plain wheel scrolls it, and Ctrl with the wheel (a pinch on a trackpad) zooms.
+      zoomNeedsCtrl={narrow}
       label={t('home.globeLabel', { count: globe.routes.length })}
       onDragStart={fade.onDragStart}
       onDragEnd={fade.onDragEnd}
@@ -65,11 +67,10 @@ export function HomeView(
       className={fade.glassClassName}
     />
   )
-  const pane = unpaired ? (
-    <PairCard onConnect={props.onConnect} />
-  ) : (
-    data && <HomePane data={data} layout={narrow ? 'sheet' : 'column'} {...props} />
-  )
+  let pane: React.ReactNode = null
+  if (unpaired) pane = <PairCard onConnect={props.onConnect} />
+  else if (data) pane = <HomePane data={data} layout={narrow ? 'sheet' : 'column'} {...props} />
+  else if (failed) pane = <LoadFailedCard onRetry={reload} />
 
   if (narrow) {
     return (

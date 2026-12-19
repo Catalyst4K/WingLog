@@ -65,6 +65,8 @@ export function RouteGlobe(props: {
   layout: (width: number, height: number) => GlobeLayout
   /** What the globe shows, for assistive technology. */
   label: string
+  /** True where the wheel must scroll the page: then only Ctrl with the wheel (a trackpad pinch) zooms. */
+  zoomNeedsCtrl?: boolean
   /** Called when a drag starts and when it ends. */
   onDragStart?: () => void
   onDragEnd?: () => void
@@ -117,22 +119,29 @@ export function RouteGlobe(props: {
     }
   }, [])
 
-  // A new opening view (the data arriving) starts from it; anything else that changes is just drawn again.
+  // A new opening view (the data arriving) starts from it, unless the user has already turned or zoomed the globe: a sync that moves
+  // the logbook's middle mustn't take the view from them. Anything else that changes is just drawn again.
+  const moved = useRef(false)
   useEffect(() => {
+    if (moved.current) return
     view.current = { rotation: rotationFor([openingLon, openingLat]), zoom: 1 }
     requestDraw.current()
   }, [openingLon, openingLat])
   useEffect(() => requestDraw.current(), [routes, planned, airports, dark, props.layout])
 
   useCanvasSize(boxRef, canvasRef, () => requestDraw.current())
-  useWheelZoom(canvasRef, (deltaY) => {
-    view.current = { ...view.current, zoom: wheelZoom(view.current.zoom, deltaY) }
+  useWheelZoom(canvasRef, (event) => {
+    if (props.zoomNeedsCtrl && !event.ctrlKey) return
+    event.preventDefault()
+    moved.current = true
+    view.current = { ...view.current, zoom: wheelZoom(view.current.zoom, event.deltaY) }
     requestDraw.current()
   })
   const drag = useGlobeDrag({
     radius: () => currentRadius(boxRef.current, props.layout, view.current.zoom),
     rotation: () => view.current.rotation,
     onTurn: (rotation) => {
+      moved.current = true
       view.current = { ...view.current, rotation }
       requestDraw.current()
     },
@@ -150,6 +159,7 @@ export function RouteGlobe(props: {
         className="block size-full cursor-grab touch-none active:cursor-grabbing"
         {...drag}
         onDoubleClick={() => {
+          moved.current = false
           view.current = { rotation: rotationFor([openingLon, openingLat]), zoom: 1 }
           requestDraw.current()
         }}
@@ -257,11 +267,11 @@ function useCanvasSize(
  * Zooms on a scroll over the canvas. Listened for directly, not through React, whose wheel listener can't stop the page scrolling too.
  *
  * @param canvasRef The canvas.
- * @param onZoom Called with the wheel's vertical delta, in pixels.
+ * @param onZoom Called with each wheel event, to zoom (and stop the page scrolling) or to let it scroll.
  */
 function useWheelZoom(
   canvasRef: React.RefObject<HTMLCanvasElement | null>,
-  onZoom: (deltaY: number) => void
+  onZoom: (event: WheelEvent) => void
 ): void {
   const latest = useRef(onZoom)
   useEffect(() => {
@@ -270,10 +280,7 @@ function useWheelZoom(
   useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return undefined
-    const onWheel = (event: WheelEvent): void => {
-      event.preventDefault()
-      latest.current(event.deltaY)
-    }
+    const onWheel = (event: WheelEvent): void => latest.current(event)
     canvas.addEventListener('wheel', onWheel, { passive: false })
     return () => canvas.removeEventListener('wheel', onWheel)
   }, [canvasRef])

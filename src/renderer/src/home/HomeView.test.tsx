@@ -225,6 +225,50 @@ describe('HomeView', () => {
     expect(await screen.findByRole('heading', { name: 'From the current airport' })).toBeInTheDocument()
   })
 
+  it('says so when the logbook can’t be read, and reads it again on Try again', async () => {
+    const appLogRendererError = vi.fn().mockResolvedValue(undefined)
+    setWinglog({
+      appLogRendererError,
+      logbookGetHomeStats: vi
+        .fn()
+        .mockRejectedValueOnce(new Error('database locked'))
+        .mockResolvedValue(HOME_STATS)
+    })
+    renderHome()
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't read your logbook.")
+    expect(appLogRendererError).toHaveBeenCalledWith('HomeView reload', 'database locked')
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByRole('heading', { name: 'Last flight' })).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('still shows the page when only a detail can’t be read: the score, the touchdown or a place name', async () => {
+    setWinglog({
+      appLogRendererError: vi.fn().mockResolvedValue(undefined),
+      logbookListFlightScores: vi.fn().mockRejectedValue(new Error('no scores')),
+      logbookListLandings: vi.fn().mockRejectedValue(new Error('no landings')),
+      airportSearch: vi.fn().mockRejectedValue(new Error('no airports'))
+    })
+    renderHome()
+    const last = await screen.findByRole('button', { name: /BAW31/ })
+    expect(last).toHaveTextContent('A35K · G-XWBS · Block 12:22')
+    expect(last).not.toHaveTextContent('score')
+    expect(screen.getByRole('heading', { name: 'From VHHH' })).toBeInTheDocument()
+  })
+
+  it('says one block hour and one aircraft in the singular', async () => {
+    setWinglog({
+      logbookGetHomeStats: vi.fn().mockResolvedValue({
+        ...HOME_STATS,
+        totals: { flights: 1, blockMinutes: 75, nm: 1, airports: 2, aircraft: 1, countries: 1 }
+      })
+    })
+    renderHome()
+    const totals = await screen.findByRole('button', { name: /flight/ })
+    expect(totals).toHaveTextContent('1flight1block hour1nm')
+    expect(totals).toHaveTextContent('2 airports · 1 aircraft')
+  })
+
   it('gives a client not paired yet one card: the way to pair', async () => {
     const actions = renderHome({ runMode: 'client', canHostSim: false, multiDevice: true })
     expect(await screen.findByRole('heading', { name: 'Pair with your sim PC' })).toBeInTheDocument()
@@ -295,6 +339,12 @@ describe('HomeView', () => {
     expect(sheet).toHaveClass('-mt-[60px]')
     expect(within(sheet as HTMLElement).getByRole('heading', { name: 'Last flight' })).toBeInTheDocument()
     expect(screen.queryByText('Natural Earth')).not.toBeInTheDocument()
+    // The page scrolls to the sheet: a plain wheel over the globe scrolls it, not zooms.
+    const wheel = new WheelEvent('wheel', { deltaY: 120, cancelable: true })
+    act(() => {
+      screen.getByRole('img', { name: /routes on the globe/ }).dispatchEvent(wheel)
+    })
+    expect(wheel.defaultPrevented).toBe(false)
     vi.unstubAllGlobals()
   })
 

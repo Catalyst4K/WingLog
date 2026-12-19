@@ -88,7 +88,7 @@ describe('Home IPC handlers', () => {
     expect(stats.records.countriesVisited?.codes).toEqual(['DE', 'FR', 'GB'])
     expect(stats.records.favouriteType).toEqual({ icaoType: 'A319', flights: 2 })
     expect(stats.records.mostFlownAircraft).toMatchObject({ registration: 'G-EUPT', flights: 2 })
-    expect(stats.records.smoothestLanding).toMatchObject({ flightId: id, verticalSpeedFpm: -236 })
+    expect(stats.records.smoothestLanding).toMatchObject({ flightId: id, verticalSpeedMs: -1.2 })
     expect(stats.flightsWithLanding).toBe(1)
     expect(stats.months).toHaveLength(12)
     expect(stats.months[11].flights).toBe(2)

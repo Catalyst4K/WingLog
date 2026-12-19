@@ -232,7 +232,7 @@ describe('buildHomeStats: the smoothest landing', () => {
   const b = completed({ depIcao: 'EDDF', arrIcao: 'EGLL', flightNumber: 'BAW2' })
   const c = completed({ depIcao: 'EGLL', arrIcao: 'KJFK' })
 
-  it('is the landing nearest 0 fpm going down, in feet a minute, with how many flights have a landing', () => {
+  it('is the landing nearest 0 going down, in metres a second (SI, as it crosses IPC), with how many flights have a landing', () => {
     const stats = statsOf([a, b, c], {
       landings: [
         { flightId: a.id, verticalSpeedMs: -1.5 },
@@ -246,7 +246,7 @@ describe('buildHomeStats: the smoothest landing', () => {
       depIcao: 'EDDF',
       arrIcao: 'EGLL',
       dateUtc: b.actualInUtc,
-      verticalSpeedFpm: -13
+      verticalSpeedMs: -0.066
     })
     expect(stats.flightsWithLanding).toBe(2)
   })

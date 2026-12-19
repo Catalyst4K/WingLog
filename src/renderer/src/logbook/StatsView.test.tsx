@@ -69,17 +69,17 @@ describe('Logbook Stats tab', () => {
     }
     expect(screen.getByText('• takes turns on Home')).toBeInTheDocument()
     expect(screen.getByTestId('record-mostFlownRoute')).toHaveTextContent(
-      'Most flown route •EGLL ⇄ VHHH 2 times'
+      'Most flown route •, takes turns on HomeEGLL ⇄ VHHH 2 times'
     )
     expect(screen.getByTestId('record-longestFlight')).toHaveTextContent(
-      'Longest flight •BAW31 EGLL → VHHH 12:22'
+      'Longest flight •, takes turns on HomeBAW31 EGLL → VHHH 12:22'
     )
     expect(screen.getByTestId('record-smoothestLanding')).toHaveTextContent(
       'Smoothest landing-88 fpm CPX5 at WSSS · 2 flights have a landing recorded'
     )
     // The two that don't take turns on Home carry no dot.
-    expect(screen.getByTestId('record-busiestMonth')).not.toHaveTextContent('•')
-    expect(screen.getByTestId('record-smoothestLanding')).not.toHaveTextContent('•')
+    expect(screen.getByTestId('record-busiestMonth')).not.toHaveTextContent('takes turns')
+    expect(screen.getByTestId('record-smoothestLanding')).not.toHaveTextContent('takes turns')
   })
 
   it('opens the flight a record names', async () => {
@@ -121,6 +121,20 @@ describe('Logbook Stats tab', () => {
     expect(await screen.findByText('Records and charts start with your first flight.')).toBeInTheDocument()
     expect(screen.getByText('flights', { selector: 'dt' }).nextElementSibling).toHaveTextContent('0')
     expect(screen.queryByText('Records')).not.toBeInTheDocument()
+  })
+
+  it('says so when the stats can’t be read, and reads them again on Try again', async () => {
+    setWinglog({
+      appLogRendererError: vi.fn().mockResolvedValue(undefined),
+      logbookGetHomeStats: vi
+        .fn()
+        .mockRejectedValueOnce(new Error('database locked'))
+        .mockResolvedValue(HOME_STATS)
+    })
+    render(<LogbookView weightUnit="kg" landingDistanceUnit="ft" initialTab="stats" />)
+    expect(await screen.findByRole('alert')).toHaveTextContent("Couldn't read your logbook.")
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByText('Records')).toBeInTheDocument()
   })
 
   it('reads again when another WingLog changes the data', async () => {

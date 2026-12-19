@@ -7,7 +7,8 @@ import {
   formatMonth,
   hasRecord,
   pickFact,
-  recordWords
+  recordWords,
+  shortDate
 } from './home-facts'
 import { EMPTY_HOME_STATS, HOME_STATS } from './test-home-data'
 
@@ -121,5 +122,14 @@ describe('dates', () => {
     expect(formatMonth('2026-04', 'en-GB')).toBe('April 2026')
     expect(formatMonth('2026-04', 'de')).toBe('April 2026')
     expect(formatMonth('2026-03', 'fr')).toBe('mars 2026')
+  })
+
+  it('says the pane’s date in UTC, with the year only when it isn’t this year', () => {
+    const now = new Date('2026-12-19T12:00:00.000Z')
+    // Late in the UTC day: the same day as the Stats view gives it, wherever the computer is.
+    expect(shortDate('2026-12-19T23:30:00.000Z', 'en-GB', now)).toBe('19 Dec')
+    expect(shortDate('2025-12-31T23:30:00.000Z', 'en-GB', now)).toBe('31 Dec 2025')
+    // New Year in UTC is this year, even where it is still the old year locally.
+    expect(shortDate('2026-01-01T00:30:00.000Z', 'en-GB', new Date('2026-06-01T00:00:00.000Z'))).toBe('1 Jan')
   })
 })

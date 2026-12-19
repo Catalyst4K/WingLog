@@ -50,7 +50,12 @@ test('a launch with a flight planned opens on Track, and Home shows it as the fl
     const second = await launchApp({ userDataDir })
     try {
       const page = second.window
-      // The flight left planned when WingLog closed: the app asks first, then opens on Track.
+      // The flight left planned when WingLog closed: the app opens on Track (the start page, checked before the
+      // question is answered, since Keep it shows Track too), and asks whether to keep it.
+      await expect(page.getByRole('tab', { name: 'Track', includeHidden: true })).toHaveAttribute(
+        'aria-selected',
+        'true'
+      )
       await page
         .getByRole('alertdialog', { name: 'Continue this flight?' })
         .getByRole('button', { name: 'Keep it' })
