@@ -52,7 +52,7 @@
     "procedureChoiceNoFlight": "Não há nenhum voo no PC do simulador ao qual aplicar sua escolha. Escolha novamente quando o PC do simulador exibir um voo.",
     "freeFlightOnSimPc": "Inicie os voos livres no PC do simulador.",
     "credentialEncryptionUnavailable": "A criptografia de credenciais do sistema operacional não está disponível neste computador",
-    "notLoggedIn": "Você não iniciou sessão",
+    "notLoggedIn": "Você não está conectado à sua conta",
     "photoInvalid": "“{{field}}” não é uma imagem nem um link que o WingLog possa salvar",
     "photoUnreadable": "O WingLog não conseguiu ler o arquivo como imagem. Escolha um arquivo JPEG ou PNG.",
     "photoTooDetailed": "A resolução da imagem é alta demais para salvá-la. Tente uma imagem menor.",

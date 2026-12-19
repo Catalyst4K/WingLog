@@ -104,7 +104,7 @@ function MoreTabs(props: {
 function connectionStatusLabel(status: SimConnectionStatus, t: TFunction): string {
   switch (status.state) {
     case 'connected':
-      return t('app.connection.connected', { version: status.simConnectVersion })
+      return t('app.connection.connected')
     case 'connecting':
       return t('app.connection.connecting')
     case 'disconnected':

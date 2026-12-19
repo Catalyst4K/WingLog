@@ -2,14 +2,50 @@ import { test, expect } from '@playwright/test'
 import { launchApp } from './launch-app'
 import { mkdirSync } from 'node:fs'
 
-for (const [locale, label, language, settings, track] of [
-  ['pt-BR', 'Português (Brasil)', 'Idioma do aplicativo', 'Configurações', 'Monitorar'],
-  ['nl-BE', 'Nederlands (België)', 'App-taal', 'Instellingen', 'Volgen'],
-  ['nl-NL', 'Nederlands (Nederland)', 'App-taal', 'Instellingen', 'Volgen'],
-  ['ja', '日本語', 'アプリの言語', '設定', '飛行記録'],
-  ['ko', '한국어', '앱 언어', '설정', '비행 기록'],
-  ['zh-HK', '繁體中文（香港）', '應用程式語言', '設定', '追蹤'],
-  ['uk', 'Українська', 'Мова програми', 'Налаштування', 'Відстеження']
+for (const [locale, label, language, settings, track, dispatch, advanced, payload] of [
+  [
+    'pt-BR',
+    'Português (Brasil)',
+    'Idioma do aplicativo',
+    'Configurações',
+    'Monitorar',
+    'Planejar',
+    'Avançado',
+    'Carga útil'
+  ],
+  [
+    'nl-BE',
+    'Nederlands (België)',
+    'App-taal',
+    'Instellingen',
+    'Volgen',
+    'Planning',
+    'Geavanceerd',
+    'Belading'
+  ],
+  [
+    'nl-NL',
+    'Nederlands (Nederland)',
+    'App-taal',
+    'Instellingen',
+    'Volgen',
+    'Planning',
+    'Geavanceerd',
+    'Belading'
+  ],
+  ['ja', '日本語', 'アプリの言語', '設定', '飛行記録', '運航計画', '詳細設定', '搭載量'],
+  ['ko', '한국어', '앱 언어', '설정', '비행 기록', '운항 계획', '고급', '탑재량'],
+  ['zh-HK', '繁體中文（香港）', '應用程式語言', '設定', '追蹤', '簽派', '進階選項', '載重'],
+  [
+    'uk',
+    'Українська',
+    'Мова програми',
+    'Налаштування',
+    'Відстеження',
+    'Планування',
+    'Додатково',
+    'Завантаження літака'
+  ]
 ] as const) {
   test(`language and layout: ${locale}`, async () => {
     const userDataDir = test.info().outputPath('profile')
@@ -37,6 +73,18 @@ for (const [locale, label, language, settings, track] of [
       await expect(page.locator('html')).toHaveAttribute('lang', locale)
       await page.getByRole('tab', { name: settings, exact: true }).click()
       await expect(page.getByRole('combobox', { name: language, exact: true })).toContainText(label)
+      await page.getByRole('tab', { name: dispatch, exact: true }).click()
+      await page.getByRole('button', { name: advanced, exact: true }).click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.getByRole('tab', { name: payload, exact: true })).toHaveAttribute(
+        'aria-selected',
+        'true'
+      )
+      await resize(360)
+      await expect.poll(() => dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+      await page.keyboard.press('Escape')
+      await expect(dialog).toBeHidden()
+      await resize(1200)
       await page.getByRole('tab', { name: track, exact: true }).click()
       for (const width of [1100, 800, 768, 360]) {
         await resize(width)

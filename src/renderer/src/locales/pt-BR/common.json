@@ -3,7 +3,9 @@
     "title": "Detalhes da nota do pouso — {{score}}/100",
     "whatsIdealFor": "Qual é o valor ideal para {{label}}?",
     "outOfTen": " / 10",
-    "dangerousBanner": "Limite de segurança excedido: {{list}}. A nota acima já inclui uma penalidade de {{penalty}} pontos.",
+    "dangerousBanner_one": "Limite de segurança excedido: {{list}}. A nota acima já inclui uma penalidade de {{penalty}} ponto.",
+    "dangerousBanner_other": "Limite de segurança excedido: {{list}}. A nota acima já inclui uma penalidade de {{penalty}} pontos.",
+    "dangerousBanner_many": "Limite de segurança excedido: {{list}}. A nota acima já inclui uma penalidade de {{penalty}} pontos.",
     "dangerousBadge": "Perigoso (-{{penalty}})"
   },
   "landingBadge": {
@@ -97,7 +99,7 @@
     },
     "credentials": {
       "cardTitle": "Credenciais",
-      "description": "Usado em Planejar para buscar e gerar planos no SimBrief.",
+      "description": "A seção Planejar usa essas credenciais para buscar e gerar planos no SimBrief.",
       "simbriefUsername": "Nome de usuário do SimBrief",
       "usernamePlaceholder": "Alias da Navigraph",
       "save": "Salvar",
@@ -236,12 +238,12 @@
       "cidHint": "Seu número de membro da VATSIM (opcional). Permite excluir sua aeronave do tráfego exibido.",
       "vid": "VID",
       "vidHint": "Seu número de membro da IVAO. O tráfego fica desativado até você informá-lo.",
-      "keepBeyondAtc": "Manter o BeyondATC online",
+      "keepBeyondAtc": "Mostrar o BeyondATC enquanto estiver online",
       "keepBeyondAtcHint": "Quando você está online, os avisos, a linha de táxi, as frequências e as subidas em etapas do BeyondATC ficam ocultos. Ative para mantê-los visíveis.",
       "simTrafficButton": "Botão de tráfego do simulador",
       "simTrafficButtonHint": "Botão verde-azulado com avião no mapa de Monitorar (tráfego do simulador e de IA). Desative para removê-lo do PC e do celular.",
       "atcAreas": "Manter áreas de ATC atualizadas",
-      "atcAreasHint": "Atualiza as áreas de ATC semanalmente pelo GitHub. Nenhum outro dado é enviado.",
+      "atcAreasHint": "O WingLog consulta o GitHub semanalmente em busca de atualizações das áreas de ATC. A solicitação inclui a versão do WingLog.",
       "atcAreasInUse": "Em uso: VAT-Spy {{vatspy}}, TRACON {{tracon}} ({{source}}).",
       "atcAreasBundled": "incluído no WingLog",
       "atcAreasDownloaded": "baixado do GitHub",
@@ -271,7 +273,7 @@
       "beyondAtc": "Instruções do BeyondATC recebidas pelo WingLog.",
       "online": "Voe na VATSIM ou IVAO, veja quem está online por perto e envie seu plano.",
       "navdata": "Dados de navegação do simulador que o WingLog usa para procedimentos.",
-      "data": "Faça backup, transfira ou limpe a frota e o diário de bordo.",
+      "data": "Importe ou exporte sua frota e seu diário de bordo.",
       "about": "Versão, manual e atualizações."
     },
     "status": {
@@ -357,7 +359,7 @@
       "computer": "Outro computador com WingLog",
       "computerHint": "Sincroniza o diário de bordo e a frota com este PC e exibe o simulador dele ao vivo.",
       "useAnother": "Usar o simulador de outro PC",
-      "useAnotherHint": "Este PC deixa de executar o simulador e passa a usar o simulador de outro PC.",
+      "useAnotherHint": "O WingLog passará a usar o simulador de outro PC.",
       "restartNeeded": "É preciso reiniciar o WingLog para usar o simulador de outro PC. Após reiniciar, informe o endereço e o código desse PC.",
       "restartNow": "Reiniciar agora",
       "homeOnly": "Apenas na rede doméstica.",
@@ -382,7 +384,7 @@
       "connectedToSimPc": "Conectado ao PC do simulador",
       "done": "Concluir",
       "close": "Fechar",
-      "flightActive": "Conclua ou interrompa o voo primeiro. Reiniciar agora encerraria o voo."
+      "flightActive": "Conclua e salve o voo ou cancele-o antes de reiniciar o WingLog."
     }
   },
   "app": {
@@ -397,7 +399,7 @@
       "more": "Mais"
     },
     "connection": {
-      "connected": "Simulador conectado ({{version}})",
+      "connected": "Simulador conectado",
       "connecting": "Conectando…",
       "disconnected": "Desconectado — tentando novamente",
       "states": {
@@ -595,7 +597,7 @@
   "freeFlightAirport": {
     "departure": "Origem",
     "destination": "Destino",
-    "notSet": "Não definido",
+    "notSet": "Sem seleção",
     "set": "Definir",
     "clear": "Limpar",
     "setDeparture": "Definir origem",
@@ -657,7 +659,7 @@
     "summary_other": "{{count}} recibos · {{total}}"
   },
   "procedureSelector": {
-    "none": "Nenhum",
+    "none": "Sem seleção",
     "departure": "Partida",
     "departureRunway": "Pista de decolagem",
     "sid": "SID",
@@ -672,15 +674,15 @@
     "approachTransition": "Transição de aproximação"
   },
   "dispatchAdvancedDialog": {
-    "blankOrAuto": "em branco = padrão ou “auto”",
+    "blankOrAuto": "Padrão ou “auto”",
     "blankDefault": "em branco = padrão",
     "title": "Opções avançadas de planejamento",
     "description": "Todos os campos são opcionais. Deixe-os em branco para planejar como antes.",
     "loadFromPreviousFlight": "Carregar configurações de um voo anterior",
     "selectPastFlight": "— selecione um voo anterior —",
-    "loadedFrom": "Configurações carregadas de {{loadedFrom}}. A data e a hora de partida devem ser definidas novamente.",
+    "loadedFrom": "Dados carregados de {{loadedFrom}}. Defina novamente a data e a hora de partida.",
     "tabs": {
-      "load": "Carregar",
+      "load": "Carga útil",
       "fuel": "Combustível",
       "cruise": "Cruzeiro",
       "route": "Rota"
@@ -787,7 +789,7 @@
       "costIndex": "Índice de custo"
     },
     "steps": "Subidas em etapas",
-    "none": "Nenhum",
+    "none": "Nenhuma",
     "route": "Rota",
     "fleetAircraft": "Aeronave da frota",
     "noFleetAircraftMatches": "Nenhuma aeronave da frota tem a matrícula {{tail}}. Selecione uma manualmente.",
@@ -934,7 +936,7 @@
       "headwindCrosswind": "Vento de proa / de través",
       "scoreBreakdown": "Detalhes da nota",
       "outOf": "de 100",
-      "pitchBankCrab": "Arfagem · inclinação lateral · deriva",
+      "pitchBankCrab": "Arfagem · inclinação lateral · ângulo de crab",
       "touchdownPoint": "Ponto de toque"
     },
     "deleteFlightConfirmTitle": "Excluir este voo?",
@@ -1128,7 +1130,7 @@
       "newStage": "Nova etapa",
       "relayNote": "Marcar ou desmarcar um serviço reorganiza as etapas.",
       "answerGsxChoice": "Usar a opção padrão do GSX por mim",
-      "answerGsxChoiceNote": "Quando o GSX perguntar qual empresa de assistência em solo ou catering usar, escolha a opção indicada pelo GSX. As demais perguntas ficam com você.",
+      "answerGsxChoiceNote": "O WingLog selecionará a empresa de assistência em solo ou de catering indicada pelo GSX. Você responde às demais perguntas.",
       "yes": "Sim",
       "no": "Não",
       "fuel": "Quantidade de combustível",
@@ -1218,8 +1220,8 @@
       "stepClimb": "Subida em etapas automática",
       "autoTune": "Sintonia automática",
       "autoRespond": "Resposta automática",
-      "on": "Ativado",
-      "off": "Desativado",
+      "on": "Ativada",
+      "off": "Desativada",
       "unknown": "—"
     },
     "instruction": {
@@ -1413,7 +1415,7 @@
   "online": {
     "fileOn": "Enviar plano à rede {{network}}",
     "noPrefileLink": "Este plano não tem link de envio para a rede {{network}}.",
-    "beyondAtcHidden": "O BeyondATC fica oculto enquanto você está online na rede {{network}}. Só os controladores da rede falam com você.",
+    "beyondAtcHidden": "O WingLog oculta os avisos do BeyondATC enquanto você está conectado à rede {{network}}.",
     "autoTuneWarning": "A sintonia automática do BeyondATC está ativa e pode mudar seus rádios para outras frequências que não as dos controladores da rede {{network}}. Desative a Sintonia automática na página BeyondATC enquanto estiver online.",
     "badgeTitle": "Online na rede {{network}} como {{callsign}}.",
     "badgeProbably": "Provavelmente online na rede {{network}} como {{callsign}}. Há um piloto com a mesma origem e destino a até 5 NM de você. Informe seu CID em Configurações para confirmar.",

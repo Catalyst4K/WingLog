@@ -108,7 +108,7 @@ test('a flight flown while online is recorded with its network and callsign, and
     await watchForLanding(window)
     await startOnlineFlight(window)
     await expect(window.getByTitle('Online on VATSIM as TSTPIL1.')).toHaveText('VATSIM · TSTPIL1')
-    await expect(window.getByText(/BeyondATC is hidden/)).toHaveCount(0)
+    await expect(window.getByText(/WingLog hides BeyondATC prompts/)).toHaveCount(0)
     expect(feed.requests.length).toBeGreaterThan(0)
 
     // The controllers at the flight's airport: a button beside Weather says how many are online and opens them in a pop-up, with the

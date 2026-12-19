@@ -44,7 +44,7 @@ function OptionField(props: {
 }): React.JSX.Element {
   const { t } = useTranslation()
   return (
-    <Label className="flex flex-col items-start gap-1.5">
+    <Label className="flex min-w-0 flex-col items-start justify-end gap-1.5">
       {props.label}
       <Input
         type="text"
@@ -108,9 +108,9 @@ export function DispatchAdvancedDialog(props: {
 
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[calc(100dvh-2rem)] grid-cols-1 overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{t('dispatchAdvancedDialog.title')}</DialogTitle>
+          <DialogTitle className="pr-7">{t('dispatchAdvancedDialog.title')}</DialogTitle>
           <DialogDescription>{t('dispatchAdvancedDialog.description')}</DialogDescription>
         </DialogHeader>
 
@@ -139,13 +139,13 @@ export function DispatchAdvancedDialog(props: {
         )}
 
         <Tabs defaultValue="load">
-          <TabsList>
+          <TabsList className="max-w-full max-sm:grid max-sm:w-full max-sm:grid-cols-2 max-sm:group-data-horizontal/tabs:h-auto max-sm:[&>button]:h-auto max-sm:[&>button]:min-h-8 max-sm:[&>button]:whitespace-normal">
             <TabsTrigger value="load">{t('dispatchAdvancedDialog.tabs.load')}</TabsTrigger>
             <TabsTrigger value="fuel">{t('dispatchAdvancedDialog.tabs.fuel')}</TabsTrigger>
             <TabsTrigger value="cruise">{t('dispatchAdvancedDialog.tabs.cruise')}</TabsTrigger>
             <TabsTrigger value="route">{t('dispatchAdvancedDialog.tabs.route')}</TabsTrigger>
           </TabsList>
-          <TabsContent value="load" className="grid grid-cols-2 gap-3">
+          <TabsContent value="load" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <OptionField
               label={t('dispatchAdvancedDialog.fields.passengers')}
               value={props.options.pax}
@@ -170,7 +170,7 @@ export function DispatchAdvancedDialog(props: {
               autoEligible
             />
           </TabsContent>
-          <TabsContent value="fuel" className="grid grid-cols-2 gap-3">
+          <TabsContent value="fuel" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <OptionField
               label={t('dispatchAdvancedDialog.fields.fuelFactor')}
               value={props.options.fuelfactor}
@@ -210,7 +210,7 @@ export function DispatchAdvancedDialog(props: {
               onChange={(v) => set('tankering', v)}
             />
           </TabsContent>
-          <TabsContent value="cruise" className="grid grid-cols-2 gap-3">
+          <TabsContent value="cruise" className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <OptionField
               label={t('dispatchAdvancedDialog.fields.costIndex')}
               value={props.options.civalue}
@@ -254,7 +254,7 @@ export function DispatchAdvancedDialog(props: {
               onChange={(v) => set('route', v)}
               placeholder={t('dispatchAdvancedDialog.placeholders.routeOverride')}
             />
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <OptionField
                 label={t('dispatchAdvancedDialog.fields.departureRunway')}
                 value={props.options.origrwy}
@@ -269,7 +269,7 @@ export function DispatchAdvancedDialog(props: {
           </TabsContent>
         </Tabs>
 
-        <DialogFooter className="items-center sm:justify-between">
+        <DialogFooter className="items-center sm:flex-wrap sm:justify-between">
           <Button
             type="button"
             variant="ghost"

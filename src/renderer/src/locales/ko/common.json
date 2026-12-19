@@ -3,7 +3,7 @@
     "title": "착륙 점수 상세 — {{score}}/100",
     "whatsIdealFor": "{{label}}의 이상적인 값은?",
     "outOfTen": " / 10",
-    "dangerousBanner": "안전 한계 초과: {{list}}. 위 점수에 {{penalty}}점 감점이 반영되었습니다.",
+    "dangerousBanner_other": "안전 한계 초과: {{list}}. 위 점수에 {{penalty}}점 감점이 반영되었습니다.",
     "dangerousBadge": "위험(-{{penalty}})"
   },
   "landingBadge": {
@@ -208,7 +208,7 @@
     "usernameAutoFilledToast": "SimBrief 사용자 이름 자동 입력: {{username}}",
     "beyondAtc": {
       "cardTitle": "BeyondATC",
-      "description": "BeyondATC 허가와 무선 교신을 표시하고 WingLog에서 응답할 수 있습니다.",
+      "description": "BeyondATC의 관제 허가와 무선 교신을 표시하고 WingLog에서 응답할 수 있습니다.",
       "enabled": "사용",
       "on": "켜짐",
       "off": "꺼짐",
@@ -231,7 +231,7 @@
       "simTrafficButton": "시뮬레이터 트래픽 버튼",
       "simTrafficButtonHint": "비행 기록 지도의 청록색 항공기 버튼입니다(시뮬레이터 및 AI 항공기). 끄면 PC와 휴대폰에서 사라집니다.",
       "atcAreas": "관제 구역 최신 상태 유지",
-      "atcAreasHint": "매주 GitHub에서 관제 구역을 업데이트합니다. 다른 정보는 보내지 않습니다.",
+      "atcAreasHint": "WingLog는 매주 GitHub에서 ATC 구역 업데이트를 확인합니다. 요청에 WingLog 버전이 포함됩니다.",
       "atcAreasInUse": "사용 중: VAT-Spy {{vatspy}}, TRACON {{tracon}}({{source}}).",
       "atcAreasBundled": "WingLog에 포함",
       "atcAreasDownloaded": "GitHub에서 다운로드",
@@ -261,7 +261,7 @@
       "beyondAtc": "BeyondATC 관제 지시를 WingLog로 가져옵니다.",
       "online": "VATSIM 또는 IVAO에서 주변 접속자를 확인하고 계획을 제출합니다.",
       "navdata": "WingLog가 비행 절차를 읽는 데 사용하는 시뮬레이터 항법 데이터입니다.",
-      "data": "보유 항공기와 로그북을 백업하거나 옮기거나 지웁니다.",
+      "data": "보유 항공기와 로그북을 가져오거나 내보냅니다.",
       "about": "버전, 설명서 및 업데이트입니다."
     },
     "status": {
@@ -289,8 +289,8 @@
       },
       "badAddress": "‘{{address}}’ 주소를 사용할 수 없습니다. 시뮬레이터 PC의 홈 네트워크 주소와 포트를 숫자로 입력하세요(예: 192.168.1.20:5051).",
       "versionProblem": {
-        "update-this-computer": "이 컴퓨터의 WingLog가 시뮬레이터 PC보다 오래되어 로그북과 보유 항공기가 동기화되지 않습니다. 이 컴퓨터에서 WingLog를 업데이트하세요.",
-        "update-sim-pc": "시뮬레이터 PC의 WingLog가 이 컴퓨터보다 오래되어 로그북과 보유 항공기가 동기화되지 않습니다. 시뮬레이터 PC에서 WingLog를 업데이트하세요."
+        "update-this-computer": "이 컴퓨터의 WingLog 버전이 시뮬레이터 PC의 버전보다 낮아 로그북과 보유 항공기가 동기화되지 않습니다. 이 컴퓨터에서 WingLog를 업데이트하세요.",
+        "update-sim-pc": "시뮬레이터 PC의 WingLog 버전이 이 컴퓨터의 버전보다 낮아 로그북과 보유 항공기가 동기화되지 않습니다. 시뮬레이터 PC에서 WingLog를 업데이트하세요."
       }
     },
     "twin": {
@@ -345,7 +345,7 @@
       "computer": "WingLog가 설치된 다른 컴퓨터",
       "computerHint": "이 PC와 로그북 및 보유 항공기를 동기화하고 이 PC의 시뮬레이터를 실시간으로 표시합니다.",
       "useAnother": "다른 PC의 시뮬레이터 사용",
-      "useAnotherHint": "이 PC에서 시뮬레이터를 실행하는 대신 다른 PC의 시뮬레이터를 사용합니다.",
+      "useAnotherHint": "WingLog가 이 PC 대신 다른 PC의 시뮬레이터를 사용합니다.",
       "restartNeeded": "다른 PC의 시뮬레이터를 사용하려면 WingLog를 다시 시작해야 합니다. 다시 시작한 후 해당 PC의 주소와 코드를 입력하세요.",
       "restartNow": "지금 다시 시작",
       "homeOnly": "홈 네트워크에서만 사용할 수 있습니다.",
@@ -370,7 +370,7 @@
       "connectedToSimPc": "시뮬레이터 PC에 연결됨",
       "done": "완료",
       "close": "닫기",
-      "flightActive": "먼저 비행을 완료하거나 중지하세요. 지금 다시 시작하면 비행이 끝납니다."
+      "flightActive": "WingLog를 다시 시작하기 전에 비행을 종료하고 저장하거나 취소하세요."
     }
   },
   "app": {
@@ -385,7 +385,7 @@
       "more": "더보기"
     },
     "connection": {
-      "connected": "시뮬레이터 연결됨({{version}})",
+      "connected": "시뮬레이터 연결됨",
       "connecting": "연결 중…",
       "disconnected": "연결 끊김 · 재시도 중",
       "states": {
@@ -660,9 +660,9 @@
     "description": "모두 선택 항목입니다. 비워 두면 기존 방식대로 계획합니다.",
     "loadFromPreviousFlight": "이전 비행 설정 불러오기",
     "selectPastFlight": "— 이전 비행 선택 —",
-    "loadedFrom": "{{loadedFrom}}에서 불러왔습니다. 출발 일시는 복원되지 않으니 새로 설정하세요.",
+    "loadedFrom": "{{loadedFrom}}에서 불러왔습니다. 출발 날짜와 시간을 다시 설정하세요.",
     "tabs": {
-      "load": "불러오기",
+      "load": "탑재량",
       "fuel": "연료",
       "cruise": "순항",
       "route": "경로"
@@ -1106,7 +1106,7 @@
       "newStage": "새 단계",
       "relayNote": "서비스 선택을 변경하면 단계가 다시 배치됩니다.",
       "answerGsxChoice": "GSX 기본값으로 자동 응답",
-      "answerGsxChoiceNote": "지상 조업사나 기내식 업체를 물으면 GSX가 기본으로 표시한 업체를 선택합니다. 나머지 질문에는 직접 답하세요.",
+      "answerGsxChoiceNote": "WingLog가 GSX에서 추천하는 지상 조업사나 기내식 업체를 선택합니다. 나머지 질문에는 직접 답하세요.",
       "yes": "예",
       "no": "아니요",
       "fuel": "급유량",
@@ -1248,7 +1248,7 @@
     "frequencyPicker": {
       "tuned": "설정됨",
       "runways": "활주로 {{runways}}",
-      "enroute": "항로상"
+      "enroute": "항로 주파수"
     },
     "changeFrequency": "주파수",
     "automation": "자동화"
@@ -1262,7 +1262,7 @@
   "trackGapFillButton": {
     "button": "비행 계획으로 공백 채우기",
     "remove": "추정 구간 제거",
-    "filled": "공백 {{count}}곳, 총 약 {{nm}} NM를 채웠습니다. 지도에는 파선으로 표시합니다.",
+    "filled": "항적의 빈 구간 {{count}}곳(총 약 {{nm}} NM)을 채웠습니다. 지도에는 파선으로 표시합니다.",
     "noGaps": "비행 계획 경로에 채울 공백이 없습니다.",
     "noRoute": "이 비행에는 참조할 계획 경로가 없습니다.",
     "removed": "추정 구간을 제거했습니다."
@@ -1391,8 +1391,8 @@
   "online": {
     "fileOn": "{{network}}에 계획 제출",
     "noPrefileLink": "이 계획에는 {{network}} 제출 링크가 없습니다.",
-    "beyondAtcHidden": "{{network}} 접속 중에는 BeyondATC가 숨겨지고 네트워크 관제사의 음성만 들립니다.",
-    "autoTuneWarning": "BeyondATC 자동 주파수 설정으로 {{network}} 관제 주파수에서 벗어날 수 있습니다. 온라인에서는 BeyondATC 화면의 자동 주파수 설정을 끄세요.",
+    "beyondAtcHidden": "{{network}}에 연결된 동안 WingLog가 BeyondATC 알림을 숨깁니다.",
+    "autoTuneWarning": "BeyondATC의 자동 주파수 설정이 켜져 있어 {{network}} 관제 주파수에서 벗어날 수 있습니다. 온라인에서는 BeyondATC 화면의 자동 주파수 설정을 끄세요.",
     "badgeTitle": "{{network}}에 {{callsign}} 호출부호로 접속 중입니다.",
     "badgeProbably": "{{network}}에 {{callsign}} 호출부호로 접속한 것으로 보입니다. 5 NM 이내에 출발지와 목적지가 같은 항공기가 있습니다. 확인하려면 설정에 CID를 입력하세요.",
     "atc": {

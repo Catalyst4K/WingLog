@@ -3,7 +3,7 @@
     "title": "着陸スコアの内訳 — {{score}}/100",
     "whatsIdealFor": "{{label}} の理想値は？",
     "outOfTen": " / 10",
-    "dangerousBanner": "安全限界を超過：{{list}}。上のスコアには {{penalty}} 点の減点が反映されています。",
+    "dangerousBanner_other": "安全限界を超過：{{list}}。上のスコアには {{penalty}} 点の減点が反映されています。",
     "dangerousBadge": "危険（-{{penalty}}）"
   },
   "landingBadge": {
@@ -208,7 +208,7 @@
     "usernameAutoFilledToast": "SimBriefユーザー名を自動入力しました：{{username}}",
     "beyondAtc": {
       "cardTitle": "BeyondATC",
-      "description": "BeyondATCの許可と無線交信を表示し、WingLogから応答できます。",
+      "description": "BeyondATCの管制許可と無線交信を表示し、WingLogから応答できます。",
       "enabled": "有効",
       "on": "オン",
       "off": "オフ",
@@ -231,7 +231,7 @@
       "simTrafficButton": "シム内の他機表示ボタン",
       "simTrafficButtonHint": "「飛行記録」の地図にある青緑の飛行機ボタンです（シムとAIの機体）。オフにするとPCとスマートフォンの両方で非表示になります。",
       "atcAreas": "管制区域を最新に保つ",
-      "atcAreasHint": "毎週GitHubから管制区域を更新します。他のデータは送信しません。",
+      "atcAreasHint": "WingLogは毎週GitHubでATCエリアの更新を確認します。リクエストにはWingLogのバージョンが含まれます。",
       "atcAreasInUse": "使用中：VAT-Spy {{vatspy}}、TRACON {{tracon}}（{{source}}）。",
       "atcAreasBundled": "WingLogに同梱",
       "atcAreasDownloaded": "GitHubからダウンロード",
@@ -261,7 +261,7 @@
       "beyondAtc": "BeyondATCから管制指示を読み込みます。",
       "online": "VATSIMやIVAOで周辺機を確認し、プランを提出します。",
       "navdata": "飛行方式の取得に使うシミュレーターの航法データです。",
-      "data": "機材とログブックのバックアップ、移動、消去。",
+      "data": "機材とログブックをインポートまたはエクスポートします。",
       "about": "バージョン、マニュアル、更新。"
     },
     "status": {
@@ -289,8 +289,8 @@
       },
       "badAddress": "「{{address}}」は使えません。シムPCのホームネットワーク上のアドレスとポートを数字で入力してください（例：192.168.1.20:5051）。",
       "versionProblem": {
-        "update-this-computer": "この端末のWingLogがシムPCより古いため、ログブックと機材を同期できません。この端末のWingLogを更新してください。",
-        "update-sim-pc": "シムPCのWingLogがこの端末より古いため、ログブックと機材を同期できません。シムPCのWingLogを更新してください。"
+        "update-this-computer": "この端末のWingLogのバージョンがシムPC側より古いため、ログブックと機材を同期できません。この端末のWingLogを更新してください。",
+        "update-sim-pc": "シムPCのWingLogのバージョンがこの端末側より古いため、ログブックと機材を同期できません。シムPCのWingLogを更新してください。"
       }
     },
     "twin": {
@@ -345,7 +345,7 @@
       "computer": "WingLogを使う別のコンピューター",
       "computerHint": "このPCと機材とログブックを同期し、このPCのシムをリアルタイム表示します。",
       "useAnother": "別のPCのシムを使用",
-      "useAnotherHint": "このPCでシムを実行する代わりに別のPCのシムを使います。",
+      "useAnotherHint": "WingLogはこのPCの代わりに別のPCのシムを使用します。",
       "restartNeeded": "別のPCのシムを使うにはWingLogの再起動が必要です。再起動後に相手のアドレスとコードを入力してください。",
       "restartNow": "今すぐ再起動",
       "homeOnly": "ホームネットワーク限定です。",
@@ -370,7 +370,7 @@
       "connectedToSimPc": "シムPCに接続済み",
       "done": "完了",
       "close": "閉じる",
-      "flightActive": "先にフライトを終了または停止してください。今再起動するとフライトが終了します。"
+      "flightActive": "WingLogを再起動する前に、フライトを終了して保存するか、キャンセルしてください。"
     }
   },
   "app": {
@@ -385,7 +385,7 @@
       "more": "その他"
     },
     "connection": {
-      "connected": "シム接続済み（{{version}}）",
+      "connected": "シム接続済み",
       "connecting": "接続中…",
       "disconnected": "切断されました。再試行中",
       "states": {
@@ -660,9 +660,9 @@
     "description": "すべて任意です。空欄なら従来どおりに計画します。",
     "loadFromPreviousFlight": "過去のフライトから設定を読み込む",
     "selectPastFlight": "— 過去のフライトを選択 —",
-    "loadedFrom": "{{loadedFrom}} から読み込みました。出発日時は引き継がれないので改めて設定してください。",
+    "loadedFrom": "{{loadedFrom}} から読み込みました。出発日時を再設定してください。",
     "tabs": {
-      "load": "読み込む",
+      "load": "搭載量",
       "fuel": "燃料",
       "cruise": "巡航",
       "route": "経路"
@@ -1106,7 +1106,7 @@
       "newStage": "新規ステージ",
       "relayNote": "サービスの選択を変えるとステージが再配置されます。",
       "answerGsxChoice": "GSXの既定の選択肢で自動回答",
-      "answerGsxChoiceNote": "地上支援や機内食の会社を聞かれたら、GSXが推奨する会社を選びます。他の質問にはご自身で回答してください。",
+      "answerGsxChoiceNote": "WingLogがGSX推奨の地上支援会社または機内食会社を選びます。他の質問にはご自身で回答してください。",
       "yes": "はい",
       "no": "いいえ",
       "fuel": "給油量",
@@ -1248,7 +1248,7 @@
     "frequencyPicker": {
       "tuned": "選局中",
       "runways": "滑走路 {{runways}}",
-      "enroute": "巡航中"
+      "enroute": "航空路"
     },
     "changeFrequency": "周波数",
     "automation": "自動化"
@@ -1391,8 +1391,8 @@
   "online": {
     "fileOn": "{{network}} に提出",
     "noPrefileLink": "このプランには {{network}} への提出リンクがありません。",
-    "beyondAtcHidden": "{{network}} への接続中はBeyondATCが非表示になり、ネットワークの管制官の音声だけが聞こえます。",
-    "autoTuneWarning": "BeyondATCの自動選局で {{network}} の管制周波数から外れる場合があります。オンライン中はBeyondATC画面で「自動選局」をオフにしてください。",
+    "beyondAtcHidden": "{{network}} に接続中はWingLogがBeyondATCの通知を非表示にします。",
+    "autoTuneWarning": "BeyondATCの自動選局がオンになっているため、{{network}} の管制周波数から外れる場合があります。オンライン中はBeyondATC画面で「自動選局」をオフにしてください。",
     "badgeTitle": "{{network}} に {{callsign}} として接続中。",
     "badgeProbably": "{{network}} に {{callsign}} として接続中の可能性があります。5 NM以内に出発地と目的地が同じ機体があります。確認のため設定でCIDを入力してください。",
     "atc": {
@@ -1419,7 +1419,7 @@
   },
   "navdataCycle": {
     "behind": "シムの航法データはNavigraph AIRAC {{cycle}} です。現行の {{current}} にNavigraph Hubで更新してください。",
-    "planMismatch": "プランはAIRAC {{plan}}、シムは {{sim}} です。不一致だと経路を読み込めない場合があります。シムを更新するか計画し直してください。",
+    "planMismatch": "プランのAIRACは {{plan}}、シムのAIRACは {{sim}} です。両者が異なると経路を読み込めない場合があります。シムの航法データを更新するか、フライトを計画し直してください。",
     "cardTitle": "航法データ",
     "cardDescription": "シムの航法データです。データが変わるとWingLogは各空港の情報を読み直します。",
     "navigraph": "Navigraph AIRAC {{cycle}}、改訂 {{revision}}",

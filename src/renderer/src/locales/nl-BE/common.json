@@ -3,7 +3,8 @@
     "title": "Landingsscore in detail — {{score}}/100",
     "whatsIdealFor": "Wat is ideaal voor {{label}}?",
     "outOfTen": " / 10",
-    "dangerousBanner": "Veiligheidslimiet overschreden: {{list}}. Er zijn hierboven al {{penalty}} punten afgetrokken.",
+    "dangerousBanner_one": "Veiligheidslimiet overschreden: {{list}}. De bovenstaande score is al verlaagd met {{penalty}} punt.",
+    "dangerousBanner_other": "Veiligheidslimiet overschreden: {{list}}. Er zijn hierboven al {{penalty}} punten afgetrokken.",
     "dangerousBadge": "Gevaarlijk (-{{penalty}})"
   },
   "landingBadge": {
@@ -236,7 +237,7 @@
       "simTrafficButton": "Knop voor simulatorverkeer",
       "simTrafficButtonHint": "De blauwgroene vliegtuigknop op de kaart bij Volgen (simulator- en AI-verkeer). Zet dit uit om de knop op de pc en gsm te verwijderen.",
       "atcAreas": "ATC-gebieden actueel houden",
-      "atcAreasHint": "Werkt de ATC-gebieden wekelijks bij via GitHub. Er worden geen andere gegevens verstuurd.",
+      "atcAreasHint": "WingLog controleert wekelijks op GitHub of er updates voor ATC-gebieden zijn. Het verzoek bevat de WingLog-versie.",
       "atcAreasInUse": "In gebruik: VAT-Spy {{vatspy}}, TRACON {{tracon}} ({{source}}).",
       "atcAreasBundled": "meegeleverd met WingLog",
       "atcAreasDownloaded": "gedownload van GitHub",
@@ -266,7 +267,7 @@
       "beyondAtc": "Instructies van BeyondATC in WingLog.",
       "online": "Vlieg op VATSIM of IVAO, bekijk wie er in de buurt online is en dien je plan in.",
       "navdata": "Navigatiegegevens die WingLog uit de simulator leest voor procedures.",
-      "data": "Maak een back-up van je vloot en logboek, verplaats ze of wis ze.",
+      "data": "Importeer of exporteer je vloot en logboek.",
       "about": "Versie, handleiding en updates."
     },
     "status": {
@@ -351,7 +352,7 @@
       "computer": "Andere computer met WingLog",
       "computerHint": "Synchroniseert het logboek en de vloot met deze pc en toont de simulator van deze pc live.",
       "useAnother": "Simulator van een andere pc gebruiken",
-      "useAnotherHint": "De simulator draait niet meer op deze pc. Je gebruikt de simulator van een andere pc.",
+      "useAnotherHint": "WingLog gebruikt voortaan de simulator op een andere pc.",
       "restartNeeded": "WingLog moet opnieuw starten om de simulator van een andere pc te gebruiken. Voer daarna het adres en de code van die pc in.",
       "restartNow": "Nu opnieuw starten",
       "homeOnly": "Alleen op je thuisnetwerk.",
@@ -376,7 +377,7 @@
       "connectedToSimPc": "Verbonden met de sim-pc",
       "done": "Klaar",
       "close": "Sluiten",
-      "flightActive": "Rond de vlucht eerst af of stop die. Als je nu opnieuw start, eindigt de vlucht."
+      "flightActive": "Rond de vlucht af en sla ze op of annuleer de vlucht voordat je WingLog opnieuw start."
     }
   },
   "app": {
@@ -391,7 +392,7 @@
       "more": "Meer"
     },
     "connection": {
-      "connected": "Simulator verbonden ({{version}})",
+      "connected": "Simulator verbonden",
       "connecting": "Verbinding maken…",
       "disconnected": "Verbinding verbroken — nieuwe poging",
       "states": {
@@ -454,7 +455,7 @@
     "sortColumns": {
       "registration": "Registratie",
       "type": "Type",
-      "airline": "Luchtvaartmaatschappij",
+      "airline": "Maatschappij",
       "location": "Luchthaven",
       "hours": "Uren",
       "flights": "Vluchten",
@@ -669,9 +670,9 @@
     "description": "Alle velden zijn optioneel. Laat ze leeg om te plannen zoals voorheen.",
     "loadFromPreviousFlight": "Instellingen van een eerdere vlucht laden",
     "selectPastFlight": "— kies een eerdere vlucht —",
-    "loadedFrom": "Geladen van {{loadedFrom}}. De vertrekdatum en -tijd zijn niet overgenomen. Stel ze opnieuw in.",
+    "loadedFrom": "Instellingen geladen uit {{loadedFrom}}. Stel de vertrekdatum en -tijd opnieuw in.",
     "tabs": {
-      "load": "Laden",
+      "load": "Belading",
       "fuel": "Brandstof",
       "cruise": "Kruisvlucht",
       "route": "Route"
@@ -683,7 +684,7 @@
       "manualPayload": "Handmatige belading",
       "fuelFactor": "Brandstoffactor",
       "extraFuel": "Extra brandstof (kg)",
-      "contingencyPct": "Onvoorzien verbruik (%)",
+      "contingencyPct": "Contingency fuel (%)",
       "reserveRule": "Reserveregel",
       "taxiOut": "Uitgaand taxiën (min)",
       "taxiIn": "Inkomend taxiën (min)",
@@ -1117,7 +1118,7 @@
       "newStage": "Nieuwe stap",
       "relayNote": "Als je een dienst aan- of uitvinkt, worden de stappen opnieuw ingedeeld.",
       "answerGsxChoice": "Automatisch de standaardkeuze van GSX gebruiken",
-      "answerGsxChoiceNote": "Als GSX vraagt wie de grondafhandeling of catering verzorgt, wordt de voorkeur van GSX gekozen. Alle andere vragen beantwoord je zelf.",
+      "answerGsxChoiceNote": "WingLog kiest het grondafhandelings- of cateringbedrijf dat GSX aanbeveelt. Alle andere vragen beantwoord je zelf.",
       "yes": "Ja",
       "no": "Nee",
       "fuel": "Brandstofhoeveelheid",
@@ -1192,7 +1193,7 @@
       "last": "{{level}}: {{outcome}}",
       "dropped": "{{level}}: {{outcome}} — gestopt na twee pogingen",
       "next": "Volgende klim: {{level}} bij {{fix}}, over {{distance}} NM",
-      "watching": "Let op klimstappen in het SimBrief-plan of op de FCU.",
+      "watching": "WingLog controleert het SimBrief-plan en de FCU op klimstappen.",
       "waitingForClimb": "FCU {{level}} — wachten op het begin van de klim",
       "pastTopOfDescent": "Het beginpunt van de daling is voorbij. Geen aanvragen meer voor deze vlucht.",
       "outcome": {
@@ -1392,7 +1393,7 @@
       "neverSeen": "Nog nooit verbonden",
       "help": "Geen verbinding? Het toestel en deze pc moeten op hetzelfde wifinetwerk zitten (geen gastnetwerk). Stel het netwerk op de pc in op Privé en sta WingLog toe in de firewall.",
       "problem": {
-        "noAdapter": "Deze pc kan geen verbindingen ontvangen via het thuisnetwerk.",
+        "noAdapter": "WingLog vindt geen geschikte verbinding met het thuisnetwerk. Controleer de netwerkverbinding.",
         "portInUse": "Deze poort is al in gebruik. Kies een andere.",
         "failed": "Toestellen kunnen nu geen verbinding maken. Start WingLog opnieuw of kies een andere poort."
       },
@@ -1402,7 +1403,7 @@
   "online": {
     "fileOn": "Vluchtplan indienen op {{network}}",
     "noPrefileLink": "Dit plan heeft geen link om het in te dienen op {{network}}.",
-    "beyondAtcHidden": "BeyondATC is verborgen zolang je online bent op {{network}}. Je hoort alleen de verkeersleiders van het netwerk.",
+    "beyondAtcHidden": "WingLog verbergt de meldingen van BeyondATC zolang je verbonden bent met {{network}}.",
     "autoTuneWarning": "Automatisch afstemmen staat aan in BeyondATC en kan je radio’s van de frequenties van de verkeersleiders op {{network}} halen. Zet Automatisch afstemmen op de pagina BeyondATC uit zolang je online bent.",
     "badgeTitle": "Online op {{network}} als {{callsign}}.",
     "badgeProbably": "Waarschijnlijk online op {{network}} als {{callsign}}. Binnen 5 NM vliegt een piloot met dezelfde vertrek- en aankomstluchthaven. Vul je CID in bij Instellingen voor zekerheid.",

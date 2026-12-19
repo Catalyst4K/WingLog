@@ -3,7 +3,7 @@
     "title": "着陸評分明細 — {{score}}/100",
     "whatsIdealFor": "{{label}}的理想值是多少？",
     "outOfTen": " / 10",
-    "dangerousBanner": "超出安全極限：{{list}} — 以上分數已包含 {{penalty}} 分的扣分。",
+    "dangerousBanner_other": "超出安全極限：{{list}} — 以上分數已包含 {{penalty}} 分的扣分。",
     "dangerousBadge": "危險（-{{penalty}}）"
   },
   "landingBadge": {
@@ -112,7 +112,7 @@
       "receiptsFolder": "收據資料夾",
       "notSet": "未設定",
       "browse": "瀏覽…",
-      "pathHint": "通常為 %APPDATA%\\Virtuali\\GSX\\Receipts。路徑錯誤或不存在只會導致找不到收據 — 不會出現錯誤。",
+      "pathHint": "通常為 %APPDATA%\\Virtuali\\GSX\\Receipts。",
       "displayCurrency": "顯示貨幣",
       "currencyHint": "查看時按當日匯率換算；不會儲存換算後的金額。"
     },
@@ -231,7 +231,7 @@
       "simTrafficButton": "模擬器交通按鈕",
       "simTrafficButtonHint": "追蹤頁地圖上的青色飛機按鈕（模擬器和 AI 交通）。關閉後，電腦和手機上都不再顯示。",
       "atcAreas": "保持 ATC 區域為最新",
-      "atcAreasHint": "WingLog 大約每週向 GitHub 查詢一次社群專案 VAT-Spy 和 SimAware TRACON 的較新涵蓋區域，只傳送 WingLog 的版本號。",
+      "atcAreasHint": "WingLog 每週向 GitHub 查詢 ATC 區域更新，請求中會包含 WingLog 的版本號。",
       "atcAreasInUse": "使用中：VAT-Spy {{vatspy}}，TRACON {{tracon}}（{{source}}）。",
       "atcAreasBundled": "隨 WingLog 提供",
       "atcAreasDownloaded": "從 GitHub 下載",
@@ -261,7 +261,7 @@
       "beyondAtc": "在 WingLog 中讀取 BeyondATC 的指令。",
       "online": "在 VATSIM 或 IVAO 上飛行：附近誰在線，以及提交飛行計劃。",
       "navdata": "WingLog 為程序讀取的模擬器導航資料。",
-      "data": "備份、遷移或清除機隊和飛行紀錄冊。",
+      "data": "匯入或匯出機隊和飛行紀錄冊。",
       "about": "版本、手冊和更新。"
     },
     "status": {
@@ -345,7 +345,7 @@
       "computer": "另一部裝有 WingLog 的電腦",
       "computerHint": "它的飛行紀錄冊與機隊會與這部電腦保持同步，並即時顯示這部電腦上的模擬器。",
       "useAnother": "使用另一部電腦的模擬器",
-      "useAnotherHint": "這部電腦不再執行模擬器，改為使用另一部電腦上的模擬器。",
+      "useAnotherHint": "WingLog 會改用另一部電腦上的模擬器。",
       "restartNeeded": "要使用另一部電腦的模擬器，需要重新啟動 WingLog。重新啟動後，輸入該部電腦的地址和代碼。",
       "restartNow": "立即重新啟動",
       "homeOnly": "僅限你的家居網絡。",
@@ -370,7 +370,7 @@
       "connectedToSimPc": "已連接至模擬飛行電腦",
       "done": "完成",
       "close": "關閉",
-      "flightActive": "請先完成或停止追蹤航班。現在重新啟動會結束航班。"
+      "flightActive": "重新啟動 WingLog 前，請結束並儲存航班，或取消航班。"
     }
   },
   "app": {
@@ -385,7 +385,7 @@
       "more": "更多"
     },
     "connection": {
-      "connected": "已連接（SimConnect {{version}}）",
+      "connected": "已連接模擬器",
       "connecting": "正在連接…",
       "disconnected": "已斷線 — 正在重試",
       "states": {
@@ -393,7 +393,7 @@
         "connecting": "連接中",
         "disconnected": "已斷線"
       },
-      "badge": "SimConnect：{{state}}",
+      "badge": "模擬器：{{state}}",
       "label": "模擬器",
       "simPcBadge": "模擬飛行電腦：{{state}}",
       "simPcNotConnected": "未連接至模擬飛行電腦",
@@ -477,7 +477,7 @@
     },
     "replaceDialog": {
       "title": "取代 {{registration}}",
-      "description": "把這架飛機的飛行紀錄轉到機隊中的另一架，並將其退役。適用於同一機體更換塗裝或登記標記。",
+      "description": "將這架飛機的飛行紀錄轉到機隊中的另一架飛機，並將原來的飛機標示為已退役。適用於同一機體更換塗裝或登記標記。",
       "replacementAircraft": "替代飛機",
       "selectPlaceholder": "— 請選擇 —",
       "checkingFlightHistory": "正在檢查航班紀錄…",
@@ -496,7 +496,7 @@
       "delete": "刪除",
       "retiredNote": "已退役{{date}} — 其航班紀錄仍會保留。",
       "retiredOn": "，時間為 {{date}}",
-      "replacedPrefix": "已退役 — 已由",
+      "replacedPrefix": "已退役，替代飛機為",
       "fields": {
         "airline": "航空公司",
         "currentAirport": "現時所在機場",
@@ -552,7 +552,7 @@
     "orTypeIcaoCode": "或輸入 ICAO 代碼",
     "waitingForSimBrief": "正在等待 SimBrief…",
     "createCustomAirframe": "在 SimBrief 中建立自訂機型設定檔",
-    "profileHint": "來自 SimBrief 的此機型社群機體。選擇一個會填入代碼或建立已儲存的設定，在下方未設定自訂設定時使用。",
+    "profileHint": "這些是 SimBrief 社群為此機型提供的設定檔。選擇後會自動填入代碼，或建立並儲存設定檔。如未在下方指定自訂設定檔，便會使用所選的設定檔。",
     "simbriefDefaultOption": "SimBrief 預設設定檔（{{engines}}）",
     "simbriefDefaultSelected": "SimBrief 預設 {{simbriefType}}（{{engines}}）",
     "customAirframeSaved": "自訂機型設定檔已儲存。",
@@ -660,9 +660,9 @@
     "description": "所有欄位均可留空。如全部留空，系統會按原有方式編製飛行計劃。",
     "loadFromPreviousFlight": "從歷史航班載入設定",
     "selectPastFlight": "— 選擇歷史航班 —",
-    "loadedFrom": "已從 {{loadedFrom}} 載入 — 未還原起飛日期／時間，因為這一直是最值得重新設定的一項。",
+    "loadedFrom": "已從 {{loadedFrom}} 載入。請重新設定出發日期和時間。",
     "tabs": {
-      "load": "載入",
+      "load": "載重",
       "fuel": "燃油",
       "cruise": "巡航",
       "route": "航路"
@@ -671,7 +671,7 @@
       "passengers": "乘客人數",
       "cargo": "貨物（kg）",
       "manualZfw": "手動 ZFW",
-      "manualPayload": "手動酬載",
+      "manualPayload": "手動輸入載重",
       "fuelFactor": "燃油係數",
       "extraFuel": "額外燃油（kg）",
       "contingencyPct": "應急燃油百分比",
@@ -868,7 +868,7 @@
     "nearest": "最近：",
     "hideTaxiChart": "隱藏滑行圖",
     "showTaxiChart": "顯示滑行圖",
-    "showTaxiChartTitle": "顯示滑行圖 — 出發/抵達機場的完整滑行道網絡",
+    "showTaxiChartTitle": "顯示滑行圖",
     "loadingTaxiChart": "正在載入 {{icao}} 的滑行圖……大型機場可能需要幾分鐘",
     "approximateRoute": "近似航路 — 此航班沒有存檔的飛行計劃",
     "showNetworkTraffic": "顯示 {{network}} 交通",
@@ -1106,12 +1106,12 @@
       "newStage": "新階段",
       "relayNote": "勾選或取消勾選服務時，會重新排列各階段。",
       "answerGsxChoice": "替我採用 GSX 的預設選擇",
-      "answerGsxChoiceNote": "當 GSX 詢問要使用哪個地勤或配餐業者時，選擇 GSX 標記為其建議的那個。其他問題一律由你決定。",
+      "answerGsxChoiceNote": "WingLog 會自動選擇 GSX 建議的地勤或配餐公司。其他問題由你回答。",
       "yes": "是",
       "no": "否",
       "fuel": "加油量",
       "fuelAsk": "詢問我",
-      "fuelBlock": "SimBrief 計劃燃油",
+      "fuelBlock": "SimBrief Block Fuel",
       "save": "儲存",
       "close": "關閉",
       "duplicate": "複製",
@@ -1173,7 +1173,7 @@
       "tower": "塔台",
       "ground": "地面",
       "delivery": "放行許可",
-      "atis": "自動情報",
+      "atis": "ATIS",
       "center": "區域管制"
     },
     "stepClimb": {
@@ -1219,7 +1219,7 @@
         "turnRight": "右轉",
         "heading": "航向",
         "qnh": "QNH",
-        "squawk": "詢答機",
+        "squawk": "Squawk",
         "contact": "聯絡",
         "holdingPoint": "等待點",
         "stand": "停機位",
@@ -1335,7 +1335,7 @@
       "gsxDetail": "將 GSX Pro 的服務收據附加到飛行紀錄冊中的航班。",
       "gsxFound": "已在這部電腦上找到 GSX 收據資料夾。",
       "gsxNotFound": "未在這部電腦上找到 GSX 收據資料夾。",
-      "gsxRemote": "GSX Remote Control",
+      "gsxRemote": "GSX 遙距控制",
       "gsxRemoteDetail": "直接在 WingLog 中操作 GSX 地勤服務選單。",
       "beyondAtc": "BeyondATC",
       "beyondAtcDetail": "顯示 BeyondATC 的許可與無線電通話，填寫你的離場和到場程序，繪製滑行路線，並可依飛行計劃申請階梯爬升。",
@@ -1343,8 +1343,8 @@
       "notAffiliated": "WingLog 與 GSX 和 BeyondATC 的開發商沒有關聯。它們是各自獨立的產品。"
     },
     "tracking": {
-      "title": "記錄",
-      "intro": "WingLog 可以自動開始和結束航班記錄。如果它與你的配置搭配不佳，可以關閉，改用按鈕。"
+      "title": "追蹤",
+      "intro": "WingLog 可以自動開始和停止追蹤航班。如自動追蹤運作異常，可將其關閉，改用按鈕操作。"
     },
     "updates": {
       "title": "更新"
@@ -1391,10 +1391,10 @@
   "online": {
     "fileOn": "在 {{network}} 提交",
     "noPrefileLink": "此計劃沒有 {{network}} 的提交連結。",
-    "beyondAtcHidden": "你在 {{network}} 連接網絡期間，BeyondATC 已隱藏。網絡的管制人員是唯一的聲音。",
+    "beyondAtcHidden": "連接 {{network}} 期間，WingLog 會隱藏 BeyondATC 的提示。",
     "autoTuneWarning": "BeyondATC 的自動調頻已開啟，可能會把你的無線電調離 {{network}} 管制人員的頻率。連接網絡期間請在 BeyondATC 頁面關閉自動調頻。",
-    "badgeTitle": "在 {{network}} 網上，呼號 {{callsign}}。",
-    "badgeProbably": "可能在 {{network}} 網上，呼號 {{callsign}}：一名起飛和到達機場與你的航班相同的飛行員距你不到 5 海里。在設定中輸入你的 CID 即可確認。",
+    "badgeTitle": "已連接 {{network}}，呼號為 {{callsign}}。",
+    "badgeProbably": "你可能已連接 {{network}}，呼號為 {{callsign}}。在你附近 5 海里內，有一名飛行員的起飛和目的機場與你的航班相同。請在設定中輸入 CID 以確認。",
     "atc": {
       "title": "你的機場網上管制 ({{network}})",
       "button": "{{network}} 管制 ({{online}})…",
