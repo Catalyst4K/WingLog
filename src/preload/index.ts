@@ -46,6 +46,7 @@ import {
   type StartFreeFlightInput,
   type RunMode,
   type Theme,
+  type Background,
   type TrackPoint,
   type WeightUnit,
   type WindSpeedUnit
@@ -132,6 +133,9 @@ const api: WingLogApi = {
     ipcRenderer.invoke(IpcChannels.settingsSetLandingDistanceUnit, unit),
   settingsGetTheme: () => ipcRenderer.invoke(IpcChannels.settingsGetTheme),
   settingsSetTheme: (theme: Theme) => ipcRenderer.invoke(IpcChannels.settingsSetTheme, theme),
+  settingsGetBackground: () => ipcRenderer.invoke(IpcChannels.settingsGetBackground),
+  settingsSetBackground: (background: Background) =>
+    ipcRenderer.invoke(IpcChannels.settingsSetBackground, background),
   settingsGetRunMode: () => ipcRenderer.invoke(IpcChannels.settingsGetRunMode),
   settingsSetRunMode: (mode: RunMode) => ipcRenderer.invoke(IpcChannels.settingsSetRunMode, mode),
   appUseAnotherPcSimAndRestart: () => ipcRenderer.invoke(IpcChannels.appUseAnotherPcSimAndRestart),

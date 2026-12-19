@@ -4,7 +4,7 @@ import type { OnlineStatus } from '@shared/ipc'
 import { LiveClientContext, type LiveClient } from '../live/LiveClient'
 import { OnlineBadge } from './OnlineBadge'
 
-function renderWith(initial: OnlineStatus | undefined): (status: OnlineStatus) => void {
+function renderWith(initial: OnlineStatus | undefined, compact = false): (status: OnlineStatus) => void {
   let push: (status: OnlineStatus) => void = () => undefined
   const client = {
     get: () => Promise.resolve(initial),
@@ -16,7 +16,7 @@ function renderWith(initial: OnlineStatus | undefined): (status: OnlineStatus) =
   } as unknown as LiveClient
   render(
     <LiveClientContext.Provider value={client}>
-      <OnlineBadge />
+      <OnlineBadge compact={compact} />
     </LiveClientContext.Provider>
   )
   return (status) => push(status)
@@ -35,6 +35,14 @@ describe('OnlineBadge', () => {
     renderWith(base)
     const badge = await screen.findByText('VATSIM · BAW1')
     expect(badge).toHaveAttribute('title', 'Online on VATSIM as BAW1.')
+  })
+
+  it('names the network alone when compact, keeping the callsign in its title', async () => {
+    renderWith({ ...base, state: 'probably' }, true)
+    const badge = await screen.findByText('VATSIM?')
+    expect(badge.getAttribute('title')).toMatch(/as BAW1/)
+    renderWith(base, true)
+    expect(await screen.findByText('VATSIM')).toHaveAttribute('title', 'Online on VATSIM as BAW1.')
   })
 
   it('names IVAO for IVAO', async () => {

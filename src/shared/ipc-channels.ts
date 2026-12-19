@@ -44,6 +44,8 @@ export const IpcChannels = {
   settingsSetLandingDistanceUnit: 'settings:set-landing-distance-unit',
   settingsGetTheme: 'settings:get-theme',
   settingsSetTheme: 'settings:set-theme',
+  settingsGetBackground: 'settings:get-background',
+  settingsSetBackground: 'settings:set-background',
   settingsGetRunMode: 'settings:get-run-mode',
   settingsSetRunMode: 'settings:set-run-mode',
   appUseAnotherPcSimAndRestart: 'app:use-another-pc-sim-and-restart',

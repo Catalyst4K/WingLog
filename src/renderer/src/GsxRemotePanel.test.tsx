@@ -817,6 +817,15 @@ describe('GsxRemotePanel', () => {
     expect(gsxRemoteRunCommand).toHaveBeenCalledWith('CUSTOMIZE_AIRPORT_POSITION')
   })
 
+  it('draws the command bar as a glass panel with no 3 px ink rule', async () => {
+    withWinglog({ gsxRemoteGetCommandBar: vi.fn().mockResolvedValue(COMMAND_BAR) })
+    render(<GsxRemotePanel />)
+
+    const panel = await screen.findByRole('region', { name: 'Commands' })
+    expect(panel).toHaveClass('glass-panel')
+    expect(panel).not.toHaveClass('border-t-[3px]', 'bg-card')
+  })
+
   it('requires a second tap to confirm before running Restart Couatl', async () => {
     const gsxRemoteRunCommand = vi.fn().mockResolvedValue(undefined)
     withWinglog({ gsxRemoteGetCommandBar: vi.fn().mockResolvedValue(COMMAND_BAR), gsxRemoteRunCommand })

@@ -125,36 +125,40 @@ export function SettingsNav(props: {
           </SelectContent>
         </Select>
       </div>
-      <TabsList
-        variant="line"
-        className="hidden w-[248px] shrink-0 gap-0 self-stretch border-r border-border py-1 pr-3 group-data-vertical/tabs:items-stretch @3xl:flex"
-      >
-        {groups.map((group) => (
-          <div key={group.label} role="presentation" className="flex flex-col gap-0.5">
-            <span
-              aria-hidden="true"
-              className="px-2.5 pt-3.5 pb-1 font-display text-xs font-bold text-muted-foreground"
-            >
-              {group.label}
-            </span>
-            {group.pages.map(({ value, label, light, status }) => (
-              <TabsTrigger
-                key={value}
-                value={value}
-                className="h-11 justify-between rounded-md px-2.5 text-[15px] font-normal text-muted-foreground after:hidden data-active:bg-card! data-active:font-semibold data-active:text-foreground"
+      {/* A glass panel of its own beside the page (board 15), only as tall as its list. The list itself is the line variant, whose
+          transparent fill and square corners would override the glass, so the panel is a wrapper. */}
+      <div className="glass-panel hidden w-[248px] shrink-0 self-start p-2 @3xl:block">
+        <TabsList
+          variant="line"
+          className="w-full gap-0 group-data-vertical/tabs:h-auto group-data-vertical/tabs:items-stretch"
+        >
+          {groups.map((group) => (
+            <div key={group.label} role="presentation" className="flex flex-col gap-0.5">
+              <span
+                aria-hidden="true"
+                className="px-2.5 pt-3.5 pb-1 font-display text-xs font-bold text-muted-foreground"
               >
-                {label}
-                {(light || status) && (
-                  <span className="inline-flex items-center gap-1.5 font-sans text-xs font-normal tracking-normal">
-                    {status}
-                    {light && <StatusLight state={light} />}
-                  </span>
-                )}
-              </TabsTrigger>
-            ))}
-          </div>
-        ))}
-      </TabsList>
+                {group.label}
+              </span>
+              {group.pages.map(({ value, label, light, status }) => (
+                <TabsTrigger
+                  key={value}
+                  value={value}
+                  className="h-11 justify-between rounded-md px-2.5 text-[15px] font-normal text-muted-foreground after:hidden data-active:bg-foreground/[0.06]! data-active:font-semibold data-active:text-foreground"
+                >
+                  {label}
+                  {(light || status) && (
+                    <span className="inline-flex items-center gap-1.5 font-sans text-xs font-normal tracking-normal">
+                      {status}
+                      {light && <StatusLight state={light} />}
+                    </span>
+                  )}
+                </TabsTrigger>
+              ))}
+            </div>
+          ))}
+        </TabsList>
+      </div>
     </>
   )
 }

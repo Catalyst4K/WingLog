@@ -15,6 +15,7 @@ import { flightLabel } from './flight-label'
 import { useLiveWaypoints } from './procedure-selection'
 import { useDefaultApproach } from './use-default-approach'
 import { OfpCard, PlanFlightCard } from './dispatch/DispatchCards'
+import { PANEL_OPENER_CLASS } from './dispatch/panel-classes'
 import { flightFromOfp, planRequest, useDispatchLists, usePlanForm } from './dispatch/use-dispatch-state'
 
 /**
@@ -206,8 +207,8 @@ export function DispatchView(props: {
     const ok = await confirm({
       title: t('dispatchView.discardThisPlan'),
       description: t('dispatchView.canFetchAgain'),
-      confirmLabel: t('dispatchView.discardPlan'),
-      destructive: true
+      // Not red: the plan can be fetched again (glass round 4, decision 8).
+      confirmLabel: t('dispatchView.discardPlan')
     })
     if (!ok) return
     setAirframeCapture(null)
@@ -278,9 +279,11 @@ export function DispatchView(props: {
 
           {ofp && (
             <div className="order-4 min-w-0">
-              <Card className="rounded-b-md [--card-spacing:--spacing(5)]">
+              <Card className="[--card-spacing:--spacing(5)]">
                 <CardContent className="flex flex-col gap-3">
-                  <h2 className="m-0 font-display text-[17px] font-bold tracking-[-0.01em]">
+                  <h2
+                    className={`m-0 font-display text-[17px] font-bold tracking-[-0.01em] ${PANEL_OPENER_CLASS}`}
+                  >
                     {t('dispatchView.procedures')}
                   </h2>
                   <NavdataCycleNote planAirac={ofp.airac} />

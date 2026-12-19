@@ -24,6 +24,13 @@ describe('RouteProfile', () => {
     expect(screen.queryByTestId('route-profile-aircraft')).not.toBeInTheDocument()
   })
 
+  it('is a glass panel with no 3 px ink rule', () => {
+    render(<RouteProfile waypoints={ROUTE} aircraft={null} altitudeUnit="ft" />)
+    const panel = screen.getByTestId('route-profile')
+    expect(panel).toHaveClass('glass-panel')
+    expect(panel).not.toHaveClass('border-t-[3px]', 'bg-card')
+  })
+
   it('puts the aircraft on it in ink, at its place along the route', () => {
     const { rerender } = render(
       <RouteProfile waypoints={ROUTE} aircraft={{ lon: 1.1, lat: 0, altitudeFt: 9500 }} altitudeUnit="ft" />

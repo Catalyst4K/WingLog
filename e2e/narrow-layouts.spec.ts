@@ -96,6 +96,16 @@ for (const [width, height] of [
       await expect(page.getByText('GSX Menu')).toBeInViewport()
       await expectNoHorizontalScroll(page)
 
+      // Dispatch and Settings in glass (glass-shell.md step 5): their panels fit too.
+      await page.getByRole('tab', { name: 'Dispatch' }).click()
+      await expect(page.getByRole('heading', { name: 'Plan a flight' })).toBeInViewport()
+      await expectNoHorizontalScroll(page)
+
+      await openFromMore(page, 'Settings')
+      await expect(page.getByRole('combobox', { name: 'Settings page' })).toBeInViewport()
+      await expect(page.getByRole('heading', { name: 'General' })).toBeInViewport()
+      await expectNoHorizontalScroll(page)
+
       // The sim word and its lights are still in the window (whether the sim is running here doesn't matter).
       await expect(page.locator('header').getByText('Sim', { exact: true })).toBeInViewport({ ratio: 1 })
     } finally {
@@ -132,9 +142,14 @@ test('at the default window width every tab label sits on one line, under its un
     expect(new Set(heights).size).toBe(1)
     // The tab's own text (v2: no icon and no inner span) stays on one line.
     const tab = page.getByRole('tab', { name: 'Ground services' })
-    const lineHeight = await tab.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight))
+    // The tab itself is the header's full 56 px (glass-shell.md step 3), so count the label's lines rather than measure the tab.
     expect(await tab.evaluate((el) => getComputedStyle(el).whiteSpace)).toBe('nowrap')
-    expect((await tab.boundingBox())!.height).toBeLessThanOrEqual(lineHeight * 2)
+    const lines = await tab.evaluate((el) => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size
+    })
+    expect(lines).toBe(1)
   } finally {
     await cleanup()
     await gsx.stop()
@@ -184,5 +199,18 @@ test('the wrap rule: one width for the whole app, with the pages stacked in the 
   } finally {
     await cleanup()
     await gsx.stop()
+  }
+})
+
+test('at 760 px with no add-ons set up, Settings stays a tab and there is no More', async () => {
+  // glass-shell.md step 3, glass round 4 decision 2: More shows only when it would hold two or more pages.
+  const { app, window: page, cleanup } = await launchApp()
+  try {
+    await setWidth(app, 760, 900)
+    await expect(page.getByRole('tab', { name: 'Settings', exact: true })).toBeVisible()
+    await expect(page.locator('header button[aria-haspopup="dialog"]')).toHaveCount(0)
+    await expectNoHorizontalScroll(page)
+  } finally {
+    await cleanup()
   }
 })

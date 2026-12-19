@@ -871,6 +871,13 @@ describe('FleetView', () => {
     await pickSelectOption(user, 'G-NEWTAIL — A320')
     expect(await screen.findByText(/2 flights will move/)).toBeInTheDocument()
 
+    // Replace moves every flight and can't be undone: red, and set apart on the left with Cancel on the right.
+    const buttons = within(screen.getByRole('dialog')).getAllByRole('button', {
+      name: /^(Replace aircraft|Cancel)$/
+    })
+    expect(buttons.map((b) => b.textContent)).toEqual(['Replace aircraft', 'Cancel'])
+    expect(buttons[0]).toHaveClass('text-destructive')
+
     await user.click(screen.getByText('Replace aircraft'))
     await waitFor(() => expect(winglog.aircraftReplace).toHaveBeenCalledWith(1, 2))
   })

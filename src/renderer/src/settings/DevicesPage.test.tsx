@@ -174,6 +174,8 @@ describe('DevicesPage on the sim PC', () => {
     const dialog = await screen.findByRole('alertdialog')
     expect(within(dialog).getByText('Remove iPad?')).toBeInTheDocument()
     expect(within(dialog).getByText('It will need to pair again.')).toBeInTheDocument()
+    // It can pair again, so Remove is not red.
+    expect(within(dialog).getByRole('button', { name: 'Remove' })).not.toHaveClass('text-destructive')
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     expect(api.lanRevokeDevice).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Remove iPad' }))
@@ -408,6 +410,8 @@ describe('DevicesPage on a client', () => {
     const ask = await screen.findByRole('alertdialog')
     expect(within(ask).getByText('Forget the sim PC?')).toBeInTheDocument()
     expect(within(ask).getByText('This computer will need to pair again.')).toBeInTheDocument()
+    // It can pair again, so Forget is not red.
+    expect(within(ask).getByRole('button', { name: 'Forget' })).not.toHaveClass('text-destructive')
     await user.click(within(ask).getByRole('button', { name: 'Cancel' }))
     expect(api.hostLinkForget).not.toHaveBeenCalled()
     await user.click(within(list).getByRole('button', { name: 'Forget' }))

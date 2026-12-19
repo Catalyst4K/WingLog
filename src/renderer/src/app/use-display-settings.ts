@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from 'react'
 import type {
   AltitudeUnit,
   AppLanguage,
+  Background,
   LandingDistanceUnit,
   MapLanguage,
   Theme,
@@ -27,6 +28,10 @@ export interface DisplaySettings {
   appLanguage: AppLanguage
   landingDistanceUnit: LandingDistanceUnit
   theme: Theme
+  /** Whether the dark theme is on, once 'system' is resolved: the sky needs to know. */
+  dark: boolean
+  /** What is under every page: the sky following the clock, or a plain one. */
+  background: Background
   /** Gates the GSX Remote Control tab — hidden until its settings load, then tracks live
    *  toggles from Settings, so the tab appears or disappears immediately rather than only
    *  after the next app restart. */
@@ -42,6 +47,7 @@ export interface DisplaySettings {
   onMapLanguageChange: (language: MapLanguage) => Promise<void>
   onAppLanguageChange: (language: AppLanguage) => Promise<void>
   onThemeChange: (theme: Theme) => Promise<void>
+  onBackgroundChange: (background: Background) => Promise<void>
 }
 
 /**
@@ -101,6 +107,30 @@ function useStoredUnits(
 }
 
 /**
+ * Applies the resolved theme by toggling the `dark` class index.css's tokens key off (docs/plans/settings-ui-page.md). 'system' resolves
+ * via prefers-color-scheme and keeps listening, so the app follows an OS appearance change made while it's open.
+ *
+ * @param theme The theme setting.
+ * @returns Whether the dark theme is on, once 'system' is resolved.
+ */
+function useResolvedTheme(theme: Theme): boolean {
+  const [dark, setDark] = useState(false)
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-color-scheme: dark)')
+    function applyResolvedTheme(): void {
+      const isDark = theme === 'dark' || (theme === 'system' && media.matches)
+      document.documentElement.classList.toggle('dark', isDark)
+      setDark(isDark)
+    }
+    applyResolvedTheme()
+    if (theme !== 'system') return
+    media.addEventListener('change', applyResolvedTheme)
+    return () => media.removeEventListener('change', applyResolvedTheme)
+  }, [theme])
+  return dark
+}
+
+/**
  * Loads the display settings once on mount, applies the theme, and saves each change.
  *
  * @returns The settings and their change handlers.
@@ -113,6 +143,7 @@ export function useDisplaySettings(): DisplaySettings {
   const [appLanguage, setAppLanguage] = useState<AppLanguage>('system')
   const [landingDistanceUnit, setLandingDistanceUnit] = useState<LandingDistanceUnit>('ft')
   const [theme, setTheme] = useState<Theme>('system')
+  const [background, setBackground] = useState<Background>('timeOfDay')
   const [gsxRemoteEnabled, setGsxRemoteEnabled] = useState(false)
   const [beyondAtcEnabled, setBeyondAtcEnabled] = useState(false)
   useSimPcAddOns(setGsxRemoteEnabled, setBeyondAtcEnabled)
@@ -122,6 +153,7 @@ export function useDisplaySettings(): DisplaySettings {
   useEffect(() => {
     runAsync('App settingsGetMapLanguage', winglogApi().settingsGetMapLanguage().then(setMapLanguage))
     runAsync('App settingsGetTheme', winglogApi().settingsGetTheme().then(setTheme))
+    runAsync('App settingsGetBackground', winglogApi().settingsGetBackground().then(setBackground))
     runAsync(
       'App settingsGetGsxRemote',
       winglogApi()
@@ -145,21 +177,7 @@ export function useDisplaySettings(): DisplaySettings {
     )
   }, [])
 
-  // Applies the resolved theme by toggling the `dark` class index.css's tokens key off
-  // (docs/plans/settings-ui-page.md) — both palettes already existed as dead CSS before
-  // this, nothing ever added the class. 'system' resolves via prefers-color-scheme and
-  // keeps listening, so the app follows an OS appearance change made while it's open.
-  useEffect(() => {
-    const media = window.matchMedia('(prefers-color-scheme: dark)')
-    function applyResolvedTheme(): void {
-      const dark = theme === 'dark' || (theme === 'system' && media.matches)
-      document.documentElement.classList.toggle('dark', dark)
-    }
-    applyResolvedTheme()
-    if (theme !== 'system') return
-    media.addEventListener('change', applyResolvedTheme)
-    return () => media.removeEventListener('change', applyResolvedTheme)
-  }, [theme])
+  const dark = useResolvedTheme(theme)
 
   return {
     weightUnit,
@@ -169,6 +187,8 @@ export function useDisplaySettings(): DisplaySettings {
     appLanguage,
     landingDistanceUnit,
     theme,
+    dark,
+    background,
     gsxRemoteEnabled,
     setGsxRemoteEnabled,
     beyondAtcEnabled,
@@ -202,6 +222,10 @@ export function useDisplaySettings(): DisplaySettings {
     onThemeChange: async (next) => {
       setTheme(next)
       await winglogApi().settingsSetTheme(next)
+    },
+    onBackgroundChange: async (next) => {
+      setBackground(next)
+      await winglogApi().settingsSetBackground(next)
     }
   }
 }

@@ -96,6 +96,7 @@ import type {
 import type {
   AltitudeUnit,
   AppLanguage,
+  Background,
   LandingDistanceUnit,
   MapLanguage,
   SetupContext,
@@ -287,6 +288,8 @@ export interface WingLogApi {
   settingsSetLandingDistanceUnit: (unit: LandingDistanceUnit) => Promise<void>
   settingsGetTheme: () => Promise<Theme>
   settingsSetTheme: (theme: Theme) => Promise<void>
+  settingsGetBackground: () => Promise<Background>
+  settingsSetBackground: (background: Background) => Promise<void>
   /** The run mode chosen for the next launch (multi-device builds only): null when none was chosen yet. */
   settingsGetRunMode: () => Promise<RunMode | null>
   /** Chooses the run mode for the next launch. Refused when multi-device is not built in. */

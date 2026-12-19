@@ -40,6 +40,7 @@ describe('channelKind', () => {
     expect(channelKind('dispatchOpenOfpPdf')).toBe('local')
     expect(channelKind('aircraftList')).toBe('query')
     expect(channelKind('settingsGetTheme')).toBe('query')
+    expect(channelKind('settingsGetBackground')).toBe('query')
     for (const key of [
       'logbookGetRouteMap',
       'logbookGetHomeStats',

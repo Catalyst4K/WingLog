@@ -122,8 +122,8 @@ for (const [locale, label, language, settings, track, dispatch, advanced, payloa
         await resize(width)
         await expectHeaderFits()
       }
-      await page.locator('header button[aria-haspopup="dialog"]').click()
-      await page.getByRole('button', { name: settings, exact: true }).click()
+      // With no add-ons More would hold Settings alone, so Settings stays a tab (glass round 4, decision 2).
+      await page.getByRole('tab', { name: settings, exact: true }).click()
       await expect(page.getByRole('combobox', { name: language, exact: true })).toBeAttached()
       await expectHeaderFits()
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)

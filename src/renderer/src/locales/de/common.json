@@ -78,7 +78,6 @@
     },
     "theme": {
       "cardTitle": "Design",
-      "appearance": "Erscheinungsbild",
       "light": "Hell",
       "dark": "Dunkel",
       "system": "System"
@@ -258,7 +257,13 @@
       "cardTitle": "Sprache"
     },
     "appearance": {
-      "cardTitle": "Darstellung und Fenster"
+      "cardTitle": "Erscheinungsbild"
+    },
+    "background": {
+      "label": "Hintergrund",
+      "note": "Der Himmel folgt der Tageszeit laut der Uhr dieses Computers.",
+      "timeOfDay": "Tageszeit",
+      "plain": "Schlicht"
     },
     "pageLede": {
       "general": "Einheiten, Sprache, Aussehen von WingLog und Aufzeichnung.",
@@ -438,7 +443,8 @@
       "update": "Aktualisieren",
       "dismiss": "Verwerfen"
     },
-    "whatsNew": "Neu in WingLog 1.5: ein zweiter Bildschirm für Handy oder Tablet, Updates mit einem Klick, eine Warnung bei wenig Speicherplatz und eine genauere Rollroute. Den zweiten Bildschirm aktivierst du unter Einstellungen → Geräte."
+    "whatsNewTitle": "Neu in WingLog 2.0",
+    "whatsNewBody": "Startseite, eigene Airlines und geplante Flüge. Die vollständige Liste findest du unter Einstellungen → Info und Updates."
   },
   "fleetView": {
     "atStand": "Position {{stand}}",

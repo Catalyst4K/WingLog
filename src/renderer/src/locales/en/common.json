@@ -78,7 +78,6 @@
     },
     "theme": {
       "cardTitle": "Theme",
-      "appearance": "Appearance",
       "light": "Light",
       "dark": "Dark",
       "system": "System"
@@ -258,7 +257,13 @@
       "cardTitle": "Language"
     },
     "appearance": {
-      "cardTitle": "Appearance and window"
+      "cardTitle": "Appearance"
+    },
+    "background": {
+      "label": "Background",
+      "note": "The sky follows the time of day on this computer’s clock.",
+      "timeOfDay": "Time of day",
+      "plain": "Plain"
     },
     "pageLede": {
       "general": "Units, language, how WingLog looks, and how it tracks.",
@@ -438,7 +443,8 @@
       "update": "Update",
       "dismiss": "Dismiss"
     },
-    "whatsNew": "New in WingLog 1.5: a second screen for your phone or tablet, one-click updates, a low disk space warning and a more accurate taxi line. Turn the second screen on in Settings → Devices."
+    "whatsNewTitle": "New in WingLog 2.0",
+    "whatsNewBody": "Home, your own airlines and the Schedule. The full list is in Settings → About and updates."
   },
   "fleetView": {
     "atStand": "stand {{stand}}",

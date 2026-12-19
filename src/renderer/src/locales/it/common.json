@@ -79,7 +79,6 @@
     },
     "theme": {
       "cardTitle": "Tema",
-      "appearance": "Aspetto",
       "light": "Chiaro",
       "dark": "Scuro",
       "system": "Sistema"
@@ -261,7 +260,13 @@
       "cardTitle": "Lingua"
     },
     "appearance": {
-      "cardTitle": "Aspetto e finestra"
+      "cardTitle": "Aspetto"
+    },
+    "background": {
+      "label": "Sfondo",
+      "note": "Il cielo segue l’ora del giorno secondo l’orologio di questo computer.",
+      "timeOfDay": "Ora del giorno",
+      "plain": "Semplice"
     },
     "pageLede": {
       "general": "Unità, lingua, aspetto di WingLog e come registra.",
@@ -441,7 +446,8 @@
       "update": "Aggiorna",
       "dismiss": "Ignora"
     },
-    "whatsNew": "Novità di WingLog 1.5: un secondo schermo per telefono o tablet, aggiornamenti con un clic, un avviso di poco spazio su disco e una linea di rullaggio più precisa. Attiva il secondo schermo in Impostazioni → Dispositivi."
+    "whatsNewTitle": "Novità di WingLog 2.0",
+    "whatsNewBody": "Home, le tue compagnie aeree e il Programma voli. L’elenco completo è in Impostazioni → Informazioni e aggiornamenti."
   },
   "fleetView": {
     "atStand": "piazzola {{stand}}",
