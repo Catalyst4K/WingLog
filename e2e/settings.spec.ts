@@ -106,3 +106,43 @@ test('automatic tracking start and finish can each be switched off, and stay off
     rmSync(userDataDir, { recursive: true, force: true })
   }
 })
+
+test('the Background setting defaults to Time of day, saves, and stays Plain after a restart', async () => {
+  // Settings › General › Appearance (winglog-backend's docs/plans/glass-shell.md step 2).
+  const userDataDir = mkdtempSync(join(tmpdir(), 'winglog-e2e-background-'))
+  try {
+    const first = await launchApp({ userDataDir })
+    try {
+      expect(await first.window.evaluate(() => window.winglog.settingsGetBackground())).toBe('timeOfDay')
+      await first.window.getByRole('tab', { name: 'Settings' }).click()
+      const row = first.window.getByRole('group', { name: 'Background' })
+      await expect(row.getByRole('button', { name: 'Time of day', exact: true })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      )
+      await row.getByRole('button', { name: 'Plain', exact: true }).click()
+      await expect(row.getByRole('button', { name: 'Plain', exact: true })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      )
+      expect(await first.window.evaluate(() => window.winglog.settingsGetBackground())).toBe('plain')
+    } finally {
+      await first.cleanup()
+    }
+
+    const second = await launchApp({ userDataDir })
+    try {
+      expect(await second.window.evaluate(() => window.winglog.settingsGetBackground())).toBe('plain')
+      await second.window.getByRole('tab', { name: 'Settings' }).click()
+      const row = second.window.getByRole('group', { name: 'Background' })
+      await expect(row.getByRole('button', { name: 'Plain', exact: true })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      )
+    } finally {
+      await second.cleanup()
+    }
+  } finally {
+    rmSync(userDataDir, { recursive: true, force: true })
+  }
+})

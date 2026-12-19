@@ -201,3 +201,16 @@ test('the wrap rule: one width for the whole app, with the pages stacked in the 
     await gsx.stop()
   }
 })
+
+test('at 760 px with no add-ons set up, Settings stays a tab and there is no More', async () => {
+  // glass-shell.md step 3, glass round 4 decision 2: More shows only when it would hold two or more pages.
+  const { app, window: page, cleanup } = await launchApp()
+  try {
+    await setWidth(app, 760, 900)
+    await expect(page.getByRole('tab', { name: 'Settings', exact: true })).toBeVisible()
+    await expect(page.locator('header button[aria-haspopup="dialog"]')).toHaveCount(0)
+    await expectNoHorizontalScroll(page)
+  } finally {
+    await cleanup()
+  }
+})
