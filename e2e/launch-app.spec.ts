@@ -1,0 +1,23 @@
+import { existsSync } from 'node:fs'
+import { expect, test } from '@playwright/test'
+import { launchApp } from './launch-app'
+
+test('cleanup stops a test app that refuses to quit and removes its isolated profile', async () => {
+  const { app, cleanup } = await launchApp({ env: { WINGLOG_E2E_WINDOW: 'hidden' } })
+  const child = app.process()
+  const exited = (): boolean => child.exitCode !== null || child.signalCode !== null
+  try {
+    const profile = await app.evaluate(({ app: electronApp }) => {
+      // A blocked shutdown without opening a real confirmation dialog on the desktop.
+      electronApp.on('before-quit', (event) => event.preventDefault())
+      return electronApp.getPath('userData')
+    })
+    expect(existsSync(profile)).toBe(true)
+    await cleanup()
+    expect(exited()).toBe(true)
+    expect(existsSync(profile)).toBe(false)
+  } finally {
+    // A regression in cleanup must not strand the test process itself.
+    if (!exited()) child.kill('SIGKILL')
+  }
+})

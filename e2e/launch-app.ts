@@ -1,4 +1,5 @@
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { once } from 'node:events'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -69,6 +70,19 @@ async function unusedPort(): Promise<number> {
 const CLOSE_TIMEOUT_MS = 10_000
 
 /**
+ * electron-log uses the app name under the home directory on macOS. launchApp gives
+ * each Mac process its profile as HOME so no run reads or writes a personal log.
+ *
+ * @param userDataDir The isolated profile supplied to Electron.
+ * @returns The main log belonging to this test process.
+ */
+export function mainLogPath(userDataDir: string): string {
+  return process.platform === 'darwin'
+    ? join(userDataDir, 'Library', 'Logs', 'winglog', 'main.log')
+    : join(userDataDir, 'logs', 'main.log')
+}
+
+/**
  * Keeps the app's main.log in `test-results/` when it records an uncaught exception, before the isolated profile is deleted: a
  * flake in which the main process threw (`timer._onTimeout is not a function`, one launch in about 80 under load)
  * otherwise leaves nothing to read.
@@ -76,7 +90,7 @@ const CLOSE_TIMEOUT_MS = 10_000
  * @param userDataDir The profile the app ran in.
  */
 function keepErrorLog(userDataDir: string): void {
-  const log = join(userDataDir, 'logs', 'main.log')
+  const log = mainLogPath(userDataDir)
   if (!existsSync(log) || !/Uncaught|TypeError|ReferenceError/.test(readFileSync(log, 'utf8'))) return
   const dir = join(process.cwd(), 'test-results')
   mkdirSync(dir, { recursive: true })
@@ -92,13 +106,10 @@ export async function launchApp(options: LaunchAppOptions = {}): Promise<Launche
   for (const [key, value] of Object.entries(process.env)) {
     if (value !== undefined && key !== 'ELECTRON_RUN_AS_NODE') env[key] = value
   }
-  // Headless CI's xvfb display has no real GPU — main/index.ts's matching check switches
-  // to a software WebGL2 implementation when this is set, avoiding a real crash confirmed
-  // live in Logbook's e2e test (FlightMap's maplibre-gl map failing to get a GPU context,
-  // then crashing the renderer on unmount). Always on for every e2e launch, real or local —
-  // never set anywhere real usage runs, so it can't affect a real user. A machine with a real GPU can set it to an empty string
-  // in the shell to draw the maps on the GPU for screenshots (the software one drew nothing on the Mac, 2026-11-06).
-  env.WINGLOG_E2E_SOFTWARE_GL = process.env.WINGLOG_E2E_SOFTWARE_GL ?? '1'
+  // SwiftShader gives headless Linux CI WebGL2, but prevents a WebGL2 context on
+  // Apple Silicon. Keep the override for diagnostics and use native graphics on Mac.
+  env.WINGLOG_E2E_SOFTWARE_GL =
+    process.env.WINGLOG_E2E_SOFTWARE_GL ?? (process.platform === 'darwin' ? '' : '1')
   // The update check (updates/update-check.ts) asks GitHub 30 s after launch. Point it at a
   // closed local port so no e2e run ever reaches the real API; updates.spec.ts overrides
   // this with its own fake release server. Only honoured by an unpackaged build.
@@ -125,12 +136,15 @@ export async function launchApp(options: LaunchAppOptions = {}): Promise<Launche
   // Closing asks first while a flight is tracked (main/window/CloseGuard.ts); a test that ends with a flight still running has no one to answer.
   env.WINGLOG_E2E_NO_CLOSE_PROMPT = '1'
   Object.assign(env, options.env)
+  if (process.platform === 'darwin') env.HOME = userDataDir
 
   const app = await electron.launch({
     args: [projectRoot, `--user-data-dir=${userDataDir}`],
     cwd: projectRoot,
     env
   })
+  // Playwright releases the process handle when the app exits, including on an in-app quit.
+  const child = app.process()
   const window = await app.firstWindow()
   await window.waitForLoadState('domcontentloaded')
   if (!options.keepSetup) {
@@ -153,7 +167,13 @@ export async function launchApp(options: LaunchAppOptions = {}): Promise<Launche
         app.close().then(() => true),
         new Promise<boolean>((resolve) => setTimeout(() => resolve(false), CLOSE_TIMEOUT_MS))
       ])
-      if (!closed) app.process().kill()
+      // A graceful termination can ask the same close question again. Only force
+      // the child we launched, and wait for its exit before removing its profile.
+      if (!closed && child.exitCode === null && child.signalCode === null) {
+        const exited = once(child, 'exit')
+        child.kill('SIGKILL')
+        await exited
+      }
       keepErrorLog(userDataDir)
       if (ownedUserDataDir) rmSync(userDataDir, { recursive: true, force: true })
     }
