@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test, type ElectronApplication, type Page } from '@playwright/test'
+import { mainLogPath } from './launch-app'
 import { latestTopic, openPhone } from './lan-device'
 import { CHOICE_A, CHOICE_B, launchTaxiFlight, screensAgree, taxiLineSettled } from './screens-agree'
 
@@ -58,7 +59,7 @@ test.describe('Second screen: faults', () => {
       back.close()
       // The recorded taxi leaves the line twice: both re-routes came back from the worker thread, none from the main one.
       const userData = await world.app.evaluate(({ app: electronApp }) => electronApp.getPath('userData'))
-      const log = readFileSync(join(userData, 'logs', 'main.log'), 'utf8')
+      const log = readFileSync(mainLogPath(userData), 'utf8')
       expect(log).toMatch(/ZJSY taxi line re-routed at .* points [(][0-9]+ ms[)]/)
       expect(log).not.toContain('could not re-route')
     } finally {
