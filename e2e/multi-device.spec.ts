@@ -41,6 +41,9 @@ test('a client starts none of the host services and offers none of their setting
       expect(await client.window.evaluate(() => window.winglog.settingsGetGsxRemote())).toMatchObject({
         enabled: false
       })
+      // The Mac twin opens on Home like the PC (home-page.md, D2); with no sim PC paired, its pane offers the pairing.
+      await expect(client.window.getByRole('tab', { name: 'Home' })).toHaveAttribute('aria-selected', 'true')
+      await expect(client.window.getByText('Pair with your sim PC')).toBeVisible()
       // A wide window, so Settings lists its pages down the side (a narrow one has a picker instead).
       await client.window.setViewportSize({ width: 1400, height: 900 })
       await client.window.getByRole('tab', { name: 'Settings' }).click()
@@ -115,6 +118,7 @@ test('a new PC that says it connects to the sim PC restarts as a client and ends
       // Left for later: the empty Fleet and Logbook say where their rows come from, add nothing of their own, and lead back here.
       await page.keyboard.press('Escape')
       await expect(connect).toHaveCount(0)
+      await expect(page.getByRole('tab', { name: 'Home' })).toHaveAttribute('aria-selected', 'true')
       const arrives = 'Your fleet and logbook arrive from the sim PC once this computer is paired with it.'
       for (const tab of ['Logbook', 'Fleet']) {
         await page.getByRole('tab', { name: tab }).click()

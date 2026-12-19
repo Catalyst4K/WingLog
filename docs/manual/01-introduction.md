@@ -12,6 +12,7 @@ you have them.
 
 | Page | What it's for |
 |---|---|
+| **Home** | The page WingLog opens on: a globe of every route you have flown, your totals, and what to fly next. |
 | **Fleet** | Your aircraft: registration, type, airline, photo, SimBrief profile, hours, flights, landings, and where each one last parked. |
 | **Dispatch** | Plan a flight with SimBrief, check the weather, choose your departure and arrival procedures, then press **Fly**. |
 | **Track** | The live flight: map, phase, times, procedures, weather, taxi routes, and automatic start and finish. |
@@ -20,6 +21,20 @@ you have them.
 | **Second screen** | Your flight on a phone or tablet on the same Wi-Fi: the live map, your plan, GSX and BeyondATC (when turned on in Settings). |
 | **Logbook** | Every flight and every landing, with charts, a map of the route flown and a 0-100 landing score. |
 | **Settings** | Units, language, theme, add-ons, tracking, your data, updates, and About. |
+
+## Home
+
+WingLog opens on **Home**, unless a flight is planned or in progress, when it opens on **Track**.
+Behind everything is a globe with a line for every route in your logbook; the more often you have flown
+a route, the stronger its line. Drag the globe to turn it, and scroll or pinch to zoom.
+
+- **Your totals** (flights, block hours, distance, airports, countries and aircraft) sit at the left,
+  with one record that changes each time you open the page, such as your longest flight. Click them to
+  open the Logbook's **Stats** tab.
+- **The pane on the right** shows the flight now (planned or in progress), your last flight with its
+  landing score, and where you could fly next: the places you usually fly to from the airport you last
+  landed at, most flown first. **Open Dispatch** takes you to Dispatch to plan it.
+- With an empty logbook the page shows everything at zero until your first flight is done.
 
 ## Requirements
 

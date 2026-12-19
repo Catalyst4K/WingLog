@@ -3,6 +3,14 @@
 Every completed flight lands in the Logbook. The top of the page shows your totals: flights, flight
 hours and miles flown.
 
+## Stats
+
+The **Stats** tab shows every record at once: your most flown route, longest flight, favourite
+aircraft type, most flown aircraft, most visited airport, countries visited, first flight, busiest
+month and smoothest landing. Below them are your flights over the last 12 months, your most flown
+routes and your aircraft types. Click a record to open its flight. Home shows one of these records at
+a time, taking turns.
+
 ## Flights and Landings
 
 - **Flights** lists every flight. Sort by date, flight number, route, aircraft, block time, fuel

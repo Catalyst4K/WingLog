@@ -1,8 +1,10 @@
+import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test, expect } from '@playwright/test'
 import { launchApp } from './launch-app'
+import { electronBinary } from './electron-binary'
 
 /**
  * Home as the first page (DevVault Projects/WingLog/plans/home-page.md, step 2): a fresh
@@ -68,6 +70,54 @@ test('a launch with a flight planned opens on Track, and Home shows it as the fl
       await expect(page.getByRole('tab', { name: 'Track' })).toHaveAttribute('aria-selected', 'true')
     } finally {
       await second.cleanup()
+    }
+  } finally {
+    rmSync(userDataDir, { recursive: true, force: true })
+  }
+})
+
+/**
+ * A logbook with a completed flight in it (the same seed logbook.spec.ts uses: the committed replay fixture
+ * written to a real database file): Home shows its totals and a route on the globe, and the totals open
+ * the Logbook's Stats tab with the records.
+ */
+test('a seeded logbook shows its totals on Home, and they open the Stats tab with its records', async () => {
+  const userDataDir = mkdtempSync(join(tmpdir(), 'winglog-e2e-home-seeded-'))
+  try {
+    execFileSync(
+      electronBinary(),
+      [
+        './node_modules/vitest/vitest.mjs',
+        'run',
+        '--config',
+        'config/vitest.config.ts',
+        'src/main/tracking/seed-e2e-completed-flight.test.ts'
+      ],
+      {
+        env: {
+          ...process.env,
+          ELECTRON_RUN_AS_NODE: '1',
+          WINGLOG_E2E_SEED_DB_PATH: join(userDataDir, 'winglog.db')
+        },
+        stdio: 'inherit'
+      }
+    )
+    const { window, cleanup } = await launchApp({ userDataDir })
+    try {
+      await expect(window.getByRole('tab', { name: 'Home' })).toHaveAttribute('aria-selected', 'true')
+      const totals = window.getByRole('button', { name: /flights/ })
+      await expect(totals).not.toContainText('Your records start with your first flight')
+      await expect(window.getByRole('img', { name: '1 route on the globe' })).toBeVisible()
+      await expect(window.getByRole('heading', { name: 'Last flight' })).toBeVisible()
+      await expect(window.getByText('None yet. Plan your first flight in Dispatch')).toHaveCount(0)
+
+      await totals.click()
+      await expect(window.getByRole('tab', { name: 'Logbook' })).toHaveAttribute('aria-selected', 'true')
+      await expect(window.getByRole('tab', { name: 'Stats' })).toHaveAttribute('aria-selected', 'true')
+      await expect(window.getByRole('heading', { name: 'Records' })).toBeVisible()
+      await expect(window.getByText('Records and charts start with your first flight.')).toHaveCount(0)
+    } finally {
+      await cleanup()
     }
   } finally {
     rmSync(userDataDir, { recursive: true, force: true })
