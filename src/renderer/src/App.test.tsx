@@ -301,6 +301,8 @@ function createWinglog(overrides: Partial<WingLogApi> = {}): WingLogApi {
     settingsGetLandingDistanceUnit: vi.fn().mockResolvedValue('ft'),
     settingsGetTheme: vi.fn().mockResolvedValue('system'),
     settingsSetTheme: vi.fn().mockResolvedValue(undefined),
+    settingsGetBackground: vi.fn().mockResolvedValue('timeOfDay'),
+    settingsSetBackground: vi.fn().mockResolvedValue(undefined),
     settingsSetWeightUnit: vi.fn().mockResolvedValue(undefined),
     settingsSetAltitudeUnit: vi.fn().mockResolvedValue(undefined),
     settingsSetWindSpeedUnit: vi.fn().mockResolvedValue(undefined),
@@ -787,6 +789,44 @@ describe('App', () => {
     await user.click(screen.getByRole('button', { name: 'Dark' }))
     expect(winglog.settingsSetTheme).toHaveBeenCalledWith('dark')
     await waitFor(() => expect(document.documentElement.classList.contains('dark')).toBe(true))
+  })
+
+  it('puts the sky under the page, and the Background setting in Settings saves and changes it', async () => {
+    const winglog = setWinglog({ settingsGetBackground: vi.fn().mockResolvedValue('timeOfDay') })
+    const user = userEvent.setup()
+    render(<App />)
+    await screen.findByText('Fleet', { selector: 'h1' })
+    const sky = screen.getByTestId('sky-ground')
+    expect(sky).toHaveAttribute('aria-hidden', 'true')
+    expect(winglog.settingsGetBackground).toHaveBeenCalled()
+
+    await clickTab(user, 'Settings')
+    const group = await screen.findByRole('group', { name: 'Background' })
+    expect(within(group).getByRole('button', { name: 'Time of day', pressed: true })).toBeInTheDocument()
+    await user.click(within(group).getByRole('button', { name: 'Plain' }))
+    expect(winglog.settingsSetBackground).toHaveBeenCalledWith('plain')
+    expect(within(group).getByRole('button', { name: 'Plain', pressed: true })).toBeInTheDocument()
+  })
+
+  it('reads a stored Plain background on start', async () => {
+    setWinglog({ settingsGetBackground: vi.fn().mockResolvedValue('plain') })
+    const user = userEvent.setup()
+    render(<App />)
+    await screen.findByText('Fleet', { selector: 'h1' })
+    await clickTab(user, 'Settings')
+    const group = await screen.findByRole('group', { name: 'Background' })
+    expect(within(group).getByRole('button', { name: 'Plain', pressed: true })).toBeInTheDocument()
+  })
+
+  it('gives the sky the dark palette once the theme is dark', async () => {
+    setWinglog({
+      settingsGetTheme: vi.fn().mockResolvedValue('dark'),
+      settingsGetBackground: vi.fn().mockResolvedValue('plain')
+    })
+    render(<App />)
+    await screen.findByText('Fleet', { selector: 'h1' })
+    // Plain in dark is the 22:00 dark sky: top #070C16.
+    await waitFor(() => expect(screen.getByTestId('sky-ground').style.background).toContain('rgb(7, 12, 22)'))
   })
 
   it('follows an OS scheme change while the theme is "system"', async () => {

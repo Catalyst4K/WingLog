@@ -258,7 +258,13 @@
       "cardTitle": "Language"
     },
     "appearance": {
-      "cardTitle": "Appearance and window"
+      "cardTitle": "Appearance"
+    },
+    "background": {
+      "label": "Background",
+      "note": "The sky follows the time of day on this computer’s clock.",
+      "timeOfDay": "Time of day",
+      "plain": "Plain"
     },
     "pageLede": {
       "general": "Units, language, how WingLog looks, and how it tracks.",

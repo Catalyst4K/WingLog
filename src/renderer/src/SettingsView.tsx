@@ -14,6 +14,7 @@ import type {
   LandingDistanceUnit,
   MapLanguage,
   Theme,
+  Background,
   WeightUnit,
   WindSpeedUnit
 } from '@shared/ipc'
@@ -80,10 +81,12 @@ interface AppWideSettings {
   onAppLanguageChange: (language: AppLanguage) => void
   theme: Theme
   onThemeChange: (theme: Theme) => void
+  background: Background
+  onBackgroundChange: (background: Background) => void
 }
 
 /**
- * Settings → General: units and languages, theme, the window, and automatic tracking.
+ * Settings → General: units and languages, appearance (theme and background), the window, and automatic tracking.
  *
  * @param props The app-wide settings and their change handlers.
  * @returns The element.
@@ -119,21 +122,30 @@ function InterfacePanel(props: AppWideSettings): React.JSX.Element {
         />
       </SettingsCard>
 
-      <WindowCard
-        title={t('settingsView.appearance.cardTitle')}
-        lead={
-          <SegmentedRow
-            label={t('settingsView.theme.appearance')}
-            value={props.theme}
-            options={[
-              { value: 'light', label: t('settingsView.theme.light') },
-              { value: 'dark', label: t('settingsView.theme.dark') },
-              { value: 'system', label: t('settingsView.theme.system') }
-            ]}
-            onChange={props.onThemeChange}
-          />
-        }
-      />
+      <SettingsCard title={t('settingsView.appearance.cardTitle')}>
+        <SegmentedRow
+          label={t('settingsView.theme.appearance')}
+          value={props.theme}
+          options={[
+            { value: 'light', label: t('settingsView.theme.light') },
+            { value: 'dark', label: t('settingsView.theme.dark') },
+            { value: 'system', label: t('settingsView.theme.system') }
+          ]}
+          onChange={props.onThemeChange}
+        />
+        <SegmentedRow
+          label={t('settingsView.background.label')}
+          note={t('settingsView.background.note')}
+          value={props.background}
+          options={[
+            { value: 'timeOfDay', label: t('settingsView.background.timeOfDay') },
+            { value: 'plain', label: t('settingsView.background.plain') }
+          ]}
+          onChange={props.onBackgroundChange}
+        />
+      </SettingsCard>
+
+      <WindowCard />
 
       <SettingsCard
         title={t('settingsView.tracking.cardTitle')}

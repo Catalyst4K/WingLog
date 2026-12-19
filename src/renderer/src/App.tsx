@@ -28,6 +28,7 @@ import {
 } from './app/use-app-state'
 import { lazyView } from './app/lazy-view'
 import { ErrorBoundary } from './ErrorBoundary'
+import { SkyGround } from './sky/SkyGround'
 import { useDisplaySettings, type DisplaySettings } from './app/use-display-settings'
 
 // Fleet is the default/first tab, so it's the one view kept eager — every other tab is
@@ -205,6 +206,8 @@ function CurrentPage(props: {
             {...displaySettingsProps(settings)}
             theme={settings.theme}
             onThemeChange={asyncHandler('App handleThemeChange', settings.onThemeChange)}
+            background={settings.background}
+            onBackgroundChange={asyncHandler('App handleBackgroundChange', settings.onBackgroundChange)}
             onRunSetup={props.onRunSetup}
             resetSignal={nav.settingsResetSignal}
             openConnect={nav.openConnectOnStart}
@@ -248,7 +251,8 @@ export default function App(): React.JSX.Element {
   const { simStatus, telemetry } = useSimConnection()
 
   return (
-    <main className="flex h-screen flex-col">
+    <main className="relative isolate flex h-screen flex-col">
+      <SkyGround background={settings.background} dark={settings.dark} />
       <CloseConfirm />
       <StorageBanner />
       <UpdateBanner airborne={telemetry !== null && !telemetry.onGround} />

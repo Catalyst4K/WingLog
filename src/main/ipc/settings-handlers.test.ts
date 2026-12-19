@@ -48,7 +48,8 @@ describe('settings IPC handlers', () => {
       [IpcChannels.settingsGetMapLanguage, IpcChannels.settingsSetMapLanguage, 'fr'],
       [IpcChannels.settingsGetWindSpeedUnit, IpcChannels.settingsSetWindSpeedUnit, 'mps'],
       [IpcChannels.settingsGetLandingDistanceUnit, IpcChannels.settingsSetLandingDistanceUnit, 'm'],
-      [IpcChannels.settingsGetTheme, IpcChannels.settingsSetTheme, 'dark']
+      [IpcChannels.settingsGetTheme, IpcChannels.settingsSetTheme, 'dark'],
+      [IpcChannels.settingsGetBackground, IpcChannels.settingsSetBackground, 'plain']
     ]
     for (const [get, set, value] of pairs) {
       invoke(set, value)
@@ -60,6 +61,15 @@ describe('settings IPC handlers', () => {
       folderPath: 'C:\\GSX',
       displayCurrency: 'GBP'
     })
+  })
+
+  it('keeps the time of day until the background is set, and refuses a value that is not one of the two', () => {
+    expect(invoke(IpcChannels.settingsGetBackground)).toBe('timeOfDay')
+    invoke(IpcChannels.settingsSetBackground, 'plain')
+    for (const bad of ['midnight', '', null, 7, { value: 'plain' }]) {
+      invoke(IpcChannels.settingsSetBackground, bad)
+      expect(invoke(IpcChannels.settingsGetBackground), String(bad)).toBe('plain')
+    }
   })
 
   it('reads and saves the minimise-to-tray choice, tells the tray, and refuses anything else', () => {
