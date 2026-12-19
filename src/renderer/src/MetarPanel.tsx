@@ -53,12 +53,12 @@ function MetarBody(props: {
   windSpeedUnit: WindSpeedUnit
 }): React.JSX.Element {
   const { t } = useTranslation()
-  if (!props.icao) return <p className="text-xs text-muted-foreground">{t('metarPanel.noAirportSet')}</p>
+  if (!props.icao) return <p className="text-sm text-muted-foreground">{t('metarPanel.noAirportSet')}</p>
   if (props.loading && !props.report)
-    return <p className="text-xs text-muted-foreground">{t('metarPanel.fetching')}</p>
+    return <p className="text-sm text-muted-foreground">{t('metarPanel.fetching')}</p>
   if (!props.report) {
     return (
-      <p className="text-xs text-muted-foreground">{t('metarPanel.noCurrentMetar', { icao: props.icao })}</p>
+      <p className="text-sm text-muted-foreground">{t('metarPanel.noCurrentMetar', { icao: props.icao })}</p>
     )
   }
   // Parsed client-side, display-only — the raw text below is always the source of truth,
@@ -86,7 +86,7 @@ function MetarBody(props: {
           </>
         )}
       </div>
-      <p className="m-0 font-mono text-[13px] leading-relaxed break-words text-muted-foreground">
+      <p className="m-0 font-mono text-sm leading-relaxed break-words text-muted-foreground">
         {props.report.rawText}
       </p>
     </div>
@@ -212,12 +212,7 @@ export function MetarPanel(props: {
   }
 
   return (
-    <Card
-      className={cn(
-        'rounded-md',
-        props.compact ? '[--card-spacing:--spacing(4)]' : '[--card-spacing:--spacing(5)]'
-      )}
-    >
+    <Card className={cn(props.compact ? '[--card-spacing:--spacing(4)]' : '[--card-spacing:--spacing(5)]')}>
       <CardContent>
         <Tabs value={tab} onValueChange={(v) => setTab(v as Slot)} className="gap-3">
           <SlotTabs compact={props.compact} onRefresh={() => setRefreshKey((k) => k + 1)} />
