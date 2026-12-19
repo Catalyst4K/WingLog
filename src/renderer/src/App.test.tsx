@@ -471,6 +471,7 @@ function createWinglog(overrides: Partial<WingLogApi> = {}): WingLogApi {
     appGetVersion: vi.fn().mockResolvedValue({ version: '1.0.0', commit: null }),
     appGetCapabilities: vi.fn().mockResolvedValue({ runMode: 'host', canHostSim: true, multiDevice: false }),
     appTakeOpenConnectOnStart: vi.fn().mockResolvedValue(false),
+    appGetStartPage: vi.fn().mockResolvedValue('home'),
     settingsGetUpdates: vi.fn().mockResolvedValue({ checkEnabled: true }),
     settingsSetUpdates: vi.fn().mockResolvedValue(undefined),
     settingsGetWindow: vi.fn().mockResolvedValue({ minimizeToTray: false, trayAvailable: true }),
@@ -609,6 +610,33 @@ describe('App', () => {
     render(<App />)
     expect(await screen.findByRole('heading', { name: 'Devices' })).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Settings' })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('opens on Track while a flight is planned or in progress', async () => {
+    setWinglog({ appGetStartPage: vi.fn().mockResolvedValue('track') })
+    render(<App />)
+    expect(await screen.findByText('Track', { selector: 'h1' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Track' })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('does not pull the user back to Track from a page they have already gone to', async () => {
+    let answer: (page: 'home' | 'track') => void = () => {}
+    setWinglog({
+      appGetStartPage: vi.fn(() => new Promise<'home' | 'track'>((resolve) => (answer = resolve)))
+    })
+    const user = userEvent.setup()
+    render(<App />)
+    await screen.findByText('Fleet', { selector: 'h1' })
+    await clickTab(user, 'Logbook')
+    await act(async () => answer('track'))
+    expect(screen.getByRole('tab', { name: 'Logbook' })).toHaveAttribute('aria-selected', 'true')
+  })
+
+  it('stays on its first page when the main process cannot say where to open', async () => {
+    setWinglog({ appGetStartPage: vi.fn().mockRejectedValue(new Error('no answer')) })
+    render(<App />)
+    expect(await screen.findByText('Fleet', { selector: 'h1' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Fleet' })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('hides the GSX Remote Control and BeyondATC tabs until their settings are enabled', async () => {

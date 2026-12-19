@@ -60,6 +60,7 @@ import { SimConnectService } from './sim/SimConnectService'
 import { ReplaySimConnectService } from './sim/ReplaySimConnectService'
 import { registerFleetHandlers } from './ipc/fleet-handlers'
 import { registerLogbookHandlers } from './ipc/logbook-handlers'
+import { registerHomeHandlers } from './ipc/home-handlers'
 import { registerLookupHandlers } from './ipc/lookup-handlers'
 import { registerAppHandlers } from './ipc/app-handlers'
 import { registerSettingsHandlers } from './ipc/settings-handlers'
@@ -378,6 +379,7 @@ function startApp(cloudSession: StoredSession | null): void {
     scheduleBackgroundSync,
     liveTrack: (flightId) => flightMirror.livePoints(flightId)
   })
+  registerHomeHandlers(ipcMain, { db })
   startFleetAndLookups(db, window, scheduleBackgroundSync)
   registerDispatchHandlers(ipcMain, { db })
 

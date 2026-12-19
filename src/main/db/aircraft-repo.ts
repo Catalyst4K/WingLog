@@ -52,6 +52,20 @@ export function listAircraft(db: WingLogDb): Aircraft[] {
   return db.select().from(aircraft).where(isNull(aircraft.deletedAt)).all().map(toAircraft)
 }
 
+/**
+ * Every aircraft's registration and type by id, deleted ones too: the logbook keeps the flights of an aircraft that has since gone.
+ *
+ * @param db The database.
+ * @returns Each aircraft's registration and ICAO type, by id.
+ */
+export function aircraftIdentities(db: WingLogDb): Map<number, { registration: string; icaoType: string }> {
+  const rows = db
+    .select({ id: aircraft.id, registration: aircraft.registration, icaoType: aircraft.icaoType })
+    .from(aircraft)
+    .all()
+  return new Map(rows.map((row) => [row.id, { registration: row.registration, icaoType: row.icaoType }]))
+}
+
 /** Filters out a soft-deleted aircraft — "is this registration already a live fleet
  *  aircraft", the semantic every caller actually wants (import dedup, OFP-to-fleet
  *  matching). One known edge case this doesn't solve: `registration` still carries a

@@ -79,6 +79,19 @@ export function searchAirports(query: string): AirportOption[] {
   return searchAirportList(allAirports(), query)
 }
 
+// The country of each airport, for the logbook's countries visited; built on first use, from the list search already parses.
+const airportCountries = lazy(
+  () => new Map(allAirports().map((airport) => [airport.icao, airport.isoCountry]))
+)
+
+/**
+ * @param icao The airport.
+ * @returns Its ISO country code, or null when it is not in the vendored list or has none.
+ */
+export function getAirportCountry(icao: string): string | null {
+  return airportCountries().get(icao) || null
+}
+
 /**
  * @param raw The OurAirports CSV.
  * @returns Each ICAO code's position.

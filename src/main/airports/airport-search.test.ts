@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   getAirportCoords,
+  getAirportCountry,
   greatCircleDistanceNm,
   greatCircleWaypoints,
   loadAirportCoords,
@@ -94,6 +95,15 @@ describe('loadAirportCoords', () => {
   it('skips a row with blank coordinates rather than storing NaN', () => {
     const coords = loadAirportCoords(COORDS_FIXTURE_CSV)
     expect(coords.has('ZZZZ')).toBe(false)
+  })
+})
+
+describe('getAirportCountry (real vendored data)', () => {
+  it('gives the ISO country of a listed airport, and null for one that is not listed', () => {
+    expect(getAirportCountry('EGLL')).toBe('GB')
+    expect(getAirportCountry('KJFK')).toBe('US')
+    expect(getAirportCountry('VHHH')).toBe('HK')
+    expect(getAirportCountry('ZZZZ')).toBeNull()
   })
 })
 

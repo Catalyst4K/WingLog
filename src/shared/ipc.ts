@@ -31,6 +31,7 @@ import type {
   BeyondAtcTranscriptEntry
 } from './types/beyondatc'
 import type { HostLinkStatus, LanDeviceKind, LanSettings, LanStatus } from './types/lan'
+import type { FlightSuggestions, HomeStats, RouteMap, StartPage } from './types/home'
 import type { DispatchOfp, DispatchOpenSimBriefParams } from './types/dispatch'
 import type {
   ActiveTracking,
@@ -132,6 +133,7 @@ export type * from './types/beyondatc'
 export type * from './types/online'
 export type * from './types/lan'
 export type * from './types/settings'
+export type * from './types/home'
 export type * from './types/storage'
 export type * from './types/dispatch'
 export type * from './types/navdata'
@@ -397,6 +399,14 @@ export interface WingLogApi {
    *  have to carry every flight's OFP. Null for an unknown or deleted id. */
   logbookGetFlight: (id: number) => Promise<Flight | null>
   logbookGetStats: () => Promise<LogbookStats>
+  /** One line for each airport pair in the completed flights, for Home's globe. */
+  logbookGetRouteMap: () => Promise<RouteMap>
+  /** Home's totals box and the Stats view. */
+  logbookGetHomeStats: () => Promise<HomeStats>
+  /** Where the pilot is and where they usually fly from there, for Home's pane. */
+  logbookGetSuggestions: () => Promise<FlightSuggestions>
+  /** The page to open on: Home, or Track when a flight is planned or in progress. */
+  appGetStartPage: () => Promise<StartPage>
   logbookFleetStats: () => Promise<FleetStats[]>
   /** Opens a native file-open dialog in the main process; null if the user cancels. */
   /** Imports SimToolkitPro's CSV *or* WingLog's own CSV export (told apart by header). */

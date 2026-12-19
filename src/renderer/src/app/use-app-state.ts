@@ -334,6 +334,9 @@ export interface Navigation {
   openFleetAircraft: (aircraftId: number) => void
 }
 
+/** The page the app opens on. Home takes this over when it is built (docs home-page.md, step 2). */
+const FIRST_PAGE: AppPage = 'fleet'
+
 /**
  * Tab navigation, including the Fleet ↔ Logbook hand-offs and the "return to your default
  * view" signal a click on the active tab sends.
@@ -343,7 +346,7 @@ export interface Navigation {
  * @returns The navigation state and handlers.
  */
 export function useNavigation(gsxRemoteEnabled: boolean, beyondAtcEnabled: boolean): Navigation {
-  const [page, setPage] = useState<AppPage>('fleet')
+  const [page, setPage] = useState<AppPage>(FIRST_PAGE)
   // Set when Fleet's per-aircraft flight list navigates to a specific flight's Logbook
   // detail. Lifted here (rather than local to LogbookView) because it has to survive the
   // page switch from Fleet to Logbook that triggers it. Carries the originating aircraft
@@ -365,6 +368,18 @@ export function useNavigation(gsxRemoteEnabled: boolean, beyondAtcEnabled: boole
   const [logbookResetSignal, setLogbookResetSignal] = useState(0)
   const [settingsResetSignal, setSettingsResetSignal] = useState(0)
   const [openConnectOnStart, setOpenConnectOnStart] = useState(false)
+  // The app opens on Track while a flight is planned or in progress. Asked of the main process, so a page the user has already moved to
+  // (or Settings, from a first-run pairing) is never taken from them; a failed question leaves the first page as it is.
+  useEffect(() => {
+    runAsync(
+      'useNavigation appGetStartPage',
+      winglogApi()
+        .appGetStartPage()
+        .then((start) => {
+          if (start === 'track') setPage((current) => (current === FIRST_PAGE ? 'track' : current))
+        })
+    )
+  }, [])
   useEffect(() => {
     runAsync(
       'useNavigation appTakeOpenConnectOnStart',
