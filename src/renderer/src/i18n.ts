@@ -2,9 +2,7 @@
  * i18next bootstrap (docs/plans/v1-2.md Part 3) — initialized once, as a side-effecting
  * import from main.tsx, before the app renders. Plain JSON catalogues, no build-time
  * compiler/macro step (decisions.md — the reason react-i18next + i18next was
- * chosen over lingui). Scope is the renderer only for now: main-process strings (native
- * dialog titles, the startup error box) aren't wired into this and stay English regardless
- * of the language chosen here.
+ * chosen over lingui). Native dialogs and main-process errors use a separate instance in src/main/i18n.ts.
  */
 
 import i18n from 'i18next'
@@ -15,6 +13,10 @@ import es from './locales/es/common.json'
 import fr from './locales/fr/common.json'
 import it from './locales/it/common.json'
 import ru from './locales/ru/common.json'
+import nlNL from './locales/nl-NL/common.json'
+import nlBE from './locales/nl-BE/common.json'
+import ptBR from './locales/pt-BR/common.json'
+import uk from './locales/uk/common.json'
 import zhCN from './locales/zh-CN/common.json'
 import zhTW from './locales/zh-TW/common.json'
 
@@ -29,6 +31,10 @@ void i18n.use(initReactI18next).init({
     fr: { common: fr },
     it: { common: it },
     ru: { common: ru },
+    'nl-NL': { common: nlNL },
+    'nl-BE': { common: nlBE },
+    'pt-BR': { common: ptBR },
+    uk: { common: uk },
     'zh-CN': { common: zhCN },
     'zh-TW': { common: zhTW }
   },

@@ -29,6 +29,22 @@ describe('resolveAppLanguage', () => {
     expect(resolveAppLanguage('system', '')).toBe('en')
   })
 
+  it.each([
+    ['de-CH', 'de'],
+    ['it-CH', 'it'],
+    ['pt', 'pt-BR'],
+    ['nl', 'nl-NL'],
+    ['NL-Latn-be', 'nl-BE'],
+    ['pt-PT', 'en'],
+    ['zh-Hant-HK', 'zh-TW'],
+    ['pt-BR', 'pt-BR'],
+    ['nl-BE', 'nl-BE'],
+    ['nl-NL', 'nl-NL'],
+    ['uk-UA', 'uk']
+  ])('resolves %s using only available interface catalogues', (locale, expected) => {
+    expect(resolveAppLanguage('system', locale)).toBe(expected)
+  })
+
   it('is case-insensitive when matching the primary subtag', () => {
     expect(resolveAppLanguage('system', 'DE-de')).toBe('de')
   })

@@ -135,7 +135,8 @@ export type MapLanguage = 'local' | 'en' | 'de' | 'es' | 'fr' | 'it' | 'ru'
  * Electron's `app.getLocale()` is documented to return exactly these codes for Chinese locales (electronjs.org/docs/latest/api/
  * app#appgetlocale), not yet confirmed on a Chinese-locale Windows install.
  */
-export type AppLanguage = 'system' | 'en' | 'de' | 'es' | 'fr' | 'it' | 'ru' | 'zh-CN' | 'zh-TW'
+export type AppLanguage =
+  'system' | 'en' | 'de' | 'es' | 'fr' | 'it' | 'ru' | 'nl-NL' | 'nl-BE' | 'pt-BR' | 'uk' | 'zh-CN' | 'zh-TW'
 
 /**
  * Display unit for Logbook's two runway-relative landing measurements (distance from

@@ -1,6 +1,7 @@
 /** What the page needs to know about the PC's own settings: its units, how it looks (language, theme, map language), and which add-ons are on. */
 
 import { useEffect, useState } from 'react'
+import { SUPPORTED_LANGUAGES } from '@shared/app-language'
 import type { AltitudeUnit, AppLanguage, MapLanguage, Theme, WeightUnit, WindSpeedUnit } from '@shared/ipc'
 import type { LanConnection } from '@shared/lan-connection'
 import { useLinkState } from './use-link'
@@ -25,7 +26,7 @@ const RETRY_MS = 1500
 /** How often the PC's settings are asked for again while the page is showing. */
 const REFRESH_MS = 5_000
 
-const APP_LANGUAGES: readonly string[] = ['system', 'en', 'de', 'es', 'fr', 'it', 'ru', 'zh-CN', 'zh-TW']
+const APP_LANGUAGES: readonly string[] = ['system', ...SUPPORTED_LANGUAGES]
 const MAP_LANGUAGES: readonly string[] = ['local', 'en', 'de', 'es', 'fr', 'it', 'ru']
 
 const DEFAULTS: PcSettings = {

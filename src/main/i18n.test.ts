@@ -6,6 +6,16 @@ describe('main-process i18n', () => {
     setMainLanguage('en', 'en-US')
   })
 
+  it.each([
+    ['pt-BR', 'Exportar frota'],
+    ['nl-NL', 'Vloot exporteren'],
+    ['nl-BE', 'Vloot exporteren'],
+    ['uk-UA', 'Експортувати флот']
+  ])('loads the native dialog catalogue for %s', (locale, title) => {
+    setMainLanguage('system', locale)
+    expect(t('dialogs.exportFleet')).toBe(title)
+  })
+
   it('defaults to English', () => {
     expect(t('errors.notConnectedToSim')).toBe('Not connected to the sim')
   })

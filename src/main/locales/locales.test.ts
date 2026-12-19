@@ -14,8 +14,12 @@ import itLocale from './it/main.json'
 import ru from './ru/main.json'
 import zhCN from './zh-CN/main.json'
 import zhTW from './zh-TW/main.json'
+import nlBE from './nl-BE/main.json'
+import nlNL from './nl-NL/main.json'
+import ptBR from './pt-BR/main.json'
+import uk from './uk/main.json'
 
-const CATALOGUES: Record<string, unknown> = { de, es, fr, it: itLocale, ru, 'zh-CN': zhCN, 'zh-TW': zhTW }
+const CATALOGUES: Record<string, unknown> = { de, es, fr, it: itLocale, ru, 'zh-CN': zhCN, 'zh-TW': zhTW, 'nl-BE': nlBE, 'nl-NL': nlNL, 'pt-BR': ptBR, uk }
 
 function keyPaths(obj: Record<string, unknown>, prefix = ''): string[] {
   return Object.entries(obj).flatMap(([key, value]) => {
