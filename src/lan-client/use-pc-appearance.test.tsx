@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import i18n from 'i18next'
+import '@/browser-i18n'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { usePcAppearance } from './use-pc-appearance'
 
@@ -48,6 +49,11 @@ describe('usePcAppearance', () => {
     rerender({ s: { appLanguage: 'zh-TW', systemLocale: 'fr-FR', theme: 'system' } })
     await act(() => Promise.resolve())
     expect(i18n.language).toBe('zh-TW')
+    expect(document.documentElement.lang).toBe('zh-TW')
+
+    rerender({ s: { appLanguage: 'system', systemLocale: 'zh-Hant-HK', theme: 'system' } })
+    await act(() => Promise.resolve())
+    expect(document.documentElement.lang).toBe('zh-HK')
   })
 
   it('applies an explicit dark or light, and for system follows this phone as it changes', () => {

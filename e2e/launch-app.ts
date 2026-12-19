@@ -127,7 +127,9 @@ export async function launchApp(options: LaunchAppOptions = {}): Promise<Launche
   Object.assign(env, options.env)
 
   const app = await electron.launch({
-    args: [projectRoot, `--user-data-dir=${userDataDir}`],
+    // Fresh profiles follow the OS. Keep English locators stable on non-English hosts without
+    // overriding a profile's saved language on subsequent launches.
+    args: [projectRoot, `--user-data-dir=${userDataDir}`, '--lang=en-US'],
     cwd: projectRoot,
     env
   })

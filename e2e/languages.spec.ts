@@ -52,6 +52,7 @@ for (const [locale, label, language, settings, track, dispatch, advanced, payloa
     mkdirSync(userDataDir, { recursive: true })
     const first = await launchApp({ userDataDir })
     try {
+      await expect(first.window.locator('html')).toHaveAttribute('lang', 'en')
       await first.window.getByRole('tab', { name: 'Settings', exact: true }).click()
       await first.window.getByRole('combobox', { name: 'App language', exact: true }).click()
       await first.window.getByRole('option', { name: label, exact: true }).click()
@@ -86,29 +87,45 @@ for (const [locale, label, language, settings, track, dispatch, advanced, payloa
       await expect(dialog).toBeHidden()
       await resize(1200)
       await page.getByRole('tab', { name: track, exact: true }).click()
-      for (const width of [1100, 800, 768, 360]) {
-        await resize(width)
-        const header = page.locator('header')
+      const expectHeaderFits = async (): Promise<void> => {
         await expect
           .poll(() =>
-            header.evaluate((el) => {
+            page.locator('header:has([role=tablist])').evaluate((el) => {
               const bounds = el.getBoundingClientRect()
+              const buttons = Array.from(el.querySelectorAll('button'))
+              const rects = buttons.map((button) => button.getBoundingClientRect())
               return (
                 el.scrollWidth <= el.clientWidth &&
-                Array.from(el.querySelectorAll('button')).every((button) => {
-                  const rect = button.getBoundingClientRect()
-                  return (
-                    rect.bottom <= bounds.bottom && rect.right <= bounds.right && rect.left >= bounds.left
-                  )
-                })
+                rects.every(
+                  (rect, i) =>
+                    rect.top >= bounds.top &&
+                    rect.bottom <= bounds.bottom &&
+                    rect.right <= bounds.right &&
+                    rect.left >= bounds.left &&
+                    buttons[i]!.scrollWidth <= buttons[i]!.clientWidth &&
+                    rects
+                      .slice(i + 1)
+                      .every(
+                        (other) =>
+                          rect.right <= other.left ||
+                          rect.left >= other.right ||
+                          rect.bottom <= other.top ||
+                          rect.top >= other.bottom
+                      )
+                )
               )
             })
           )
           .toBe(true)
       }
+      for (const width of [1100, 800, 768, 360]) {
+        await resize(width)
+        await expectHeaderFits()
+      }
       await page.locator('header button[aria-haspopup="dialog"]').click()
       await page.getByRole('button', { name: settings, exact: true }).click()
       await expect(page.getByRole('combobox', { name: language, exact: true })).toBeAttached()
+      await expectHeaderFits()
       await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(360)
     } finally {
       await cleanup()

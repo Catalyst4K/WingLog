@@ -58,6 +58,17 @@ describe('usePcSettings', () => {
     }
   )
 
+  it('rejects arrays that stringify to supported language codes', async () => {
+    const { link } = fakeLink({
+      ...ANSWERS,
+      'settings.display': () =>
+        Promise.resolve({ appLanguage: ['ja'], mapLanguage: ['fr'], weightUnit: 'lb' })
+    })
+    const { result } = renderHook(() => usePcSettings(link))
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    expect(result.current).toMatchObject({ appLanguage: 'system', mapLanguage: 'en', weightUnit: 'lb' })
+  })
+
   it("reads how the PC looks (language, theme, map language), and ignores anything it doesn't know", async () => {
     const looks = {
       weightUnit: 'kg',
