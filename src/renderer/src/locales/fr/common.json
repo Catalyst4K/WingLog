@@ -390,7 +390,7 @@
   },
   "app": {
     "tabs": {
-      "home": "Home",
+      "home": "Accueil",
       "fleet": "Flotte",
       "dispatch": "Régulation",
       "track": "Suivi",
@@ -1002,7 +1002,7 @@
     "tabs": {
       "flights": "Vols",
       "landings": "Atterrissages",
-      "stats": "Stats"
+      "stats": "Statistiques"
     },
     "noCompletedFlights": "Aucun vol terminé pour l'instant — suivez-en un, ou importez un CSV de carnet depuis Paramètres → Import et export.",
     "flightNotFound": "Vol introuvable.",
@@ -1451,106 +1451,106 @@
     "statusCurrent": "À jour avec le cycle actuel ({{current}})."
   },
   "home": {
-    "globeLabel_one": "{{count}} route on the globe",
+    "globeLabel_one": "{{count}} route sur le globe",
     "globeLabel_many": "{{count}} routes on the globe",
-    "globeLabel_other": "{{count}} routes on the globe",
+    "globeLabel_other": "{{count}} routes sur le globe",
     "totals": {
-      "openStats": "Open stats",
-      "flights_one": "flight",
+      "openStats": "Ouvrir les statistiques",
+      "flights_one": "vol",
       "flights_many": "flights",
-      "flights_other": "flights",
-      "blockHours_one": "block hour",
+      "flights_other": "vols",
+      "blockHours_one": "heure bloc",
       "blockHours_many": "block hours",
-      "blockHours_other": "block hours",
+      "blockHours_other": "heures bloc",
       "nm_one": "nm",
       "nm_many": "nm",
       "nm_other": "nm",
-      "airports_one": "airport",
+      "airports_one": "aéroport",
       "airports_many": "airports",
-      "airports_other": "airports",
-      "countries_one": "country",
+      "airports_other": "aéroports",
+      "countries_one": "pays",
       "countries_many": "countries",
-      "countries_other": "countries",
-      "aircraft_one": "aircraft",
+      "countries_other": "pays",
+      "aircraft_one": "appareil",
       "aircraft_many": "aircraft",
-      "aircraft_other": "aircraft",
-      "noRecords": "Your records start with your first flight"
+      "aircraft_other": "appareils",
+      "noRecords": "Vos records commencent avec votre premier vol"
     },
     "records": {
       "home": {
-        "mostFlownRoute": "Most flown",
-        "longestFlight": "Longest",
-        "favouriteType": "Favourite type",
-        "mostFlownAircraft": "Most flown aircraft",
-        "mostVisitedAirport": "Most visited",
-        "countriesVisited": "Countries visited",
-        "firstFlight": "First flight",
-        "busiestMonth": "Busiest month",
-        "smoothestLanding": "Smoothest landing"
+        "mostFlownRoute": "Le plus volé",
+        "longestFlight": "Le plus long",
+        "favouriteType": "Type favori",
+        "mostFlownAircraft": "Appareil le plus utilisé",
+        "mostVisitedAirport": "Le plus visité",
+        "countriesVisited": "Pays visités",
+        "firstFlight": "Premier vol",
+        "busiestMonth": "Mois le plus actif",
+        "smoothestLanding": "Atterrissage le plus doux"
       },
       "stats": {
-        "mostFlownRoute": "Most flown route",
-        "longestFlight": "Longest flight",
-        "favouriteType": "Favourite type",
-        "mostFlownAircraft": "Most flown aircraft",
-        "mostVisitedAirport": "Most visited airport",
-        "countriesVisited": "Countries visited",
-        "firstFlight": "First flight",
-        "busiestMonth": "Busiest month",
-        "smoothestLanding": "Smoothest landing"
+        "mostFlownRoute": "Route la plus volée",
+        "longestFlight": "Vol le plus long",
+        "favouriteType": "Type favori",
+        "mostFlownAircraft": "Appareil le plus utilisé",
+        "mostVisitedAirport": "Aéroport le plus visité",
+        "countriesVisited": "Pays visités",
+        "firstFlight": "Premier vol",
+        "busiestMonth": "Mois le plus actif",
+        "smoothestLanding": "Atterrissage le plus doux"
       },
-      "times_one": "{{count}} time",
+      "times_one": "{{count}} fois",
       "times_many": "{{count}} times",
-      "times_other": "{{count}} times",
-      "flights_one": "{{count}} flight",
+      "times_other": "{{count}} fois",
+      "flights_one": "{{count}} vol",
       "flights_many": "{{count}} flights",
-      "flights_other": "{{count}} flights",
-      "visits_one": "{{count}} arrival or departure",
+      "flights_other": "{{count}} vols",
+      "visits_one": "{{count}} arrivée ou départ",
       "visits_many": "{{count}} arrivals and departures",
-      "visits_other": "{{count}} arrivals and departures",
-      "landingAt": "{{flight}} at {{icao}}"
+      "visits_other": "{{count}} arrivées et départs",
+      "landingAt": "{{flight}} à {{icao}}"
     },
     "flightNow": {
-      "title": "Flight now",
-      "planned": "Planned",
-      "openTrack": "Open Track"
+      "title": "Vol en cours",
+      "planned": "Planifié",
+      "openTrack": "Ouvrir Suivi"
     },
     "lastFlight": {
-      "title": "Last flight",
-      "empty": "None yet. Plan your first flight in Dispatch, then fly it with WingLog open.",
-      "openDispatch": "Open Dispatch",
-      "open": "Open it in the Logbook",
-      "block": "Block {{time}}",
-      "landing": "Landing",
-      "score": "score {{score}}"
+      "title": "Dernier vol",
+      "empty": "Aucun pour le moment. Planifiez votre premier vol dans Régulation, puis volez-le avec WingLog ouvert.",
+      "openDispatch": "Ouvrir Régulation",
+      "open": "Ouvrir dans le carnet",
+      "block": "Bloc {{time}}",
+      "landing": "Atterrissage",
+      "score": "note {{score}}"
     },
     "fromHere": {
-      "title": "From {{icao}}",
-      "titleNamed": "From {{place}} · {{icao}}",
-      "noAirport": "From the current airport",
-      "mostFlownFirst": "most flown first",
-      "empty": "Your routes from here show up after your first flight.",
-      "none": "No flights from here yet.",
-      "openDispatch": "Plan it in Dispatch"
+      "title": "Depuis {{icao}}",
+      "titleNamed": "Depuis {{place}} · {{icao}}",
+      "noAirport": "Depuis l'aéroport actuel",
+      "mostFlownFirst": "les plus volées d’abord",
+      "empty": "Vos routes depuis ici apparaîtront après votre premier vol.",
+      "none": "Aucun vol depuis ici pour le moment.",
+      "openDispatch": "Planifier dans Régulation"
     },
     "pair": {
-      "title": "Pair with your sim PC"
+      "title": "Appairer avec votre PC du simulateur"
     },
-    "loadFailed": "Couldn't read your logbook.",
-    "retry": "Try again"
+    "loadFailed": "Impossible de lire votre carnet.",
+    "retry": "Réessayer"
   },
   "logbookStats": {
     "records": "Records",
-    "takesTurns": "takes turns on Home",
-    "lastMonths": "Last 12 months",
-    "flights": "flights",
-    "mostFlownRoutes": "Most flown routes",
-    "bothWays": "flights, both ways",
-    "aircraftTypes": "Aircraft types",
-    "topOf": "top {{shown}} of {{count}}",
-    "empty": "Records and charts start with your first flight.",
-    "landingsRecorded_one": "{{count}} flight has a landing recorded",
+    "takesTurns": "en alternance sur Accueil",
+    "lastMonths": "12 derniers mois",
+    "flights": "vols",
+    "mostFlownRoutes": "Routes les plus volées",
+    "bothWays": "vols, dans les deux sens",
+    "aircraftTypes": "Types d'appareils",
+    "topOf": "les {{shown}} premières sur {{count}}",
+    "empty": "Les records et les graphiques commencent avec votre premier vol.",
+    "landingsRecorded_one": "{{count}} vol a un atterrissage enregistré",
     "landingsRecorded_many": "{{count}} flights have a landing recorded",
-    "landingsRecorded_other": "{{count}} flights have a landing recorded"
+    "landingsRecorded_other": "{{count}} vols ont un atterrissage enregistré"
   }
 }

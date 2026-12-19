@@ -387,7 +387,7 @@
   },
   "app": {
     "tabs": {
-      "home": "Home",
+      "home": "Start",
       "fleet": "Vloot",
       "dispatch": "Planning",
       "track": "Volgen",
@@ -999,7 +999,7 @@
     "tabs": {
       "flights": "Vluchten",
       "landings": "Landingen",
-      "stats": "Stats"
+      "stats": "Statistieken"
     },
     "noCompletedFlights": "Nog geen voltooide vluchten. Volg een vlucht of importeer een CSV-logboek via Instellingen → Importeren en exporteren.",
     "flightNotFound": "Vlucht niet gevonden.",
@@ -1448,95 +1448,95 @@
     "statusCurrent": "Bijgewerkt tot de huidige cyclus ({{current}})."
   },
   "home": {
-    "globeLabel_one": "{{count}} route on the globe",
-    "globeLabel_other": "{{count}} routes on the globe",
+    "globeLabel_one": "{{count}} route op de wereldbol",
+    "globeLabel_other": "{{count}} routes op de wereldbol",
     "totals": {
-      "openStats": "Open stats",
-      "flights_one": "flight",
-      "flights_other": "flights",
-      "blockHours_one": "block hour",
-      "blockHours_other": "block hours",
+      "openStats": "Statistieken openen",
+      "flights_one": "vlucht",
+      "flights_other": "vluchten",
+      "blockHours_one": "blokuur",
+      "blockHours_other": "blokuren",
       "nm_one": "nm",
       "nm_other": "nm",
-      "airports_one": "airport",
-      "airports_other": "airports",
-      "countries_one": "country",
-      "countries_other": "countries",
-      "aircraft_one": "aircraft",
-      "aircraft_other": "aircraft",
-      "noRecords": "Your records start with your first flight"
+      "airports_one": "luchthaven",
+      "airports_other": "luchthavens",
+      "countries_one": "land",
+      "countries_other": "landen",
+      "aircraft_one": "toestel",
+      "aircraft_other": "toestellen",
+      "noRecords": "Je records beginnen met je eerste vlucht"
     },
     "records": {
       "home": {
-        "mostFlownRoute": "Most flown",
-        "longestFlight": "Longest",
-        "favouriteType": "Favourite type",
-        "mostFlownAircraft": "Most flown aircraft",
-        "mostVisitedAirport": "Most visited",
-        "countriesVisited": "Countries visited",
-        "firstFlight": "First flight",
-        "busiestMonth": "Busiest month",
-        "smoothestLanding": "Smoothest landing"
+        "mostFlownRoute": "Meest gevlogen",
+        "longestFlight": "Langste",
+        "favouriteType": "Favoriet type",
+        "mostFlownAircraft": "Meest gevlogen toestel",
+        "mostVisitedAirport": "Meest bezocht",
+        "countriesVisited": "Bezochte landen",
+        "firstFlight": "Eerste vlucht",
+        "busiestMonth": "Drukste maand",
+        "smoothestLanding": "Zachtste landing"
       },
       "stats": {
-        "mostFlownRoute": "Most flown route",
-        "longestFlight": "Longest flight",
-        "favouriteType": "Favourite type",
-        "mostFlownAircraft": "Most flown aircraft",
-        "mostVisitedAirport": "Most visited airport",
-        "countriesVisited": "Countries visited",
-        "firstFlight": "First flight",
-        "busiestMonth": "Busiest month",
-        "smoothestLanding": "Smoothest landing"
+        "mostFlownRoute": "Meest gevlogen route",
+        "longestFlight": "Langste vlucht",
+        "favouriteType": "Favoriet type",
+        "mostFlownAircraft": "Meest gevlogen toestel",
+        "mostVisitedAirport": "Meest bezochte luchthaven",
+        "countriesVisited": "Bezochte landen",
+        "firstFlight": "Eerste vlucht",
+        "busiestMonth": "Drukste maand",
+        "smoothestLanding": "Zachtste landing"
       },
-      "times_one": "{{count}} time",
-      "times_other": "{{count}} times",
-      "flights_one": "{{count}} flight",
-      "flights_other": "{{count}} flights",
-      "visits_one": "{{count}} arrival or departure",
-      "visits_other": "{{count}} arrivals and departures",
-      "landingAt": "{{flight}} at {{icao}}"
+      "times_one": "{{count}} keer",
+      "times_other": "{{count}} keer",
+      "flights_one": "{{count}} vlucht",
+      "flights_other": "{{count}} vluchten",
+      "visits_one": "{{count}} aankomst of vertrek",
+      "visits_other": "{{count}} aankomsten en vertrekken",
+      "landingAt": "{{flight}} op {{icao}}"
     },
     "flightNow": {
-      "title": "Flight now",
-      "planned": "Planned",
-      "openTrack": "Open Track"
+      "title": "Huidige vlucht",
+      "planned": "Gepland",
+      "openTrack": "Volgen openen"
     },
     "lastFlight": {
-      "title": "Last flight",
-      "empty": "None yet. Plan your first flight in Dispatch, then fly it with WingLog open.",
-      "openDispatch": "Open Dispatch",
-      "open": "Open it in the Logbook",
-      "block": "Block {{time}}",
+      "title": "Laatste vlucht",
+      "empty": "Nog geen. Plan je eerste vlucht in Planning en vlieg hem met WingLog open.",
+      "openDispatch": "Planning openen",
+      "open": "Openen in het logboek",
+      "block": "Bloktijd {{time}}",
       "landing": "Landing",
       "score": "score {{score}}"
     },
     "fromHere": {
-      "title": "From {{icao}}",
-      "titleNamed": "From {{place}} · {{icao}}",
-      "noAirport": "From the current airport",
-      "mostFlownFirst": "most flown first",
-      "empty": "Your routes from here show up after your first flight.",
-      "none": "No flights from here yet.",
-      "openDispatch": "Plan it in Dispatch"
+      "title": "Vanaf {{icao}}",
+      "titleNamed": "Vanaf {{place}} · {{icao}}",
+      "noAirport": "Vanaf de huidige luchthaven",
+      "mostFlownFirst": "meest gevlogen eerst",
+      "empty": "Je routes vanaf hier verschijnen na je eerste vlucht.",
+      "none": "Nog geen vluchten vanaf hier.",
+      "openDispatch": "Plannen in Planning"
     },
     "pair": {
-      "title": "Pair with your sim PC"
+      "title": "Koppelen met je sim-pc"
     },
-    "loadFailed": "Couldn't read your logbook.",
-    "retry": "Try again"
+    "loadFailed": "Je logboek kon niet worden gelezen.",
+    "retry": "Opnieuw proberen"
   },
   "logbookStats": {
     "records": "Records",
-    "takesTurns": "takes turns on Home",
-    "lastMonths": "Last 12 months",
-    "flights": "flights",
-    "mostFlownRoutes": "Most flown routes",
-    "bothWays": "flights, both ways",
-    "aircraftTypes": "Aircraft types",
-    "topOf": "top {{shown}} of {{count}}",
-    "empty": "Records and charts start with your first flight.",
-    "landingsRecorded_one": "{{count}} flight has a landing recorded",
-    "landingsRecorded_other": "{{count}} flights have a landing recorded"
+    "takesTurns": "wisselt af op Start",
+    "lastMonths": "Laatste 12 maanden",
+    "flights": "vluchten",
+    "mostFlownRoutes": "Meest gevlogen routes",
+    "bothWays": "vluchten, heen en terug",
+    "aircraftTypes": "Toesteltypes",
+    "topOf": "top {{shown}} van {{count}}",
+    "empty": "Records en grafieken beginnen met je eerste vlucht.",
+    "landingsRecorded_one": "{{count}} vlucht heeft een vastgelegde landing",
+    "landingsRecorded_other": "{{count}} vluchten hebben een vastgelegde landing"
   }
 }

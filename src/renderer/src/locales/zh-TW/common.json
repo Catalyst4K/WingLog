@@ -381,7 +381,7 @@
   },
   "app": {
     "tabs": {
-      "home": "Home",
+      "home": "首頁",
       "fleet": "機隊",
       "dispatch": "簽派",
       "track": "追蹤",
@@ -989,7 +989,7 @@
     "tabs": {
       "flights": "航班",
       "landings": "落地",
-      "stats": "Stats"
+      "stats": "統計"
     },
     "noCompletedFlights": "尚無已完成的航班 — 去追蹤一趟飛行，或從「設定 → 匯入和匯出」匯入 CSV 飛行日誌。",
     "flightNotFound": "找不到該航班。",
@@ -1437,84 +1437,84 @@
     "statusCurrent": "已是目前週期（{{current}}）。"
   },
   "home": {
-    "globeLabel_other": "{{count}} routes on the globe",
+    "globeLabel_other": "地球儀上的 {{count}} 條航線",
     "totals": {
-      "openStats": "Open stats",
-      "flights_other": "flights",
-      "blockHours_other": "block hours",
+      "openStats": "開啟統計",
+      "flights_other": "航班",
+      "blockHours_other": "輪擋小時",
       "nm_other": "nm",
-      "airports_other": "airports",
-      "countries_other": "countries",
-      "aircraft_other": "aircraft",
-      "noRecords": "Your records start with your first flight"
+      "airports_other": "機場",
+      "countries_other": "個國家",
+      "aircraft_other": "架飛機",
+      "noRecords": "你的紀錄從第一個航班開始"
     },
     "records": {
       "home": {
-        "mostFlownRoute": "Most flown",
-        "longestFlight": "Longest",
-        "favouriteType": "Favourite type",
-        "mostFlownAircraft": "Most flown aircraft",
-        "mostVisitedAirport": "Most visited",
-        "countriesVisited": "Countries visited",
-        "firstFlight": "First flight",
-        "busiestMonth": "Busiest month",
-        "smoothestLanding": "Smoothest landing"
+        "mostFlownRoute": "飛得最多",
+        "longestFlight": "最長",
+        "favouriteType": "最愛機型",
+        "mostFlownAircraft": "飛得最多的飛機",
+        "mostVisitedAirport": "到訪最多",
+        "countriesVisited": "到訪國家",
+        "firstFlight": "首個航班",
+        "busiestMonth": "最忙的月份",
+        "smoothestLanding": "最平穩的落地"
       },
       "stats": {
-        "mostFlownRoute": "Most flown route",
-        "longestFlight": "Longest flight",
-        "favouriteType": "Favourite type",
-        "mostFlownAircraft": "Most flown aircraft",
-        "mostVisitedAirport": "Most visited airport",
-        "countriesVisited": "Countries visited",
-        "firstFlight": "First flight",
-        "busiestMonth": "Busiest month",
-        "smoothestLanding": "Smoothest landing"
+        "mostFlownRoute": "飛得最多的航線",
+        "longestFlight": "最長的航班",
+        "favouriteType": "最愛機型",
+        "mostFlownAircraft": "飛得最多的飛機",
+        "mostVisitedAirport": "到訪最多的機場",
+        "countriesVisited": "到訪國家",
+        "firstFlight": "首個航班",
+        "busiestMonth": "最忙的月份",
+        "smoothestLanding": "最平穩的落地"
       },
-      "times_other": "{{count}} times",
-      "flights_other": "{{count}} flights",
-      "visits_other": "{{count}} arrivals and departures",
-      "landingAt": "{{flight}} at {{icao}}"
+      "times_other": "{{count}} 次",
+      "flights_other": "{{count}} 個航班",
+      "visits_other": "{{count}} 次抵達或起飛",
+      "landingAt": "{{flight}}，{{icao}}"
     },
     "flightNow": {
-      "title": "Flight now",
-      "planned": "Planned",
-      "openTrack": "Open Track"
+      "title": "目前航班",
+      "planned": "已計畫",
+      "openTrack": "開啟追蹤"
     },
     "lastFlight": {
-      "title": "Last flight",
-      "empty": "None yet. Plan your first flight in Dispatch, then fly it with WingLog open.",
-      "openDispatch": "Open Dispatch",
-      "open": "Open it in the Logbook",
-      "block": "Block {{time}}",
-      "landing": "Landing",
-      "score": "score {{score}}"
+      "title": "上一個航班",
+      "empty": "還沒有。請先在簽派中計畫你的第一個航班，然後保持 WingLog 開啟並飛行。",
+      "openDispatch": "開啟簽派",
+      "open": "在飛行日誌中開啟",
+      "block": "輪擋 {{time}}",
+      "landing": "落地",
+      "score": "評分 {{score}}"
     },
     "fromHere": {
-      "title": "From {{icao}}",
-      "titleNamed": "From {{place}} · {{icao}}",
-      "noAirport": "From the current airport",
-      "mostFlownFirst": "most flown first",
-      "empty": "Your routes from here show up after your first flight.",
-      "none": "No flights from here yet.",
-      "openDispatch": "Plan it in Dispatch"
+      "title": "從 {{icao}} 出發",
+      "titleNamed": "從 {{place}} · {{icao}} 出發",
+      "noAirport": "從目前機場出發",
+      "mostFlownFirst": "飛得最多的在前",
+      "empty": "從這裡出發的航線會在你的第一個航班之後顯示。",
+      "none": "還沒有從這裡出發的航班。",
+      "openDispatch": "在簽派中計畫"
     },
     "pair": {
-      "title": "Pair with your sim PC"
+      "title": "與模擬器電腦配對"
     },
-    "loadFailed": "Couldn't read your logbook.",
-    "retry": "Try again"
+    "loadFailed": "無法讀取你的飛行日誌。",
+    "retry": "重試"
   },
   "logbookStats": {
-    "records": "Records",
-    "takesTurns": "takes turns on Home",
-    "lastMonths": "Last 12 months",
-    "flights": "flights",
-    "mostFlownRoutes": "Most flown routes",
-    "bothWays": "flights, both ways",
-    "aircraftTypes": "Aircraft types",
-    "topOf": "top {{shown}} of {{count}}",
-    "empty": "Records and charts start with your first flight.",
-    "landingsRecorded_other": "{{count}} flights have a landing recorded"
+    "records": "紀錄",
+    "takesTurns": "輪流顯示在首頁",
+    "lastMonths": "最近 12 個月",
+    "flights": "航班",
+    "mostFlownRoutes": "飛得最多的航線",
+    "bothWays": "個航班，含來回",
+    "aircraftTypes": "機型",
+    "topOf": "共 {{count}} 項，顯示前 {{shown}} 項",
+    "empty": "紀錄和圖表從你的第一個航班開始。",
+    "landingsRecorded_other": "{{count}} 個航班記錄了落地"
   }
 }

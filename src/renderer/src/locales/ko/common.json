@@ -380,7 +380,7 @@
   },
   "app": {
     "tabs": {
-      "home": "Home",
+      "home": "홈",
       "fleet": "보유 항공기",
       "dispatch": "운항 계획",
       "track": "비행 기록",
@@ -988,7 +988,7 @@
     "tabs": {
       "flights": "비행",
       "landings": "착륙",
-      "stats": "Stats"
+      "stats": "통계"
     },
     "noCompletedFlights": "완료된 비행이 없습니다. 비행을 기록하거나 설정 → 가져오기 및 내보내기에서 CSV 로그북을 가져오세요.",
     "flightNotFound": "비행을 찾을 수 없습니다.",
@@ -1436,84 +1436,84 @@
     "statusCurrent": "현재 주기({{current}})와 일치합니다."
   },
   "home": {
-    "globeLabel_other": "{{count}} routes on the globe",
+    "globeLabel_other": "지구본의 경로 {{count}}개",
     "totals": {
-      "openStats": "Open stats",
-      "flights_other": "flights",
-      "blockHours_other": "block hours",
+      "openStats": "통계 열기",
+      "flights_other": "비행",
+      "blockHours_other": "블록 시간",
       "nm_other": "nm",
-      "airports_other": "airports",
-      "countries_other": "countries",
-      "aircraft_other": "aircraft",
-      "noRecords": "Your records start with your first flight"
+      "airports_other": "공항",
+      "countries_other": "개국",
+      "aircraft_other": "항공기",
+      "noRecords": "첫 비행부터 기록이 시작됩니다"
     },
     "records": {
       "home": {
-        "mostFlownRoute": "Most flown",
-        "longestFlight": "Longest",
-        "favouriteType": "Favourite type",
-        "mostFlownAircraft": "Most flown aircraft",
-        "mostVisitedAirport": "Most visited",
-        "countriesVisited": "Countries visited",
-        "firstFlight": "First flight",
-        "busiestMonth": "Busiest month",
-        "smoothestLanding": "Smoothest landing"
+        "mostFlownRoute": "최다 비행",
+        "longestFlight": "최장",
+        "favouriteType": "즐겨 타는 기종",
+        "mostFlownAircraft": "가장 많이 탄 항공기",
+        "mostVisitedAirport": "최다 방문",
+        "countriesVisited": "방문한 나라",
+        "firstFlight": "첫 비행",
+        "busiestMonth": "가장 바쁜 달",
+        "smoothestLanding": "가장 부드러운 착륙"
       },
       "stats": {
-        "mostFlownRoute": "Most flown route",
-        "longestFlight": "Longest flight",
-        "favouriteType": "Favourite type",
-        "mostFlownAircraft": "Most flown aircraft",
-        "mostVisitedAirport": "Most visited airport",
-        "countriesVisited": "Countries visited",
-        "firstFlight": "First flight",
-        "busiestMonth": "Busiest month",
-        "smoothestLanding": "Smoothest landing"
+        "mostFlownRoute": "가장 많이 비행한 경로",
+        "longestFlight": "가장 긴 비행",
+        "favouriteType": "즐겨 타는 기종",
+        "mostFlownAircraft": "가장 많이 탄 항공기",
+        "mostVisitedAirport": "가장 많이 방문한 공항",
+        "countriesVisited": "방문한 나라",
+        "firstFlight": "첫 비행",
+        "busiestMonth": "가장 바쁜 달",
+        "smoothestLanding": "가장 부드러운 착륙"
       },
-      "times_other": "{{count}} times",
-      "flights_other": "{{count}} flights",
-      "visits_other": "{{count}} arrivals and departures",
-      "landingAt": "{{flight}} at {{icao}}"
+      "times_other": "{{count}}회",
+      "flights_other": "비행 {{count}}회",
+      "visits_other": "도착 및 출발 {{count}}회",
+      "landingAt": "{{flight}}, {{icao}}"
     },
     "flightNow": {
-      "title": "Flight now",
-      "planned": "Planned",
-      "openTrack": "Open Track"
+      "title": "현재 비행",
+      "planned": "계획됨",
+      "openTrack": "비행 기록 열기"
     },
     "lastFlight": {
-      "title": "Last flight",
-      "empty": "None yet. Plan your first flight in Dispatch, then fly it with WingLog open.",
-      "openDispatch": "Open Dispatch",
-      "open": "Open it in the Logbook",
-      "block": "Block {{time}}",
-      "landing": "Landing",
-      "score": "score {{score}}"
+      "title": "마지막 비행",
+      "empty": "아직 없습니다. 운항 계획에서 첫 비행을 계획한 뒤 WingLog를 켜 둔 채 비행하세요.",
+      "openDispatch": "운항 계획 열기",
+      "open": "로그북에서 열기",
+      "block": "블록 시간 {{time}}",
+      "landing": "착륙",
+      "score": "점수 {{score}}"
     },
     "fromHere": {
-      "title": "From {{icao}}",
-      "titleNamed": "From {{place}} · {{icao}}",
-      "noAirport": "From the current airport",
-      "mostFlownFirst": "most flown first",
-      "empty": "Your routes from here show up after your first flight.",
-      "none": "No flights from here yet.",
-      "openDispatch": "Plan it in Dispatch"
+      "title": "{{icao}} 출발",
+      "titleNamed": "{{place}} · {{icao}} 출발",
+      "noAirport": "현재 공항에서 출발",
+      "mostFlownFirst": "많이 비행한 순",
+      "empty": "여기서 출발하는 경로는 첫 비행 후에 표시됩니다.",
+      "none": "여기서 출발한 비행이 아직 없습니다.",
+      "openDispatch": "운항 계획에서 계획하기"
     },
     "pair": {
-      "title": "Pair with your sim PC"
+      "title": "시뮬레이터 PC와 페어링"
     },
-    "loadFailed": "Couldn't read your logbook.",
-    "retry": "Try again"
+    "loadFailed": "로그북을 읽을 수 없습니다.",
+    "retry": "다시 시도"
   },
   "logbookStats": {
-    "records": "Records",
-    "takesTurns": "takes turns on Home",
-    "lastMonths": "Last 12 months",
-    "flights": "flights",
-    "mostFlownRoutes": "Most flown routes",
-    "bothWays": "flights, both ways",
-    "aircraftTypes": "Aircraft types",
-    "topOf": "top {{shown}} of {{count}}",
-    "empty": "Records and charts start with your first flight.",
-    "landingsRecorded_other": "{{count}} flights have a landing recorded"
+    "records": "기록",
+    "takesTurns": "홈에 번갈아 표시",
+    "lastMonths": "최근 12개월",
+    "flights": "비행",
+    "mostFlownRoutes": "가장 많이 비행한 경로",
+    "bothWays": "비행, 왕복 합계",
+    "aircraftTypes": "항공기 기종",
+    "topOf": "{{count}}개 중 상위 {{shown}}개",
+    "empty": "기록과 차트는 첫 비행부터 시작됩니다.",
+    "landingsRecorded_other": "착륙이 기록된 비행 {{count}}회"
   }
 }
