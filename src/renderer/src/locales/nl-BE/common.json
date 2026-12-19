@@ -258,7 +258,13 @@
       "cardTitle": "Taal"
     },
     "appearance": {
-      "cardTitle": "Weergave en venster"
+      "cardTitle": "Weergave"
+    },
+    "background": {
+      "label": "Achtergrond",
+      "note": "De lucht volgt het tijdstip van de dag op de klok van deze computer.",
+      "timeOfDay": "Tijdstip van de dag",
+      "plain": "Effen"
     },
     "pageLede": {
       "general": "Eenheden, taal, weergave en het volgen van vluchten.",
@@ -437,7 +443,9 @@
       "title": "Procedure bijwerken volgens de ATC-klaring?",
       "update": "Bijwerken",
       "dismiss": "Negeren"
-    }
+    },
+    "whatsNewTitle": "Nieuw in WingLog 2.0",
+    "whatsNewBody": "Home, je eigen luchtvaartmaatschappijen en het Schema. De volledige lijst staat onder Instellingen › Over en updates."
   },
   "fleetView": {
     "atStand": "standplaats {{stand}}",

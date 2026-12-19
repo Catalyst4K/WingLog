@@ -252,7 +252,13 @@
       "cardTitle": "語言"
     },
     "appearance": {
-      "cardTitle": "外觀與視窗"
+      "cardTitle": "外觀"
+    },
+    "background": {
+      "label": "背景",
+      "note": "天空會根據此電腦時鐘顯示的時間而變化。",
+      "timeOfDay": "隨時間變化",
+      "plain": "純色"
     },
     "pageLede": {
       "general": "單位、語言、WingLog 的外觀與記錄方式。",
@@ -431,7 +437,9 @@
       "title": "要依 ATC 許可更新程序嗎？",
       "update": "更新",
       "dismiss": "忽略"
-    }
+    },
+    "whatsNewTitle": "WingLog 2.0 新功能",
+    "whatsNewBody": "首頁、你自己的航空公司和時間表。完整清單請見 設定 › 關於和更新。"
   },
   "fleetView": {
     "atStand": "機位 {{stand}}",

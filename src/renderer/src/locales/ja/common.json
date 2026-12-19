@@ -252,7 +252,13 @@
       "cardTitle": "言語"
     },
     "appearance": {
-      "cardTitle": "外観とウィンドウ"
+      "cardTitle": "外観"
+    },
+    "background": {
+      "label": "背景",
+      "note": "空はこのコンピューターの時計に合わせて、時間帯ごとに変わります。",
+      "timeOfDay": "時間帯",
+      "plain": "無地"
     },
     "pageLede": {
       "general": "単位、言語、外観、記録方法を設定します。",
@@ -430,7 +436,9 @@
       "title": "管制許可に合わせて飛行方式を更新しますか？",
       "update": "更新",
       "dismiss": "閉じる"
-    }
+    },
+    "whatsNewTitle": "WingLog 2.0 の新機能",
+    "whatsNewBody": "ホーム、オリジナルの航空会社、スケジュール。全リストは「設定 › 情報と更新」でご覧いただけます。"
   },
   "fleetView": {
     "atStand": "スポット {{stand}}",

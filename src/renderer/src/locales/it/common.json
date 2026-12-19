@@ -261,7 +261,13 @@
       "cardTitle": "Lingua"
     },
     "appearance": {
-      "cardTitle": "Aspetto e finestra"
+      "cardTitle": "Aspetto"
+    },
+    "background": {
+      "label": "Sfondo",
+      "note": "Il cielo segue l’ora del giorno dell’orologio di questo computer.",
+      "timeOfDay": "Ora del giorno",
+      "plain": "Semplice"
     },
     "pageLede": {
       "general": "Unità, lingua, aspetto di WingLog e come registra.",
@@ -440,7 +446,9 @@
       "title": "Aggiornare la procedura in base all'autorizzazione ATC?",
       "update": "Aggiorna",
       "dismiss": "Ignora"
-    }
+    },
+    "whatsNewTitle": "Novità di WingLog 2.0",
+    "whatsNewBody": "Home, le tue compagnie aeree e il Programma voli. L’elenco completo è in Impostazioni › Informazioni e aggiornamenti."
   },
   "fleetView": {
     "atStand": "piazzola {{stand}}",

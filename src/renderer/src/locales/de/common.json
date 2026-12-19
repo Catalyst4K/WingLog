@@ -258,7 +258,13 @@
       "cardTitle": "Sprache"
     },
     "appearance": {
-      "cardTitle": "Darstellung und Fenster"
+      "cardTitle": "Erscheinungsbild"
+    },
+    "background": {
+      "label": "Hintergrund",
+      "note": "Der Himmel folgt der Tageszeit der Uhr dieses Computers.",
+      "timeOfDay": "Tageszeit",
+      "plain": "Schlicht"
     },
     "pageLede": {
       "general": "Einheiten, Sprache, Aussehen von WingLog und Aufzeichnung.",
@@ -437,7 +443,9 @@
       "title": "Verfahren anhand der ATC-Freigabe aktualisieren?",
       "update": "Aktualisieren",
       "dismiss": "Verwerfen"
-    }
+    },
+    "whatsNewTitle": "Neu in WingLog 2.0",
+    "whatsNewBody": "Startseite, eigene Airlines und der Flugplan. Die vollständige Liste findest du unter Einstellungen › Info und Updates."
   },
   "fleetView": {
     "atStand": "Position {{stand}}",

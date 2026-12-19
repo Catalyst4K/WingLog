@@ -261,7 +261,13 @@
       "cardTitle": "Langue"
     },
     "appearance": {
-      "cardTitle": "Apparence et fenêtre"
+      "cardTitle": "Apparence"
+    },
+    "background": {
+      "label": "Arrière-plan",
+      "note": "Le ciel suit l’heure de la journée, selon l’horloge de cet ordinateur.",
+      "timeOfDay": "Heure du jour",
+      "plain": "Uni"
     },
     "pageLede": {
       "general": "Unités, langue, apparence de WingLog et suivi des vols.",
@@ -440,7 +446,9 @@
       "title": "Mettre à jour la procédure selon la clairance ATC ?",
       "update": "Mettre à jour",
       "dismiss": "Ignorer"
-    }
+    },
+    "whatsNewTitle": "Nouveau dans WingLog 2.0",
+    "whatsNewBody": "Accueil, vos propres compagnies aériennes et le Planning. La liste complète se trouve dans Paramètres › À propos et mises à jour."
   },
   "fleetView": {
     "atStand": "poste {{stand}}",
