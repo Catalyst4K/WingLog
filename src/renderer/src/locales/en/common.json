@@ -3,7 +3,8 @@
     "title": "Landing score breakdown — {{score}}/100",
     "whatsIdealFor": "What's ideal for {{label}}?",
     "outOfTen": " / 10",
-    "dangerousBanner": "Safe limit exceeded: {{list}} — a {{penalty}}-point penalty is already included above.",
+    "dangerousBanner_one": "Safe limit exceeded: {{list}} — a {{penalty}}-point penalty is already included above.",
+    "dangerousBanner_other": "Safe limit exceeded: {{list}} — a {{penalty}}-point penalty is already included above.",
     "dangerousBadge": "Dangerous (-{{penalty}})"
   },
   "landingBadge": {
@@ -236,7 +237,7 @@
       "simTrafficButton": "Sim traffic button",
       "simTrafficButtonHint": "The teal aircraft button on Track’s map (sim and AI traffic). Off removes it from the PC and the phone.",
       "atcAreas": "Keep ATC areas up to date",
-      "atcAreasHint": "Updates the ATC areas weekly from GitHub. Nothing else is sent.",
+      "atcAreasHint": "WingLog checks GitHub weekly for ATC area updates. The request includes the WingLog version.",
       "atcAreasInUse": "In use: VAT-Spy {{vatspy}}, TRACON {{tracon}} ({{source}}).",
       "atcAreasBundled": "bundled with WingLog",
       "atcAreasDownloaded": "downloaded from GitHub",
@@ -266,7 +267,7 @@
       "beyondAtc": "BeyondATC’s instructions, read into WingLog.",
       "online": "Fly on VATSIM or IVAO: who is online around you, and filing your plan.",
       "navdata": "The sim’s navigation data that WingLog reads for procedures.",
-      "data": "Back up, move or clear your fleet and logbook.",
+      "data": "Import or export your fleet and logbook.",
       "about": "Version, the manual, and updates."
     },
     "status": {
@@ -351,7 +352,7 @@
       "computer": "Another computer with WingLog",
       "computerHint": "Its logbook and fleet are kept in step with this PC’s, and it shows this PC’s sim live.",
       "useAnother": "Use another PC’s sim",
-      "useAnotherHint": "This PC stops running the sim and works with the sim on another PC.",
+      "useAnotherHint": "WingLog will use the simulator on another PC instead of this one.",
       "restartNeeded": "WingLog needs to restart to use another PC’s sim. After it restarts, type that PC’s address and code.",
       "restartNow": "Restart now",
       "homeOnly": "Only on your home network.",
@@ -376,7 +377,7 @@
       "connectedToSimPc": "Connected to the sim PC",
       "done": "Done",
       "close": "Close",
-      "flightActive": "Finish or stop the flight first: restarting now would end it."
+      "flightActive": "Finish and save the flight or cancel it before restarting WingLog."
     }
   },
   "app": {
@@ -391,7 +392,7 @@
       "more": "More"
     },
     "connection": {
-      "connected": "Sim connected ({{version}})",
+      "connected": "Sim connected",
       "connecting": "Connecting…",
       "disconnected": "Disconnected — retrying",
       "states": {
@@ -669,9 +670,9 @@
     "description": "Every field is optional. Leave them blank to plan exactly as before.",
     "loadFromPreviousFlight": "Load settings from a previous flight",
     "selectPastFlight": "— select a past flight —",
-    "loadedFrom": "Loaded from {{loadedFrom}} — departure date/time was not restored, since it's always the one thing worth setting fresh.",
+    "loadedFrom": "Loaded from {{loadedFrom}}. Set the departure date and time again.",
     "tabs": {
-      "load": "Load",
+      "load": "Payload",
       "fuel": "Fuel",
       "cruise": "Cruise",
       "route": "Route"
@@ -1117,7 +1118,7 @@
       "newStage": "New stage",
       "relayNote": "Ticking or unticking a service lays the stages out again.",
       "answerGsxChoice": "Answer GSX's own default for me",
-      "answerGsxChoiceNote": "When GSX asks which handling or catering operator to use, pick the one it marks as its choice. Other questions are always yours.",
+      "answerGsxChoiceNote": "WingLog selects the handling or catering operator GSX recommends. You answer all other questions.",
       "yes": "Yes",
       "no": "No",
       "fuel": "Refueling level",
@@ -1402,7 +1403,7 @@
   "online": {
     "fileOn": "File on {{network}}",
     "noPrefileLink": "This plan has no {{network}} filing link.",
-    "beyondAtcHidden": "BeyondATC is hidden while you are online on {{network}}. The network's controllers are the only voice.",
+    "beyondAtcHidden": "WingLog hides BeyondATC prompts while you’re connected to {{network}}.",
     "autoTuneWarning": "BeyondATC's auto-tune is on and can retune your radios away from {{network}}'s controllers. Turn Auto-tune off on the BeyondATC page while you are online.",
     "badgeTitle": "Online on {{network}} as {{callsign}}.",
     "badgeProbably": "Probably online on {{network}} as {{callsign}}: a pilot with your flight's departure and arrival is within 5 nm of you. Enter your CID in Settings to be sure.",

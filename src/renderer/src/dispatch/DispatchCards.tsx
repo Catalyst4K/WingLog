@@ -153,7 +153,7 @@ export function PlanFlightCard(props: {
             onChange={form.setDestIcao}
           />
         </div>
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap items-end gap-3">
           <Label className={`${LABEL_CLASS} w-24 flex-col items-start gap-1.5`}>
             {t('dispatchView.airlineIcao')}
             <Input

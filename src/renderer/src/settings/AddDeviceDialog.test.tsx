@@ -361,7 +361,7 @@ describe('Add a device on the sim PC', () => {
     renderPage()
     const dialog = await openAdd(user)
     const choice = within(dialog).getByRole('button', { name: /Use another PC’s sim/ })
-    expect(choice).toHaveTextContent('This PC stops running the sim and works with the sim on another PC.')
+    expect(choice).toHaveTextContent('WingLog will use the simulator on another PC instead of this one.')
     await user.click(choice)
     expect(
       await within(dialog).findByText(/^WingLog needs to restart to use another PC’s sim/)
@@ -395,7 +395,7 @@ describe('Add a device on the sim PC', () => {
     await user.click(within(dialog).getByRole('button', { name: /Use another PC’s sim/ }))
     await user.click(await within(dialog).findByRole('button', { name: 'Restart now' }))
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-      'Finish or stop the flight first: restarting now would end it.'
+      'Finish and save the flight or cancel it before restarting WingLog.'
     )
   })
 

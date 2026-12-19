@@ -84,7 +84,9 @@ describe('BeyondAtcRadios while the pilot is online', () => {
   it('replaces the frequency picker with the note, and keeps the toggles', async () => {
     withStatus(true)
     render(<BeyondAtcRadios {...makeRadiosProps({ autoTune: true, autoRespond: false })} />)
-    expect(await screen.findByText(/BeyondATC is hidden while you are online on IVAO/)).toBeInTheDocument()
+    expect(
+      await screen.findByText(/WingLog hides BeyondATC prompts while you’re connected to IVAO/)
+    ).toBeInTheDocument()
     expect(screen.queryByText('COM1')).not.toBeInTheDocument()
     expect(screen.queryByText('COM2')).not.toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'Auto-tune' })).toBeInTheDocument()
@@ -94,7 +96,7 @@ describe('BeyondAtcRadios while the pilot is online', () => {
     withStatus(false)
     render(<BeyondAtcRadios {...makeRadiosProps()} />)
     expect(await screen.findByText('COM1')).toBeInTheDocument()
-    expect(screen.queryByText(/BeyondATC is hidden/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/WingLog hides BeyondATC prompts/)).not.toBeInTheDocument()
   })
 })
 

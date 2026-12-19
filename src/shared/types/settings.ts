@@ -131,11 +131,27 @@ export type MapLanguage = 'local' | 'en' | 'de' | 'es' | 'fr' | 'it' | 'ru'
  * (native dialog titles, the startup error box's title); see src/main/i18n.ts.
  *
  * `zh-CN`/`zh-TW` are two catalogues, not one 'zh' with a region: Simplified and Traditional Chinese are different written
- * forms, and Traditional's terminology differs further by region; `zh-TW` covers Taiwan only for now (app-language.ts).
+ * forms, and Traditional's terminology differs further by region; `zh-TW` covers Taiwan and Macau, while Hong Kong uses `zh-HK` (app-language.ts).
  * Electron's `app.getLocale()` is documented to return exactly these codes for Chinese locales (electronjs.org/docs/latest/api/
  * app#appgetlocale), not yet confirmed on a Chinese-locale Windows install.
  */
-export type AppLanguage = 'system' | 'en' | 'de' | 'es' | 'fr' | 'it' | 'ru' | 'zh-CN' | 'zh-TW'
+export type AppLanguage =
+  | 'system'
+  | 'en'
+  | 'de'
+  | 'es'
+  | 'fr'
+  | 'it'
+  | 'ru'
+  | 'nl-NL'
+  | 'nl-BE'
+  | 'pt-BR'
+  | 'uk'
+  | 'ja'
+  | 'ko'
+  | 'zh-HK'
+  | 'zh-CN'
+  | 'zh-TW'
 
 /**
  * Display unit for Logbook's two runway-relative landing measurements (distance from

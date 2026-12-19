@@ -131,6 +131,13 @@ describe('settings repo', () => {
       'fr',
       'it',
       'ru',
+      'nl-NL',
+      'nl-BE',
+      'pt-BR',
+      'uk',
+      'ja',
+      'ko',
+      'zh-HK',
       'zh-CN',
       'zh-TW'
     ])

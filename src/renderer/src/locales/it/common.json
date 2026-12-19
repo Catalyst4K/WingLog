@@ -3,7 +3,9 @@
     "title": "Dettaglio del punteggio di atterraggio — {{score}}/100",
     "whatsIdealFor": "Cos'è ideale per {{label}}?",
     "outOfTen": " / 10",
-    "dangerousBanner": "Limite di sicurezza superato: {{list}} — una penalità di {{penalty}} punti è già inclusa sopra.",
+    "dangerousBanner_one": "Limite di sicurezza superato: {{list}} — una penalità di {{penalty}} punto è già inclusa sopra.",
+    "dangerousBanner_other": "Limite di sicurezza superato: {{list}} — una penalità di {{penalty}} punti è già inclusa sopra.",
+    "dangerousBanner_many": "Limite di sicurezza superato: {{list}} — una penalità di {{penalty}} punti è già inclusa sopra.",
     "dangerousBadge": "Pericoloso (-{{penalty}})"
   },
   "landingBadge": {
@@ -238,7 +240,7 @@
       "simTrafficButton": "Pulsante del traffico del sim",
       "simTrafficButtonHint": "Il pulsante dell’aereo turchese sulla mappa di Traccia (traffico del simulatore e IA). Disattivato, sparisce sul PC e sul telefono.",
       "atcAreas": "Mantieni aggiornate le aree ATC",
-      "atcAreasHint": "Circa una volta a settimana WingLog chiede a GitHub aree di copertura più recenti dai progetti della community VAT-Spy e SimAware TRACON. Non invia altro che la versione di WingLog.",
+      "atcAreasHint": "Ogni settimana WingLog verifica su GitHub se ci sono aggiornamenti per le aree ATC. La richiesta include la versione di WingLog.",
       "atcAreasInUse": "In uso: VAT-Spy {{vatspy}}, TRACON {{tracon}} ({{source}}).",
       "atcAreasBundled": "incluse in WingLog",
       "atcAreasDownloaded": "scaricate da GitHub",
@@ -268,7 +270,7 @@
       "beyondAtc": "Le istruzioni di BeyondATC, lette in WingLog.",
       "online": "Vola su VATSIM o IVAO: chi è online intorno a te e il deposito del piano.",
       "navdata": "I dati di navigazione del simulatore che WingLog legge per le procedure.",
-      "data": "Copia, sposta o cancella flotta e logbook.",
+      "data": "Importa o esporta la flotta e il logbook.",
       "about": "Versione, manuale e aggiornamenti."
     },
     "status": {
@@ -353,7 +355,7 @@
       "computer": "Un altro computer con WingLog",
       "computerHint": "Libretto e flotta restano allineati con quelli di questo PC, e mostra il simulatore di questo PC in diretta.",
       "useAnother": "Usa il simulatore di un altro PC",
-      "useAnotherHint": "Questo PC smette di far girare il simulatore e lavora con il simulatore di un altro PC.",
+      "useAnotherHint": "WingLog userà il simulatore di un altro PC.",
       "restartNeeded": "WingLog deve riavviarsi per usare il simulatore di un altro PC. Dopo il riavvio, digita l’indirizzo e il codice di quel PC.",
       "restartNow": "Riavvia ora",
       "homeOnly": "Solo sulla tua rete domestica.",
@@ -378,7 +380,7 @@
       "connectedToSimPc": "Connesso al PC del simulatore",
       "done": "Fatto",
       "close": "Chiudi",
-      "flightActive": "Prima termina o interrompi il volo: riavviare ora lo chiuderebbe."
+      "flightActive": "Prima di riavviare WingLog, termina e salva il volo oppure annullalo."
     }
   },
   "app": {
@@ -393,7 +395,7 @@
       "more": "Altro"
     },
     "connection": {
-      "connected": "Connesso (SimConnect {{version}})",
+      "connected": "Simulatore connesso",
       "connecting": "Connessione…",
       "disconnected": "Disconnesso — nuovo tentativo",
       "states": {
@@ -671,7 +673,7 @@
     "description": "Ogni campo è facoltativo. Lasciali vuoti per pianificare come prima.",
     "loadFromPreviousFlight": "Carica impostazioni da un volo precedente",
     "selectPastFlight": "— seleziona un volo precedente —",
-    "loadedFrom": "Caricato da {{loadedFrom}} — data/ora di partenza non ripristinata, poiché è sempre l'unica cosa che conviene impostare di nuovo.",
+    "loadedFrom": "Impostazioni caricate da {{loadedFrom}}. Imposta di nuovo la data e l’ora di partenza.",
     "tabs": {
       "load": "Carico",
       "fuel": "Carburante",
@@ -1119,7 +1121,7 @@
       "newStage": "Nuova fase",
       "relayNote": "Selezionando o deselezionando un servizio le fasi vengono disposte di nuovo.",
       "answerGsxChoice": "Rispondi con la scelta predefinita di GSX",
-      "answerGsxChoiceNote": "Quando GSX chiede quale operatore di handling o di catering usare, sceglie quello che indica come sua scelta. Le altre domande restano sempre tue.",
+      "answerGsxChoiceNote": "WingLog seleziona il fornitore di servizi a terra o di catering consigliato da GSX. Alle altre domande rispondi tu.",
       "yes": "Sì",
       "no": "No",
       "fuel": "Livello di rifornimento",
@@ -1404,7 +1406,7 @@
   "online": {
     "fileOn": "Deposita su {{network}}",
     "noPrefileLink": "Questo piano non ha un link di deposito {{network}}.",
-    "beyondAtcHidden": "BeyondATC è nascosto mentre sei online su {{network}}. I controllori della rete sono l'unica voce.",
+    "beyondAtcHidden": "WingLog nasconde gli avvisi di BeyondATC durante la connessione a {{network}}.",
     "autoTuneWarning": "L'auto-sintonia di BeyondATC è attiva e può cambiare la frequenza delle tue radio, lontano dai controllori di {{network}}. Disattiva Auto-sintonia nella pagina BeyondATC mentre sei online.",
     "badgeTitle": "Online su {{network}} come {{callsign}}.",
     "badgeProbably": "Probabilmente online su {{network}} come {{callsign}}: un pilota con la partenza e l'arrivo del tuo volo è entro 5 NM da te. Inserisci il tuo CID nelle Impostazioni per esserne certo.",

@@ -1,6 +1,7 @@
 /** What the page needs to know about the PC's own settings: its units, how it looks (language, theme, map language), and which add-ons are on. */
 
 import { useEffect, useState } from 'react'
+import { SUPPORTED_LANGUAGES } from '@shared/app-language'
 import type { AltitudeUnit, AppLanguage, MapLanguage, Theme, WeightUnit, WindSpeedUnit } from '@shared/ipc'
 import type { LanConnection } from '@shared/lan-connection'
 import { useLinkState } from './use-link'
@@ -25,8 +26,8 @@ const RETRY_MS = 1500
 /** How often the PC's settings are asked for again while the page is showing. */
 const REFRESH_MS = 5_000
 
-const APP_LANGUAGES: readonly string[] = ['system', 'en', 'de', 'es', 'fr', 'it', 'ru', 'zh-CN', 'zh-TW']
-const MAP_LANGUAGES: readonly string[] = ['local', 'en', 'de', 'es', 'fr', 'it', 'ru']
+const APP_LANGUAGES: readonly AppLanguage[] = ['system', ...SUPPORTED_LANGUAGES]
+const MAP_LANGUAGES: readonly MapLanguage[] = ['local', 'en', 'de', 'es', 'fr', 'it', 'ru']
 
 const DEFAULTS: PcSettings = {
   weightUnit: 'kg',
@@ -57,9 +58,7 @@ function unitsFrom(
     altitudeUnit:
       record.altitudeUnit === 'm' || record.altitudeUnit === 'hybrid' ? record.altitudeUnit : 'ft',
     windSpeedUnit: record.windSpeedUnit === 'mps' ? 'mps' : 'kt',
-    appLanguage: APP_LANGUAGES.includes(String(record.appLanguage))
-      ? (record.appLanguage as AppLanguage)
-      : 'system',
+    appLanguage: APP_LANGUAGES.find((language) => language === record.appLanguage) ?? DEFAULTS.appLanguage,
     systemLocale:
       typeof record.systemLocale === 'string' &&
       record.systemLocale.length > 0 &&
@@ -67,9 +66,7 @@ function unitsFrom(
         ? record.systemLocale
         : DEFAULTS.systemLocale,
     theme: record.theme === 'light' || record.theme === 'dark' ? record.theme : 'system',
-    mapLanguage: MAP_LANGUAGES.includes(String(record.mapLanguage))
-      ? (record.mapLanguage as MapLanguage)
-      : 'en'
+    mapLanguage: MAP_LANGUAGES.find((language) => language === record.mapLanguage) ?? DEFAULTS.mapLanguage
   }
 }
 

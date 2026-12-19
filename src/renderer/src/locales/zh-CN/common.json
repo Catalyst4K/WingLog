@@ -3,7 +3,7 @@
     "title": "落地评分明细 — {{score}}/100",
     "whatsIdealFor": "{{label}}的理想值是多少？",
     "outOfTen": " / 10",
-    "dangerousBanner": "超出安全极限：{{list}} — 以上分数已包含 {{penalty}} 分的扣分。",
+    "dangerousBanner_other": "超出安全极限：{{list}} — 以上分数已包含 {{penalty}} 分的扣分。",
     "dangerousBadge": "危险（-{{penalty}}）"
   },
   "landingBadge": {
@@ -231,7 +231,7 @@
       "simTrafficButton": "模拟器交通按钮",
       "simTrafficButtonHint": "追踪页地图上的青色飞机按钮（模拟器和 AI 交通）。关闭后，电脑和手机上都不再显示。",
       "atcAreas": "保持 ATC 区域为最新",
-      "atcAreasHint": "WingLog 大约每周向 GitHub 查询一次社区项目 VAT-Spy 和 SimAware TRACON 的较新覆盖区域，只发送 WingLog 的版本号。",
+      "atcAreasHint": "WingLog 每周在 GitHub 上检查 ATC 区域更新。请求包含 WingLog 的版本号。",
       "atcAreasInUse": "使用中：VAT-Spy {{vatspy}}，TRACON {{tracon}}（{{source}}）。",
       "atcAreasBundled": "随 WingLog 提供",
       "atcAreasDownloaded": "从 GitHub 下载",
@@ -261,7 +261,7 @@
       "beyondAtc": "在 WingLog 中读取 BeyondATC 的指令。",
       "online": "在 VATSIM 或 IVAO 上飞行：附近谁在线，以及提交飞行计划。",
       "navdata": "WingLog 为程序读取的模拟器导航数据。",
-      "data": "备份、迁移或清除机队和飞行日志。",
+      "data": "导入或导出机队和飞行日志。",
       "about": "版本、手册和更新。"
     },
     "status": {
@@ -346,7 +346,7 @@
       "computer": "另一台装有 WingLog 的电脑",
       "computerHint": "它的飞行日志和机队与这台电脑保持同步，并实时显示这台电脑上的模拟器。",
       "useAnother": "使用另一台电脑的模拟器",
-      "useAnotherHint": "这台电脑不再运行模拟器，改为使用另一台电脑上的模拟器。",
+      "useAnotherHint": "WingLog 将改用另一台电脑上的模拟器。",
       "restartNeeded": "要使用另一台电脑的模拟器，需要重新启动 WingLog。重启后，输入那台电脑的地址和代码。",
       "restartNow": "立即重启",
       "homeOnly": "仅限你的家庭网络。",
@@ -371,7 +371,7 @@
       "connectedToSimPc": "已连接到模拟器电脑",
       "done": "完成",
       "close": "关闭",
-      "flightActive": "请先完成或停止航班：现在重启会结束它。"
+      "flightActive": "重启 WingLog 前，请结束并保存航班，或取消航班。"
     }
   },
   "app": {
@@ -386,7 +386,7 @@
       "more": "更多"
     },
     "connection": {
-      "connected": "已连接（SimConnect {{version}}）",
+      "connected": "已连接模拟器",
       "connecting": "正在连接…",
       "disconnected": "已断开 — 正在重试",
       "states": {
@@ -661,9 +661,9 @@
     "description": "所有字段均为可选。留空则与以前完全一样地规划。",
     "loadFromPreviousFlight": "从历史航班加载设置",
     "selectPastFlight": "— 选择历史航班 —",
-    "loadedFrom": "已从 {{loadedFrom}} 加载 — 未恢复出发日期/时间，因为这始终是最值得重新设置的一项。",
+    "loadedFrom": "已从 {{loadedFrom}} 加载。请重新设置出发日期和时间。",
     "tabs": {
-      "load": "加载",
+      "load": "载重",
       "fuel": "燃油",
       "cruise": "巡航",
       "route": "航路"
@@ -1107,7 +1107,7 @@
       "newStage": "新阶段",
       "relayNote": "勾选或取消勾选服务时，会重新排列各阶段。",
       "answerGsxChoice": "替我采用 GSX 的默认选择",
-      "answerGsxChoiceNote": "当 GSX 询问使用哪个地勤或配餐运营商时，选择 GSX 标记为其推荐的那个。其他问题始终由你决定。",
+      "answerGsxChoiceNote": "WingLog 会自动选择 GSX 推荐的地勤或配餐公司。其他问题由你回答。",
       "yes": "是",
       "no": "否",
       "fuel": "加油量",
@@ -1392,7 +1392,7 @@
   "online": {
     "fileOn": "在 {{network}} 提交",
     "noPrefileLink": "此计划没有 {{network}} 的提交链接。",
-    "beyondAtcHidden": "你在 {{network}} 在线时，BeyondATC 已隐藏。网络的管制员是唯一的声音。",
+    "beyondAtcHidden": "连接 {{network}} 期间，WingLog 会隐藏 BeyondATC 的提示。",
     "autoTuneWarning": "BeyondATC 的自动调频已开启，可能会把你的无线电调离 {{network}} 管制员的频率。在线时请在 BeyondATC 页面关闭自动调频。",
     "badgeTitle": "在 {{network}} 在线，呼号 {{callsign}}。",
     "badgeProbably": "可能在 {{network}} 在线，呼号 {{callsign}}：一名起飞和到达机场与你的航班相同的飞行员距你不到 5 海里。在设置中输入你的 CID 即可确认。",

@@ -1142,7 +1142,14 @@ describe('SettingsView', () => {
         'Italiano',
         'Русский',
         '简体中文',
-        '繁體中文'
+        '繁體中文（台灣）',
+        '繁體中文（香港）',
+        '日本語',
+        '한국어',
+        'Nederlands (Nederland)',
+        'Nederlands (België)',
+        'Português (Brasil)',
+        'Українська'
       ]) {
         expect(list.getByRole('option', { name: label })).toBeInTheDocument()
       }

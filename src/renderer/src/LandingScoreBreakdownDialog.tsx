@@ -46,6 +46,7 @@ export function LandingScoreBreakdownDialog(props: {
             <TriangleAlert className="size-3.5 shrink-0" aria-hidden="true" />
             {t('landingScoreBreakdown.dangerousBanner', {
               list: dangerousCategories.map((category) => category.label).join(', '),
+              count: totalDangerPenalty,
               penalty: totalDangerPenalty
             })}
           </p>

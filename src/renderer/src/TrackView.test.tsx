@@ -451,7 +451,7 @@ describe('TrackView', () => {
       renderTrack()
       // The auto-tune warning appearing proves the online status has arrived.
       await screen.findByRole('alert')
-      expect(screen.queryByText(/BeyondATC is hidden/)).not.toBeInTheDocument()
+      expect(screen.queryByText(/WingLog hides BeyondATC prompts/)).not.toBeInTheDocument()
     })
 
     it('warns while the pilot is online and a connected BeyondATC has auto-tune on', async () => {

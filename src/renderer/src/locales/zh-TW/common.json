@@ -3,7 +3,7 @@
     "title": "落地評分明細 — {{score}}/100",
     "whatsIdealFor": "{{label}}的理想值是多少？",
     "outOfTen": " / 10",
-    "dangerousBanner": "超出安全極限：{{list}} — 以上分數已包含 {{penalty}} 分的扣分。",
+    "dangerousBanner_other": "超出安全極限：{{list}} — 以上分數已包含 {{penalty}} 分的扣分。",
     "dangerousBadge": "危險（-{{penalty}}）"
   },
   "landingBadge": {
@@ -231,7 +231,7 @@
       "simTrafficButton": "模擬器交通按鈕",
       "simTrafficButtonHint": "追蹤頁地圖上的青色飛機按鈕（模擬器和 AI 交通）。關閉後，電腦和手機上都不再顯示。",
       "atcAreas": "保持 ATC 區域為最新",
-      "atcAreasHint": "WingLog 大約每週向 GitHub 查詢一次社群專案 VAT-Spy 和 SimAware TRACON 的較新涵蓋區域，只傳送 WingLog 的版本號。",
+      "atcAreasHint": "WingLog 每週向 GitHub 查詢 ATC 區域更新，要求中會包含 WingLog 的版本號。",
       "atcAreasInUse": "使用中：VAT-Spy {{vatspy}}，TRACON {{tracon}}（{{source}}）。",
       "atcAreasBundled": "隨 WingLog 提供",
       "atcAreasDownloaded": "從 GitHub 下載",
@@ -261,7 +261,7 @@
       "beyondAtc": "在 WingLog 中讀取 BeyondATC 的指令。",
       "online": "在 VATSIM 或 IVAO 上飛行：附近誰在線，以及提交飛行計畫。",
       "navdata": "WingLog 為程序讀取的模擬器導航資料。",
-      "data": "備份、遷移或清除機隊和飛行日誌。",
+      "data": "匯入或匯出機隊和飛行紀錄簿。",
       "about": "版本、手冊和更新。"
     },
     "status": {
@@ -346,7 +346,7 @@
       "computer": "另一台裝有 WingLog 的電腦",
       "computerHint": "它的飛行日誌與機隊會與這台電腦保持同步，並即時顯示這台電腦上的模擬器。",
       "useAnother": "使用另一台電腦的模擬器",
-      "useAnotherHint": "這台電腦不再執行模擬器，改為使用另一台電腦上的模擬器。",
+      "useAnotherHint": "WingLog 將改用另一台電腦上的模擬器。",
       "restartNeeded": "要使用另一台電腦的模擬器，需要重新啟動 WingLog。重新啟動後，輸入那台電腦的位址和代碼。",
       "restartNow": "立即重新啟動",
       "homeOnly": "僅限你的家用網路。",
@@ -371,7 +371,7 @@
       "connectedToSimPc": "已連線至模擬器電腦",
       "done": "完成",
       "close": "關閉",
-      "flightActive": "請先完成或停止航班：現在重新啟動會結束它。"
+      "flightActive": "重新啟動 WingLog 前，請結束並儲存航班，或取消航班。"
     }
   },
   "app": {
@@ -386,7 +386,7 @@
       "more": "更多"
     },
     "connection": {
-      "connected": "已連線（SimConnect {{version}}）",
+      "connected": "已連接模擬器",
       "connecting": "正在連線…",
       "disconnected": "已斷線 — 正在重試",
       "states": {
@@ -661,9 +661,9 @@
     "description": "所有欄位皆為選填。留空則與以前完全一樣地規劃。",
     "loadFromPreviousFlight": "從歷史航班載入設定",
     "selectPastFlight": "— 選擇歷史航班 —",
-    "loadedFrom": "已從 {{loadedFrom}} 載入 — 未還原起飛日期／時間，因為這一直是最值得重新設定的一項。",
+    "loadedFrom": "已從 {{loadedFrom}} 載入。請重新設定出發日期和時間。",
     "tabs": {
-      "load": "載入",
+      "load": "載重",
       "fuel": "燃油",
       "cruise": "巡航",
       "route": "航路"
@@ -1107,7 +1107,7 @@
       "newStage": "新階段",
       "relayNote": "勾選或取消勾選服務時，會重新排列各階段。",
       "answerGsxChoice": "替我採用 GSX 的預設選擇",
-      "answerGsxChoiceNote": "當 GSX 詢問要使用哪個地勤或配餐業者時，選擇 GSX 標記為其建議的那個。其他問題一律由你決定。",
+      "answerGsxChoiceNote": "WingLog 會自動選擇 GSX 建議的地勤或空廚公司。其他問題由你回答。",
       "yes": "是",
       "no": "否",
       "fuel": "加油量",
@@ -1392,7 +1392,7 @@
   "online": {
     "fileOn": "在 {{network}} 提交",
     "noPrefileLink": "此計畫沒有 {{network}} 的提交連結。",
-    "beyondAtcHidden": "你在 {{network}} 線上時，BeyondATC 已隱藏。網路的管制員是唯一的聲音。",
+    "beyondAtcHidden": "連線至 {{network}} 期間，WingLog 會隱藏 BeyondATC 的提示。",
     "autoTuneWarning": "BeyondATC 的自動調頻已開啟，可能會把你的無線電調離 {{network}} 管制員的頻率。線上時請在 BeyondATC 頁面關閉自動調頻。",
     "badgeTitle": "在 {{network}} 線上，呼號 {{callsign}}。",
     "badgeProbably": "可能在 {{network}} 線上，呼號 {{callsign}}：一名起飛和到達機場與你的航班相同的飛行員距你不到 5 海里。在設定中輸入你的 CID 即可確認。",

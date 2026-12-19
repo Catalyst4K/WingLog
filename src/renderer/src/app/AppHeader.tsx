@@ -104,7 +104,7 @@ function MoreTabs(props: {
 function connectionStatusLabel(status: SimConnectionStatus, t: TFunction): string {
   switch (status.state) {
     case 'connected':
-      return t('app.connection.connected', { version: status.simConnectVersion })
+      return t('app.connection.connected')
     case 'connecting':
       return t('app.connection.connecting')
     case 'disconnected':
@@ -183,13 +183,16 @@ export function AppHeader(props: {
   const folded = narrow ? tabs.filter((tab) => !ALWAYS_SHOWN.includes(tab.page)) : []
   return (
     // Text-only tabs (v2). In a narrow window the less-used ones fold behind a "More" menu (D9), and anything still too wide wraps.
-    <header className="flex items-center justify-between gap-2 border-b border-border px-4 py-2 sm:gap-4 sm:px-6">
-      <TabsList variant="line" className="h-auto min-w-0 flex-wrap justify-start">
+    <header className="flex flex-wrap items-center sm:flex-nowrap justify-between gap-2 border-b border-border px-4 py-2 sm:gap-4 sm:px-6">
+      <TabsList
+        variant="line"
+        className="min-w-0 flex-wrap justify-start group-data-horizontal/tabs:h-auto max-sm:w-full max-sm:justify-between max-[480px]:grid max-[480px]:grid-cols-2"
+      >
         {shown.map(({ page: tabPage, label }) => (
           <TabsTrigger
             key={tabPage}
             value={tabPage}
-            className="px-3 text-[0.9375rem]"
+            className="h-8 px-3 text-[0.9375rem] max-sm:px-1"
             onClick={() => props.onTabClick(tabPage)}
           >
             {label}
