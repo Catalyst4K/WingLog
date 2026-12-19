@@ -28,7 +28,7 @@ WingLog opens on **Home**, unless a flight is planned or in progress, when it op
 Behind everything is a globe with a line for every route in your logbook; the more often you have flown
 a route, the stronger its line. Drag the globe to turn it, and scroll or pinch to zoom.
 
-- **Your totals** (flights, block hours, distance, airports, countries and aircraft) sit at the left,
+- **Your totals** (flights, block hours, distance, airports, countries and aircraft) sit over the globe,
   with one record that changes each time you open the page, such as your longest flight. Click them to
   open the Logbook's **Stats** tab.
 - **The pane on the right** shows the flight now (planned or in progress), your last flight with its
