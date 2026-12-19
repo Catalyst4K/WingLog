@@ -253,7 +253,8 @@ export function StartFreeFlightDialog(props: {
   onOpenChange: (open: boolean) => void
   telemetry: SimTelemetry | null
   aircraft: Aircraft[]
-  onStarted: (flightId: number) => void
+  /** Called once tracking has started; the id is null on a second computer until the new flight has reached it. */
+  onStarted: (flightId: number | null) => void
 }): React.JSX.Element {
   const { t } = useTranslation()
   // Seeded from `open`/`telemetry` at construction time too, not just the render-phase

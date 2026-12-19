@@ -512,6 +512,53 @@ test('a client pairs with the host by address and code, follows its sim and keep
           async () => (await window.winglog.flightList()).find((f) => f.flightNumber === 'TST1')?.status
         )
         expect(['abandoned', undefined]).toContain(cancelled)
+        // A free flight started from the client (step 1b of glass-map-pages): the sim PC, whose replayed sim is still connected, tracks
+        // it in the sim's aircraft, and the flight reaches the client. The client's own sim is none, so the sim PC chooses nothing for it.
+        await client.window.evaluate(() =>
+          window.winglog.trackingStartFree({
+            aircraftId: null,
+            simRegistration: 'G-CLNT',
+            simIcaoType: 'C172',
+            depIcao: 'EGLL',
+            arrIcao: 'EGCC',
+            flightNumber: 'CLI1'
+          })
+        )
+        await expect
+          .poll(
+            () =>
+              host.window.evaluate(async () => {
+                const active = await window.winglog.trackingGetActive()
+                if (!active) return null
+                const flight = (await window.winglog.flightList()).find((f) => f.id === active.flightId)
+                return flight ? `${flight.flightNumber}:${flight.simRegistration}` : 'unknown flight'
+              }),
+            { timeout: 30_000 }
+          )
+          .toBe('CLI1:G-CLNT')
+        await expect
+          .poll(
+            () =>
+              client.window.evaluate(async () =>
+                (await window.winglog.flightList()).some((f) => f.flightNumber === 'CLI1')
+              ),
+            { timeout: 30_000 }
+          )
+          .toBe(true)
+        // A second press while that flight is tracked is refused, with the sim PC's reason, not started twice.
+        await expect(
+          client.window.evaluate(() =>
+            window.winglog.trackingStartFree({
+              aircraftId: null,
+              simRegistration: 'G-CLNT',
+              simIcaoType: 'C172',
+              depIcao: 'EGLL',
+              arrIcao: 'EGCC',
+              flightNumber: 'CLI2'
+            })
+          )
+        ).rejects.toThrow()
+        await host.window.evaluate(() => window.winglog.trackingStop())
         // The host's replayed sim reaches the client's own hub, and so its screens: the client has no sim of its own.
         await expect
           .poll(

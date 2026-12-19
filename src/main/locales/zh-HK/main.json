@@ -50,7 +50,7 @@
     "simPcDidNotAnswer": "模擬飛行電腦未能及時回應。請稍後再試。",
     "procedureChoiceOtherFlight": "模擬飛行電腦現時顯示的是另一個航班，因此沒有採用此選擇。請確認航班後重新選擇。",
     "procedureChoiceNoFlight": "模擬飛行電腦沒有可套用此選擇的航班。請在其顯示航班後再重新選擇。",
-    "freeFlightOnSimPc": "自由飛行需在模擬飛行電腦上開始。",
+    "invalidFreeFlight": "此自由飛行的資料無效。請檢查飛機、機場和航班編號。",
     "credentialEncryptionUnavailable": "這部裝置不支援透過操作系統加密登入資料",
     "notLoggedIn": "尚未登入",
     "photoInvalid": "「{{field}}」不是 WingLog 可以儲存的圖片或連結",
@@ -63,7 +63,10 @@
       "not-planned": "該航班在模擬飛行電腦上已經開始或已被取消。",
       "other-flight-tracking": "模擬飛行電腦正在追蹤另一個航班。",
       "not-tracked": "這不是模擬飛行電腦現時正在追蹤的航班。",
-      "invalid": "模擬飛行電腦未接受該請求。請查看模擬飛行電腦上的 WingLog。"
+      "invalid": "模擬飛行電腦未接受該請求。請查看模擬飛行電腦上的 WingLog。",
+      "flight-planned": "模擬飛行電腦上已有計劃中的航班。請先在那邊開始或取消。",
+      "no-aircraft": "模擬飛行電腦的機隊中沒有該飛機，或已退役。",
+      "sim-not-connected": "模擬飛行尚未連接到模擬飛行電腦。請先啟動模擬飛行，然後再試。"
     }
   },
   "labels": {

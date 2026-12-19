@@ -50,7 +50,7 @@
     "simPcDidNotAnswer": "De sim-pc heeft niet op tijd gereageerd. Probeer het straks opnieuw.",
     "procedureChoiceOtherFlight": "De sim-pc toont nu een andere vlucht en heeft je keuze daarom niet toegepast. Controleer de vlucht en kies opnieuw.",
     "procedureChoiceNoFlight": "Er is geen vlucht op de sim-pc waarop je keuze kan worden toegepast. Kies opnieuw zodra de sim-pc een vlucht toont.",
-    "freeFlightOnSimPc": "Vrije vluchten start je op de sim-pc.",
+    "invalidFreeFlight": "De gegevens van deze vrije vlucht kloppen niet. Controleer het vliegtuig, de luchthavens en het vluchtnummer.",
     "credentialEncryptionUnavailable": "Het besturingssysteem op deze computer kan de aanmeldgegevens niet versleutelen",
     "notLoggedIn": "Niet aangemeld",
     "photoInvalid": "‘{{field}}’ is geen afbeelding of link die WingLog kan opslaan",
@@ -63,7 +63,10 @@
       "not-planned": "Deze vlucht is op de sim-pc al begonnen of geannuleerd.",
       "other-flight-tracking": "De sim-pc volgt al een andere vlucht.",
       "not-tracked": "Dit is niet de vlucht die de sim-pc nu volgt.",
-      "invalid": "De sim-pc heeft het verzoek niet aanvaard. Kijk in WingLog op de sim-pc."
+      "invalid": "De sim-pc heeft het verzoek niet aanvaard. Kijk in WingLog op de sim-pc.",
+      "flight-planned": "Er staat een vlucht gepland op de sim-pc. Start of annuleer die eerst daar.",
+      "no-aircraft": "De sim-pc heeft dat vliegtuig niet in zijn vloot, of het is uit dienst.",
+      "sim-not-connected": "De simulator is nog niet verbonden met de sim-pc. Start de simulator en probeer het dan opnieuw."
     }
   },
   "labels": {

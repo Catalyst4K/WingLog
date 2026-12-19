@@ -94,7 +94,8 @@ const FLIGHT_CONTROL = {
   stop: () => undefined,
   cancel: () => undefined,
   setDestination: () => undefined,
-  setDeparture: () => undefined
+  setDeparture: () => undefined,
+  startFree: () => 'uuid'
 }
 const CREATE_DEPS = {
   navdata: NAVDATA,

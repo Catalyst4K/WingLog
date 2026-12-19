@@ -289,7 +289,7 @@ export function createFreeFlight(db: WingLogDb, input: NewFreeFlightInput): Flig
       actualOutUtc: new Date().toISOString(),
       fuelOutKg: input.fuelOutKg,
       simVersion: input.simVersion,
-      uuid: randomUUID(),
+      uuid: input.uuid ?? randomUUID(),
       updatedAt: new Date().toISOString()
     })
     .returning()

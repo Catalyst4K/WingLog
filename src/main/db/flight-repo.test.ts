@@ -203,6 +203,14 @@ describe('flight repo', () => {
       expect(created.ofpJson).toBeNull()
     })
 
+    it("takes the flight's uuid when a second computer chose it, and makes one otherwise", () => {
+      const base = { aircraftId, depIcao: 'EGLL', arrIcao: 'ZZZZ', flightNumber: null, fuelOutKg: 3500 }
+      const chosen = createFreeFlight(db, { ...base, uuid: 'chosen-by-the-mac' })
+      expect(getFlightUuidById(db, chosen.id)).toBe('chosen-by-the-mac')
+      const made = createFreeFlight(db, base)
+      expect(getFlightUuidById(db, made.id)).toMatch(/^[0-9a-f-]{36}$/)
+    })
+
     it('accepts a null-coalesced flight number and a ZZZZ placeholder arrival', () => {
       const created = createFreeFlight(db, {
         aircraftId,

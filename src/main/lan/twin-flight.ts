@@ -6,7 +6,10 @@
  */
 
 import type { WingLogDb } from '../db/client'
+import { isRetired } from '@shared/aircraft'
+import { parseFreeFlightFields, type FreeFlightFields } from '@shared/free-flight-fields'
 import type { SimTelemetry } from '@shared/ipc'
+import { getAircraftIdByUuid, getLiveAircraftById } from '../db/aircraft-repo'
 import {
   abandonFlight,
   getFlightIdByUuid,
@@ -17,7 +20,16 @@ import {
 } from '../db/flight-repo'
 import { LookupRefusal } from '@shared/lan-refusal'
 import type { AutoStartDetector } from '../tracking/AutoStartDetector'
+import { startFreeFlight } from '../ipc/start-free-flight'
 import type { TrackingController } from '../tracking/TrackingController'
+
+/** A second computer's request for a free flight. The flight's uuid is its own choice, so a request sent twice names one flight. */
+export interface FreeFlightRequest {
+  flightUuid: string
+  /** The fleet aircraft, by its uuid; null for the sim's own aircraft, whose registration and type are in `fields`. */
+  aircraftUuid: string | null
+  fields: FreeFlightFields
+}
 
 /** What a twin may make the sim PC do with a flight. Each throws when it must refuse. */
 export interface FlightControl {
@@ -31,6 +43,13 @@ export interface FlightControl {
   stop(): void
   /** Cancels a planned flight: it is abandoned and auto-start is disarmed. Refuses a flight that is not planned, as fly and start do. */
   cancel(uuid: string): void
+  /**
+   * Starts a free flight here, in the sim's aircraft as it is. A request sent again (the answer was lost) is answered as done. Refuses while
+   * any flight is tracked or planned, so a twin can never take another flight's place.
+   *
+   * @returns The new flight's uuid.
+   */
+  startFree(request: FreeFlightRequest): string
   /** Sets the destination of the free flight being tracked, when it is the flight with this uuid. A blank or null code means not set. */
   setDestination(uuid: string, icao: string | null): void
   /** Sets the departure of the free flight being tracked, when it is the flight with this uuid. A blank or null code means not set. */
@@ -67,6 +86,62 @@ function icaoArg(value: unknown): string | null {
   return value
 }
 
+/** What the control needs. */
+interface FlightControlDeps {
+  db: WingLogDb
+  trackingController: Pick<
+    TrackingController,
+    'start' | 'stop' | 'finish' | 'getActive' | 'setDestination' | 'setDeparture' | 'startFree'
+  >
+  autoStartDetector: Pick<AutoStartDetector, 'arm' | 'disarm'>
+  getLastTelemetry: () => SimTelemetry | undefined
+  releaseReplay: () => void
+  onFlightsChanged?: () => void
+  /** Called after a flight row is written here, so the twins and the cloud hear of it (`scheduleBackgroundSync`). */
+  scheduleBackgroundSync?: () => void
+}
+
+/**
+ * Starts a free flight a second computer asked for, after the checks only this computer can make.
+ *
+ * @param deps What the control needs.
+ * @param request The request, already checked for shape.
+ * @returns The new flight's uuid (the request's own).
+ * @throws A refusal when a flight is tracked or planned, the sim is not connected, or the aircraft is not usable.
+ */
+function acceptFreeFlight(deps: FlightControlDeps, request: FreeFlightRequest): string {
+  const { db, trackingController, autoStartDetector } = deps
+  const active = trackingController.getActive()
+  // The same request again, the first answer having been lost: that flight is the one tracked now, so the answer is "done".
+  if (active && getFlightUuidById(db, active.flightId) === request.flightUuid) return request.flightUuid
+  // A uuid this computer already holds for any other flight is not a new flight.
+  if (getFlightIdByUuid(db, request.flightUuid) !== undefined) {
+    throw new LookupRefusal('invalid', 'That flight already exists')
+  }
+  if (active) throw new LookupRefusal('other-flight-tracking', 'Another flight is being tracked')
+  if (listFlightSummaries(db).some((other) => other.status === 'planned')) {
+    throw new LookupRefusal('flight-planned', 'A flight is planned here')
+  }
+  if (!deps.getLastTelemetry()) throw new LookupRefusal('sim-not-connected', 'The sim is not connected')
+  let aircraftId: number | null = null
+  if (request.aircraftUuid !== null) {
+    const id = getAircraftIdByUuid(db, request.aircraftUuid)
+    const aircraft = id === undefined ? undefined : getLiveAircraftById(db, id)
+    if (id === undefined || !aircraft || isRetired(aircraft)) {
+      throw new LookupRefusal('no-aircraft', 'That aircraft is not in the fleet here, or is retired')
+    }
+    aircraftId = id
+  } else if (!request.fields.simRegistration || !request.fields.simIcaoType) {
+    throw new LookupRefusal('invalid', 'The sim aircraft needs a registration and a type')
+  }
+  startFreeFlight(
+    { db, trackingController, autoStartDetector, releaseReplay: deps.releaseReplay },
+    { aircraftId, fields: request.fields, uuid: request.flightUuid }
+  )
+  deps.scheduleBackgroundSync?.()
+  return request.flightUuid
+}
+
 /**
  * The control over this computer's tracking.
  *
@@ -80,19 +155,7 @@ function icaoArg(value: unknown): string | null {
  * @param deps.scheduleBackgroundSync Called after a flight is abandoned, so a twin and the cloud are told.
  * @returns The control.
  */
-export function flightControl(deps: {
-  db: WingLogDb
-  trackingController: Pick<
-    TrackingController,
-    'start' | 'stop' | 'finish' | 'getActive' | 'setDestination' | 'setDeparture'
-  >
-  autoStartDetector: Pick<AutoStartDetector, 'arm' | 'disarm'>
-  getLastTelemetry: () => SimTelemetry | undefined
-  releaseReplay: () => void
-  onFlightsChanged?: () => void
-  /** Called after a flight row is written here, so the twins and the cloud hear of it (`scheduleBackgroundSync`). */
-  scheduleBackgroundSync?: () => void
-}): FlightControl {
+export function flightControl(deps: FlightControlDeps): FlightControl {
   const { db, trackingController, autoStartDetector } = deps
   /**
    * @param uuid A flight's uuid.
@@ -158,6 +221,7 @@ export function flightControl(deps: {
       }
       deps.releaseReplay()
     },
+    startFree: (request) => acceptFreeFlight(deps, request),
     finish: () => trackingController.finish(),
     stop: () => trackingController.stop(),
     setDestination(uuid, icao) {
@@ -182,9 +246,26 @@ export function flightControl(deps: {
 }
 
 /**
+ * @param value A free-flight request from a twin.
+ * @returns The request, checked.
+ * @throws When any part of it is not what it should be.
+ */
+function freeFlightRequestArg(value: unknown): FreeFlightRequest {
+  if (typeof value !== 'object' || value === null) throw new LookupRefusal('invalid', 'Invalid free flight')
+  const input = value as Record<string, unknown>
+  const fields = parseFreeFlightFields(input)
+  if (!fields) throw new LookupRefusal('invalid', 'Invalid free flight')
+  return {
+    flightUuid: uuidArg(input.flightUuid),
+    aircraftUuid: input.aircraftUuid === null ? null : uuidArg(input.aircraftUuid),
+    fields
+  }
+}
+
+/**
  * @param control What a twin may make this computer do with a flight.
  * @param onChanged Called after a command ran, so the window on this computer reads the flights again (it did not make the change).
- * @returns The lookups a twin may ask: \`flight.fly\`, \`flight.start\`, \`flight.finish\`, \`flight.stop\`, \`flight.cancel\`, and \`flight.setDestination\` and \`flight.setDeparture\` (flight data, not settings).
+ * @returns The lookups a twin may ask: `flight.fly`, `flight.start`, `flight.finish`, `flight.stop`, `flight.cancel`, and `flight.setDestination` and `flight.setDeparture` (flight data, not settings).
  */
 export function twinFlightQueries(
   control: FlightControl,
@@ -200,6 +281,11 @@ export function twinFlightQueries(
     'flight.finish': () => then(() => control.finish()),
     'flight.stop': () => then(() => control.stop()),
     'flight.cancel': (uuid) => then(() => control.cancel(uuidArg(uuid))),
+    'flight.startFree': (request) => {
+      const uuid = control.startFree(freeFlightRequestArg(request))
+      onChanged()
+      return uuid
+    },
     'flight.setDestination': (uuid, icao) => then(() => control.setDestination(uuidArg(uuid), icaoArg(icao))),
     'flight.setDeparture': (uuid, icao) => then(() => control.setDeparture(uuidArg(uuid), icaoArg(icao)))
   }

@@ -1,7 +1,7 @@
 /**
  * A lookup the sim PC turns down (winglog-backend's docs/plans/pre-release-cleanup.md, step 3): it answers `refused: true` with one of these
  * reasons beside `error`, and the twin gives up at once and says why, instead of asking again as it does after a failure. Only these cases are
- * refusals: a flight that is not there, one that has already started, another flight being tracked, a flight that is not the tracked one, and
+ * refusals: a flight that is not there, one that has already started, another flight being tracked or planned, a flight that is not the tracked one, a free flight's aircraft that is missing or retired, the sim not connected, and
  * arguments that fail their checks (asking again with them never helps). Anything else that goes wrong is a failure.
  */
 
@@ -11,7 +11,10 @@ export const REFUSAL_REASONS = [
   'not-planned',
   'other-flight-tracking',
   'not-tracked',
-  'invalid'
+  'invalid',
+  'flight-planned',
+  'no-aircraft',
+  'sim-not-connected'
 ] as const
 
 export type RefusalReason = (typeof REFUSAL_REASONS)[number]
