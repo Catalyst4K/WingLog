@@ -260,7 +260,7 @@ describe('HomeView', () => {
     setWinglog({
       logbookGetHomeStats: vi.fn().mockResolvedValue({
         ...HOME_STATS,
-        totals: { flights: 1, blockMinutes: 75, nm: 1, airports: 2, aircraft: 1, countries: 1 }
+        totals: { flights: 1, blockMinutes: 75, distanceM: 1852, airports: 2, aircraft: 1, countries: 1 }
       })
     })
     renderHome()

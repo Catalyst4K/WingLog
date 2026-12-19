@@ -37,7 +37,7 @@ function months(flights: Record<string, number> = {}): HomeStats['months'] {
 
 /** An empty logbook's stats: every total at zero, no record. */
 export const EMPTY_HOME_STATS: HomeStats = {
-  totals: { flights: 0, blockMinutes: 0, nm: 0, airports: 0, aircraft: 0, countries: 0 },
+  totals: { flights: 0, blockMinutes: 0, distanceM: 0, airports: 0, aircraft: 0, countries: 0 },
   records: NO_RECORDS,
   flightsWithLanding: 0,
   months: months(),
@@ -51,7 +51,14 @@ export const EMPTY_ROUTE_MAP: RouteMap = { routes: [], skippedRoutes: 0 }
 
 /** A small logbook's stats: four flights between London, Hong Kong and Singapore, with every record. */
 export const HOME_STATS: HomeStats = {
-  totals: { flights: 4, blockMinutes: 2_105, nm: 16_960, airports: 3, aircraft: 2, countries: 3 },
+  totals: {
+    flights: 4,
+    blockMinutes: 2_105,
+    distanceM: 16_960 * 1852,
+    airports: 3,
+    aircraft: 2,
+    countries: 3
+  },
   records: {
     mostFlownRoute: { depIcao: 'EGLL', arrIcao: 'VHHH', flights: 2 },
     longestFlight: {

@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { METRES_PER_NM } from '@shared/geo'
 import type { HomeStats } from '@shared/ipc'
 import { SectionHeading } from '@/components/SectionHeading'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -103,7 +104,7 @@ function Totals(props: { stats: HomeStats }): React.JSX.Element {
   const number = new Intl.NumberFormat(i18n.language)
   const { totals } = props.stats
   const hours = Math.floor(totals.blockMinutes / MINUTES_PER_HOUR)
-  const nm = Math.round(totals.nm)
+  const nm = Math.round(totals.distanceM / METRES_PER_NM)
   const cells: [number, string][] = [
     [totals.flights, t('home.totals.flights', { count: totals.flights })],
     [hours, t('home.totals.blockHours', { count: hours })],

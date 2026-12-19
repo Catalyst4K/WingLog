@@ -66,8 +66,8 @@ export interface HomeStats {
   totals: {
     flights: number
     blockMinutes: number
-    /** Great circle, departure to arrival, as `LogbookStats.totalNm`. */
-    nm: number
+    /** Great circle, departure to arrival, in metres (the UI shows nautical miles). */
+    distanceM: number
     airports: number
     aircraft: number
     countries: number

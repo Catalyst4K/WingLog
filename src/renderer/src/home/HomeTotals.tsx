@@ -1,6 +1,7 @@
 /** Home's totals box (docs home-page.md, D1 and D4): flights, block hours and distance large, then airports, aircraft and one fact. */
 
 import { useTranslation } from 'react-i18next'
+import { METRES_PER_NM } from '@shared/geo'
 import type { HomeStats } from '@shared/ipc'
 import { cn } from '@/lib/utils'
 import { recordWords, type RecordKey } from './home-facts'
@@ -25,7 +26,7 @@ export function HomeTotals(props: {
   const { totals } = props.stats
   const fact = props.fact ? recordWords(props.stats.records, props.fact, t, i18n.language, 'home') : null
   const hours = Math.floor(totals.blockMinutes / MINUTES_PER_HOUR)
-  const nm = Math.round(totals.nm)
+  const nm = Math.round(totals.distanceM / METRES_PER_NM)
   const big: [string, string][] = [
     [number.format(totals.flights), t('home.totals.flights', { count: totals.flights })],
     [number.format(hours), t('home.totals.blockHours', { count: hours })],

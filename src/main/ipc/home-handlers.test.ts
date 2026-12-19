@@ -84,7 +84,7 @@ describe('Home IPC handlers', () => {
     createLanding(db, buildLandingRecord(id, 1, 'EGLL', TOUCHDOWN, '2026-10-05T12:30:00Z'))
     const stats = invoke(IpcChannels.logbookGetHomeStats) as HomeStats
     expect(stats.totals).toMatchObject({ flights: 2, airports: 3, aircraft: 1, countries: 3 })
-    expect(stats.totals.nm).toBeGreaterThan(500)
+    expect(stats.totals.distanceM).toBeGreaterThan(500 * 1852)
     expect(stats.records.countriesVisited?.codes).toEqual(['DE', 'FR', 'GB'])
     expect(stats.records.favouriteType).toEqual({ icaoType: 'A319', flights: 2 })
     expect(stats.records.mostFlownAircraft).toMatchObject({ registration: 'G-EUPT', flights: 2 })

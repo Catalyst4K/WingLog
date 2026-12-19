@@ -1496,7 +1496,7 @@
       "mostFlownFirst": "많이 비행한 순",
       "empty": "여기서 출발하는 경로는 첫 비행 후에 표시됩니다.",
       "none": "여기서 출발한 비행이 아직 없습니다.",
-      "openDispatch": "운항 계획에서 열기"
+      "openDispatch": "운항 계획 열기"
     },
     "pair": {
       "title": "시뮬레이터 PC와 페어링"

@@ -1,6 +1,6 @@
 /** Home's totals box and the Stats view: totals, nine records, a year of months and the top routes and types (docs home-page.md, step 1). */
 
-import { greatCircleNm } from '@shared/geo'
+import { greatCircleM } from '@shared/geo'
 import type { HomeFlightRef, HomeRecords, HomeRouteCount, HomeStats, LogbookFlight } from '@shared/ipc'
 import { flightDate, isLater, monthOf, pairOf, type AirportLookups } from './home-flights'
 
@@ -153,7 +153,7 @@ interface Tallies {
   flownMonths: Tally
   countries: Set<string>
   blockMinutes: number
-  nm: number
+  distanceM: number
   longest: LogbookFlight | null
   first: LogbookFlight | null
 }
@@ -180,7 +180,7 @@ function tallyAirports(
   }
   const from = airports.coords(flight.depIcao)
   const to = airports.coords(flight.arrIcao)
-  if (from && to) tallies.nm += greatCircleNm(from, to)
+  if (from && to) tallies.distanceM += greatCircleM(from, to)
 }
 
 /**
@@ -252,7 +252,7 @@ function tallyFlights(sources: HomeStatsSources): Tallies {
     flownMonths: new Map(),
     countries: new Set(),
     blockMinutes: 0,
-    nm: 0,
+    distanceM: 0,
     longest: null,
     first: null
   }
@@ -316,7 +316,7 @@ export function buildHomeStats(sources: HomeStatsSources): HomeStats {
     totals: {
       flights: sources.flights.length,
       blockMinutes: tallies.blockMinutes,
-      nm: tallies.nm,
+      distanceM: tallies.distanceM,
       airports: tallies.airportVisits.size,
       aircraft: tallies.registrations.size,
       countries: countries.size

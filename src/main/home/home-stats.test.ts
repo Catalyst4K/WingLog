@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { greatCircleNm } from '@shared/geo'
+import { greatCircleM } from '@shared/geo'
 import type { LogbookFlight } from '@shared/ipc'
 import { buildHomeStats, type HomeStatsSources } from './home-stats'
 import { flightMaker, TEST_AIRPORTS } from './test-flights'
@@ -34,7 +34,7 @@ describe('buildHomeStats: an empty logbook', () => {
     expect(stats.totals).toEqual({
       flights: 0,
       blockMinutes: 0,
-      nm: 0,
+      distanceM: 0,
       airports: 0,
       aircraft: 0,
       countries: 0
@@ -71,11 +71,11 @@ describe('buildHomeStats: the totals', () => {
 
   it('adds the great-circle distances, a flight that lands where it left adding none, and an unlisted airport adding none', () => {
     const expected =
-      greatCircleNm(TEST_AIRPORTS.coords('EGLL')!, TEST_AIRPORTS.coords('KJFK')!) * 2 +
-      greatCircleNm(TEST_AIRPORTS.coords('EGLL')!, TEST_AIRPORTS.coords('EGCC')!)
-    expect(statsOf(flights).totals.nm).toBeCloseTo(expected, 6)
-    expect(statsOf(flights).totals.nm).toBeGreaterThan(6000)
-    expect(statsOf([completed({ depIcao: 'EGLL', arrIcao: 'ZZZZ' })]).totals.nm).toBe(0)
+      greatCircleM(TEST_AIRPORTS.coords('EGLL')!, TEST_AIRPORTS.coords('KJFK')!) * 2 +
+      greatCircleM(TEST_AIRPORTS.coords('EGLL')!, TEST_AIRPORTS.coords('EGCC')!)
+    expect(statsOf(flights).totals.distanceM).toBeCloseTo(expected, 6)
+    expect(statsOf(flights).totals.distanceM).toBeGreaterThan(6000 * 1852)
+    expect(statsOf([completed({ depIcao: 'EGLL', arrIcao: 'ZZZZ' })]).totals.distanceM).toBe(0)
   })
 
   it('counts each airport, aircraft and country once, a free flight’s sim aircraft included', () => {
