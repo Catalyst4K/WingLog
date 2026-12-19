@@ -50,8 +50,11 @@ import {
 const DEFAULT_SETTINGS_CATEGORY: SettingsCategory = 'general'
 /** Every page is one column of sections (the width is SettingsCard's); the sections space themselves. */
 const PANEL = 'flex min-w-0 flex-col'
-/** A page's own box beside the list: room to the left of it, and the rest of the width. */
-const PAGE = 'min-w-0 flex-1 px-0 pt-1 pb-8 @3xl:px-10'
+/**
+ * A page's own glass panel beside the list (board 15): the sky round it, the page's sections inside, each opened by its ink rule.
+ * As wide as a section (SettingsCard's 760 px) plus the panel's padding.
+ */
+const PAGE = 'glass-panel min-w-0 w-full max-w-[808px] flex-1 p-4 sm:p-6 @3xl:ml-5'
 
 /**
  * The light on an add-on's page: what the connection is doing, not only whether the add-on is switched on.

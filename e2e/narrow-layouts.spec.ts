@@ -96,6 +96,16 @@ for (const [width, height] of [
       await expect(page.getByText('GSX Menu')).toBeInViewport()
       await expectNoHorizontalScroll(page)
 
+      // Dispatch and Settings in glass (glass-shell.md step 5): their panels fit too.
+      await page.getByRole('tab', { name: 'Dispatch' }).click()
+      await expect(page.getByRole('heading', { name: 'Plan a flight' })).toBeInViewport()
+      await expectNoHorizontalScroll(page)
+
+      await openFromMore(page, 'Settings')
+      await expect(page.getByRole('combobox', { name: 'Settings page' })).toBeInViewport()
+      await expect(page.getByRole('heading', { name: 'General' })).toBeInViewport()
+      await expectNoHorizontalScroll(page)
+
       // The sim word and its lights are still in the window (whether the sim is running here doesn't matter).
       await expect(page.locator('header').getByText('Sim', { exact: true })).toBeInViewport({ ratio: 1 })
     } finally {
