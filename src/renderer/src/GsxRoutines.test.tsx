@@ -63,6 +63,14 @@ async function editRoutine(name: string): Promise<void> {
 }
 
 describe('GsxRoutines', () => {
+  it('is a glass panel with no 3 px ink rule', async () => {
+    withWinglog()
+    render(<GsxRoutines canEdit />)
+    const panel = await screen.findByRole('region', { name: 'Routines' })
+    expect(panel).toHaveClass('glass-panel')
+    expect(panel).not.toHaveClass('border-t-[3px]', 'bg-card')
+  })
+
   describe('the routine buttons', () => {
     it('offers the three built-in routines by name', async () => {
       withWinglog()
