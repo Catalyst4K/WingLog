@@ -132,9 +132,14 @@ test('at the default window width every tab label sits on one line, under its un
     expect(new Set(heights).size).toBe(1)
     // The tab's own text (v2: no icon and no inner span) stays on one line.
     const tab = page.getByRole('tab', { name: 'Ground services' })
-    const lineHeight = await tab.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight))
+    // The tab itself is the header's full 56 px (glass-shell.md step 3), so count the label's lines rather than measure the tab.
     expect(await tab.evaluate((el) => getComputedStyle(el).whiteSpace)).toBe('nowrap')
-    expect((await tab.boundingBox())!.height).toBeLessThanOrEqual(lineHeight * 2)
+    const lines = await tab.evaluate((el) => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size
+    })
+    expect(lines).toBe(1)
   } finally {
     await cleanup()
     await gsx.stop()

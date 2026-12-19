@@ -42,8 +42,25 @@ function appTabs(
   ]
 }
 
-/** The tabs that stay in the bar however narrow the window is; the others go behind "More". */
+/**
+ * The tabs that stay in the bar however narrow the window is; the others go behind "More" (glass-shell.md step 3). Home and Schedule
+ * join these when their pages exist (home-page.md, virtual-airline.md; glass round 4, decision 1).
+ */
 const ALWAYS_SHOWN: AppPage[] = ['fleet', 'dispatch', 'track', 'logbook']
+
+/**
+ * Splits the tabs into those in the bar and those behind More. More only holds two or more pages: with one, it stays a tab (glass
+ * round 4, decision 2).
+ *
+ * @param tabs Every tab, in order.
+ * @param narrow Whether the window is narrow.
+ * @returns The tabs shown in the bar, and the folded ones (empty when there is no More).
+ */
+function splitTabs<T extends { page: AppPage }>(tabs: T[], narrow: boolean): { shown: T[]; folded: T[] } {
+  const folded = narrow ? tabs.filter((tab) => !ALWAYS_SHOWN.includes(tab.page)) : []
+  if (folded.length < 2) return { shown: tabs, folded: [] }
+  return { shown: tabs.filter((tab) => ALWAYS_SHOWN.includes(tab.page)), folded }
+}
 
 /**
  * The tabs folded away in a narrow window: a "More" button that opens a short list (winglog-backend docs/plans/v2-design.md, D9). Its
@@ -66,9 +83,9 @@ function MoreTabs(props: {
         <button
           type="button"
           className={cn(
-            'relative inline-flex h-8 shrink-0 items-center gap-1 px-3 text-[0.9375rem] font-medium whitespace-nowrap outline-none',
-            'after:absolute after:inset-x-0 after:bottom-[-5px] after:h-0.5 after:bg-foreground',
-            active ? 'text-foreground' : 'text-foreground/60 after:opacity-0',
+            'relative inline-flex h-8 shrink-0 items-center gap-1 px-[9px] text-[0.9375rem] font-medium whitespace-nowrap outline-none sm:h-14',
+            'after:absolute after:inset-x-0 after:bottom-[-5px] after:h-0.5 after:bg-foreground sm:after:bottom-0',
+            active ? 'font-semibold text-foreground' : 'text-foreground/60 after:opacity-0',
             'hover:text-foreground focus-visible:text-foreground'
           )}
         >
@@ -179,31 +196,33 @@ export function AppHeader(props: {
   const hostLink = useHostLinkStatus(isClient)
   const narrow = useNarrowWindow()
   const tabs = appTabs(t, props.gsxRemoteEnabled, props.beyondAtcEnabled)
-  const shown = narrow ? tabs.filter((tab) => ALWAYS_SHOWN.includes(tab.page)) : tabs
-  const folded = narrow ? tabs.filter((tab) => !ALWAYS_SHOWN.includes(tab.page)) : []
+  const { shown, folded } = splitTabs(tabs, narrow)
   return (
-    // Text-only tabs (v2). In a narrow window the less-used ones fold behind a "More" menu (D9), and anything still too wide wraps.
-    <header className="flex flex-wrap items-center sm:flex-nowrap justify-between gap-2 border-b border-border px-4 py-2 sm:gap-4 sm:px-6">
-      <TabsList
-        variant="line"
-        className="min-w-0 flex-wrap justify-start group-data-horizontal/tabs:h-auto max-sm:w-full max-sm:justify-between max-[480px]:grid max-[480px]:grid-cols-2"
-      >
-        {shown.map(({ page: tabPage, label }) => (
-          <TabsTrigger
-            key={tabPage}
-            value={tabPage}
-            className="h-8 px-3 text-[0.9375rem] max-sm:px-1"
-            onClick={() => props.onTabClick(tabPage)}
-          >
-            {label}
-          </TabsTrigger>
-        ))}
-      </TabsList>
-      {folded.length > 0 && <MoreTabs items={folded} current={props.current} onPick={props.onTabClick} />}
+    // A glass bar over the sky, 56 px from sm up (glass-shell.md step 3, board 01). Text-only tabs (v2). In a narrow window the
+    // less-used ones fold behind a "More" menu (D9), and anything still too wide wraps.
+    <header className="glass-bar relative z-10 flex flex-wrap items-center justify-between gap-2 px-2 py-1 sm:min-h-14 sm:flex-nowrap sm:gap-3 sm:py-0 min-[800px]:px-4">
+      <div className="flex min-w-0 items-center max-sm:w-full">
+        <TabsList
+          variant="line"
+          className="min-w-0 flex-wrap justify-start gap-0 p-0 group-data-horizontal/tabs:h-auto max-sm:w-full max-sm:justify-between max-[480px]:grid max-[480px]:grid-cols-2 min-[800px]:gap-0.5"
+        >
+          {shown.map(({ page: tabPage, label }) => (
+            <TabsTrigger
+              key={tabPage}
+              value={tabPage}
+              className="h-8 rounded-none px-[9px] text-[0.9375rem] data-active:font-semibold max-sm:px-1 sm:h-14 sm:group-data-horizontal/tabs:after:bottom-0 min-[800px]:px-3"
+              onClick={() => props.onTabClick(tabPage)}
+            >
+              {label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        {folded.length > 0 && <MoreTabs items={folded} current={props.current} onPick={props.onTabClick} />}
+      </div>
       <div className="flex shrink-0 items-center gap-2">
         <DevBuildBadge />
-        {/* Not below sm: the tabs and the sim light only just fit at 360 px. */}
-        <OnlineBadge className="hidden sm:inline-flex" />
+        {/* Not below sm: the tabs and the sim light only just fit at 360 px. Narrow, the network alone (the callsign on hover). */}
+        <OnlineBadge compact={narrow} className="hidden sm:inline-flex" />
         {isClient ? (
           <SimPcLight link={hostLink} />
         ) : (

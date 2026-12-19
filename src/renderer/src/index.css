@@ -93,6 +93,14 @@
   backdrop-filter: blur(14px) saturate(1.2);
 }
 
+/* The header's glass bar: the panel's fill and blur the full width, with only a bottom edge and the hairline under it. */
+@utility glass-bar {
+  background: var(--glass-panel);
+  border-bottom: 1px solid var(--glass-edge);
+  box-shadow: 0 1px 0 var(--border);
+  backdrop-filter: blur(14px) saturate(1.2);
+}
+
 @utility glass-solid {
   background: var(--glass-solid);
   border: 1px solid var(--glass-edge);
