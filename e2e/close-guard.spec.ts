@@ -3,12 +3,12 @@ import { freePort } from './lan-device'
 import { launchApp } from './launch-app'
 
 /**
- * Closing the window while a flight is in progress asks first (src/main/window/CloseGuard.ts, winglog-backend's
+ * Ending the app while a flight is in progress asks first (src/main/window/CloseGuard.ts, winglog-backend's
  * docs/plans/tray.md). A flight counts from the moment Dispatch's "Fly" loads it, before the sim connects and tracking
  * starts, so this plans a flight with no sim at all. Answering "keep open" leaves the window up; answering close ends the app. The question is
  * asked in the app window itself.
  */
-test('closing the window with a flight loaded asks first, and closes only on yes', async () => {
+test('ending the app with a flight loaded asks first, and closes only on yes', async () => {
   const {
     app,
     window: page,
@@ -19,8 +19,17 @@ test('closing the window with a flight loaded asks first, and closes only on yes
   })
   const isVisible = (): Promise<boolean> =>
     app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isVisible())
-  const tryClose = (): Promise<void> =>
-    app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close())
+  const dialog = page.getByRole('alertdialog', { name: 'Close WingLog?' })
+  const tryClose = async (): Promise<void> => {
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].close())
+    if (process.platform === 'darwin') {
+      // Closing a Mac window keeps the flight alive. Only quitting ends the app.
+      // Exercise this again after Keep open to check that cancelling quit resets it.
+      await expect.poll(isVisible).toBe(false)
+      await expect(dialog).toBeHidden()
+      await app.evaluate(({ app: electronApp }) => electronApp.quit())
+    }
+  }
   try {
     // A planned flight, as Dispatch's Fly leaves it: no sim connected, nothing tracked yet.
     await page.evaluate(async () => {
@@ -30,7 +39,6 @@ test('closing the window with a flight loaded asks first, and closes only on yes
 
     // The question is a dialog inside the app, not an operating-system message box.
     await tryClose()
-    const dialog = page.getByRole('alertdialog', { name: 'Close WingLog?' })
     await expect(dialog).toBeVisible()
     await dialog.getByRole('button', { name: 'Keep open' }).click()
     await expect(dialog).toBeHidden()

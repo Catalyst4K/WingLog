@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { Device, freePort, latestTopic } from './lan-device'
-import { launchApp } from './launch-app'
+import { launchApp, mainLogPath } from './launch-app'
 
 /**
  * The taxi line is traced once, on the PC (winglog-backend's docs/plans/taxi-and-second-screen-robustness.md, stage 3), and reaches a
@@ -91,7 +91,7 @@ test.describe('Second screen: the taxi line', () => {
 
       // The trace ran on the worker thread, not on the main one.
       const userData = await app.evaluate(({ app: electronApp }) => electronApp.getPath('userData'))
-      expect(readFileSync(join(userData, 'logs', 'main.log'), 'utf8')).toContain('[taxi] trace worker ready')
+      expect(readFileSync(mainLogPath(userData), 'utf8')).toContain('[taxi] trace worker ready')
 
       phone.close()
     } finally {

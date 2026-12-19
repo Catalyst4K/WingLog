@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test'
 import { freePort, switchPhonesOn } from './lan-device'
 import { FakeGsxRemoteServer, VHHH_BOOT_SNAPSHOT } from './gsx-remote-server'
 import { clickThatQuits } from './click-that-quits'
-import { launchApp } from './launch-app'
+import { launchApp, mainLogPath } from './launch-app'
 import { skipWithoutMultiDevice } from './multi-device-build'
 
 // A client checks the sim PC's certificate (winglog-backend's docs/plans/security-audit-v2.md, step 22, and docs/plans/devices-page.md): a pairing
@@ -411,7 +411,7 @@ test('a client pairs with the host by address and code, follows its sim and keep
         }, planned.id)
         expect(cancelResult).toContain('That flight has already started, or was cancelled, on the sim PC.')
         expect(Date.now() - cancelStarted).toBeLessThan(1500)
-        const hostLog = readFileSync(join(hostDir, 'logs', 'main.log'), 'utf8')
+        const hostLog = readFileSync(mainLogPath(hostDir), 'utf8')
         expect(hostLog.split('[lan] lookup "flight.cancel" failed').length - 1).toBe(1)
         // The choice made for the planned flight is still the one the sim PC holds now that it flies it (it reached the sim PC by the lookup and by
         // sync; that the pick is sent there and taken for a planned flight is proved in client-ipc.test.ts and create-lan.test.ts), and a choice

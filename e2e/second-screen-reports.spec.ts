@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { freePort, openPhone } from './lan-device'
-import { launchApp } from './launch-app'
+import { launchApp, mainLogPath } from './launch-app'
 
 /**
  * The phone leaves evidence in the PC's log (winglog-backend's docs/plans/taxi-and-second-screen-robustness.md, stage 5): that it took the
@@ -17,7 +17,7 @@ import { launchApp } from './launch-app'
  */
 function mainLog(userDataDir: string): string {
   try {
-    return readFileSync(join(userDataDir, 'logs', 'main.log'), 'utf8')
+    return readFileSync(mainLogPath(userDataDir), 'utf8')
   } catch {
     return ''
   }
