@@ -448,7 +448,7 @@
     "whatsNewBody": "Startseite, eigene Airlines und geplante Flüge. Die vollständige Liste findest du unter Einstellungen → Info und Updates."
   },
   "fleetView": {
-    "globeLabel": "Where your aircraft are",
+    "globeLabel": "Wo deine Flugzeuge stehen",
     "atStand": "Position {{stand}}",
     "title": "Flotte",
     "newAircraft": "Neues Flugzeug",
@@ -537,7 +537,7 @@
       "unretired": "{{registration}} ist wieder aktiv.",
       "replaced": "{{registration}} ausgemustert, ersetzt durch {{replacement}}."
     },
-    "standNote": "Stand ist, wo das Flugzeug an diesem Flughafen zuletzt geparkt hat, aus dem Sim; leer, wenn es nicht erfasst wurde oder das Flugzeug seitdem weitergeflogen ist.",
+    "standNote": "Stand: wo das Flugzeug an diesem Flughafen zuletzt geparkt hat. Leer, wenn es seitdem weitergeflogen ist.",
     "listRow": {
       "hours": "{{hours}} Std.",
       "flights_one": "{{figure}} Flug",

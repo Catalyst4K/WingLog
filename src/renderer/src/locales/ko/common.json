@@ -441,7 +441,7 @@
     "whatsNewBody": "홈, 나만의 항공사, 스케줄. 전체 목록은 설정 → 정보 및 업데이트에서 확인할 수 있습니다."
   },
   "fleetView": {
-    "globeLabel": "Where your aircraft are",
+    "globeLabel": "보유 항공기의 위치",
     "atStand": "주기장 {{stand}}",
     "title": "보유 항공기",
     "newAircraft": "항공기 추가",
@@ -529,7 +529,7 @@
       "unretired": "{{registration}} 항공기가 복귀했습니다.",
       "replaced": "{{registration}} 항공기를 퇴역시키고 {{replacement}} 기체로 교체했습니다."
     },
-    "standNote": "시뮬레이터에서 해당 공항에 마지막으로 주기한 위치입니다. 기록이 없거나 이후 이동한 경우에는 비어 있습니다.",
+    "standNote": "주기장: 해당 공항에서 마지막으로 주기한 위치입니다. 이후 이동했으면 비어 있습니다.",
     "listRow": {
       "hours": "{{hours}}시간",
       "flights_other": "{{figure}}회"

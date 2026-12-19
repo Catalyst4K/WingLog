@@ -448,7 +448,7 @@
     "whatsNewBody": "Home, je eigen luchtvaartmaatschappijen en het Schema. De volledige lijst staat onder Instellingen → Over en updates."
   },
   "fleetView": {
-    "globeLabel": "Where your aircraft are",
+    "globeLabel": "Waar je toestellen staan",
     "atStand": "standplaats {{stand}}",
     "title": "Vloot",
     "newAircraft": "Nieuw toestel",
@@ -537,7 +537,7 @@
       "unretired": "{{registration}} is weer in dienst.",
       "replaced": "{{registration}} buiten dienst gesteld en vervangen door {{replacement}}."
     },
-    "standNote": "De standplaats is de laatste parkeerplek van het toestel op die luchthaven volgens de simulator. Het veld blijft leeg als de plek niet is vastgelegd of als het toestel intussen is verplaatst.",
+    "standNote": "Standplaats: waar het toestel het laatst op die luchthaven parkeerde. Leeg als het intussen is verplaatst.",
     "listRow": {
       "hours": "{{hours}} u",
       "flights_one": "{{figure}} vlucht",

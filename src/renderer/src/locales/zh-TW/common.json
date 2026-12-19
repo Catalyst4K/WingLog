@@ -442,7 +442,7 @@
     "whatsNewBody": "首頁、自建航空公司和時刻表。完整清單請見「設定 → 關於和更新」。"
   },
   "fleetView": {
-    "globeLabel": "Where your aircraft are",
+    "globeLabel": "你的飛機所在位置",
     "atStand": "機位 {{stand}}",
     "title": "機隊",
     "newAircraft": "新增飛機",
@@ -530,7 +530,7 @@
       "unretired": "{{registration}} 已重新在役。",
       "replaced": "{{registration}} 已除役，由 {{replacement}} 取代。"
     },
-    "standNote": "機位是該飛機上次在該機場停放的位置，來自模擬器；未記錄或此後飛機已移動時留空。",
+    "standNote": "機位：飛機上次在該機場停放的位置。之後已移動則留空。",
     "listRow": {
       "hours": "{{hours}} 小時",
       "flights_other": "{{figure}} 個航班"

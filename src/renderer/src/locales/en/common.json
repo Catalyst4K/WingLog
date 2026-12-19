@@ -537,7 +537,7 @@
       "unretired": "{{registration}} is active again.",
       "replaced": "{{registration}} retired, replaced by {{replacement}}."
     },
-    "standNote": "Stand is where the aircraft last parked at that airport, from the sim; blank when it wasn’t recorded or the aircraft has moved since.",
+    "standNote": "Stand: where it last parked at that airport. Blank if it has moved since.",
     "listRow": {
       "hours": "{{hours}} h",
       "flights_one": "{{figure}} flight",

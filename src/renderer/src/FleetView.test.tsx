@@ -635,7 +635,9 @@ describe('FleetView', () => {
   it('explains the Stand column under the list, and offers New aircraft as the filled button', async () => {
     setWinglog({ aircraftList: vi.fn().mockResolvedValue([makeAircraft()]) })
     render(<FleetView onOpenFlightInLogbook={vi.fn()} />)
-    expect(await screen.findByText(/Stand is where the aircraft last parked/)).toBeInTheDocument()
+    expect(
+      await screen.findByText('Stand: where it last parked at that airport. Blank if it has moved since.')
+    ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'New aircraft' })).toHaveAttribute('data-variant', 'default')
   })
 

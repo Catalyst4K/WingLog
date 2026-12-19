@@ -451,7 +451,7 @@
     "whatsNewBody": "Home, le tue compagnie aeree e il Programma voli. L’elenco completo è in Impostazioni → Informazioni e aggiornamenti."
   },
   "fleetView": {
-    "globeLabel": "Where your aircraft are",
+    "globeLabel": "Dove si trovano i tuoi aeromobili",
     "atStand": "piazzola {{stand}}",
     "title": "Flotta",
     "newAircraft": "Nuovo aeromobile",
@@ -540,7 +540,7 @@
       "unretired": "{{registration}} è di nuovo attivo.",
       "replaced": "{{registration}} ritirato, sostituito da {{replacement}}."
     },
-    "standNote": "La piazzola è dove l’aeromobile ha parcheggiato l’ultima volta in quell’aeroporto, dal simulatore; vuoto se non è stato registrato o se l’aeromobile si è spostato da allora.",
+    "standNote": "Piazzola: dove ha parcheggiato l’ultima volta in quell’aeroporto. Vuota se da allora si è spostato.",
     "listRow": {
       "hours": "{{hours}} h",
       "flights_one": "{{figure}} volo",
