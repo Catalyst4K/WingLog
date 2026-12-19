@@ -107,6 +107,10 @@ test('a seeded logbook shows its totals on Home, and they open the Stats tab wit
       await expect(window.getByRole('tab', { name: 'Home' })).toHaveAttribute('aria-selected', 'true')
       const totals = window.getByRole('button', { name: /flights/ })
       await expect(totals).not.toContainText('Your records start with your first flight')
+      // The seed's two flights: their figures, not just that the empty page is gone.
+      await expect(totals).toContainText(/2\s*flights/)
+      await expect(totals).toContainText(/131\s*nm/)
+      await expect(totals).toContainText('3 airports · 2 aircraft')
       await expect(window.getByRole('img', { name: '1 route on the globe' })).toBeVisible()
       await expect(window.getByRole('heading', { name: 'Last flight' })).toBeVisible()
       await expect(window.getByText('None yet. Plan your first flight in Dispatch')).toHaveCount(0)
@@ -115,6 +119,8 @@ test('a seeded logbook shows its totals on Home, and they open the Stats tab wit
       await expect(window.getByRole('tab', { name: 'Logbook' })).toHaveAttribute('aria-selected', 'true')
       await expect(window.getByRole('tab', { name: 'Stats' })).toHaveAttribute('aria-selected', 'true')
       await expect(window.getByRole('heading', { name: 'Records' })).toBeVisible()
+      await expect(window.getByTestId('record-longestFlight')).toContainText('EGLL')
+      await expect(window.getByTestId('record-firstFlight')).toBeVisible()
       await expect(window.getByText('Records and charts start with your first flight.')).toHaveCount(0)
     } finally {
       await cleanup()

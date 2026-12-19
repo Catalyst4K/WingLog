@@ -1452,33 +1452,33 @@
   },
   "home": {
     "globeLabel_one": "{{count}} route sur le globe",
-    "globeLabel_many": "{{count}} routes on the globe",
+    "globeLabel_many": "{{count}} routes sur le globe",
     "globeLabel_other": "{{count}} routes sur le globe",
     "totals": {
       "openStats": "Ouvrir les statistiques",
       "flights_one": "vol",
-      "flights_many": "flights",
+      "flights_many": "vols",
       "flights_other": "vols",
       "blockHours_one": "heure bloc",
-      "blockHours_many": "block hours",
+      "blockHours_many": "heures bloc",
       "blockHours_other": "heures bloc",
       "nm_one": "nm",
       "nm_many": "nm",
       "nm_other": "nm",
       "airports_one": "aéroport",
-      "airports_many": "airports",
+      "airports_many": "aéroports",
       "airports_other": "aéroports",
       "countries_one": "pays",
-      "countries_many": "countries",
+      "countries_many": "pays",
       "countries_other": "pays",
       "aircraft_one": "appareil",
-      "aircraft_many": "aircraft",
+      "aircraft_many": "appareils",
       "aircraft_other": "appareils",
       "noRecords": "Vos records commencent avec votre premier vol"
     },
     "records": {
       "home": {
-        "mostFlownRoute": "Le plus volé",
+        "mostFlownRoute": "La plus fréquente",
         "longestFlight": "Le plus long",
         "favouriteType": "Type favori",
         "mostFlownAircraft": "Appareil le plus utilisé",
@@ -1489,7 +1489,7 @@
         "smoothestLanding": "Atterrissage le plus doux"
       },
       "stats": {
-        "mostFlownRoute": "Route la plus volée",
+        "mostFlownRoute": "Route la plus fréquente",
         "longestFlight": "Vol le plus long",
         "favouriteType": "Type favori",
         "mostFlownAircraft": "Appareil le plus utilisé",
@@ -1500,24 +1500,24 @@
         "smoothestLanding": "Atterrissage le plus doux"
       },
       "times_one": "{{count}} fois",
-      "times_many": "{{count}} times",
+      "times_many": "{{count}} fois",
       "times_other": "{{count}} fois",
       "flights_one": "{{count}} vol",
-      "flights_many": "{{count}} flights",
+      "flights_many": "{{count}} vols",
       "flights_other": "{{count}} vols",
       "visits_one": "{{count}} arrivée ou départ",
-      "visits_many": "{{count}} arrivals and departures",
+      "visits_many": "{{count}} arrivées et départs",
       "visits_other": "{{count}} arrivées et départs",
       "landingAt": "{{flight}} à {{icao}}"
     },
     "flightNow": {
-      "title": "Vol en cours",
+      "title": "Vol actuel",
       "planned": "Planifié",
       "openTrack": "Ouvrir Suivi"
     },
     "lastFlight": {
       "title": "Dernier vol",
-      "empty": "Aucun pour le moment. Planifiez votre premier vol dans Régulation, puis volez-le avec WingLog ouvert.",
+      "empty": "Aucun pour le moment. Planifiez votre premier vol dans Régulation, puis effectuez-le avec WingLog ouvert.",
       "openDispatch": "Ouvrir Régulation",
       "open": "Ouvrir dans le carnet",
       "block": "Bloc {{time}}",
@@ -1528,7 +1528,7 @@
       "title": "Depuis {{icao}}",
       "titleNamed": "Depuis {{place}} · {{icao}}",
       "noAirport": "Depuis l'aéroport actuel",
-      "mostFlownFirst": "les plus volées d’abord",
+      "mostFlownFirst": "les plus fréquentes d’abord",
       "empty": "Vos routes depuis ici apparaîtront après votre premier vol.",
       "none": "Aucun vol depuis ici pour le moment.",
       "openDispatch": "Planifier dans Régulation"
@@ -1544,13 +1544,13 @@
     "takesTurns": "en alternance sur Accueil",
     "lastMonths": "12 derniers mois",
     "flights": "vols",
-    "mostFlownRoutes": "Routes les plus volées",
+    "mostFlownRoutes": "Routes les plus fréquentes",
     "bothWays": "vols, dans les deux sens",
     "aircraftTypes": "Types d'appareils",
-    "topOf": "les {{shown}} premières sur {{count}}",
+    "topOf": "les {{shown}} premiers sur {{count}}",
     "empty": "Les records et les graphiques commencent avec votre premier vol.",
     "landingsRecorded_one": "{{count}} vol a un atterrissage enregistré",
-    "landingsRecorded_many": "{{count}} flights have a landing recorded",
+    "landingsRecorded_many": "{{count}} vols ont un atterrissage enregistré",
     "landingsRecorded_other": "{{count}} vols ont un atterrissage enregistré"
   }
 }

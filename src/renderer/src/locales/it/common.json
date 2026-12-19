@@ -1452,27 +1452,27 @@
   },
   "home": {
     "globeLabel_one": "{{count}} rotta sul globo",
-    "globeLabel_many": "{{count}} routes on the globe",
+    "globeLabel_many": "{{count}} rotte sul globo",
     "globeLabel_other": "{{count}} rotte sul globo",
     "totals": {
       "openStats": "Apri statistiche",
       "flights_one": "volo",
-      "flights_many": "flights",
+      "flights_many": "voli",
       "flights_other": "voli",
       "blockHours_one": "ora blocco",
-      "blockHours_many": "block hours",
+      "blockHours_many": "ore blocco",
       "blockHours_other": "ore blocco",
       "nm_one": "nm",
       "nm_many": "nm",
       "nm_other": "nm",
       "airports_one": "aeroporto",
-      "airports_many": "airports",
+      "airports_many": "aeroporti",
       "airports_other": "aeroporti",
       "countries_one": "paese",
-      "countries_many": "countries",
+      "countries_many": "paesi",
       "countries_other": "paesi",
       "aircraft_one": "aeromobile",
-      "aircraft_many": "aircraft",
+      "aircraft_many": "aeromobili",
       "aircraft_other": "aeromobili",
       "noRecords": "I tuoi record iniziano con il tuo primo volo"
     },
@@ -1486,7 +1486,7 @@
         "countriesVisited": "Paesi visitati",
         "firstFlight": "Primo volo",
         "busiestMonth": "Mese più intenso",
-        "smoothestLanding": "Atterraggio più dolce"
+        "smoothestLanding": "Atterraggio più morbido"
       },
       "stats": {
         "mostFlownRoute": "Rotta più volata",
@@ -1497,21 +1497,21 @@
         "countriesVisited": "Paesi visitati",
         "firstFlight": "Primo volo",
         "busiestMonth": "Mese più intenso",
-        "smoothestLanding": "Atterraggio più dolce"
+        "smoothestLanding": "Atterraggio più morbido"
       },
       "times_one": "{{count}} volta",
-      "times_many": "{{count}} times",
+      "times_many": "{{count}} volte",
       "times_other": "{{count}} volte",
       "flights_one": "{{count}} volo",
-      "flights_many": "{{count}} flights",
+      "flights_many": "{{count}} voli",
       "flights_other": "{{count}} voli",
       "visits_one": "{{count}} arrivo o partenza",
-      "visits_many": "{{count}} arrivals and departures",
+      "visits_many": "{{count}} arrivi e partenze",
       "visits_other": "{{count}} arrivi e partenze",
       "landingAt": "{{flight}} a {{icao}}"
     },
     "flightNow": {
-      "title": "Volo in corso",
+      "title": "Volo attuale",
       "planned": "Pianificato",
       "openTrack": "Apri Monitoraggio"
     },
@@ -1531,7 +1531,7 @@
       "mostFlownFirst": "prima le più volate",
       "empty": "Le tue rotte da qui compariranno dopo il tuo primo volo.",
       "none": "Ancora nessun volo da qui.",
-      "openDispatch": "Pianifica in Pianificazione"
+      "openDispatch": "Apri in Pianificazione"
     },
     "pair": {
       "title": "Associa al tuo PC del simulatore"
@@ -1547,10 +1547,10 @@
     "mostFlownRoutes": "Rotte più volate",
     "bothWays": "voli, in entrambe le direzioni",
     "aircraftTypes": "Tipi di aeromobile",
-    "topOf": "prime {{shown}} su {{count}}",
+    "topOf": "primi {{shown}} su {{count}}",
     "empty": "Record e grafici iniziano con il tuo primo volo.",
     "landingsRecorded_one": "{{count}} volo ha un atterraggio registrato",
-    "landingsRecorded_many": "{{count}} flights have a landing recorded",
+    "landingsRecorded_many": "{{count}} voli hanno un atterraggio registrato",
     "landingsRecorded_other": "{{count}} voli hanno un atterraggio registrato"
   }
 }

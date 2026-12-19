@@ -31,14 +31,17 @@ const MOST_FLOWN_ROUTE_MIN_FLIGHTS = 2
 const MS_PER_MINUTE = 60_000
 
 /**
- * Whether a record has something to show: it exists, and the most flown route has been flown at least twice.
+ * Whether a record has something to show: it exists, and on Home the most flown route has been flown at least twice (the Stats view
+ * shows it at any count).
  *
  * @param records The records.
  * @param key Which one.
+ * @param place Where it would be said; Home's one-line fact by default.
  * @returns True when it can be shown.
  */
-export function hasRecord(records: HomeRecords, key: RecordKey): boolean {
-  if (key === 'mostFlownRoute') return (records.mostFlownRoute?.flights ?? 0) >= MOST_FLOWN_ROUTE_MIN_FLIGHTS
+export function hasRecord(records: HomeRecords, key: RecordKey, place: 'home' | 'stats' = 'home'): boolean {
+  if (key === 'mostFlownRoute' && place === 'home')
+    return (records.mostFlownRoute?.flights ?? 0) >= MOST_FLOWN_ROUTE_MIN_FLIGHTS
   return records[key] !== null
 }
 
@@ -82,7 +85,7 @@ export function recordWords(
   language: string,
   place: 'home' | 'stats'
 ): RecordWords | null {
-  if (!hasRecord(records, key)) return null
+  if (!hasRecord(records, key, place)) return null
   const said = SAY[key](records, { t, language, place })
   return said && { label: t(`home.records.${place}.${key}`), ...said }
 }

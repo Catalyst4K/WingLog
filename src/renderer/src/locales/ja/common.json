@@ -1496,7 +1496,7 @@
       "mostFlownFirst": "飛行回数の多い順",
       "empty": "ここからのルートは、最初のフライトの後に表示されます。",
       "none": "ここからのフライトはまだありません。",
-      "openDispatch": "運航計画で計画"
+      "openDispatch": "運航計画を開く"
     },
     "pair": {
       "title": "シムPCとペアリング"
@@ -1514,6 +1514,6 @@
     "aircraftTypes": "機種",
     "topOf": "{{count}} 件中上位 {{shown}} 件",
     "empty": "記録とグラフは、最初のフライトから始まります。",
-    "landingsRecorded_other": "着陸が記録されているフライト: {{count}} 件"
+    "landingsRecorded_other": "着陸が記録されているフライト：{{count}} 件"
   }
 }

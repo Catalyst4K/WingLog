@@ -1518,7 +1518,7 @@
       "mostFlownFirst": "meest gevlogen eerst",
       "empty": "Je routes vanaf hier verschijnen na je eerste vlucht.",
       "none": "Nog geen vluchten vanaf hier.",
-      "openDispatch": "Plannen in Planning"
+      "openDispatch": "Openen in Planning"
     },
     "pair": {
       "title": "Koppelen met je sim-pc"
@@ -1532,7 +1532,7 @@
     "lastMonths": "Laatste 12 maanden",
     "flights": "vluchten",
     "mostFlownRoutes": "Meest gevlogen routes",
-    "bothWays": "vluchten, heen en terug",
+    "bothWays": "vluchten, beide richtingen",
     "aircraftTypes": "Toesteltypes",
     "topOf": "top {{shown}} van {{count}}",
     "empty": "Records en grafieken beginnen met je eerste vlucht.",

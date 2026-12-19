@@ -5,11 +5,12 @@ hours and miles flown.
 
 ## Stats
 
-The **Stats** tab shows every record at once: your most flown route, longest flight, favourite
-aircraft type, most flown aircraft, most visited airport, countries visited, first flight, busiest
-month and smoothest landing. Below them are your flights over the last 12 months, your most flown
-routes and your aircraft types. Click a record to open its flight. Home shows one of these records at
-a time, taking turns.
+The **Stats** tab lists your records: most flown route, longest flight, favourite aircraft type, most
+flown aircraft, most visited airport, countries visited, first flight, busiest month and smoothest
+landing. A record WingLog can't work out yet is left out. Beside the list (or under it in a narrow
+window) are your flights over the last 12 months, your most flown routes and your aircraft types.
+Click your longest flight, first flight or smoothest landing to open it. The records marked with a dot
+take turns on Home, one each time you open it.
 
 ## Flights and Landings
 

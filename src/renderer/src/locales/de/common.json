@@ -1528,7 +1528,7 @@
   },
   "logbookStats": {
     "records": "Rekorde",
-    "takesTurns": "wechselt auf Start",
+    "takesTurns": "im Wechsel auf Start",
     "lastMonths": "Letzte 12 Monate",
     "flights": "Flüge",
     "mostFlownRoutes": "Meistgeflogene Routen",

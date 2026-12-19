@@ -38,6 +38,8 @@ describe('which facts can take their turn', () => {
       mostFlownRoute: { depIcao: 'EGLL', arrIcao: 'VHHH', flights: 1 }
     }
     expect(hasRecord(records, 'mostFlownRoute')).toBe(false)
+    // The Stats view lists it at any count.
+    expect(hasRecord(records, 'mostFlownRoute', 'stats')).toBe(true)
     expect(hasRecord(HOME_STATS.records, 'mostFlownRoute')).toBe(true)
     expect(hasRecord(EMPTY_HOME_STATS.records, 'firstFlight')).toBe(false)
   })
@@ -64,6 +66,10 @@ describe('recordWords', () => {
       detail: '2 times',
       flightId: null
     })
+    // The Stats view says a route flown once; Home does not.
+    const once = { ...records, mostFlownRoute: { depIcao: 'EGLL', arrIcao: 'VHHH', flights: 1 } }
+    expect(recordWords(once, 'mostFlownRoute', t, 'en-GB', 'stats')).toMatchObject({ detail: '1 time' })
+    expect(recordWords(once, 'mostFlownRoute', t, 'en-GB', 'home')).toBeNull()
     expect(say('longestFlight')).toEqual({
       label: 'Longest flight',
       value: 'BAW31 EGLL → VHHH',

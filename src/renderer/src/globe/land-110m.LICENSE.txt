@@ -2,7 +2,7 @@ land-110m.json
 
 Source: Natural Earth 1:110m land, https://www.naturalearthdata.com/,
         by way of the world-atlas 2.0.2 package's land-110m.json (TopoJSON, ISC)
-License: Public domain (Natural Earth). Credited on Home, beside the globe.
+License: Public domain (Natural Earth). Credited beside the globe on a wide Home, and in the manual's licences page.
 
 Converted once from TopoJSON to a single GeoJSON MultiPolygon with topojson-client, and its
 coordinates rounded to 0.01 degrees, for Home's globe of logbook routes. 76 KB. Nothing else

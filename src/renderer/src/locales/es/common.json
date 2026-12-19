@@ -1452,27 +1452,27 @@
   },
   "home": {
     "globeLabel_one": "{{count}} ruta en el globo",
-    "globeLabel_many": "{{count}} routes on the globe",
+    "globeLabel_many": "{{count}} rutas en el globo",
     "globeLabel_other": "{{count}} rutas en el globo",
     "totals": {
       "openStats": "Abrir estadísticas",
       "flights_one": "vuelo",
-      "flights_many": "flights",
+      "flights_many": "vuelos",
       "flights_other": "vuelos",
       "blockHours_one": "hora de bloque",
-      "blockHours_many": "block hours",
+      "blockHours_many": "horas de bloque",
       "blockHours_other": "horas de bloque",
       "nm_one": "nm",
       "nm_many": "nm",
       "nm_other": "nm",
       "airports_one": "aeropuerto",
-      "airports_many": "airports",
+      "airports_many": "aeropuertos",
       "airports_other": "aeropuertos",
       "countries_one": "país",
-      "countries_many": "countries",
+      "countries_many": "países",
       "countries_other": "países",
       "aircraft_one": "aeronave",
-      "aircraft_many": "aircraft",
+      "aircraft_many": "aeronaves",
       "aircraft_other": "aeronaves",
       "noRecords": "Tus récords empiezan con tu primer vuelo"
     },
@@ -1500,13 +1500,13 @@
         "smoothestLanding": "Aterrizaje más suave"
       },
       "times_one": "{{count}} vez",
-      "times_many": "{{count}} times",
+      "times_many": "{{count}} veces",
       "times_other": "{{count}} veces",
       "flights_one": "{{count}} vuelo",
-      "flights_many": "{{count}} flights",
+      "flights_many": "{{count}} vuelos",
       "flights_other": "{{count}} vuelos",
       "visits_one": "{{count}} llegada o salida",
-      "visits_many": "{{count}} arrivals and departures",
+      "visits_many": "{{count}} llegadas y salidas",
       "visits_other": "{{count}} llegadas y salidas",
       "landingAt": "{{flight}} en {{icao}}"
     },
@@ -1541,7 +1541,7 @@
   },
   "logbookStats": {
     "records": "Récords",
-    "takesTurns": "se turna en Inicio",
+    "takesTurns": "rota en Inicio",
     "lastMonths": "Últimos 12 meses",
     "flights": "vuelos",
     "mostFlownRoutes": "Rutas más voladas",
@@ -1550,7 +1550,7 @@
     "topOf": "los {{shown}} primeros de {{count}}",
     "empty": "Los récords y los gráficos empiezan con tu primer vuelo.",
     "landingsRecorded_one": "{{count}} vuelo tiene un aterrizaje registrado",
-    "landingsRecorded_many": "{{count}} flights have a landing recorded",
+    "landingsRecorded_many": "{{count}} vuelos tienen un aterrizaje registrado",
     "landingsRecorded_other": "{{count}} vuelos tienen un aterrizaje registrado"
   }
 }

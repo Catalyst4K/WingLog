@@ -1443,7 +1443,7 @@
       "flights_other": "航班",
       "blockHours_other": "輪擋小時",
       "nm_other": "nm",
-      "airports_other": "機場",
+      "airports_other": "個機場",
       "countries_other": "個國家",
       "aircraft_other": "架飛機",
       "noRecords": "你的紀錄從第一個航班開始"
@@ -1473,7 +1473,7 @@
       },
       "times_other": "{{count}} 次",
       "flights_other": "{{count}} 個航班",
-      "visits_other": "{{count}} 次抵達或起飛",
+      "visits_other": "起降 {{count}} 次",
       "landingAt": "{{flight}}，{{icao}}"
     },
     "flightNow": {
@@ -1486,7 +1486,7 @@
       "empty": "還沒有。請先在簽派中計畫你的第一個航班，然後保持 WingLog 開啟並飛行。",
       "openDispatch": "開啟簽派",
       "open": "在飛行日誌中開啟",
-      "block": "輪擋 {{time}}",
+      "block": "輪擋時間 {{time}}",
       "landing": "落地",
       "score": "評分 {{score}}"
     },
@@ -1511,7 +1511,7 @@
     "lastMonths": "最近 12 個月",
     "flights": "航班",
     "mostFlownRoutes": "飛得最多的航線",
-    "bothWays": "個航班，含來回",
+    "bothWays": "航班，雙向合計",
     "aircraftTypes": "機型",
     "topOf": "共 {{count}} 項，顯示前 {{shown}} 項",
     "empty": "紀錄和圖表從你的第一個航班開始。",

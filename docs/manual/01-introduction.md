@@ -26,14 +26,17 @@ you have them.
 
 WingLog opens on **Home**, unless a flight is planned or in progress, when it opens on **Track**.
 Behind everything is a globe with a line for every route in your logbook; the more often you have flown
-a route, the stronger its line. Drag the globe to turn it, and scroll or pinch to zoom.
+a route, the stronger its line. Drag the globe to turn it, scroll or pinch to zoom, and double-click
+to return to the opening view. In a narrow window, scrolling moves the page; hold Ctrl while
+scrolling, or pinch, to zoom.
 
-- **Your totals** (flights, block hours, distance, airports, countries and aircraft) sit over the globe,
+- **Your totals** (flights, block hours, distance, airports and aircraft) sit over the globe,
   with one record that changes each time you open the page, such as your longest flight. Click them to
   open the Logbook's **Stats** tab.
 - **The pane on the right** shows the flight now (planned or in progress), your last flight with its
   landing score, and where you could fly next: the places you usually fly to from the airport you last
-  landed at, most flown first. **Open Dispatch** takes you to Dispatch to plan it.
+  landed at, most flown first. Click one to open Dispatch; its airports aren't filled in for you yet.
+  With no flights yet, **Open Dispatch** takes you there.
 - With an empty logbook the page shows everything at zero until your first flight is done.
 
 ## Requirements

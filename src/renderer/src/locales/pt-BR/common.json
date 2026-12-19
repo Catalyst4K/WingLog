@@ -1461,27 +1461,27 @@
   },
   "home": {
     "globeLabel_one": "{{count}} rota no globo",
-    "globeLabel_many": "{{count}} routes on the globe",
+    "globeLabel_many": "{{count}} rotas no globo",
     "globeLabel_other": "{{count}} rotas no globo",
     "totals": {
       "openStats": "Abrir estatísticas",
       "flights_one": "voo",
-      "flights_many": "flights",
+      "flights_many": "voos",
       "flights_other": "voos",
       "blockHours_one": "hora de calço a calço",
-      "blockHours_many": "block hours",
+      "blockHours_many": "horas de calço a calço",
       "blockHours_other": "horas de calço a calço",
       "nm_one": "nm",
       "nm_many": "nm",
       "nm_other": "nm",
       "airports_one": "aeroporto",
-      "airports_many": "airports",
+      "airports_many": "aeroportos",
       "airports_other": "aeroportos",
       "countries_one": "país",
-      "countries_many": "countries",
+      "countries_many": "países",
       "countries_other": "países",
       "aircraft_one": "aeronave",
-      "aircraft_many": "aircraft",
+      "aircraft_many": "aeronaves",
       "aircraft_other": "aeronaves",
       "noRecords": "Seus recordes começam com o seu primeiro voo"
     },
@@ -1509,13 +1509,13 @@
         "smoothestLanding": "Pouso mais suave"
       },
       "times_one": "{{count}} vez",
-      "times_many": "{{count}} times",
+      "times_many": "{{count}} vezes",
       "times_other": "{{count}} vezes",
       "flights_one": "{{count}} voo",
-      "flights_many": "{{count}} flights",
+      "flights_many": "{{count}} voos",
       "flights_other": "{{count}} voos",
       "visits_one": "{{count}} chegada ou partida",
-      "visits_many": "{{count}} arrivals and departures",
+      "visits_many": "{{count}} chegadas e partidas",
       "visits_other": "{{count}} chegadas e partidas",
       "landingAt": "{{flight}} em {{icao}}"
     },
@@ -1540,7 +1540,7 @@
       "mostFlownFirst": "mais voadas primeiro",
       "empty": "Suas rotas a partir daqui aparecem depois do seu primeiro voo.",
       "none": "Ainda não há voos a partir daqui.",
-      "openDispatch": "Planejar em Planejar"
+      "openDispatch": "Abrir Planejar"
     },
     "pair": {
       "title": "Parear com o PC do simulador"
@@ -1554,12 +1554,12 @@
     "lastMonths": "Últimos 12 meses",
     "flights": "voos",
     "mostFlownRoutes": "Rotas mais voadas",
-    "bothWays": "voos, ida e volta",
+    "bothWays": "voos, nos dois sentidos",
     "aircraftTypes": "Tipos de aeronave",
     "topOf": "os {{shown}} primeiros de {{count}}",
     "empty": "Recordes e gráficos começam com o seu primeiro voo.",
     "landingsRecorded_one": "{{count}} voo tem um pouso registrado",
-    "landingsRecorded_many": "{{count}} flights have a landing recorded",
+    "landingsRecorded_many": "{{count}} voos têm um pouso registrado",
     "landingsRecorded_other": "{{count}} voos têm um pouso registrado"
   }
 }

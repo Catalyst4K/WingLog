@@ -1443,7 +1443,7 @@
       "flights_other": "航班",
       "blockHours_other": "轮挡小时",
       "nm_other": "nm",
-      "airports_other": "机场",
+      "airports_other": "个机场",
       "countries_other": "个国家",
       "aircraft_other": "架飞机",
       "noRecords": "你的纪录从第一个航班开始"
@@ -1473,7 +1473,7 @@
       },
       "times_other": "{{count}} 次",
       "flights_other": "{{count}} 个航班",
-      "visits_other": "{{count}} 次到达或起飞",
+      "visits_other": "起降 {{count}} 次",
       "landingAt": "{{flight}}，{{icao}}"
     },
     "flightNow": {
@@ -1486,7 +1486,7 @@
       "empty": "还没有。先在签派中计划你的第一个航班，然后保持 WingLog 打开并飞行。",
       "openDispatch": "打开签派",
       "open": "在飞行日志中打开",
-      "block": "轮挡 {{time}}",
+      "block": "轮挡时间 {{time}}",
       "landing": "落地",
       "score": "评分 {{score}}"
     },
@@ -1511,7 +1511,7 @@
     "lastMonths": "最近 12 个月",
     "flights": "航班",
     "mostFlownRoutes": "飞得最多的航线",
-    "bothWays": "个航班，含往返",
+    "bothWays": "航班，双向合计",
     "aircraftTypes": "机型",
     "topOf": "共 {{count}} 项，显示前 {{shown}} 项",
     "empty": "纪录和图表从你的第一个航班开始。",
