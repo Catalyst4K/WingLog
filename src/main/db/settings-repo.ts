@@ -15,12 +15,14 @@ import type {
   LandingDistanceUnit,
   MapLanguage,
   Theme,
+  Background,
   LanSettings,
   UpdateSettings,
   TrackingSettings,
   WeightUnit,
   WindSpeedUnit
 } from '@shared/ipc'
+import { asBackground, DEFAULT_BACKGROUND } from '@shared/background'
 import { appSetting } from './schema'
 import type { WingLogDb } from './client'
 
@@ -37,6 +39,7 @@ const MAP_LANGUAGES: readonly MapLanguage[] = ['local', 'en', 'de', 'es', 'fr', 
 const APP_LANGUAGES: readonly AppLanguage[] = APP_LANGUAGE_OPTIONS.map((option) => option.value)
 const LANDING_DISTANCE_UNIT_KEY = 'landingDistanceUnit'
 const THEME_KEY = 'theme'
+const BACKGROUND_KEY = 'background'
 const RUN_MODE_KEY = 'runMode'
 const TRACKING_AUTO_START_KEY = 'trackingAutoStart'
 const TRACKING_AUTO_FINISH_KEY = 'trackingAutoFinish'
@@ -267,6 +270,26 @@ export function getTheme(db: WingLogDb): Theme {
  */
 export function setTheme(db: WingLogDb, theme: Theme): void {
   setSetting(db, THEME_KEY, theme)
+}
+
+/**
+ * What is under every page: the sky following the clock, or a plain one. Per computer, like the theme.
+ *
+ * @param db The database.
+ * @returns 'timeOfDay' or 'plain'; anything else stored reads as 'timeOfDay'.
+ */
+export function getBackground(db: WingLogDb): Background {
+  return asBackground(getSetting(db, BACKGROUND_KEY)) ?? DEFAULT_BACKGROUND
+}
+
+/**
+ * Stores the background.
+ *
+ * @param db The database.
+ * @param background The background.
+ */
+export function setBackground(db: WingLogDb, background: Background): void {
+  setSetting(db, BACKGROUND_KEY, background)
 }
 
 /**

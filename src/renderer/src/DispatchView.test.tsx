@@ -789,6 +789,24 @@ describe('DispatchView', () => {
       expect(screen.getByText('Plan or fetch a flight to see its details here.')).toBeInTheDocument()
     })
 
+    it('sets Discard plan apart from Fly and keeps it plain, in its button and its confirmation (glass round 4, decision 8)', async () => {
+      window.winglog = createWinglog({ dispatchFetchOfp: vi.fn().mockResolvedValue(makeOfp()) })
+      const user = userEvent.setup()
+      render(<Harness />)
+      await user.click(screen.getByRole('button', { name: 'Fetch latest OFP' }))
+      await screen.findByRole('heading', { name: 'TA100 · EGLL → EDDF' })
+
+      const actions = screen.getByTestId('ofp-actions')
+      const buttons = within(actions).getAllByRole('button')
+      expect(buttons.map((b) => b.textContent)).toEqual(['Discard plan', 'Fly'])
+      expect(buttons[0]).not.toHaveClass('text-destructive')
+      expect(buttons[1]).toHaveClass('ml-auto')
+
+      await user.click(buttons[0]!)
+      const confirm = within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Discard plan' })
+      expect(confirm).not.toHaveClass('text-destructive')
+    })
+
     it('keeps the plan when discard is cancelled', async () => {
       window.winglog = createWinglog({ dispatchFetchOfp: vi.fn().mockResolvedValue(makeOfp()) })
       const user = userEvent.setup()

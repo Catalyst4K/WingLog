@@ -237,14 +237,7 @@ function DeleteConfirmation(props: {
         <Button type="button" variant="outline" size="sm" onClick={props.onCancel}>
           {t('gsxRoutines.editor.cancelDelete')}
         </Button>
-        <Button
-          type="button"
-          variant="destructive"
-          size="sm"
-          className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-          disabled={props.busy}
-          onClick={props.onConfirm}
-        >
+        <Button type="button" variant="destructive" size="sm" disabled={props.busy} onClick={props.onConfirm}>
           {t('gsxRoutines.editor.delete')}
         </Button>
       </div>

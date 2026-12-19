@@ -14,6 +14,7 @@ import type {
   LandingDistanceUnit,
   MapLanguage,
   Theme,
+  Background,
   WeightUnit,
   WindSpeedUnit
 } from '@shared/ipc'
@@ -49,8 +50,11 @@ import {
 const DEFAULT_SETTINGS_CATEGORY: SettingsCategory = 'general'
 /** Every page is one column of sections (the width is SettingsCard's); the sections space themselves. */
 const PANEL = 'flex min-w-0 flex-col'
-/** A page's own box beside the list: room to the left of it, and the rest of the width. */
-const PAGE = 'min-w-0 flex-1 px-0 pt-1 pb-8 @3xl:px-10'
+/**
+ * A page's own glass panel beside the list (board 15): the sky round it, the page's sections inside, each opened by its ink rule.
+ * As wide as a section (SettingsCard's 760 px) plus the panel's padding.
+ */
+const PAGE = 'glass-panel min-w-0 w-full max-w-[808px] flex-1 p-4 sm:p-6 @3xl:ml-5'
 
 /**
  * The light on an add-on's page: what the connection is doing, not only whether the add-on is switched on.
@@ -80,10 +84,12 @@ interface AppWideSettings {
   onAppLanguageChange: (language: AppLanguage) => void
   theme: Theme
   onThemeChange: (theme: Theme) => void
+  background: Background
+  onBackgroundChange: (background: Background) => void
 }
 
 /**
- * Settings → General: units and languages, theme, the window, and automatic tracking.
+ * Settings → General: units and languages, appearance (theme and background), the window, and automatic tracking.
  *
  * @param props The app-wide settings and their change handlers.
  * @returns The element.
@@ -119,21 +125,30 @@ function InterfacePanel(props: AppWideSettings): React.JSX.Element {
         />
       </SettingsCard>
 
-      <WindowCard
-        title={t('settingsView.appearance.cardTitle')}
-        lead={
-          <SegmentedRow
-            label={t('settingsView.theme.appearance')}
-            value={props.theme}
-            options={[
-              { value: 'light', label: t('settingsView.theme.light') },
-              { value: 'dark', label: t('settingsView.theme.dark') },
-              { value: 'system', label: t('settingsView.theme.system') }
-            ]}
-            onChange={props.onThemeChange}
-          />
-        }
-      />
+      <SettingsCard title={t('settingsView.appearance.cardTitle')}>
+        <SegmentedRow
+          label={t('settingsView.theme.cardTitle')}
+          value={props.theme}
+          options={[
+            { value: 'light', label: t('settingsView.theme.light') },
+            { value: 'dark', label: t('settingsView.theme.dark') },
+            { value: 'system', label: t('settingsView.theme.system') }
+          ]}
+          onChange={props.onThemeChange}
+        />
+        <SegmentedRow
+          label={t('settingsView.background.label')}
+          note={t('settingsView.background.note')}
+          value={props.background}
+          options={[
+            { value: 'timeOfDay', label: t('settingsView.background.timeOfDay') },
+            { value: 'plain', label: t('settingsView.background.plain') }
+          ]}
+          onChange={props.onBackgroundChange}
+        />
+      </SettingsCard>
+
+      <WindowCard />
 
       <SettingsCard
         title={t('settingsView.tracking.cardTitle')}

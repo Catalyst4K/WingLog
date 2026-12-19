@@ -132,7 +132,8 @@ export function SettingRow(props: {
           )}
           {props.labelAddOn}
         </div>
-        {props.note && <p className="m-0 text-[13px] leading-snug text-muted-foreground">{props.note}</p>}
+        {/* 14 px: read from a second monitor (glass-shell.md step 5). */}
+        {props.note && <p className="m-0 text-sm leading-snug text-muted-foreground">{props.note}</p>}
       </div>
       <div
         className={cn(

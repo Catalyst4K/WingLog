@@ -114,10 +114,8 @@ export function ReplaceAircraftDialog(props: {
             </p>
           )}
         </div>
-        <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => props.onOpenChange(false)}>
-            {t('fleetView.replaceDialog.cancel')}
-          </Button>
+        {/* Replace moves every flight and can't be undone, so it is red and set apart on the left (glass-shell.md step 4). */}
+        <DialogFooter className="sm:justify-between">
           <Button
             type="button"
             variant="destructive"
@@ -125,6 +123,9 @@ export function ReplaceAircraftDialog(props: {
             disabled={!target || submitting}
           >
             {submitting ? t('fleetView.replaceDialog.replacing') : t('fleetView.replaceDialog.confirm')}
+          </Button>
+          <Button type="button" variant="outline" onClick={() => props.onOpenChange(false)}>
+            {t('fleetView.replaceDialog.cancel')}
           </Button>
         </DialogFooter>
       </DialogContent>

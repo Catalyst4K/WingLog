@@ -175,8 +175,8 @@ export function DeviceList(props: {
         title: t('settingsView.devices.removeTitle', { name: device.name }),
         description: t('settingsView.devices.removeBody'),
         confirmLabel: t('settingsView.devices.remove'),
-        cancelLabel: t('settingsView.devices.cancel'),
-        destructive: true
+        // Not red: the device can pair again (glass-shell.md step 4; red is for what can't be undone).
+        cancelLabel: t('settingsView.devices.cancel')
       })
       if (ok) props.onStatus(await winglogApi().lanRevokeDevice(device.id))
     })

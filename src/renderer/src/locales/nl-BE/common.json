@@ -78,7 +78,6 @@
     },
     "theme": {
       "cardTitle": "Thema",
-      "appearance": "Weergave",
       "light": "Licht",
       "dark": "Donker",
       "system": "Systeem"
@@ -258,7 +257,13 @@
       "cardTitle": "Taal"
     },
     "appearance": {
-      "cardTitle": "Weergave en venster"
+      "cardTitle": "Weergave"
+    },
+    "background": {
+      "label": "Achtergrond",
+      "note": "De lucht volgt het tijdstip van de dag op de klok van deze computer.",
+      "timeOfDay": "Tijd van de dag",
+      "plain": "Vast"
     },
     "pageLede": {
       "general": "Eenheden, taal, weergave en het volgen van vluchten.",
@@ -438,7 +443,8 @@
       "update": "Bijwerken",
       "dismiss": "Negeren"
     },
-    "whatsNew": "Nieuw in WingLog 1.5: een tweede scherm op je gsm of tablet, updates met één klik, een waarschuwing bij weinig schijfruimte en een nauwkeurigere taxilijn. Zet het tweede scherm aan via Instellingen → Toestellen."
+    "whatsNewTitle": "Nieuw in WingLog 2.0",
+    "whatsNewBody": "Home, je eigen luchtvaartmaatschappijen en het Schema. De volledige lijst staat onder Instellingen → Over en updates."
   },
   "fleetView": {
     "atStand": "standplaats {{stand}}",

@@ -75,7 +75,6 @@
     },
     "theme": {
       "cardTitle": "테마",
-      "appearance": "화면 모드",
       "light": "라이트",
       "dark": "다크",
       "system": "시스템"
@@ -252,7 +251,13 @@
       "cardTitle": "언어"
     },
     "appearance": {
-      "cardTitle": "화면 모드 및 창"
+      "cardTitle": "화면"
+    },
+    "background": {
+      "label": "배경",
+      "note": "하늘은 이 컴퓨터의 시계에 맞춰 시간대에 따라 바뀝니다.",
+      "timeOfDay": "시간대",
+      "plain": "고정"
     },
     "pageLede": {
       "general": "단위, 언어, 화면 모드와 기록 방식을 설정합니다.",
@@ -431,7 +436,8 @@
       "update": "업데이트",
       "dismiss": "닫기"
     },
-    "whatsNew": "WingLog 1.5의 새 기능: 휴대폰·태블릿용 보조 화면, 원클릭 업데이트, 디스크 공간 경고, 더 정확한 지상 이동 경로. 설정 → 기기에서 보조 화면을 켜세요."
+    "whatsNewTitle": "WingLog 2.0의 새로운 기능",
+    "whatsNewBody": "홈, 나만의 항공사, 스케줄. 전체 목록은 설정 → 정보 및 업데이트에서 확인할 수 있습니다."
   },
   "fleetView": {
     "atStand": "주기장 {{stand}}",

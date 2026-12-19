@@ -75,7 +75,6 @@
     },
     "theme": {
       "cardTitle": "主題",
-      "appearance": "外觀",
       "light": "淺色",
       "dark": "深色",
       "system": "跟隨系統"
@@ -252,7 +251,13 @@
       "cardTitle": "語言"
     },
     "appearance": {
-      "cardTitle": "外觀與視窗"
+      "cardTitle": "外觀"
+    },
+    "background": {
+      "label": "背景",
+      "note": "天空會根據此電腦時鐘顯示的時間而變化。",
+      "timeOfDay": "隨時間變化",
+      "plain": "固定"
     },
     "pageLede": {
       "general": "單位、語言、WingLog 的外觀與記錄方式。",
@@ -431,7 +436,8 @@
       "update": "更新",
       "dismiss": "忽略"
     },
-    "whatsNew": "WingLog 1.5 新功能：適用於手機或平板電腦的第二個屏幕、一鍵更新、磁碟空間不足提醒，以及更準確的滑行線。在「設定 → 裝置」中開啟第二個屏幕。"
+    "whatsNewTitle": "WingLog 2.0 新功能",
+    "whatsNewBody": "主頁、自建航空公司和時間表。完整列表請見「設定 → 關於和更新」。"
   },
   "fleetView": {
     "atStand": "停機位 {{stand}}",

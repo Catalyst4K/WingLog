@@ -100,6 +100,12 @@ export type WeightUnit = 'kg' | 'lb'
 export type Theme = 'light' | 'dark' | 'system'
 
 /**
+ * What is under every page (docs glass-shell.md, step 2): 'timeOfDay' is the sky, following this computer's clock; 'plain' holds the
+ * 08:00 sky in light and the 22:00 sky in dark, never moving. Kept per computer, like the theme. Defaults to 'timeOfDay'.
+ */
+export type Background = 'timeOfDay' | 'plain'
+
+/**
  * Display unit for OFP-derived altitudes (Dispatch's cruise altitude and step climbs).
  * A step climb point is sometimes a metric flight level rather than a standard one (e.g.
  * crossing Chinese airspace) — see parseStepClimbs in simbrief-client.ts for how that's

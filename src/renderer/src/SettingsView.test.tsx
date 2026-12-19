@@ -191,6 +191,8 @@ function settingsElement(props: Partial<React.ComponentProps<typeof SettingsView
         onAppLanguageChange={props.onAppLanguageChange ?? vi.fn()}
         theme={props.theme ?? 'system'}
         onThemeChange={props.onThemeChange ?? vi.fn()}
+        background={props.background ?? 'timeOfDay'}
+        onBackgroundChange={props.onBackgroundChange ?? vi.fn()}
         onGsxRemoteEnabledChange={props.onGsxRemoteEnabledChange ?? vi.fn()}
         onBeyondAtcEnabledChange={props.onBeyondAtcEnabledChange ?? vi.fn()}
         resetSignal={props.resetSignal}
@@ -296,7 +298,8 @@ describe('SettingsView', () => {
     it('lists the pages in three groups, and shows General (Units, Theme) by default', async () => {
       renderSettings()
       expect(await screen.findByText('Units')).toBeInTheDocument()
-      expect(screen.getByText('Appearance and window')).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Appearance' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Window' })).toBeInTheDocument()
       // The page names itself and says what it is for.
       expect(screen.getByRole('heading', { name: 'General' })).toBeInTheDocument()
       expect(screen.getByText('Units, language, how WingLog looks, and how it tracks.')).toBeInTheDocument()
@@ -605,6 +608,8 @@ describe('SettingsView', () => {
           onAppLanguageChange={vi.fn()}
           theme="system"
           onThemeChange={vi.fn()}
+          background="timeOfDay"
+          onBackgroundChange={vi.fn()}
           onGsxRemoteEnabledChange={vi.fn()}
           onBeyondAtcEnabledChange={vi.fn()}
           resetSignal={1}
@@ -629,6 +634,8 @@ describe('SettingsView', () => {
           onAppLanguageChange={vi.fn()}
           theme="system"
           onThemeChange={vi.fn()}
+          background="timeOfDay"
+          onBackgroundChange={vi.fn()}
           onGsxRemoteEnabledChange={vi.fn()}
           onBeyondAtcEnabledChange={vi.fn()}
           resetSignal={2}
@@ -783,6 +790,41 @@ describe('SettingsView', () => {
       renderSettings({ theme: 'system', onThemeChange })
       await user.click(screen.getByRole('button', { name: 'Dark' }))
       expect(onThemeChange).toHaveBeenCalledWith('dark')
+    })
+
+    it('puts Theme and Background together under Appearance, with the Window rows in their own section', async () => {
+      renderSettings({ background: 'plain' })
+      const appearance = (await screen.findByRole('heading', { name: 'Appearance' })).closest(
+        'section'
+      ) as HTMLElement
+      expect(within(appearance).getByRole('group', { name: 'Theme' })).toBeInTheDocument()
+      const background = within(appearance).getByRole('group', { name: 'Background' })
+      expect(within(background).getByRole('button', { name: 'Plain', pressed: true })).toBeInTheDocument()
+      expect(
+        within(appearance).getByText(/The sky follows the time of day on this computer/)
+      ).toBeInTheDocument()
+      // Run in the background is a different row, in the Window section, so the two never sit together.
+      expect(within(appearance).queryByText('Run in the background')).not.toBeInTheDocument()
+      const window = screen.getByRole('heading', { name: 'Window' }).closest('section') as HTMLElement
+      expect(within(window).getByRole('group', { name: 'When I minimise the window' })).toBeInTheDocument()
+    })
+
+    it('calls onBackgroundChange with the clicked option', async () => {
+      const user = userEvent.setup()
+      const onBackgroundChange = vi.fn()
+      renderSettings({ background: 'timeOfDay', onBackgroundChange })
+      const group = await screen.findByRole('group', { name: 'Background' })
+      await user.click(within(group).getByRole('button', { name: 'Plain' }))
+      expect(onBackgroundChange).toHaveBeenCalledWith('plain')
+    })
+
+    it('leaves out the Window section where there is no tray, and keeps Appearance', async () => {
+      setWinglog({
+        settingsGetWindow: vi.fn().mockResolvedValue({ minimizeToTray: false, trayAvailable: false })
+      })
+      renderSettings()
+      expect(await screen.findByRole('group', { name: 'Background' })).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: 'Window' })).not.toBeInTheDocument()
     })
 
     it("keeps most unit rows' explanations out of sight until their info button is clicked", async () => {

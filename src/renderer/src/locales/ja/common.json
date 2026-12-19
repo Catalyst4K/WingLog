@@ -75,7 +75,6 @@
     },
     "theme": {
       "cardTitle": "テーマ",
-      "appearance": "外観",
       "light": "ライト",
       "dark": "ダーク",
       "system": "システム"
@@ -252,7 +251,13 @@
       "cardTitle": "言語"
     },
     "appearance": {
-      "cardTitle": "外観とウィンドウ"
+      "cardTitle": "外観"
+    },
+    "background": {
+      "label": "背景",
+      "note": "空はこのコンピューターの時計に合わせて、時間帯ごとに変わります。",
+      "timeOfDay": "時間帯",
+      "plain": "固定"
     },
     "pageLede": {
       "general": "単位、言語、外観、記録方法を設定します。",
@@ -431,7 +436,8 @@
       "update": "更新",
       "dismiss": "閉じる"
     },
-    "whatsNew": "WingLog 1.5の新機能：スマートフォンやタブレット用セカンドスクリーン、ワンクリック更新、ディスク容量警告、より正確な地上走行経路。「設定 → デバイス」でセカンドスクリーンを有効にできます。"
+    "whatsNewTitle": "WingLog 2.0 の新機能",
+    "whatsNewBody": "ホーム、オリジナルの航空会社、スケジュール。すべての変更点は「設定 → 情報と更新」で確認できます。"
   },
   "fleetView": {
     "atStand": "スポット {{stand}}",

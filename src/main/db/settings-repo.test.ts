@@ -8,6 +8,8 @@ import {
   getAircraftIdForTitle,
   getAltitudeUnit,
   getAppLanguage,
+  getBackground,
+  setBackground,
   getBeyondAtcSettings,
   getSkippedUpdateVersion,
   getUpdateSettings,
@@ -191,6 +193,22 @@ describe('settings repo', () => {
     expect(getTheme(db)).toBe('light')
     setTheme(db, 'system')
     expect(getTheme(db)).toBe('system')
+  })
+
+  it('defaults the background to the time of day when never set', () => {
+    expect(getBackground(db)).toBe('timeOfDay')
+  })
+
+  it('round-trips the background', () => {
+    setBackground(db, 'plain')
+    expect(getBackground(db)).toBe('plain')
+    setBackground(db, 'timeOfDay')
+    expect(getBackground(db)).toBe('timeOfDay')
+  })
+
+  it('reads anything else stored under the background key as the time of day', () => {
+    setSetting(db, 'background', 'midnight')
+    expect(getBackground(db)).toBe('timeOfDay')
   })
 
   it('defaults automatic tracking start and finish to on (tracking-auto-toggles.md)', () => {

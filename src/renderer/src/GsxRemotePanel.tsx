@@ -235,7 +235,7 @@ function CommandBar(props: {
 
   return (
     <section
-      className="flex flex-col gap-3 rounded-b-md border-t-[3px] border-foreground bg-card px-5 pt-4 pb-[18px]"
+      className="glass-panel flex flex-col gap-3 px-5 pt-4 pb-[18px]"
       aria-label={t('gsxRemotePanel.commands')}
     >
       <h3 className="m-0 font-display text-[17px] font-bold tracking-[-0.01em] text-foreground">

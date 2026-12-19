@@ -20,8 +20,8 @@ interface ConfirmOptions {
    *  destructive-action-confirmations.md, decision 3). */
   confirmLabel: string
   cancelLabel?: string
-  /** Styles the confirm button destructive-red. Leave unset for a non-destructive
-   *  confirmation (e.g. "Fly this plan instead?"). */
+  /** Styles the confirm button destructive-red and sets it apart, at the left of the buttons. Only for what can't be undone
+   *  (v2-design.md, "The design rules"): leave unset for anything else, e.g. "Fly this plan instead?" or discarding a plan. */
   destructive?: boolean
 }
 
@@ -56,17 +56,26 @@ export function useConfirm(): [(options: ConfirmOptions) => Promise<boolean>, Re
           <AlertDialogTitle>{pending?.options.title}</AlertDialogTitle>
           <AlertDialogDescription>{pending?.options.description}</AlertDialogDescription>
         </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel onClick={() => settle(false)}>
-            {pending?.options.cancelLabel ?? t('useConfirm.back')}
-          </AlertDialogCancel>
-          <AlertDialogAction
-            variant={pending?.options.destructive ? 'destructive' : 'default'}
-            onClick={() => settle(true)}
-          >
-            {pending?.options.confirmLabel}
-          </AlertDialogAction>
-        </AlertDialogFooter>
+        {pending?.options.destructive ? (
+          // Set apart: the action that can't be undone on the left, Back on the right (glass-shell.md step 4).
+          <AlertDialogFooter className="sm:justify-between">
+            <AlertDialogAction variant="destructive" onClick={() => settle(true)}>
+              {pending.options.confirmLabel}
+            </AlertDialogAction>
+            <AlertDialogCancel onClick={() => settle(false)}>
+              {pending.options.cancelLabel ?? t('useConfirm.back')}
+            </AlertDialogCancel>
+          </AlertDialogFooter>
+        ) : (
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => settle(false)}>
+              {pending?.options.cancelLabel ?? t('useConfirm.back')}
+            </AlertDialogCancel>
+            <AlertDialogAction onClick={() => settle(true)}>
+              {pending?.options.confirmLabel}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        )}
       </AlertDialogContent>
     </AlertDialog>
   )
