@@ -19,6 +19,7 @@ import {
 } from './globe-geometry'
 import { globePalette } from './globe-palette'
 import { LAND } from './globe-land'
+import { FADE_MS, startTurn, turnAt } from './globe-turn'
 
 /** A route on the globe: an airport pair, both directions as one, and how often it has been flown. */
 export interface GlobeRoute {
@@ -67,6 +68,11 @@ export function RouteGlobe(props: {
   label: string
   /** True where the wheel must scroll the page: then only Ctrl with the wheel (a trackpad pinch) zooms. */
   zoomNeedsCtrl?: boolean
+  /**
+   * A place to turn to (a list's row at rest, `glass-lists.md`): the globe turns to it, or fades to it for a person who asked for reduced
+   * motion. A new object turns again, even to the same place. Null or absent turns nothing.
+   */
+  turnTo?: { centre: LonLat } | null
   /** Called when a drag starts and when it ends. */
   onDragStart?: () => void
   onDragEnd?: () => void
@@ -129,10 +135,49 @@ export function RouteGlobe(props: {
   }, [openingLon, openingLat])
   useEffect(() => requestDraw.current(), [routes, planned, airports, dark, props.layout])
 
+  // A turn to a place a page asked for: from the view as it is now (so a second turn mid-way bends from there), over 450 ms, easing out;
+  // with reduced motion, no turning, a 120 ms crossfade instead. A drag or a wheel turn takes over from it.
+  const cancelTurn = useRef(() => {})
+  useEffect(() => {
+    const target = props.turnTo
+    if (!target) return undefined
+    moved.current = true
+    if (prefersReducedMotion()) {
+      view.current = { ...view.current, rotation: rotationFor(target.centre) }
+      requestDraw.current()
+      const canvas = canvasRef.current
+      if (canvas && typeof canvas.animate === 'function')
+        canvas.animate([{ opacity: 0 }, { opacity: 1 }], FADE_MS)
+      return undefined
+    }
+    const turn = startTurn(view.current.rotation, target.centre, performance.now())
+    let id = 0
+    let stopped = false
+    const step = (): void => {
+      if (stopped) return
+      const { rotation, done } = turnAt(turn, performance.now())
+      view.current = { ...view.current, rotation }
+      requestDraw.current()
+      id = done ? 0 : requestAnimationFrame(step)
+    }
+    id = requestAnimationFrame(step)
+    const stop = (): void => {
+      stopped = true
+      if (id) cancelAnimationFrame(id)
+      id = 0
+    }
+    cancelTurn.current = stop
+    return () => {
+      stop()
+      cancelTurn.current = () => {}
+    }
+  }, [props.turnTo])
+
   useCanvasSize(boxRef, canvasRef, () => requestDraw.current())
   useWheelZoom(canvasRef, (event) => {
     if (props.zoomNeedsCtrl && !event.ctrlKey) return
     event.preventDefault()
+    cancelTurn.current()
     moved.current = true
     view.current = { ...view.current, zoom: wheelZoom(view.current.zoom, event.deltaY) }
     requestDraw.current()
@@ -141,6 +186,7 @@ export function RouteGlobe(props: {
     radius: () => currentRadius(boxRef.current, props.layout, view.current.zoom),
     rotation: () => view.current.rotation,
     onTurn: (rotation) => {
+      cancelTurn.current()
       moved.current = true
       view.current = { ...view.current, rotation }
       requestDraw.current()
@@ -165,6 +211,15 @@ export function RouteGlobe(props: {
         }}
       />
     </div>
+  )
+}
+
+/**
+ * @returns Whether the person has asked their system for reduced motion.
+ */
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
   )
 }
 
