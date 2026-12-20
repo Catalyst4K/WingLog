@@ -1,3 +1,5 @@
+import { join } from 'node:path'
+import { launchApp, type LaunchedApp, type LaunchAppOptions } from './launch-app'
 import { test } from '@playwright/test'
 
 /**
@@ -15,4 +17,21 @@ export function skipWithoutMultiDevice(multiDevice: boolean): void {
     )
   }
   test.skip(true, 'needs a build with WINGLOG_MULTI_DEVICE=1')
+}
+
+/**
+ * Enables the replay host on macOS for this suite. A profile with stored client mode still launches as a client.
+ * @param options The isolated profile and any fixture the test needs.
+ * @returns The launched app.
+ */
+export function launchMultiDeviceApp(options: LaunchAppOptions = {}): Promise<LaunchedApp> {
+  if (process.platform !== 'darwin' || process.env.WINGLOG_E2E_MULTI !== '1') return launchApp(options)
+  const env = {
+    WINGLOG_E2E_LAN_ADDRESS: '127.0.0.1',
+    WINGLOG_E2E_FIXTURE: join(process.cwd(), 'src/main/tracking/__fixtures__/short-hop-egll-egcc.ndjson'),
+    // Tests that need a moving aircraft pass their own fixture. Otherwise stay parked at the start.
+    WINGLOG_E2E_REPLAY_HOLD: options.env?.WINGLOG_E2E_FIXTURE ? '0' : '1',
+    ...options.env
+  }
+  return launchApp({ ...options, env })
 }

@@ -5,8 +5,8 @@ import { expect, test } from '@playwright/test'
 import { freePort, switchPhonesOn } from './lan-device'
 import { FakeGsxRemoteServer, VHHH_BOOT_SNAPSHOT } from './gsx-remote-server'
 import { clickThatQuits } from './click-that-quits'
-import { launchApp, mainLogPath } from './launch-app'
-import { skipWithoutMultiDevice } from './multi-device-build'
+import { mainLogPath } from './launch-app'
+import { launchMultiDeviceApp as launchApp, skipWithoutMultiDevice } from './multi-device-build'
 
 // A client checks the sim PC's certificate (winglog-backend's docs/plans/security-audit-v2.md, step 22, and docs/plans/devices-page.md): a pairing
 // by address and code takes the certificate the sim PC shows and pins it, so a different sim PC on the same address later ends in

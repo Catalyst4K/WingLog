@@ -5,8 +5,7 @@ import { expect, test } from '@playwright/test'
 import { freePort } from './lan-device'
 import { FakeGsxRemoteServer } from './gsx-remote-server'
 import { ScriptedGsx } from './gsx-routine-session'
-import { launchApp } from './launch-app'
-import { skipWithoutMultiDevice } from './multi-device-build'
+import { launchMultiDeviceApp as launchApp, skipWithoutMultiDevice } from './multi-device-build'
 
 // Findings F2, F5 and F6 of winglog-backend's docs/plans/multi-device.md: a page that is open on the client must follow the host's live data
 // without the pilot leaving the page and coming back. Two real apps on loopback, as in multi-device-link.spec.ts (needs the multi-device
