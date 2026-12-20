@@ -800,3 +800,36 @@ it('shows the explicit handoff and names the station before tuning', async () =>
   await user.click(screen.getByRole('button', { name: /COM2/ }))
   expect(set).toHaveBeenCalledWith('124.300')
 })
+
+it.each([
+  ['Do not contact Ground 122.25.', null],
+  ['Do not contact Ground 122.25.', '122.25'],
+  ['Contact Ground 124.3000.', null],
+  ['Contact Ground 124.3000.', '124.3000'],
+  ['Contact Ground 124,3.', null]
+])('does not offer a negated or malformed handoff %s with box %s', async (text, box) => {
+  withWinglog({
+    beyondAtcGetTranscript: vi.fn().mockResolvedValue([{ speaker: 'atc', text, ts: 1 }]),
+    beyondAtcGetState: vi
+      .fn()
+      .mockResolvedValue(
+        makeState({ infoBoxes: box ? [{ title: 'Ground Frequency', info: box }] : [], infoBoxesAt: 2 })
+      )
+  })
+  render(<BeyondAtcPanel />)
+  await screen.findAllByText(text)
+  expect(screen.queryByRole('button', { name: 'Tune' })).not.toBeInTheDocument()
+})
+
+it('offers a direct frequency handoff without a station name', async () => {
+  const set = vi.fn().mockResolvedValue(undefined)
+  withWinglog({
+    beyondAtcSetFrequency: set,
+    beyondAtcGetTranscript: vi.fn().mockResolvedValue([{ speaker: 'atc', text: 'Contact 122.25.', ts: 1 }])
+  })
+  render(<BeyondAtcPanel />)
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: 'Tune' }))
+  await user.click(screen.getByRole('button', { name: 'COM1' }))
+  expect(set).toHaveBeenCalledWith('122.25')
+})

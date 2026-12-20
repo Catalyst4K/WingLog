@@ -393,6 +393,20 @@ const DISCONNECTED: BeyondAtcConnectionStatus = { state: 'disconnected', lastErr
 const NO_TRANSCRIPT: BeyondAtcTranscriptEntry[] = []
 
 /**
+ * Prefer a current frequency box. Speech alone must start an affirmative contact instruction.
+ * @param instruction The last clearance, including any readback.
+ * @returns The named contact and frequency if ATC gave one.
+ */
+function contactInstruction(instruction: AtcInstruction | null): string | undefined {
+  if (!instruction || /\b(?:not|don['’]t|never)\s+contact\b/i.test(instruction.text)) return undefined
+  const boxed = instruction.fields.find((field) => field.key === 'contact')
+  if (boxed) return boxed.value
+  return instruction.text.match(
+    /(?:^|[.,!?;])\s*(?:please\s+)?contact\s+([^.,!?;]{0,60}?\b\d{3}(?:[.,]\d+)*)(?=\s|[.,!?;](?!\d)|$)/i
+  )?.[1]
+}
+
+/**
  * The BeyondATC panel, live from BeyondATC's state and transcript.
  *
  * @param props `compact` for a phone: one column that scrolls with the page, with the radios behind a button.
@@ -508,9 +522,7 @@ export function BeyondAtcPanel(props: { compact?: boolean } = {}): React.JSX.Ele
     )
   }
 
-  const contact =
-    latestInstruction?.fields.find((field) => field.key === 'contact')?.value ??
-    latestInstruction?.text.match(/\bcontact\s+([^.,!?]{1,60}?\b1[123]\d\.\d{1,3}\b)/i)?.[1]
+  const contact = contactInstruction(latestInstruction)
   return (
     <div className="@container min-h-0 flex-1">
       <div

@@ -165,7 +165,7 @@ export function AirportFrequencies(props: {
  * @returns A tuneable station only when the instruction gives a valid frequency.
  */
 function handoff(instruction = ''): { name: string; frequency: string } | null {
-  const frequency = validFrequency(instruction.match(/\b1[123]\d(?:\.\d{1,3})?\b/)?.[0])
+  const frequency = validFrequency(instruction.match(/\b\d{3}(?:[.,]\d+)*$/)?.[0])
   return frequency ? { frequency, name: instruction.replace(frequency, '').trim() } : null
 }
 
