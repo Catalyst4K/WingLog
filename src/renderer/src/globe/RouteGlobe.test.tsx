@@ -92,6 +92,21 @@ describe('RouteGlobe', () => {
     expect(onDragEnd).toHaveBeenCalledTimes(1)
   })
 
+  it('says when the pilot moves the view by hand: a drag that turns it, or the double-click back to the opening view; a press does not', () => {
+    const onMovedByHand = vi.fn()
+    const { canvas } = renderGlobe({ onMovedByHand })
+    fireEvent.pointerDown(canvas, { pointerId: 1, button: 0, clientX: 100, clientY: 100 })
+    fireEvent.pointerUp(canvas, { pointerId: 1 })
+    expect(onMovedByHand).not.toHaveBeenCalled()
+    fireEvent.pointerDown(canvas, { pointerId: 1, button: 0, clientX: 100, clientY: 100 })
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 140, clientY: 110 })
+    fireEvent.pointerUp(canvas, { pointerId: 1 })
+    expect(onMovedByHand).toHaveBeenCalled()
+    onMovedByHand.mockClear()
+    fireEvent.doubleClick(canvas)
+    expect(onMovedByHand).toHaveBeenCalledTimes(1)
+  })
+
   it('treats a press without moving as a click: no drag, so a page’s glass doesn’t fade', () => {
     const { canvas, onDragStart, onDragEnd } = renderGlobe()
     fireEvent.pointerDown(canvas, { pointerId: 1, button: 0, clientX: 100, clientY: 100 })

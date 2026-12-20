@@ -1,0 +1,159 @@
+/**
+ * Fleet's list over the turning globe (docs glass-lists.md, step 2; board 03): the glass column with the Active and Retired tabs (only
+ * when something is retired) and New aircraft in its header, the count card at the top right, and the globe behind showing where the
+ * active aircraft are, turning to the airport of the aircraft the pointer or keyboard rests on. In a narrow window the column is in the
+ * page's flow with the globe below it. With no active aircraft there is no globe, only the column with its empty state.
+ */
+
+import { useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import type { Aircraft, AircraftLastParked, FleetStats } from '@shared/ipc'
+import { CountCard } from '../components/CountCard'
+import { FolderTabs, FolderTabsContent, FolderTabsList, FolderTabsTrigger } from '../components/FolderTabs'
+import { ListColumn } from '../components/ListColumn'
+import { ListGlobe } from '../globe/ListGlobe'
+import { useAirportPositions } from '../globe/use-airport-positions'
+import { useListFocus } from '../globe/use-list-focus'
+import { useNarrowWindow } from '../hooks/use-narrow-window'
+import { ActiveFleetTable, RetiredFleetTable, type FleetSortKey } from './FleetTables'
+import { fleetAirportCodes, fleetGlobeInputs } from './fleet-globe'
+
+type FleetTab = 'active' | 'retired'
+
+/**
+ * The Fleet list page.
+ *
+ * @param props The fleet, its sorted active aircraft and their stats and stands, where each aircraft is, the sort state, the empty
+ *   state, New aircraft (null where this computer can't add one), and what opens an aircraft.
+ * @returns The element.
+ */
+export function FleetList(props: {
+  fleet: Aircraft[]
+  /** The active aircraft, sorted. */
+  active: Aircraft[]
+  retired: Aircraft[]
+  stats: FleetStats[]
+  lastParked: AircraftLastParked[]
+  /** The airport an aircraft is at (its own, else its last arrival), or null. */
+  airportOf: (aircraft: Aircraft) => string | null
+  sortKey: FleetSortKey
+  sortDir: 'asc' | 'desc'
+  onSort: (key: FleetSortKey) => void
+  /** What the list says with no active aircraft: the host's line, or the client's. */
+  empty: React.ReactNode
+  /** The New aircraft button, or null. */
+  newAircraft: React.ReactNode
+  onOpen: (id: number) => void
+}): React.JSX.Element {
+  const { t, i18n } = useTranslation()
+  const narrow = useNarrowWindow()
+  const [tab, setTab] = useState<FleetTab>('active')
+  const { turnTo, pinnedKey, rowHandlers, onGlobeMoved } = useListFocus()
+
+  const located = props.active.map((a) => ({ registration: a.registration, icao: props.airportOf(a) }))
+  const airportCodes = fleetAirportCodes(located)
+  const positions = useAirportPositions(airportCodes, 'FleetList')
+  const pinned = props.active.find((a) => String(a.id) === pinnedKey) ?? null
+  const globe = fleetGlobeInputs(located, positions, pinned ? props.airportOf(pinned) : null)
+
+  const number = new Intl.NumberFormat(i18n.language)
+  const airportCount = airportCodes.length
+  const countCard = props.active.length > 0 && (
+    <CountCard
+      items={[
+        {
+          value: number.format(props.active.length),
+          label: t('home.totals.aircraft', { count: props.active.length })
+        },
+        { value: number.format(airportCount), label: t('home.totals.airports', { count: airportCount }) }
+      ]}
+    />
+  )
+
+  const rowFocus = (a: Aircraft): ReturnType<typeof rowHandlers> | undefined => {
+    const icao = props.airportOf(a)
+    const place = positions.find((p) => p.icao === icao)
+    return place ? rowHandlers(String(a.id), [place.lon, place.lat]) : undefined
+  }
+  const activeList =
+    props.active.length === 0 ? (
+      props.empty
+    ) : (
+      <ActiveFleetTable
+        rows={props.active}
+        stats={props.stats}
+        lastParked={props.lastParked}
+        sortKey={props.sortKey}
+        sortDir={props.sortDir}
+        onSort={props.onSort}
+        onOpen={props.onOpen}
+        rowFocus={rowFocus}
+        pinnedId={pinned?.id ?? null}
+      />
+    )
+  const hasRetired = props.retired.length > 0
+
+  const header = (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      {hasRetired ? (
+        <FolderTabsList className="w-auto border-b-0">
+          <FolderTabsTrigger value="active">
+            {t('fleetView.activeTab', { count: props.active.length })}
+          </FolderTabsTrigger>
+          <FolderTabsTrigger value="retired">
+            {t('fleetView.retiredTab', { count: props.retired.length })}
+          </FolderTabsTrigger>
+        </FolderTabsList>
+      ) : (
+        <span />
+      )}
+      {props.newAircraft}
+    </div>
+  )
+  const column = (
+    <ListColumn label={t('fleetView.title')} header={header} countCard={countCard} narrow={narrow}>
+      {hasRetired ? (
+        <>
+          <FolderTabsContent value="active">{activeList}</FolderTabsContent>
+          <FolderTabsContent value="retired">
+            <RetiredFleetTable rows={props.retired} fleet={props.fleet} onOpen={props.onOpen} />
+          </FolderTabsContent>
+        </>
+      ) : (
+        activeList
+      )}
+    </ListColumn>
+  )
+  const globeElement = props.active.length > 0 && (
+    <ListGlobe
+      routes={[]}
+      planned={null}
+      airports={globe.airports}
+      openingCentre={globe.openingCentre}
+      turnTo={turnTo}
+      onMovedByHand={onGlobeMoved}
+      narrow={narrow}
+      label={t('fleetView.globeLabel')}
+      className={narrow ? 'relative -mt-12 h-[640px]' : undefined}
+    />
+  )
+
+  return (
+    // The tabs' root is only there for Radix: `contents` keeps it out of the layout, so the column sits on the page's own box.
+    <FolderTabs value={tab} onValueChange={(value) => setTab(value as FleetTab)} className="contents">
+      {narrow ? (
+        <div className="@container h-full overflow-y-auto pb-4">
+          <h1 className="sr-only">{t('fleetView.title')}</h1>
+          {column}
+          {globeElement}
+        </div>
+      ) : (
+        <div className="@container relative h-full overflow-hidden">
+          <h1 className="sr-only">{t('fleetView.title')}</h1>
+          {globeElement}
+          {column}
+        </div>
+      )}
+    </FolderTabs>
+  )
+}

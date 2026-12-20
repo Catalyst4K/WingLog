@@ -441,6 +441,7 @@
     "whatsNewBody": "ホーム、オリジナルの航空会社、スケジュール。すべての変更点は「設定 → 情報と更新」で確認できます。"
   },
   "fleetView": {
+    "globeLabel": "機材の現在地",
     "atStand": "スポット {{stand}}",
     "title": "機材",
     "newAircraft": "機体を追加",
@@ -528,7 +529,7 @@
       "unretired": "{{registration}} が復帰しました。",
       "replaced": "{{registration}} を退役させ、{{replacement}} に入れ替えました。"
     },
-    "standNote": "スポットはシムでその空港に最後に駐機した場所です。未記録の場合や移動後は空欄です。",
+    "standNote": "スポット：その空港で最後に駐機した場所。その後移動した場合は空欄です。",
     "listRow": {
       "hours": "{{hours}} 時間",
       "flights_other": "{{figure}} 便"

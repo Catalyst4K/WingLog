@@ -455,6 +455,7 @@
     "whatsNewBody": "Início, suas próprias companhias aéreas e a Agenda. A lista completa está em Configurações → Sobre e atualizações."
   },
   "fleetView": {
+    "globeLabel": "Onde estão suas aeronaves",
     "atStand": "posição {{stand}}",
     "title": "Frota",
     "newAircraft": "Nova aeronave",
@@ -544,7 +545,7 @@
       "unretired": "A aeronave {{registration}} voltou ao serviço.",
       "replaced": "Aeronave {{registration}} retirada de serviço e substituída por {{replacement}}."
     },
-    "standNote": "A posição indica onde a aeronave estacionou pela última vez nesse aeroporto, segundo o simulador. Fica em branco se não foi registrada ou se a aeronave já se deslocou.",
+    "standNote": "Posição: onde a aeronave estacionou pela última vez nesse aeroporto. Fica em branco se ela se deslocou desde então.",
     "listRow": {
       "hours": "{{hours}} h",
       "flights_one": "{{figure}} voo",
