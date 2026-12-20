@@ -1271,6 +1271,9 @@
       "runways": "RWY {{runways}}",
       "enroute": "Onderweg"
     },
+    "otherFrequency": "Andere frequentie…",
+    "clearedRunway": "Vrijgegeven {{runway}}",
+    "plannedRunway": "plan {{runway}}",
     "changeFrequency": "Frequenties",
     "automation": "Automatisering"
   },

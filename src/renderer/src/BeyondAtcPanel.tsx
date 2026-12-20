@@ -18,13 +18,15 @@ import { AirlineLogo } from './AirlineLogo'
 import { useFlightAirlineIata } from './use-flight-airline'
 import { BeyondAtcAtisButton } from './BeyondAtcAtis'
 import { BeyondAtcActions, BeyondAtcRadios } from './BeyondAtcControls'
+import { FrequencyList } from './BeyondAtcFrequencies'
 import { AtcClearanceBackupLine } from './app/AtcClearanceBackup'
 import { latestAtcInstruction, type AtcInstruction, type InstructionFieldKey } from './beyond-atc-instruction'
 import { useLiveClient, useLiveTopic } from './live/LiveClient'
 import { Badge } from '@/components/ui/badge'
 import { StatusLight } from '@/components/StatusLight'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { cn } from '@/lib/utils'
+import { useNarrowWindow } from './hooks/use-narrow-window'
+import { useBeyondAtcHidden } from './live/use-online-status'
 import { asyncHandler, runAsync } from './report-error'
 
 const STEP_CLIMB_OFF: BeyondAtcStepClimbStatus = {
@@ -103,7 +105,7 @@ function InfoCard(props: { state: BeyondAtcState; statusLine: React.ReactNode })
   const { callsign, progress } = props.state
   const iata = useFlightAirlineIata()
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-border pb-4">
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
       <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1.5">
         {!callsign && !progress && (
           <span className="text-sm text-muted-foreground">{t('beyondAtcPanel.noStatus')}</span>
@@ -301,47 +303,11 @@ function RadiosCard(props: React.ComponentProps<typeof BeyondAtcRadios>): React.
   )
 }
 
-/**
- * The radios as a thin strip across the page between the instruction and the actions, so they stay on screen however tall the cards below
- * them grow: COM1 and COM2 side by side, the three switches in a line under them. The strip has no title, as COM1 and COM2 say what it is.
- *
- * @param props The radios' props.
- * @returns The element.
- */
-function RadiosStrip(
-  props: React.ComponentProps<typeof BeyondAtcRadios> & { className?: string }
-): React.JSX.Element {
-  const { t } = useTranslation()
-  const { className, ...radios } = props
-  return (
-    <Card
-      role="group"
-      aria-label={t('beyondAtcPanel.radios')}
-      className={cn('rounded-b-md [--card-spacing:--spacing(3)]', className)}
-    >
-      <CardContent className="px-5">
-        <BeyondAtcRadios {...radios} strip />
-      </CardContent>
-    </Card>
-  )
-}
-
-/** How close to the bottom of the transcript counts as "at the bottom" (a line is about 16 px). */
 const FOLLOW_SLACK_PX = 24
 
 /**
- * Always visible, like `ActionsCard`'s Radios sibling: an empty scrollable box rather than disappearing, so the right
- * column doesn't jump around as the panel connects (beyondatc-panel-redesign.md). It fills the bounded height
- * `BeyondAtcView`/`BeyondAtcPanel` propagate down from the window (`h-full` on `BeyondAtcView`'s root, `flex-1` below it,
- * `min-h-0`/`flex-1` at every level down to the `<ul>`), and its list scrolls internally.
- *
- * **The parent row must be CSS Grid, not a flex row.** With `flex flex-wrap items-stretch`, `align-items: stretch` did
- * not reliably give this column a definite height for its `min-h-0` descendants, so the list rendered at its full height
- * and the whole *page* scrolled to follow the newest line (via `scrollIntoView` below), pushing the other cards off
- * screen. Grid resolves a definite height for every cell in a row before laying out its contents. The list stays
- * always-expanded and follows the newest line while the reader is at the bottom of it, but only by moving the list's own
- * scroll position: never the page (`scrollIntoView` scrolled every ancestor, so on a phone each new instruction threw the
- * whole page to the bottom), and not at all once the reader has scrolled up to read.
+ * The transcript has a bounded height in each layout. Follow new lines by moving only its own scroll position,
+ * and pause while the reader has scrolled up.
  *
  * @param props The transcript.
  * @returns The element.
@@ -421,10 +387,7 @@ function CompactLayout(props: {
  * top-level tab, same shape as GsxRemotePanel: current-value fetches on mount plus live subscriptions, so a panel
  * mounting after BeyondATC already pushed state doesn't show nothing until the next line arrives.
  *
- * Card-grid layout (beyondatc-panel-redesign.md): a compact info strip on top, the instruction, a thin Radios strip, then two
- * columns: Actions on the left (its own natural height, `self-start`), a Transcript on the right that matches that height with its own
- * internal scroll. The row is CSS Grid, not flexbox (see `TranscriptCard`), and `BeyondAtcView`'s `h-full` root gives the
- * area a window-bounded height to work with.
+ * The desktop shows controls, stations and transcript side by side, stacking them at narrow widths.
  */
 const DISCONNECTED: BeyondAtcConnectionStatus = { state: 'disconnected', lastError: null }
 const NO_TRANSCRIPT: BeyondAtcTranscriptEntry[] = []
@@ -445,6 +408,8 @@ export function BeyondAtcPanel(props: { compact?: boolean } = {}): React.JSX.Ele
   const transcript = useLiveTopic('beyondAtcTranscript', NO_TRANSCRIPT)
   const stepClimb = useLiveTopic('beyondAtcStepClimb', STEP_CLIMB_OFF)
   const arrival = useLiveTopic('beyondAtcArrival', null)
+  const hidden = useBeyondAtcHidden()
+  const narrow = useNarrowWindow()
   const latestInstruction = useMemo(() => latestAtcInstruction(transcript, state), [transcript, state])
   // The action just pressed, until BeyondATC transmits it: a press queued behind other traffic looked like it did nothing.
   const [pendingAction, setPendingAction] = useState<string | null>(null)
@@ -543,19 +508,35 @@ export function BeyondAtcPanel(props: { compact?: boolean } = {}): React.JSX.Ele
     )
   }
 
+  const contact =
+    latestInstruction?.fields.find((field) => field.key === 'contact')?.value ??
+    latestInstruction?.text.match(/\bcontact\s+([^.,!?]{1,60}?\b1[123]\d\.\d{1,3}\b)/i)?.[1]
   return (
-    <div className="@container flex min-h-0 flex-1 flex-col gap-5">
-      {/* The connection sits in the header, shown while connected too, so an idle session still confirms the link is live (real gap found live). */}
-      <InfoCard state={state} statusLine={statusLine} />
-      <LatestInstructionCard instruction={latestInstruction} arrival={arrival} />
-      {/* Wide: the radios are a strip across the page between the instruction and the actions. Narrow, the page stacks in the phone's
-          order (actions, radios, transcript), so the actions are never pushed out of sight by the radios. */}
-      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 @3xl:grid-cols-[minmax(18rem,28rem)_minmax(18rem,1fr)] @3xl:grid-rows-[auto_minmax(0,1fr)]">
-        <div className="flex min-h-0 flex-col gap-4 self-start">
+    <div className="@container min-h-0 flex-1">
+      <div
+        className={
+          hidden
+            ? 'grid gap-4 @4xl:grid-cols-2'
+            : 'grid gap-4 @4xl:grid-cols-[minmax(0,1.45fr)_minmax(16rem,1fr)_minmax(0,1.15fr)]'
+        }
+      >
+        <div className="flex min-w-0 flex-col gap-3">
+          <div className="glass-panel p-4">
+            <InfoCard state={state} statusLine={statusLine} />
+          </div>
+          <LatestInstructionCard instruction={latestInstruction} arrival={arrival} />
           <ActionsCard {...actionsProps} />
+          <Card role="group" aria-label={t('beyondAtcPanel.radios')} className={PANEL}>
+            <CardHeader>
+              <CardTitle className={PANEL_TITLE}>{t('beyondAtcPanel.radios')}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <BeyondAtcRadios {...radiosProps} strip compact={narrow} />
+            </CardContent>
+          </Card>
         </div>
-        <RadiosStrip {...radiosProps} className="@3xl:order-first @3xl:col-span-2" />
-        <div className="flex min-h-0 flex-col gap-4">
+        {!hidden && <FrequencyList {...radiosProps} contact={contact} />}
+        <div className="flex h-96 min-w-0 flex-col @4xl:sticky @4xl:top-0 @4xl:h-[calc(100dvh-9rem)]">
           <TranscriptCard entries={transcript} />
         </div>
       </div>

@@ -1295,6 +1295,9 @@
       "runways": "ЗПС {{runways}}",
       "enroute": "На маршруті"
     },
+    "otherFrequency": "Інша частота…",
+    "clearedRunway": "Дозволено {{runway}}",
+    "plannedRunway": "план {{runway}}",
     "changeFrequency": "Частоти",
     "automation": "Автоматизація"
   },

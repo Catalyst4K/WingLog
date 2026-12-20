@@ -1304,6 +1304,9 @@
       "runways": "ВПП {{runways}}",
       "enroute": "На маршруте"
     },
+    "otherFrequency": "Другая частота…",
+    "clearedRunway": "Разрешена {{runway}}",
+    "plannedRunway": "план {{runway}}",
     "changeFrequency": "Частоты",
     "automation": "Автоматизация"
   },

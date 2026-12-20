@@ -100,8 +100,8 @@ describe('BeyondAtcRadios while the pilot is online', () => {
   })
 })
 
-describe('BeyondAtcRadios as the thin strip', () => {
-  it('keeps both radios on show, smaller, with COM1 and COM2 in one row to share the width', () => {
+describe('Desktop radio readings', () => {
+  it('keeps both readings visible and leaves tuning to the list', () => {
     render(
       <BeyondAtcRadios
         {...makeRadiosProps({
@@ -115,14 +115,16 @@ describe('BeyondAtcRadios as the thin strip', () => {
     expect(screen.getByRole('textbox', { name: 'COM1 frequency' })).toHaveValue('118.850')
     expect(screen.getByRole('textbox', { name: 'COM2 frequency' })).toBeInTheDocument()
     const box = screen.getByRole('textbox', { name: 'COM1 frequency' })
-    expect(box).toHaveClass('h-8', 'w-[5.5rem]')
-    const radios = box.closest('[class*="grid-cols-[2.5rem"]')?.parentElement ?? null
-    expect(radios).toContainElement(screen.getByRole('textbox', { name: 'COM2 frequency' }))
-    expect(radios?.className).toContain('@3xl:grid-cols-2')
+    expect(box).toHaveAttribute('readonly')
+    expect(screen.queryByRole('button', { name: 'Frequencies' })).not.toBeInTheDocument()
   })
 
   it('hides the three switches behind an Automation button that says how they are set in small text', async () => {
-    render(<BeyondAtcRadios {...makeRadiosProps({ strip: true, autoTune: true, autoRespond: false })} />)
+    render(
+      <BeyondAtcRadios
+        {...makeRadiosProps({ strip: true, compact: true, autoTune: true, autoRespond: false })}
+      />
+    )
     const automation = screen.getByRole('button', { name: /Automation/ })
     expect(automation).toHaveAttribute('aria-expanded', 'false')
     expect(automation).toHaveTextContent('Auto-tune on · Auto-respond off · Auto step climb off')

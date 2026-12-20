@@ -1259,6 +1259,9 @@
       "runways": "활주로 {{runways}}",
       "enroute": "항로 주파수"
     },
+    "otherFrequency": "다른 주파수…",
+    "clearedRunway": "허가 {{runway}}",
+    "plannedRunway": "계획 {{runway}}",
     "changeFrequency": "주파수",
     "automation": "자동화"
   },

@@ -97,3 +97,34 @@ export function groupFrequencies(options: BeyondAtcFrequencyOption[]): AirportFr
 export function openingAirport(progressPct: number | null): 'departure' | 'arrival' {
   return progressPct !== null && progressPct >= 50 ? 'arrival' : 'departure'
 }
+
+/** Keep additional airports and all centres, including when progress has not arrived yet.
+ * @param options Stations in the order BeyondATC sent them.
+ * @param progress Current flight endpoints.
+ * @returns Departure, en route, arrival, then the other airports.
+ */
+export function routeFrequencies(
+  options: BeyondAtcFrequencyOption[],
+  progress: { from: string; to: string } | null
+): AirportFrequencies[] {
+  const airports = groupFrequencies(options)
+  if (!progress) return airports
+  const rank = (a: AirportFrequencies): number =>
+    a.airport === progress.from ? 0 : !a.airport ? 1 : a.airport === progress.to ? 2 : 3
+  return airports.sort((a, b) => rank(a) - rank(b))
+}
+
+/** A VHF airband frequency as typed or picked ("118.850", "121.7"), trimmed, or null for
+ *  anything else — the value is sent on BeyondATC's protocol line as-is, so it's checked
+ *  rather than trusted.
+ *
+ * @param value Anything from the renderer.
+ * @returns The frequency as text, or null.
+ */
+export function validFrequency(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim()
+  if (!/^\d{3}(\.\d{1,3})?$/.test(trimmed)) return null
+  const mhz = Number(trimmed)
+  return mhz >= 118 && mhz < 137 ? trimmed : null
+}

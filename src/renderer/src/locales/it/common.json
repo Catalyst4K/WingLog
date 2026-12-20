@@ -1274,6 +1274,9 @@
       "runways": "Pista {{runways}}",
       "enroute": "In rotta"
     },
+    "otherFrequency": "Altra frequenza…",
+    "clearedRunway": "Autorizzata {{runway}}",
+    "plannedRunway": "prevista {{runway}}",
     "changeFrequency": "Frequenze",
     "automation": "Automazione"
   },

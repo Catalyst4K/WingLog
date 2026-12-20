@@ -1259,6 +1259,9 @@
       "runways": "滑走路 {{runways}}",
       "enroute": "航空路"
     },
+    "otherFrequency": "その他の周波数…",
+    "clearedRunway": "許可 {{runway}}",
+    "plannedRunway": "計画 {{runway}}",
     "changeFrequency": "周波数",
     "automation": "自動化"
   },

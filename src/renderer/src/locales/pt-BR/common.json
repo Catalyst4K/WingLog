@@ -1283,6 +1283,9 @@
       "runways": "RWY {{runways}}",
       "enroute": "Em rota"
     },
+    "otherFrequency": "Outra frequência…",
+    "clearedRunway": "Autorizada {{runway}}",
+    "plannedRunway": "plano {{runway}}",
     "changeFrequency": "Frequências",
     "automation": "Automação"
   },

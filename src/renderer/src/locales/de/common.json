@@ -1271,6 +1271,9 @@
       "runways": "Piste {{runways}}",
       "enroute": "Streckenflug"
     },
+    "otherFrequency": "Andere Frequenz…",
+    "clearedRunway": "Freigabe {{runway}}",
+    "plannedRunway": "Plan {{runway}}",
     "changeFrequency": "Frequenzen",
     "automation": "Automatik"
   },

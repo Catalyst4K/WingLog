@@ -1271,6 +1271,9 @@
       "runways": "RWY {{runways}}",
       "enroute": "En route"
     },
+    "otherFrequency": "Other frequency…",
+    "clearedRunway": "Cleared {{runway}}",
+    "plannedRunway": "plan {{runway}}",
     "changeFrequency": "Frequencies",
     "automation": "Automation"
   },

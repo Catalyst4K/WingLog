@@ -1259,6 +1259,9 @@
       "runways": "跑道 {{runways}}",
       "enroute": "航路"
     },
+    "otherFrequency": "其他頻率…",
+    "clearedRunway": "已許可 {{runway}}",
+    "plannedRunway": "計劃 {{runway}}",
     "changeFrequency": "頻率",
     "automation": "自動化"
   },
