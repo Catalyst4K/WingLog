@@ -14,7 +14,7 @@ import { GsxRemotePanel } from './GsxRemotePanel'
 export function GsxRemoteView(): React.JSX.Element {
   const { t } = useTranslation()
   return (
-    <div className="h-full overflow-auto">
+    <div data-full-bleed className="h-full overflow-auto">
       <h1 className="sr-only">{t('gsxRemoteView.title')}</h1>
       <GsxRemotePanel fullPage />
     </div>

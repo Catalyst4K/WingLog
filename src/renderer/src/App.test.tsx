@@ -698,8 +698,8 @@ describe('App', () => {
 
     await clickTab(user, 'Ground services')
     const ground = await screen.findByText('Ground services', { selector: 'h1' }, lazyTimeout)
-    expect(ground.closest('.flex-1.overflow-hidden')).toHaveClass('relative', 'min-h-0')
-    expect(ground.closest('.p-4.sm\\:p-8')).toBeNull()
+    const apron = ground.closest('[data-full-bleed]')
+    expect(apron?.parentElement).toHaveClass('has-[>[data-full-bleed]]:p-0')
 
     await clickTab(user, 'BeyondATC')
     expect(await screen.findByText('BeyondATC', { selector: 'h1' }, lazyTimeout)).toBeInTheDocument()
