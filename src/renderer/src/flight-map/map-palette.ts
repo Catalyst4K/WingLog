@@ -4,6 +4,52 @@
  * from here, per theme, the same way `simvars.ts` is the one home of SimVar names; the theme is read when a layer is created.
  */
 
+import { blendColour, daySpan } from '../sky/day-colours'
+
+interface BasemapTones {
+  sea: string
+  land: string
+  coast?: string
+}
+
+// 06:00, 08:00, 13:00, 19:00 and 22:00, in board 24 order.
+const LIGHT_STOPS = [
+  ['#C9CCE2', '#F4ECE6', '#A7A9C2'],
+  ['#B4D1E6', '#F1EEE6', '#8FA6B6'],
+  ['#A6CDE9', '#F3F2EC', '#86A8BF'],
+  ['#BDBBD9', '#F4E7DE', '#A5A0BE'],
+  ['#B4BDD6', '#E9E8EF', '#9AA3BC']
+]
+
+const DARK_STOPS = [
+  ['#1F2541', '#24211F', '#45425A'],
+  ['#17314A', '#1E1E1B', '#3B4044'],
+  ['#173B5E', '#20211E', '#3D4A55'],
+  ['#2A2140', '#251F1F', '#4A3E52'],
+  ['#0E1A2E', '#1A1A1C', '#2F3644']
+]
+
+/**
+ * @param dark Whether the dark theme is on.
+ * @param minute Minutes since local midnight, or null for the original colours.
+ * @returns The three basemap colours, with the hosted water outline preserved under Plain.
+ */
+export function basemapTones(dark: boolean, minute: number | null): BasemapTones {
+  if (minute === null) {
+    const { sea, land } = mapPalette(dark)
+    return { sea, land }
+  }
+  const stops = dark ? DARK_STOPS : LIGHT_STOPS
+  const { from, to, fraction } = daySpan(minute)
+  const [sea, land, coast] = stops[from]
+  const [nextSea, nextLand, nextCoast] = stops[to]
+  return {
+    sea: blendColour(sea, nextSea, fraction),
+    land: blendColour(land, nextLand, fraction),
+    coast: blendColour(coast, nextCoast, fraction)
+  }
+}
+
 export interface MapPalette {
   /** The base map: land, water, and land-use areas (parks, woods) a shade apart from the land. */
   land: string

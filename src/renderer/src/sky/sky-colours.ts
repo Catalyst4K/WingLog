@@ -1,5 +1,7 @@
 /** The colours of the sky under every page (docs glass-shell.md, step 2): five stops in the day, blended between neighbours. */
 
+import { blendColour, daySpan, localMinute } from './day-colours'
+
 /** The three colours of the sky, top to horizon, as #RRGGBB. */
 export interface SkyColours {
   top: string
@@ -7,68 +9,38 @@ export interface SkyColours {
   horizon: string
 }
 
-/** One stop of the day: the minute of the day it is exact at, and its colours in light and in dark. */
+/** Light and dark sky colours at one stop of the day. */
 interface SkyStop {
-  minute: number
   light: SkyColours
   dark: SkyColours
 }
 
-const hm = (hours: number): number => hours * 60
-
-/** The five stops, in order through the day (from the round 4 kit's day grid). Night, the last, runs on to dawn the next morning. */
+/** The 06:00, 08:00, 13:00, 19:00 and 22:00 stops from the round 4 kit's day grid. */
 const STOPS: readonly SkyStop[] = [
   {
-    minute: hm(6),
     light: { top: '#C6CFE8', middle: '#EADCE2', horizon: '#F6D3BA' },
     dark: { top: '#121933', middle: '#352C49', horizon: '#66474A' }
   },
   {
-    minute: hm(8),
     light: { top: '#BBD6EC', middle: '#E3E9EC', horizon: '#F3D9BD' },
     dark: { top: '#0F2239', middle: '#1A3450', horizon: '#3A4253' }
   },
   {
-    minute: hm(13),
     light: { top: '#A8CBEA', middle: '#D9E7F1', horizon: '#EDF1EE' },
     dark: { top: '#0D2540', middle: '#183A5C', horizon: '#24496A' }
   },
   {
-    minute: hm(19),
     light: { top: '#B5BCDD', middle: '#E8D2D8', horizon: '#F3C4A6' },
     dark: { top: '#111633', middle: '#372641', horizon: '#653934' }
   },
   {
-    minute: hm(22),
     light: { top: '#B2BCD6', middle: '#D4D9E6', horizon: '#E1DEEA' },
     dark: { top: '#070C16', middle: '#14223A', horizon: '#2E2B48' }
   }
 ]
 
-const MINUTES_IN_DAY = 24 * 60
 const MORNING = 1
 const NIGHT = 4
-
-/**
- * Blends two #RRGGBB colours.
- *
- * @param from The colour at fraction 0.
- * @param to The colour at fraction 1.
- * @param fraction How far from `from` to `to`, 0 to 1.
- * @returns The blend, as upper-case #RRGGBB.
- */
-function blend(from: string, to: string, fraction: number): string {
-  let out = '#'
-  for (const offset of [1, 3, 5]) {
-    const a = parseInt(from.slice(offset, offset + 2), 16)
-    const b = parseInt(to.slice(offset, offset + 2), 16)
-    out += Math.round(a + (b - a) * fraction)
-      .toString(16)
-      .padStart(2, '0')
-      .toUpperCase()
-  }
-  return out
-}
 
 /**
  * The sky at a minute of the day. Between two stops each colour is blended linearly by the minutes between them; from 22:00 to 06:00 night
@@ -79,19 +51,14 @@ function blend(from: string, to: string, fraction: number): string {
  * @returns The three colours.
  */
 export function skyAtMinute(minuteOfDay: number, dark: boolean): SkyColours {
-  const after = [...STOPS.keys()].filter((i) => STOPS[i].minute <= minuteOfDay).pop() ?? NIGHT
-  const next = (after + 1) % STOPS.length
-  // Night is the one span that crosses midnight: count its minutes from 22:00.
-  const sinceStart = (minuteOfDay - STOPS[after].minute + MINUTES_IN_DAY) % MINUTES_IN_DAY
-  const length = (STOPS[next].minute - STOPS[after].minute + MINUTES_IN_DAY) % MINUTES_IN_DAY
-  const fraction = sinceStart / length
+  const { from, to, fraction } = daySpan(minuteOfDay)
   const theme = dark ? 'dark' : 'light'
-  const a = STOPS[after][theme]
-  const b = STOPS[next][theme]
+  const a = STOPS[from][theme]
+  const b = STOPS[to][theme]
   return {
-    top: blend(a.top, b.top, fraction),
-    middle: blend(a.middle, b.middle, fraction),
-    horizon: blend(a.horizon, b.horizon, fraction)
+    top: blendColour(a.top, b.top, fraction),
+    middle: blendColour(a.middle, b.middle, fraction),
+    horizon: blendColour(a.horizon, b.horizon, fraction)
   }
 }
 
@@ -103,7 +70,7 @@ export function skyAtMinute(minuteOfDay: number, dark: boolean): SkyColours {
  * @returns The three colours.
  */
 export function skyColours(date: Date, dark: boolean): SkyColours {
-  return skyAtMinute(date.getHours() * 60 + date.getMinutes(), dark)
+  return skyAtMinute(localMinute(date), dark)
 }
 
 /**

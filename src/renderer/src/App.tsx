@@ -279,8 +279,7 @@ export default function App(): React.JSX.Element {
   const { simStatus, telemetry } = useSimConnection()
 
   return (
-    <main className="relative isolate flex h-screen flex-col">
-      <SkyGround background={settings.background} dark={settings.dark} />
+    <SkyGround background={settings.background} dark={settings.dark}>
       <CloseConfirm />
       <StorageBanner />
       <UpdateBanner airborne={telemetry !== null && !telemetry.onGround} />
@@ -346,6 +345,6 @@ export default function App(): React.JSX.Element {
         onAccept={atcClearance.onAccept}
         onDismiss={atcClearance.onDismiss}
       />
-    </main>
+    </SkyGround>
   )
 }

@@ -55,6 +55,7 @@ interface FakeMapInstance {
   styleLayers: unknown[]
   getStyle: ReturnType<typeof vi.fn>
   setLayerZoomRange: ReturnType<typeof vi.fn>
+  setPaintProperty: ReturnType<typeof vi.fn>
   container: HTMLElement
   style: string
   center: unknown
@@ -216,6 +217,7 @@ vi.mock('maplibre-gl', () => {
     styleLayers: unknown[] = []
     getStyle = vi.fn(() => ({ layers: this.styleLayers }))
     setLayerZoomRange = vi.fn()
+    setPaintProperty = vi.fn()
 
     constructor(options: { container: HTMLElement; style: string; center: unknown; zoom: number }) {
       this.container = options.container
@@ -2038,5 +2040,64 @@ describe('FlightMap: the theme switches while it is open', () => {
     const dark = await switchTheme(true, instances)
 
     expect(dark.jumpTo).not.toHaveBeenCalled()
+  })
+})
+
+describe('FlightMap: background through the day', () => {
+  it('updates the loaded basemap once its rounded colours change and restores Plain in place', async () => {
+    const { FlightMap, instances } = await loadFlightMap()
+    const { SkyGround } = await import('./sky/SkyGround')
+    const route: [number, number][] = [
+      [-0.5, 51],
+      [2.5, 49]
+    ]
+    const trackPoints: TrackPoint[] = []
+    const frame = (background: 'plain' | 'timeOfDay'): React.JSX.Element => (
+      <SkyGround background={background} dark={false}>
+        <FlightMap route={route} trackPoints={trackPoints} live={false} />
+      </SkyGround>
+    )
+    const view = render(frame('plain'))
+    await waitFor(() => expect(instances).toHaveLength(1))
+    const map = instances[0]!
+    vi.useFakeTimers({ now: new Date(2026, 11, 20, 6) })
+
+    try {
+      view.rerender(frame('timeOfDay'))
+      map.styleLayers = [
+        { id: 'background', type: 'background' },
+        { id: 'water', type: 'fill', paint: { 'fill-outline-color': '#123456' } },
+        { id: 'waterway', type: 'line' }
+      ]
+      await act(async () => map.fireStyleLoad())
+      expect(map.setPaintProperty).toHaveBeenCalledWith('background', 'background-color', '#F4ECE6')
+      expect(map.setPaintProperty).toHaveBeenCalledWith('water', 'fill-outline-color', '#A7A9C2')
+      map.setPaintProperty.mockClear()
+
+      act(() => vi.advanceTimersByTime(60_000))
+      expect(map.setPaintProperty).not.toHaveBeenCalled()
+
+      act(() => vi.advanceTimersByTime(2 * 60_000))
+      expect(map.setPaintProperty.mock.calls).toEqual([
+        ['water', 'fill-color', '#C8CCE2'],
+        ['waterway', 'line-color', '#C8CCE2'],
+        ['water', 'fill-outline-color', '#A6A9C2']
+      ])
+
+      view.rerender(frame('plain'))
+      expect(map.setPaintProperty).toHaveBeenCalledWith('background', 'background-color', '#f1eee6')
+      expect(map.setPaintProperty).toHaveBeenCalledWith('water', 'fill-color', '#b4d1e6')
+      expect(map.setPaintProperty).toHaveBeenCalledWith('water', 'fill-outline-color', '#123456')
+      expect(map.remove).not.toHaveBeenCalled()
+      expect(instances).toHaveLength(1)
+
+      map.setPaintProperty.mockClear()
+      act(() => vi.advanceTimersByTime(60_000))
+      expect(map.setPaintProperty).not.toHaveBeenCalled()
+      view.rerender(frame('timeOfDay'))
+      expect(map.setPaintProperty).toHaveBeenCalledWith('water', 'fill-color', '#C8CCE2')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
