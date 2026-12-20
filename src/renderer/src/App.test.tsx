@@ -701,7 +701,9 @@ describe('App', () => {
     expect(await screen.findByText('Track', { selector: 'h1' }, lazyTimeout)).toBeInTheDocument()
 
     await clickTab(user, 'Ground services')
-    expect(await screen.findByText('Ground services', { selector: 'h1' }, lazyTimeout)).toBeInTheDocument()
+    const ground = await screen.findByText('Ground services', { selector: 'h1' }, lazyTimeout)
+    const apron = ground.closest('[data-full-bleed]')
+    expect(apron?.parentElement).toHaveClass('has-[>[data-full-bleed]]:p-0')
 
     await clickTab(user, 'BeyondATC')
     expect(await screen.findByText('BeyondATC', { selector: 'h1' }, lazyTimeout)).toBeInTheDocument()

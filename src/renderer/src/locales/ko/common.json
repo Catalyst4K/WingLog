@@ -1093,6 +1093,7 @@
     "connecting": "GSX 연결 중…",
     "disconnected": "GSX에 연결되지 않았습니다.",
     "menuHeaderClosed": "GSX 메뉴",
+    "standDetails": "주기장 세부 정보",
     "tapToOpen": "탭하여 열기",
     "commands": "명령",
     "services": "서비스",
@@ -1333,6 +1334,10 @@
       "runways": "활주로 {{runways}}",
       "enroute": "항로 주파수"
     },
+    "otherFrequency": "다른 주파수…",
+    "clearedRunway": "허가 {{runway}}",
+    "plannedRunway": "계획 {{runway}}",
+    "tuneStation": "주파수 설정",
     "changeFrequency": "주파수",
     "automation": "자동화"
   },

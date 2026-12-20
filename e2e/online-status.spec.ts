@@ -257,8 +257,9 @@ test("warns while BeyondATC's auto-tune is on and the pilot is online, and leave
 
     await window.getByRole('tab', { name: 'BeyondATC' }).click()
     await expect(warning).toBeVisible()
-    // The switches are behind the Automation button, which says how they are set while closed.
-    await expect(window.getByRole('button', { name: /Automation/ })).toContainText('Auto-tune on')
+    await expect(
+      window.getByRole('group', { name: 'Auto-tune' }).getByRole('button', { name: 'On' })
+    ).toHaveAttribute('aria-pressed', 'true')
 
     // Switched off in BeyondATC, the warning goes.
     beyondAtc.sendLines('AutoTune: false')

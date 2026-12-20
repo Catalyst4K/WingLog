@@ -170,7 +170,9 @@ describe('BeyondAtcPanel', () => {
     render(<BeyondAtcPanel />)
 
     expect(await screen.findByText('Cathay 116 Heavy')).toBeInTheDocument()
-    expect(screen.getByText('Brisbane Delivery')).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('group', { name: 'Radios' })).getByText('Brisbane Delivery')
+    ).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'COM1 frequency' })).toHaveValue('118.850')
     expect(screen.getByText('YBBN → YSSY · 12%')).toBeInTheDocument()
   })
@@ -541,7 +543,7 @@ describe('BeyondAtcPanel', () => {
     expect(screen.getByText('Transcript')).toBeInTheDocument()
   })
 
-  it('puts the radios in a thin strip between the instruction and the actions, so the cards below never push them off screen', async () => {
+  it('places the radios after actions and uses the visible station list', async () => {
     render(<BeyondAtcPanel />)
 
     const radios = await screen.findByRole('group', { name: 'Radios' })
@@ -550,10 +552,10 @@ describe('BeyondAtcPanel', () => {
     // Stacked (a narrow window) the page keeps the phone's order: actions, then the radios. Wide, the strip goes first in its row.
     expect(instruction.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(actions.compareDocumentPosition(radios) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(radios).toHaveClass('@3xl:order-first', '@3xl:col-span-2')
+    expect(screen.queryByRole('button', { name: 'Frequencies' })).not.toBeInTheDocument()
     expect(within(radios).getByRole('textbox', { name: 'COM1 frequency' })).toBeInTheDocument()
     expect(within(radios).getByText('COM2')).toBeInTheDocument()
-    expect(within(radios).queryByText('Radios')).not.toBeInTheDocument()
+    expect(within(radios).getByText('Radios')).toBeInTheDocument()
   })
 
   it('clicking an action button calls beyondAtcSetAction with the exact label', async () => {
@@ -657,8 +659,6 @@ describe('BeyondAtcPanel', () => {
     const user = userEvent.setup()
     render(<BeyondAtcPanel />)
 
-    // The switches are behind the Automation button in the radios strip.
-    await user.click(await screen.findByRole('button', { name: /Automation/ }))
     await user.click(
       within(await screen.findByRole('group', { name: 'Auto-tune' })).getByRole('button', { name: 'Off' })
     )
@@ -691,9 +691,12 @@ describe('BeyondAtcPanel', () => {
     const user = userEvent.setup()
     render(<BeyondAtcPanel />)
 
-    await user.click((await screen.findAllByRole('button', { name: 'Frequencies' }))[0])
     await user.click(await screen.findByRole('button', { name: /Singapore Approach\s+RWY 02L\s+124\.050/ }))
 
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Singapore Approach/ })).not.toHaveTextContent('124.050')
+    expect(beyondAtcSetFrequency).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: /COM1/ }))
     expect(beyondAtcSetFrequency).toHaveBeenCalledWith('124.050')
   })
 
@@ -715,4 +718,118 @@ describe('BeyondAtcPanel', () => {
     expect(unsubscribeState).toHaveBeenCalled()
     expect(unsubscribeTranscript).toHaveBeenCalled()
   })
+})
+
+describe('Desktop frequencies', () => {
+  it('orders stations along the route and asks which radio before setting COM2', async () => {
+    const set = vi.fn().mockResolvedValue(undefined)
+    const frequencies = ['YSSY', 'NZAA', '', 'YBBN'].map((airport, index) => ({
+      airport,
+      airportName: '',
+      frequency: '12' + index + '.500',
+      name: airport || 'Center',
+      type: airport ? 'Tower' : 'Center',
+      stationType: '',
+      runways: ''
+    }))
+    withWinglog({
+      beyondAtcSetFrequencyCom2: set,
+      beyondAtcGetState: vi.fn().mockResolvedValue(
+        makeState({
+          progress: { from: 'YBBN', to: 'YSSY', pct: 33 },
+          frequencies,
+          com2: { label: 'Tower', frequency: '120.5', monitor: false }
+        })
+      )
+    })
+    const user = userEvent.setup()
+    render(<BeyondAtcPanel />)
+    const rows = await screen.findAllByRole('button', { name: /12\d\.500/ })
+    expect(rows.map((row) => row.textContent?.slice(-7))).toEqual([
+      '123.500',
+      '122.500',
+      '120.500',
+      '121.500'
+    ])
+    expect(rows[2]).toHaveAttribute('aria-current', 'true')
+    await user.click(rows[0])
+    await user.click(rows[1])
+    expect(rows[0]).toHaveTextContent('123.500')
+    expect(screen.getAllByRole('button', { name: 'COM1' })).toHaveLength(1)
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('button', { name: 'COM1' })).not.toBeInTheDocument()
+    expect(set).not.toHaveBeenCalled()
+    for (const row of rows) {
+      const frequency = row.textContent?.slice(-7)
+      await user.click(row)
+      expect(row).toHaveAttribute('aria-expanded', 'true')
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'COM2' }))
+      expect(set).toHaveBeenLastCalledWith(frequency)
+      expect(row).toHaveAttribute('aria-expanded', 'false')
+    }
+    expect(set).toHaveBeenCalledTimes(4)
+  })
+  it('allows a manual frequency without a list', async () => {
+    const set = vi.fn().mockResolvedValue(undefined)
+    withWinglog({ beyondAtcSetFrequency: set })
+    const user = userEvent.setup()
+    render(<BeyondAtcPanel />)
+    await user.click(await screen.findByRole('button', { name: /Other frequency/ }))
+    expect(screen.getByRole('button', { name: /COM1/ })).toBeDisabled()
+    await user.type(screen.getByRole('textbox', { name: /Other frequency/ }), '124.900')
+    await user.click(screen.getByRole('button', { name: /COM1/ }))
+    expect(set).toHaveBeenCalledWith('124.900')
+  })
+})
+
+it('shows the explicit handoff and names the station before tuning', async () => {
+  const set = vi.fn().mockResolvedValue(undefined)
+  withWinglog({
+    beyondAtcSetFrequencyCom2: set,
+    beyondAtcGetTranscript: vi
+      .fn()
+      .mockResolvedValue([{ speaker: 'atc', text: 'Contact Singapore Ground 124.300 when ready.', ts: 1 }])
+  })
+  render(<BeyondAtcPanel />)
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: 'Tune' }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(screen.getByText('Singapore Ground')).toBeVisible()
+  expect(set).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: /COM2/ }))
+  expect(set).toHaveBeenCalledWith('124.300')
+})
+
+it.each([
+  ['Do not contact Ground 122.25.', null],
+  ['Do not contact Ground 122.25.', '122.25'],
+  ['Contact Ground 124.3000.', null],
+  ['Contact Ground 124.3000.', '124.3000'],
+  ['Contact Ground 124,3.', null]
+])('does not offer a negated or malformed handoff %s with box %s', async (text, box) => {
+  withWinglog({
+    beyondAtcGetTranscript: vi.fn().mockResolvedValue([{ speaker: 'atc', text, ts: 1 }]),
+    beyondAtcGetState: vi
+      .fn()
+      .mockResolvedValue(
+        makeState({ infoBoxes: box ? [{ title: 'Ground Frequency', info: box }] : [], infoBoxesAt: 2 })
+      )
+  })
+  render(<BeyondAtcPanel />)
+  await screen.findAllByText(text)
+  expect(screen.queryByRole('button', { name: 'Tune' })).not.toBeInTheDocument()
+})
+
+it('offers a direct frequency handoff without a station name', async () => {
+  const set = vi.fn().mockResolvedValue(undefined)
+  withWinglog({
+    beyondAtcSetFrequency: set,
+    beyondAtcGetTranscript: vi.fn().mockResolvedValue([{ speaker: 'atc', text: 'Contact 122.25.', ts: 1 }])
+  })
+  render(<BeyondAtcPanel />)
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: 'Tune' }))
+  await user.click(screen.getByRole('button', { name: 'COM1' }))
+  expect(set).toHaveBeenCalledWith('122.25')
 })

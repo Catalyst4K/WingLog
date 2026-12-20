@@ -1104,6 +1104,7 @@
     "connecting": "Verbindung zu GSX wird hergestellt…",
     "disconnected": "Nicht mit GSX verbunden.",
     "menuHeaderClosed": "GSX-Menü",
+    "standDetails": "Positionsdetails",
     "tapToOpen": "Antippen zum Öffnen",
     "commands": "Befehle",
     "services": "Dienste",
@@ -1345,6 +1346,10 @@
       "runways": "Piste {{runways}}",
       "enroute": "Streckenflug"
     },
+    "otherFrequency": "Andere Frequenz…",
+    "clearedRunway": "Freigabe {{runway}}",
+    "plannedRunway": "Plan {{runway}}",
+    "tuneStation": "Einstellen",
     "changeFrequency": "Frequenzen",
     "automation": "Automatik"
   },

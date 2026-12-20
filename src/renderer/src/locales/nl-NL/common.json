@@ -1104,6 +1104,7 @@
     "connecting": "Verbinding maken met GSX…",
     "disconnected": "Geen verbinding met GSX.",
     "menuHeaderClosed": "GSX-menu",
+    "standDetails": "Standplaatsdetails",
     "tapToOpen": "Tik om te openen",
     "commands": "Opdrachten",
     "services": "Diensten",
@@ -1345,6 +1346,10 @@
       "runways": "RWY {{runways}}",
       "enroute": "Onderweg"
     },
+    "otherFrequency": "Andere frequentie…",
+    "clearedRunway": "Vrijgegeven {{runway}}",
+    "plannedRunway": "plan {{runway}}",
+    "tuneStation": "Afstemmen",
     "changeFrequency": "Frequenties",
     "automation": "Automatisering"
   },

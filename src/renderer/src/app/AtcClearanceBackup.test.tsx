@@ -36,3 +36,20 @@ describe('AtcClearanceBackupLine', () => {
     expect(value.onDismiss).toHaveBeenCalledTimes(1)
   })
 })
+
+it('pairs the cleared runway with the planned one while preserving other changes', async () => {
+  const value = backup({
+    clearance: { fields: { departureRunway: '20C', sidIdent: 'BUN1A' }, summary: '', sourceTs: 1 },
+    selection: { ...emptyProcedureSelection(), departureRunway: '20R' }
+  })
+  render(
+    <AtcClearanceBackupContext.Provider value={value}>
+      <AtcClearanceBackupLine />
+    </AtcClearanceBackupContext.Provider>
+  )
+  expect(screen.getByText('Cleared 20C')).toBeVisible()
+  expect(screen.getByText('plan 20R')).toBeVisible()
+  expect(screen.getByText('BUN1A')).toBeVisible()
+  await userEvent.click(screen.getByRole('button', { name: 'Update' }))
+  expect(value.onAccept).toHaveBeenCalledOnce()
+})

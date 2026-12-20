@@ -1093,6 +1093,7 @@
     "connecting": "正在連接至 GSX…",
     "disconnected": "未連接至 GSX。",
     "menuHeaderClosed": "GSX 選單",
+    "standDetails": "停機位詳情",
     "tapToOpen": "按一下開啟",
     "commands": "指令",
     "services": "服務",
@@ -1333,6 +1334,10 @@
       "runways": "跑道 {{runways}}",
       "enroute": "航路"
     },
+    "otherFrequency": "其他頻率…",
+    "clearedRunway": "已許可 {{runway}}",
+    "plannedRunway": "計劃 {{runway}}",
+    "tuneStation": "調諧",
     "changeFrequency": "頻率",
     "automation": "自動化"
   },

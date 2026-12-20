@@ -3,8 +3,11 @@
  * Fleet, the Logbook, docs glass-lists.md); those use it themselves for their views without a globe (an aircraft, the form, a flight).
  */
 
-/** The frame's classes, shared with App so the two can't drift. */
-export const PADDED_PAGE_CLASS = 'min-h-0 overflow-auto p-4 sm:p-8'
+/**
+ * A page can supply its own edge-to-edge background. Only a direct child can opt out
+ * of the frame's padding, so the loading skeleton and nested panels keep their spacing.
+ */
+export const PADDED_PAGE_CLASS = 'min-h-0 overflow-auto p-4 sm:p-8 has-[>[data-full-bleed]]:p-0'
 
 /**
  * @param props What the frame holds.

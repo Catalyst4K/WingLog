@@ -1104,6 +1104,7 @@
     "connecting": "Connecting to GSX…",
     "disconnected": "Not connected to GSX.",
     "menuHeaderClosed": "GSX Menu",
+    "standDetails": "Stand details",
     "tapToOpen": "Tap to open",
     "commands": "Commands",
     "services": "Services",
@@ -1345,6 +1346,10 @@
       "runways": "RWY {{runways}}",
       "enroute": "En route"
     },
+    "otherFrequency": "Other frequency…",
+    "clearedRunway": "Cleared {{runway}}",
+    "plannedRunway": "plan {{runway}}",
+    "tuneStation": "Tune",
     "changeFrequency": "Frequencies",
     "automation": "Automation"
   },

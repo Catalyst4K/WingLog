@@ -1135,6 +1135,7 @@
     "connecting": "Подключение к GSX…",
     "disconnected": "Нет подключения к GSX.",
     "menuHeaderClosed": "Меню GSX",
+    "standDetails": "Сведения о стоянке",
     "tapToOpen": "Нажмите, чтобы открыть",
     "commands": "Команды",
     "services": "Службы",
@@ -1378,6 +1379,10 @@
       "runways": "ВПП {{runways}}",
       "enroute": "На маршруте"
     },
+    "otherFrequency": "Другая частота…",
+    "clearedRunway": "Разрешена {{runway}}",
+    "plannedRunway": "план {{runway}}",
+    "tuneStation": "Настроить",
     "changeFrequency": "Частоты",
     "automation": "Автоматизация"
   },

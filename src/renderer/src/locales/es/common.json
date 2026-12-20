@@ -1107,6 +1107,7 @@
     "connecting": "Conectando con GSX…",
     "disconnected": "Sin conexión con GSX.",
     "menuHeaderClosed": "Menú de GSX",
+    "standDetails": "Detalles del puesto",
     "tapToOpen": "Toca para abrir",
     "commands": "Comandos",
     "services": "Servicios",
@@ -1348,6 +1349,10 @@
       "runways": "Pista {{runways}}",
       "enroute": "En ruta"
     },
+    "otherFrequency": "Otra frecuencia…",
+    "clearedRunway": "Autorizada {{runway}}",
+    "plannedRunway": "plan {{runway}}",
+    "tuneStation": "Sintonizar",
     "changeFrequency": "Frecuencias",
     "automation": "Automatización"
   },

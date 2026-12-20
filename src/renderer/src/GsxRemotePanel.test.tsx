@@ -131,7 +131,7 @@ describe('GsxRemotePanel', () => {
     render(<GsxRemotePanel />)
 
     expect(await screen.findByText('GSX Menu')).toBeInTheDocument()
-    expect(screen.getByText('Tap to open')).toBeInTheDocument()
+    expect(screen.queryByText('Tap to open')).not.toBeInTheDocument()
   })
 
   it('clicking the header calls gsxRemoteToggleMenu', async () => {
@@ -139,7 +139,7 @@ describe('GsxRemotePanel', () => {
     withWinglog({ gsxRemoteToggleMenu })
     const user = userEvent.setup()
     render(<GsxRemotePanel />)
-    await screen.findByText('Tap to open')
+    await screen.findByText('GSX Menu')
 
     await user.click(screen.getByRole('button', { name: /GSX Menu/ }))
 
@@ -155,7 +155,7 @@ describe('GsxRemotePanel', () => {
       })
     })
     render(<GsxRemotePanel />)
-    await screen.findByText('Tap to open')
+    await screen.findByText('GSX Menu')
 
     menuListener({
       menuShown: false,
@@ -173,7 +173,7 @@ describe('GsxRemotePanel', () => {
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: 'Request Refueling' })).not.toBeInTheDocument()
     )
-    expect(screen.getByText('Tap to open')).toBeInTheDocument()
+    expect(screen.getByText('GSX Menu')).toBeInTheDocument()
   })
 
   it('renders the live menu generically and picks an entry by index', async () => {
@@ -192,7 +192,7 @@ describe('GsxRemotePanel', () => {
       })
     })
     render(<GsxRemotePanel />)
-    await screen.findByText('Tap to open')
+    await screen.findByText('GSX Menu')
 
     menuListener({
       menuShown: true,
@@ -239,7 +239,7 @@ describe('GsxRemotePanel', () => {
       })
     })
     render(<GsxRemotePanel />)
-    await screen.findByText('Tap to open')
+    await screen.findByText('GSX Menu')
     act(() =>
       menuListener({
         menuShown: true,
@@ -273,7 +273,7 @@ describe('GsxRemotePanel', () => {
       })
     })
     render(<GsxRemotePanel />)
-    await screen.findByText('Tap to open')
+    await screen.findByText('GSX Menu')
     act(() =>
       menuListener({
         menuShown: true,
@@ -309,7 +309,7 @@ describe('GsxRemotePanel', () => {
       })
     })
     render(<GsxRemotePanel />)
-    await screen.findByText('Tap to open')
+    await screen.findByText('GSX Menu')
 
     // Real round-11 capture shape (ZSPD): a fixed page padded with empty strings, Back last.
     const searchMenu: GsxRemoteMenuState = {
@@ -352,7 +352,7 @@ describe('GsxRemotePanel', () => {
       })
     })
     render(<GsxRemotePanel />)
-    await screen.findByText('Tap to open')
+    await screen.findByText('GSX Menu')
 
     servicesListener([
       {
@@ -385,7 +385,7 @@ describe('GsxRemotePanel', () => {
       })
     })
     render(<GsxRemotePanel />)
-    await screen.findByText('Tap to open')
+    await screen.findByText('GSX Menu')
     const service = (id: string, displayName: string, state: string): GsxRemoteServiceStatus => ({
       id,
       displayName,
@@ -423,7 +423,7 @@ describe('GsxRemotePanel', () => {
       })
     })
     render(<GsxRemotePanel />)
-    await screen.findByText('Tap to open')
+    await screen.findByText('GSX Menu')
 
     promptListener({
       kind: 'text',
@@ -452,7 +452,7 @@ describe('GsxRemotePanel', () => {
       })
     })
     render(<GsxRemotePanel />)
-    await screen.findByText('Tap to open')
+    await screen.findByText('GSX Menu')
 
     promptListener({
       kind: 'text',
@@ -484,7 +484,7 @@ describe('GsxRemotePanel', () => {
       onGsxRemoteCommandBar: vi.fn().mockReturnValue(unsubscribeCommandBar)
     })
     const { unmount } = render(<GsxRemotePanel />)
-    await screen.findByText('Tap to open')
+    await screen.findByText('GSX Menu')
 
     unmount()
 
@@ -511,8 +511,34 @@ describe('GsxRemotePanel', () => {
 
     expect(await screen.findByText('Gate N6')).toBeInTheDocument()
     expect(screen.getByText('VHHH · Hong Kong Intl · (N) T1 North')).toBeInTheDocument()
-    // gateProperties is GSX's own free-text amenity-tag list, rendered as one quiet line.
-    expect(screen.getByText('Gate Heavy · jetway')).toBeInTheDocument()
+    expect(screen.getByText('Gate Heavy · jetway')).not.toBeVisible()
+    await userEvent.click(screen.getByText('Stand details'))
+    expect(screen.getByText('Gate Heavy · jetway')).toBeVisible()
+  })
+
+  it('keeps the menu usable without scenery and places routines before services at narrow widths', async () => {
+    const toggle = vi.fn().mockResolvedValue(undefined)
+    const scenery = vi.fn().mockResolvedValue([])
+    withWinglog({
+      gsxRemoteGetGateInfo: vi.fn().mockResolvedValue({
+        airportIcao: 'VHHH',
+        airportName: 'Hong Kong',
+        parking: 'Gate N6',
+        gateProperties: []
+      }),
+      navdataGetStands: scenery,
+      onSimTelemetry: vi.fn(() => () => {}),
+      onSimTraffic: vi.fn(() => () => {}),
+      gsxRemoteToggleMenu: toggle
+    })
+    const { container } = render(<GsxRemotePanel />)
+    await waitFor(() => expect(scenery).toHaveBeenCalledWith('VHHH'))
+    expect(container.querySelector('svg[viewBox="-60 -45 120 90"]')).toBeNull()
+    expect(screen.getByText('Routines').closest('.order-3')).toBeInTheDocument()
+    const menu = screen.getByRole('button', { name: 'GSX Menu' })
+    expect(menu.closest('.order-4')).toBeInTheDocument()
+    await userEvent.click(menu)
+    expect(toggle).toHaveBeenCalledOnce()
   })
 
   it('shows no amenity badges when GSX reports none for the gate', async () => {
@@ -533,7 +559,7 @@ describe('GsxRemotePanel', () => {
   it('renders nothing for the gate section before GSX has resolved one', async () => {
     withWinglog()
     render(<GsxRemotePanel />)
-    await screen.findByText('Tap to open')
+    await screen.findByText('GSX Menu')
 
     expect(screen.queryByText(/VHHH/)).not.toBeInTheDocument()
   })
@@ -594,7 +620,7 @@ describe('GsxRemotePanel', () => {
       })
     })
     render(<GsxRemotePanel />)
-    await screen.findByText('Tap to open')
+    await screen.findByText('GSX Menu')
 
     servicesListener([
       {
@@ -653,7 +679,7 @@ describe('GsxRemotePanel', () => {
       })
     })
     render(<GsxRemotePanel />)
-    await screen.findByText('Tap to open')
+    await screen.findByText('GSX Menu')
 
     servicesListener([
       {
@@ -692,7 +718,7 @@ describe('GsxRemotePanel', () => {
       })
     })
     render(<GsxRemotePanel />)
-    await screen.findByText('Tap to open')
+    await screen.findByText('GSX Menu')
 
     servicesListener([
       {
@@ -735,7 +761,7 @@ describe('GsxRemotePanel', () => {
       })
     })
     render(<GsxRemotePanel />)
-    await screen.findByText('Tap to open')
+    await screen.findByText('GSX Menu')
 
     servicesListener([
       {
@@ -769,7 +795,7 @@ describe('GsxRemotePanel', () => {
       })
     })
     render(<GsxRemotePanel />)
-    await screen.findByText('Tap to open')
+    await screen.findByText('GSX Menu')
 
     servicesListener([
       {
@@ -879,7 +905,7 @@ describe('GsxRemotePanel', () => {
         .mockResolvedValue({ commands: [], simbrief: null, simbriefIconUri: null })
     })
     render(<GsxRemotePanel />)
-    await screen.findByText('Tap to open')
+    await screen.findByText('GSX Menu')
 
     expect(screen.queryByText('Restart Couatl')).not.toBeInTheDocument()
     expect(screen.queryByText('Reload SimBrief')).not.toBeInTheDocument()

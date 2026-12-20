@@ -1093,6 +1093,7 @@
     "connecting": "GSXに接続中…",
     "disconnected": "GSXに接続されていません。",
     "menuHeaderClosed": "GSXメニュー",
+    "standDetails": "スポットの詳細",
     "tapToOpen": "タップして開く",
     "commands": "コマンド",
     "services": "サービス",
@@ -1333,6 +1334,10 @@
       "runways": "滑走路 {{runways}}",
       "enroute": "航空路"
     },
+    "otherFrequency": "その他の周波数…",
+    "clearedRunway": "許可 {{runway}}",
+    "plannedRunway": "計画 {{runway}}",
+    "tuneStation": "選局",
     "changeFrequency": "周波数",
     "automation": "自動化"
   },
