@@ -60,6 +60,9 @@ vi.mock('maplibre-gl', () => {
     off(): void {}
     addSource(): void {}
     addLayer(): void {}
+    getLayer(): undefined {
+      return undefined
+    }
     hasImage(): boolean {
       return false
     }
@@ -1765,6 +1768,28 @@ describe('A flight as a map page (glass-map-pages.md step 2, board 14)', () => {
     expect(legend).toHaveTextContent('Planned')
     expect(legend).toHaveTextContent('Flown')
     expect(legend).not.toHaveTextContent('Estimated')
+  })
+
+  it("loads the taxi chart of the flight's airports, its loading message above the sheet, not under it", async () => {
+    setWinglog({
+      logbookListCompletedFlights: vi.fn().mockResolvedValue([makeFlight()]),
+      aircraftList: vi.fn().mockResolvedValue([makeAircraft()]),
+      navdataHasTaxiNetwork: vi.fn(() => new Promise<boolean>(() => {}))
+    })
+    render(<LogbookView weightUnit="kg" landingDistanceUnit="ft" />)
+    await userEvent.click(await screen.findByText('TA100'))
+    const controls = await screen.findByTestId('map-controls')
+    await userEvent.click(within(controls).getByRole('button', { name: 'Layers' }))
+    await userEvent.click(
+      within(screen.getByRole('group', { name: 'Taxi chart' })).getByRole('button', { name: 'On' })
+    )
+    // No live taxi line on a past flight: the window here has no onTaxiRoute, and nothing asks for it.
+    const pill = await screen.findByLabelText(/^Loading taxi chart for EG(LL|KK)/)
+    expect(window.winglog.navdataHasTaxiNetwork).toHaveBeenCalledWith('EGLL')
+    expect(window.winglog.navdataHasTaxiNetwork).toHaveBeenCalledWith('EGKK')
+    // The page's sheet lifts it: the bottom is measured from the top of the sheet (--map-bottom-inset).
+    expect(pill.className).toContain('var(--map-bottom-inset')
+    expect(screen.getByTestId('flight-page-scroll')).not.toContainElement(pill)
   })
 })
 

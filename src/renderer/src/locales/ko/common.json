@@ -859,12 +859,12 @@
     },
     "flightInProgress": "비행 중",
     "change": "변경",
-    "details": "상세",
+    "details": "자세히",
     "less": "접기",
-    "plannedTitle": "계획됨",
+    "plannedTitle": "예정 비행",
     "startsByItself": "항공기가 움직이면 자동으로 시작됩니다",
     "noFlightOnSimPc": "시뮬레이터 PC에 비행이 없습니다",
-    "noFlightOnSimPcBody": "운항 계획에서 이 PC나 시뮬레이터 PC로 계획하면 여기에 표시됩니다.",
+    "noFlightOnSimPcBody": "이 PC나 시뮬레이터 PC의 운항 계획에서 비행을 계획하면 여기에 표시됩니다.",
     "openDispatch": "운항 계획 열기"
   },
   "flightMap": {
@@ -920,7 +920,7 @@
     "holdAt": "{{point}}에서 대기",
     "layer": {
       "vfr": "VFR 오버레이",
-      "vfrHint": "비행장, 거리 링, 축척, 최근 항적",
+      "vfrHint": "비행장, 거리 원, 축척, 최근 항적",
       "networkTraffic": "{{network}} 트래픽",
       "wholeNetwork": "전체 네트워크",
       "wholeNetworkHint": "꺼짐: 주변 트래픽만",

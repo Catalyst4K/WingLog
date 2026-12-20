@@ -254,6 +254,8 @@ function FlightDetail(props: {
           trackPoints={trackPoints}
           estimatedTrack={estimatedLines}
           routeIsApproximate={routeIsApproximate}
+          depIcao={flight.depIcao}
+          arrIcao={flight.arrIcao}
           mapLanguage={props.mapLanguage}
           overlayTopPx={overlayTopPx}
           sheet={sheet}

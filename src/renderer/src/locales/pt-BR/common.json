@@ -884,7 +884,7 @@
     "plannedTitle": "Planejado",
     "startsByItself": "Começa sozinho quando a aeronave se move",
     "noFlightOnSimPc": "Nenhum voo no PC do simulador",
-    "noFlightOnSimPcBody": "Planeje um em Planejar, aqui ou no PC do simulador, e ele aparece aqui.",
+    "noFlightOnSimPcBody": "Crie um voo em Planejar, neste computador ou no PC do simulador, e ele aparecerá aqui.",
     "openDispatch": "Abrir Planejar"
   },
   "flightMap": {

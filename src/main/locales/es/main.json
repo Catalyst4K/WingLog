@@ -50,7 +50,7 @@
     "simPcDidNotAnswer": "El PC del simulador no ha respondido a tiempo. Inténtalo de nuevo en un momento.",
     "procedureChoiceOtherFlight": "El PC del simulador muestra ahora otro vuelo, así que no ha aplicado esta elección. Comprueba el vuelo y vuelve a elegir.",
     "procedureChoiceNoFlight": "El PC del simulador no tiene ningún vuelo al que aplicar esta elección. Vuelve a elegir cuando se muestre un vuelo.",
-    "invalidFreeFlight": "Los datos de este vuelo libre no son válidos. Revisa el avión, los aeropuertos y el número de vuelo.",
+    "invalidFreeFlight": "Los datos de este vuelo libre no son válidos. Revisa la aeronave, los aeropuertos y el número de vuelo.",
     "credentialEncryptionUnavailable": "El cifrado de credenciales a nivel del sistema operativo no está disponible en este equipo",
     "notLoggedIn": "No has iniciado sesión",
     "photoInvalid": "«{{field}}» no es una imagen ni un enlace que WingLog pueda guardar",
@@ -65,7 +65,7 @@
       "not-tracked": "Ese no es el vuelo que el PC del simulador está siguiendo ahora.",
       "invalid": "El PC del simulador no ha aceptado esa petición. Mira WingLog en el PC del simulador.",
       "flight-planned": "Hay un vuelo planificado en el PC del simulador. Inícialo o cancélalo allí primero.",
-      "no-aircraft": "El PC del simulador no tiene ese avión en su flota, o está retirado.",
+      "no-aircraft": "El PC del simulador no tiene esa aeronave en su flota, o está retirada.",
       "sim-not-connected": "El simulador aún no está conectado al PC del simulador. Inicia el simulador e inténtalo de nuevo."
     }
   },

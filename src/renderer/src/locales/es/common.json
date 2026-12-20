@@ -875,9 +875,9 @@
     "details": "Detalles",
     "less": "Menos",
     "plannedTitle": "Planificado",
-    "startsByItself": "Empieza solo cuando la aeronave se mueve",
+    "startsByItself": "El seguimiento empieza automáticamente cuando la aeronave se mueve",
     "noFlightOnSimPc": "No hay vuelo en el PC del simulador",
-    "noFlightOnSimPcBody": "Planifica uno en Despacho, aquí o en el PC del simulador, y aparecerá aquí.",
+    "noFlightOnSimPcBody": "Planifica uno en Despacho, en este ordenador o en el PC del simulador, y aparecerá aquí.",
     "openDispatch": "Abrir Despacho"
   },
   "flightMap": {
@@ -897,7 +897,7 @@
     "nearest": "Más cercano:",
     "hideTaxiChart": "Ocultar carta de rodaje",
     "showTaxiChart": "Mostrar carta de rodaje",
-    "showTaxiChartTitle": "Mostrar carta de rodaje — red completa de calles de rodaje del aeropuerto de salida/llegada",
+    "showTaxiChartTitle": "Mostrar carta de rodaje",
     "loadingTaxiChart": "Cargando la carta de rodaje de {{icao}}… puede tardar varios minutos en aeropuertos grandes",
     "approximateRoute": "Ruta aproximada — no hay plan de vuelo registrado para este vuelo",
     "showNetworkTraffic": "Mostrar tráfico de {{network}}",

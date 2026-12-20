@@ -65,7 +65,7 @@
       "not-tracked": "Dit is niet de vlucht die de sim-pc nu volgt.",
       "invalid": "De sim-pc heeft het verzoek niet aanvaard. Kijk in WingLog op de sim-pc.",
       "flight-planned": "Er staat een vlucht gepland op de sim-pc. Start of annuleer die eerst daar.",
-      "no-aircraft": "De sim-pc heeft dat vliegtuig niet in zijn vloot, of het is uit dienst.",
+      "no-aircraft": "De sim-pc heeft dat vliegtuig niet in zijn vloot, of het is buiten dienst.",
       "sim-not-connected": "De simulator is nog niet verbonden met de sim-pc. Start de simulator en probeer het dan opnieuw."
     }
   },

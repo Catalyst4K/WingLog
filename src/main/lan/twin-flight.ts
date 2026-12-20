@@ -57,7 +57,8 @@ export interface FlightControl {
 }
 
 /** Longest uuid taken from a twin. */
-const MAX_UUID_CHARS = 64
+/** The longest uuid a twin may name, here and in the client's relay. */
+export const MAX_UUID_CHARS = 64
 
 /** Longest airport code taken from a twin, before the tracking controller checks it (an ICAO code is 4 characters; the controller takes 2 to 5). */
 const MAX_ICAO_CHARS = 8
@@ -95,10 +96,29 @@ interface FlightControlDeps {
   >
   autoStartDetector: Pick<AutoStartDetector, 'arm' | 'disarm'>
   getLastTelemetry: () => SimTelemetry | undefined
+  /** Whether the sim is connected now: the last telemetry outlives a sim that has quit. */
+  isSimConnected: () => boolean
   releaseReplay: () => void
   onFlightsChanged?: () => void
   /** Called after a flight row is written here, so the twins and the cloud hear of it (`scheduleBackgroundSync`). */
   scheduleBackgroundSync?: () => void
+}
+
+/**
+ * Refuses a free flight while this computer is busy with another flight, or its sim is not connected now.
+ *
+ * @param deps What the control needs.
+ * @param tracking Whether a flight is tracked here.
+ * @throws The refusal that says why.
+ */
+function refuseUnlessReady(deps: FlightControlDeps, tracking: boolean): void {
+  if (tracking) throw new LookupRefusal('other-flight-tracking', 'Another flight is being tracked')
+  if (listFlightSummaries(deps.db).some((other) => other.status === 'planned')) {
+    throw new LookupRefusal('flight-planned', 'A flight is planned here')
+  }
+  if (!deps.isSimConnected() || !deps.getLastTelemetry()) {
+    throw new LookupRefusal('sim-not-connected', 'The sim is not connected')
+  }
 }
 
 /**
@@ -118,11 +138,7 @@ function acceptFreeFlight(deps: FlightControlDeps, request: FreeFlightRequest): 
   if (getFlightIdByUuid(db, request.flightUuid) !== undefined) {
     throw new LookupRefusal('invalid', 'That flight already exists')
   }
-  if (active) throw new LookupRefusal('other-flight-tracking', 'Another flight is being tracked')
-  if (listFlightSummaries(db).some((other) => other.status === 'planned')) {
-    throw new LookupRefusal('flight-planned', 'A flight is planned here')
-  }
-  if (!deps.getLastTelemetry()) throw new LookupRefusal('sim-not-connected', 'The sim is not connected')
+  refuseUnlessReady(deps, active !== undefined)
   let aircraftId: number | null = null
   if (request.aircraftUuid !== null) {
     const id = getAircraftIdByUuid(db, request.aircraftUuid)

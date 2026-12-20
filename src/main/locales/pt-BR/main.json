@@ -65,7 +65,7 @@
       "not-tracked": "O PC do simulador está monitorando um voo diferente deste.",
       "invalid": "O PC do simulador não aceitou a solicitação. Confira no WingLog do PC do simulador.",
       "flight-planned": "Há um voo planejado no PC do simulador. Inicie-o ou cancele-o lá primeiro.",
-      "no-aircraft": "O PC do simulador não tem essa aeronave na frota, ou ela está aposentada.",
+      "no-aircraft": "O PC do simulador não tem essa aeronave na frota, ou ela está fora de serviço.",
       "sim-not-connected": "O simulador ainda não está conectado ao PC do simulador. Abra o simulador e tente novamente."
     }
   },

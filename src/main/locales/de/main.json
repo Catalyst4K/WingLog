@@ -64,8 +64,8 @@
       "other-flight-tracking": "Der Sim-PC verfolgt bereits einen anderen Flug.",
       "not-tracked": "Das ist nicht der Flug, den der Sim-PC gerade verfolgt.",
       "invalid": "Der Sim-PC hat diese Anfrage nicht angenommen. Sieh in WingLog auf dem Sim-PC nach.",
-      "flight-planned": "Am Sim-PC ist ein Flug geplant. Starte oder streiche ihn zuerst dort.",
-      "no-aircraft": "Der Sim-PC hat dieses Flugzeug nicht in seiner Flotte, oder es ist außer Dienst.",
+      "flight-planned": "Am Sim-PC ist ein Flug geplant. Starte ihn dort oder brich ihn zuerst ab.",
+      "no-aircraft": "Der Sim-PC hat dieses Flugzeug nicht in seiner Flotte, oder es ist ausgemustert.",
       "sim-not-connected": "Der Simulator ist noch nicht mit dem Sim-PC verbunden. Starte den Simulator und versuche es dann erneut."
     }
   },

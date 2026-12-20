@@ -555,6 +555,8 @@ describe('TrackView', () => {
       expect(readout('To go')?.textContent).toMatch(/^\d+:\d\d$/)
       expect(readout('ETA')?.textContent).toMatch(/^\d\d:\d\dZ$/)
       expect(screen.queryByText('ETA (planned)')).not.toBeInTheDocument()
+      // About 2,600 nm to go, in the app's language's number format and unit.
+      expect(screen.getByText(/^\d,\d{3} nm$/)).toBeInTheDocument()
     })
   })
 
@@ -773,7 +775,7 @@ describe('TrackView', () => {
       renderClientTrack(clientLink('disconnected'))
       expect(await screen.findByText('No flight on the sim PC')).toBeInTheDocument()
       expect(
-        screen.getByText('Plan one in Dispatch, here or on the sim PC, and it shows here.')
+        screen.getByText('Plan one in Dispatch, on this computer or the sim PC, and it shows here.')
       ).toBeInTheDocument()
       expect(screen.queryByText('Flying something already?')).not.toBeInTheDocument()
       await userEvent.click(screen.getByRole('button', { name: 'Open Dispatch' }))

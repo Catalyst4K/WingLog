@@ -894,7 +894,7 @@
     "nearest": "Nächster:",
     "hideTaxiChart": "Rollkarte ausblenden",
     "showTaxiChart": "Rollkarte anzeigen",
-    "showTaxiChartTitle": "Rollkarte anzeigen — vollständiges Rollwegnetz des Abflug-/Zielflughafens",
+    "showTaxiChartTitle": "Rollkarte anzeigen",
     "loadingTaxiChart": "Rollkarte für {{icao}} wird geladen … kann bei großen Flughäfen einige Minuten dauern",
     "approximateRoute": "Ungefähre Route — kein Flugplan für diesen Flug hinterlegt",
     "showNetworkTraffic": "{{network}}-Verkehr anzeigen",
@@ -930,7 +930,7 @@
     "holdAt": "Halten bei {{point}}",
     "layer": {
       "vfr": "VFR-Overlay",
-      "vfrHint": "Flugplätze, Entfernungsringe, Maßstab, letzte Strecke",
+      "vfrHint": "Flugplätze, Entfernungsringe, Maßstab, letzte Spur",
       "networkTraffic": "{{network}}-Verkehr",
       "wholeNetwork": "Ganzes Netzwerk",
       "wholeNetworkHint": "Aus: nur Verkehr in deiner Nähe",

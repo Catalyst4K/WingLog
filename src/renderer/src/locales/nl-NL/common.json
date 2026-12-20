@@ -874,7 +874,7 @@
     "plannedTitle": "Gepland",
     "startsByItself": "Start vanzelf zodra het toestel beweegt",
     "noFlightOnSimPc": "Geen vlucht op de sim-pc",
-    "noFlightOnSimPcBody": "Plan er een in Planning, hier of op de sim-pc, en hij verschijnt hier.",
+    "noFlightOnSimPcBody": "Plan er een in Planning, op deze computer of op de sim-pc, en hij verschijnt hier.",
     "openDispatch": "Planning openen"
   },
   "flightMap": {
@@ -930,7 +930,7 @@
     "holdAt": "Wacht bij {{point}}",
     "layer": {
       "vfr": "VFR-laag",
-      "vfrHint": "Vliegvelden, afstandsringen, schaal, recent spoor",
+      "vfrHint": "Vliegvelden, afstandsringen, schaal, recent vliegspoor",
       "networkTraffic": "Verkeer op {{network}}",
       "wholeNetwork": "Hele netwerk",
       "wholeNetworkHint": "Uit: alleen verkeer in de buurt",

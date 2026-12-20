@@ -115,8 +115,9 @@ function EtaReadout(props: { times: TrackTimes; withPlan: boolean }): React.JSX.
  * @returns The element.
  */
 function FlightFacts(props: { aircraft: string | null; times: TrackTimes }): React.JSX.Element {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { times } = props
+  const remainingNm = times.remainingNm === null ? null : Math.round(times.remainingNm)
   return (
     <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm text-muted-foreground">
       {props.aircraft && <span className="font-mono">{props.aircraft}</span>}
@@ -128,8 +129,11 @@ function FlightFacts(props: { aircraft: string | null; times: TrackTimes }): Rea
         {t('trackView.times.toGo')}{' '}
         <span className="font-mono text-foreground">{formatDuration(times.remainingMs)}</span>
       </span>
-      {times.remainingNm !== null && (
-        <span className="font-mono text-foreground">{Math.round(times.remainingNm).toLocaleString()} nm</span>
+      {remainingNm !== null && (
+        <span className="font-mono text-foreground">
+          {new Intl.NumberFormat(i18n.language).format(remainingNm)}{' '}
+          {t('home.totals.nm', { count: remainingNm })}
+        </span>
       )}
     </div>
   )

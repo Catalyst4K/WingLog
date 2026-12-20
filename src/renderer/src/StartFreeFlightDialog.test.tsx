@@ -278,6 +278,23 @@ describe('StartFreeFlightDialog', () => {
     )
   })
 
+  it('stops each field at the length the sim PC accepts, so a long callsign is cut, not refused', async () => {
+    setWinglog({
+      trackingGetFreeFlightPrefill: vi
+        .fn()
+        .mockResolvedValue(makePrefill({ registration: 'N999', icaoType: 'C172' }))
+    })
+    const user = userEvent.setup()
+    renderDialog({ aircraft: [] })
+    await waitFor(() => expect(screen.getByLabelText('Registration')).toHaveValue('N999'))
+    await user.type(screen.getByLabelText('Callsign'), 'Speedbird 1234')
+    expect(screen.getByLabelText('Callsign')).toHaveValue('Speedbird 12')
+    await user.clear(screen.getByLabelText('Registration'))
+    await user.type(screen.getByLabelText('Registration'), 'ABCDEFGHIJKLMNOPQRS')
+    expect(screen.getByLabelText('Registration')).toHaveValue('ABCDEFGHIJKLMNOP')
+    expect(screen.getByPlaceholderText('e.g. C172 or Cessna')).toHaveAttribute('maxlength', '8')
+  })
+
   it('lets every prefilled field be edited by hand before submitting, tracked with no fleet aircraft', async () => {
     const trackingStartFree = vi.fn().mockResolvedValue(1)
     setWinglog({

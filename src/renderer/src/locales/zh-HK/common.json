@@ -861,10 +861,10 @@
     "change": "更改",
     "details": "詳情",
     "less": "收起",
-    "plannedTitle": "已計劃",
+    "plannedTitle": "已編排",
     "startsByItself": "飛機一移動就會自動開始",
     "noFlightOnSimPc": "模擬飛行電腦上沒有航班",
-    "noFlightOnSimPcBody": "在簽派中計劃一個航班（在這裡或模擬飛行電腦上），它就會顯示在這裡。",
+    "noFlightOnSimPcBody": "在這部電腦或模擬飛行電腦的「簽派」中編排航班，航班就會在這裏顯示。",
     "openDispatch": "開啟簽派"
   },
   "flightMap": {
@@ -920,7 +920,7 @@
     "holdAt": "在 {{point}} 等待",
     "layer": {
       "vfr": "VFR 圖層",
-      "vfrHint": "機場、距離圈、比例尺、近期航跡",
+      "vfrHint": "機場、距離環、比例尺、近期航跡",
       "networkTraffic": "{{network}} 交通",
       "wholeNetwork": "整個網絡",
       "wholeNetworkHint": "關：僅顯示附近交通",

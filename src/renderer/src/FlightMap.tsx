@@ -291,7 +291,7 @@ function FlightMapView({
   const networkTraffic = useNetworkTrafficOverlay({ mapRef, mapReady, live })
   const { atc } = useNetworkAtcOverlay({ mapRef, mapReady, live, layers: networkTraffic.layers })
   const taxiChart = useTaxiChartOverlay({ mapRef, mapReady, depIcao, arrIcao })
-  useTaxiRouteHighlight({ mapRef, mapReady, enabled: taxiChart.enabled, depIcao, arrIcao })
+  useTaxiRouteHighlight({ mapRef, mapReady, enabled: taxiChart.enabled, live, depIcao, arrIcao })
 
   const mapVisible = isMapVisible({ live, framed, followEnabled, trackLoading, hasAircraft })
 

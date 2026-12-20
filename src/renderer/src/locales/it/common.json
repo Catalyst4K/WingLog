@@ -877,7 +877,7 @@
     "plannedTitle": "Pianificato",
     "startsByItself": "Parte da solo quando l’aeromobile si muove",
     "noFlightOnSimPc": "Nessun volo sul PC del simulatore",
-    "noFlightOnSimPcBody": "Pianificane uno in Pianificazione, qui o sul PC del simulatore, e comparirà qui.",
+    "noFlightOnSimPcBody": "Crea un volo in Pianificazione, su questo computer o sul PC del simulatore, e comparirà qui.",
     "openDispatch": "Apri Pianificazione"
   },
   "flightMap": {
@@ -897,7 +897,7 @@
     "nearest": "Più vicino:",
     "hideTaxiChart": "Nascondi carta di rullaggio",
     "showTaxiChart": "Mostra carta di rullaggio",
-    "showTaxiChartTitle": "Mostra carta di rullaggio — rete completa delle vie di rullaggio dell'aeroporto di partenza/arrivo",
+    "showTaxiChartTitle": "Mostra carta di rullaggio",
     "loadingTaxiChart": "Caricamento della carta di rullaggio per {{icao}}… può richiedere alcuni minuti per gli aeroporti grandi",
     "approximateRoute": "Rotta approssimativa — nessun piano di volo registrato per questo volo",
     "showNetworkTraffic": "Mostra il traffico {{network}}",
@@ -933,7 +933,7 @@
     "holdAt": "Attendere a {{point}}",
     "layer": {
       "vfr": "Overlay VFR",
-      "vfrHint": "Aeroporti, cerchi di distanza, scala, traccia recente",
+      "vfrHint": "Aeroporti, anelli di distanza, scala, traccia recente",
       "networkTraffic": "Traffico {{network}}",
       "wholeNetwork": "Tutta la rete",
       "wholeNetworkHint": "Disattivo: solo il traffico vicino",

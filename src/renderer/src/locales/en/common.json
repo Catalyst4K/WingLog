@@ -874,7 +874,7 @@
     "plannedTitle": "Planned",
     "startsByItself": "Starts by itself when the aircraft moves",
     "noFlightOnSimPc": "No flight on the sim PC",
-    "noFlightOnSimPcBody": "Plan one in Dispatch, here or on the sim PC, and it shows here.",
+    "noFlightOnSimPcBody": "Plan one in Dispatch, on this computer or the sim PC, and it shows here.",
     "openDispatch": "Open Dispatch"
   },
   "flightMap": {

@@ -10,6 +10,8 @@ import { getAircraftUuidById } from '../db/aircraft-repo'
 import { getFlightIdByUuid, getFlightUuidById } from '../db/flight-repo'
 import type { WingLogDb } from '../db/client'
 import { t } from '../i18n'
+import { MAX_UUID_CHARS } from '../lan/twin-flight'
+import { logger } from '../logging/logger'
 
 /** Asks the sim PC a lookup (`HostLink.query`). */
 type Ask = (name: string, ...args: unknown[]) => Promise<unknown>
@@ -97,8 +99,11 @@ export class FlightRelay implements FlightRelayPort {
     const answer = await ask('flight.startFree', { flightUuid, aircraftUuid, ...input.fields })
     // The sim PC has accepted: nothing from here on may fail the press, or a second press would find the flight already tracked.
     const started =
-      typeof answer === 'string' && answer.length > 0 && answer.length <= 64 ? answer : flightUuid
-    await sync.run().catch(() => false)
+      typeof answer === 'string' && answer.length > 0 && answer.length <= MAX_UUID_CHARS ? answer : flightUuid
+    await sync.run().catch((error: unknown) => {
+      logger.warn('[flight-relay] sync after a free flight started failed:', error)
+      return false
+    })
     return getFlightIdByUuid(this.db, started) ?? null
   }
 

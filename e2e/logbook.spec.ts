@@ -164,6 +164,12 @@ test('a flight is a map page: the sheet scrolls up over the map, which stays put
     // At rest the sheet starts below the map's top part, leaving the route in view above it.
     expect(sheetBefore!.y).toBeGreaterThan(mapBefore!.y + 300)
 
+    // The mouse wheel over the sheet scrolls the page, though the scroller lets clicks through to the map.
+    await window.mouse.move(sheetBefore!.x + 40, sheetBefore!.y + 40)
+    await window.mouse.wheel(0, 200)
+    await expect.poll(async () => (await sheet.boundingBox())!.y).toBeLessThan(sheetBefore!.y - 100)
+    expect(await map.boundingBox()).toEqual(mapBefore)
+
     // Scroll down to the receipts: the sheet moves up, the map doesn't.
     const receipts = sheet.getByRole('region', { name: 'Ground services' })
     await receipts.scrollIntoViewIfNeeded()

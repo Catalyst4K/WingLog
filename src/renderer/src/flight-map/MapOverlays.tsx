@@ -443,7 +443,7 @@ function NearestAirfieldPill(props: { text: string }): React.JSX.Element {
 }
 
 /**
- * The taxi chart's loading pill at the bottom right.
+ * The taxi chart's loading pill at the bottom right, above a page's sheet.
  *
  * @param props The airport whose chart is loading.
  * @returns The element.
@@ -452,9 +452,13 @@ function TaxiChartLoadingPill(props: { icao: string; phone?: boolean }): React.J
   const { t } = useTranslation()
   const label = t('flightMap.loadingTaxiChart', { icao: props.icao })
   return (
-    // On the PC above the Key button at the bottom right.
+    // On the PC above the Key button at the bottom right, and above a page's sheet (--map-bottom-inset, set by FlightMap's `sheet`).
     <div
-      className={cn('absolute', props.phone ? 'right-3 bottom-3' : 'right-4 bottom-16', PILL_CLASS_NAME)}
+      className={cn(
+        'absolute',
+        props.phone ? 'right-3 bottom-3' : 'right-4 bottom-[calc(var(--map-bottom-inset,0px)+4rem)]',
+        PILL_CLASS_NAME
+      )}
       aria-label={label}
     >
       {label}

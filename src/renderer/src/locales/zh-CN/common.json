@@ -865,7 +865,7 @@
     "plannedTitle": "已计划",
     "startsByItself": "飞机一移动就会自动开始",
     "noFlightOnSimPc": "模拟器电脑上没有航班",
-    "noFlightOnSimPcBody": "在签派中计划一个航班（在这里或模拟器电脑上），它就会显示在这里。",
+    "noFlightOnSimPcBody": "在这台电脑或模拟器电脑的“签派”中规划航班，它就会显示在这里。",
     "openDispatch": "打开签派"
   },
   "flightMap": {
@@ -885,7 +885,7 @@
     "nearest": "最近：",
     "hideTaxiChart": "隐藏滑行图",
     "showTaxiChart": "显示滑行图",
-    "showTaxiChartTitle": "显示滑行图 — 出发/到达机场的完整滑行道网络",
+    "showTaxiChartTitle": "显示滑行图",
     "loadingTaxiChart": "正在加载 {{icao}} 的滑行图……大型机场可能需要几分钟",
     "approximateRoute": "近似航路 — 该航班没有存档的飞行计划",
     "showNetworkTraffic": "显示 {{network}} 交通",
@@ -921,7 +921,7 @@
     "holdAt": "在 {{point}} 等待",
     "layer": {
       "vfr": "VFR 图层",
-      "vfrHint": "机场、距离圈、比例尺、近期航迹",
+      "vfrHint": "机场、距离环、比例尺、近期航迹",
       "networkTraffic": "{{network}} 交通",
       "wholeNetwork": "整个网络",
       "wholeNetworkHint": "关：仅显示附近交通",

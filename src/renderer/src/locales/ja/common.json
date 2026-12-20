@@ -861,10 +861,10 @@
     "change": "変更",
     "details": "詳細",
     "less": "閉じる",
-    "plannedTitle": "計画済み",
+    "plannedTitle": "予定便",
     "startsByItself": "機体が動き出すと自動で開始します",
     "noFlightOnSimPc": "シムPCにフライトがありません",
-    "noFlightOnSimPcBody": "運航計画で、このPCかシムPCで計画すると、ここに表示されます。",
+    "noFlightOnSimPcBody": "このPCまたはシムPCの「運航計画」でフライトを計画すると、ここに表示されます。",
     "openDispatch": "運航計画を開く"
   },
   "flightMap": {
@@ -920,7 +920,7 @@
     "holdAt": "{{point}} で待機",
     "layer": {
       "vfr": "VFR表示",
-      "vfrHint": "飛行場、距離リング、縮尺、最近の航跡",
+      "vfrHint": "飛行場、距離環、縮尺、直近の航跡",
       "networkTraffic": "{{network}} の他機",
       "wholeNetwork": "ネットワーク全体",
       "wholeNetworkHint": "オフ：自機周辺の他機のみ",

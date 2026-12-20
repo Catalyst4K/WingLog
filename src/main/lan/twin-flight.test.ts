@@ -87,6 +87,7 @@ describe('what a twin may make the sim PC do with a flight', () => {
   const flightsChanged = vi.fn()
   const syncTold = vi.fn()
   let telemetry: SimTelemetry | undefined
+  let simConnected = false
 
   beforeEach(() => {
     db = createDb(':memory:').db
@@ -94,6 +95,7 @@ describe('what a twin may make the sim PC do with a flight', () => {
     aircraftId = createAircraft(db, { registration: 'G-TEST', icaoType: 'A320' }).id
     vi.clearAllMocks()
     telemetry = undefined
+    simConnected = false
   })
 
   function control() {
@@ -102,6 +104,7 @@ describe('what a twin may make the sim PC do with a flight', () => {
       trackingController: tracking,
       autoStartDetector: autoStart,
       getLastTelemetry: () => telemetry,
+      isSimConnected: () => simConnected,
       releaseReplay,
       onFlightsChanged: flightsChanged,
       scheduleBackgroundSync: syncTold
@@ -287,6 +290,7 @@ describe('what a twin may make the sim PC do with a flight', () => {
     })
     const connected = (): void => {
       telemetry = {} as SimTelemetry
+      simConnected = true
     }
     const startFree = (over: Record<string, unknown> = {}) => control().startFree(request(over) as never)
 
@@ -333,6 +337,7 @@ describe('what a twin may make the sim PC do with a flight', () => {
       const flight = existingFree()
       tracking.getActive.mockReturnValue({ flightId: flight.id, phase: 'preflight' })
       telemetry = undefined
+      simConnected = false
       expect(startFree()).toBe('free-1')
       expect(tracking.startFree).not.toHaveBeenCalled()
       expect(syncTold).not.toHaveBeenCalled()
@@ -357,6 +362,13 @@ describe('what a twin may make the sim PC do with a flight', () => {
     })
 
     it('refuses when the sim is not connected', () => {
+      expect(refusedWith(() => startFree())).toBe('sim-not-connected')
+      expect(tracking.startFree).not.toHaveBeenCalled()
+    })
+
+    it('refuses once the sim has quit, though its last telemetry is still held', () => {
+      connected()
+      simConnected = false
       expect(refusedWith(() => startFree())).toBe('sim-not-connected')
       expect(tracking.startFree).not.toHaveBeenCalled()
     })

@@ -862,10 +862,10 @@
     "change": "變更",
     "details": "詳情",
     "less": "收起",
-    "plannedTitle": "已計畫",
+    "plannedTitle": "已規劃",
     "startsByItself": "飛機一移動就會自動開始",
     "noFlightOnSimPc": "模擬器電腦上沒有航班",
-    "noFlightOnSimPcBody": "在簽派中規劃一個航班（在這裡或模擬器電腦上），它就會顯示在這裡。",
+    "noFlightOnSimPcBody": "在這台電腦或模擬器電腦的「簽派」中規劃航班，它就會顯示在這裡。",
     "openDispatch": "開啟簽派"
   },
   "flightMap": {
@@ -885,7 +885,7 @@
     "nearest": "最近：",
     "hideTaxiChart": "隱藏滑行圖",
     "showTaxiChart": "顯示滑行圖",
-    "showTaxiChartTitle": "顯示滑行圖 — 出發/抵達機場的完整滑行道網路",
+    "showTaxiChartTitle": "顯示滑行圖",
     "loadingTaxiChart": "正在載入 {{icao}} 的滑行圖……大型機場可能需要幾分鐘",
     "approximateRoute": "近似航路 — 此航班沒有存檔的飛行計畫",
     "showNetworkTraffic": "顯示 {{network}} 交通",
@@ -921,7 +921,7 @@
     "holdAt": "在 {{point}} 等待",
     "layer": {
       "vfr": "VFR 圖層",
-      "vfrHint": "機場、距離圈、比例尺、近期航跡",
+      "vfrHint": "機場、距離環、比例尺、近期航跡",
       "networkTraffic": "{{network}} 交通",
       "wholeNetwork": "整個網路",
       "wholeNetworkHint": "關：僅顯示附近交通",
