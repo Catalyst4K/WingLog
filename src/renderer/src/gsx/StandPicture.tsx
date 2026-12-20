@@ -67,6 +67,48 @@ function Jetway(props: { edge: number; ahead: number; docked: boolean }): React.
   )
 }
 
+interface StandMarker {
+  side: number
+  y: number
+  labels: { text: string; service: Service }[]
+}
+
+/**
+ * Stack labels that share a door or hold. A rear-only cargo report still belongs aft.
+ * @param services GSX's live service states.
+ * @returns Each occupied location with all of its labels.
+ */
+function standMarkers(services: Service[]): StandMarker[] {
+  const markers: StandMarker[] = []
+  function add(side: number, y: number, text: string, service: Service): void {
+    let marker = markers.find((item) => item.side === side && item.y === y)
+    if (!marker) {
+      marker = { side, y, labels: [] }
+      markers.push(marker)
+    }
+    marker.labels.push({ text, service })
+  }
+  for (const service of services) {
+    if (Object.hasOwn(pins, service.id) && serviceLight(service) !== 'off') {
+      const [side, y] = pins[service.id]
+      const door =
+        service.id === 'Boarding' || service.id === 'Deboarding'
+          ? ' · L1'
+          : service.id === 'Catering'
+            ? ' · R1'
+            : ''
+      add(side, y, service.displayName + door, service)
+    }
+    for (const cargo of service.detail?.cargo ?? []) {
+      const hold = cargo.hold.trim().toLowerCase()
+      // Unknown holds have no reliable position. Their figures stay in the service list.
+      if (hold === 'front' || hold === 'rear')
+        add(1, hold === 'front' ? -8 : 6, `${cargo.hold} ${cargo.done}/${cargo.total}`, service)
+    }
+  }
+  return markers
+}
+
 /** A nose-up apron in metres. The service list provides the accessible text for the pins.
  * @param props Stand geometry, live services and occupied neighbours.
  * @returns A decorative background on desktop or an inline picture in narrow windows.
@@ -80,8 +122,7 @@ export function StandPicture(props: {
   const { geometry: g, services, occupied = [] } = props
   const edge = -(g.terminalAheadM ?? 28)
   const docked = services.some((s) => s.id === 'OperateJetways' && s.detail?.phase === 'docked')
-  const cargo = services.flatMap((service) => service.detail?.cargo ?? [])
-  const active = services.filter((s) => Object.hasOwn(pins, s.id) && serviceLight(s) !== 'off')
+  const markers = standMarkers(services)
   return (
     <div
       aria-hidden="true"
@@ -150,31 +191,23 @@ export function StandPicture(props: {
           <path fill="currentColor" d={aircraft} />
           {!g.remote && <Jetway key={g.mine.name} edge={edge} ahead={0} docked={docked} />}
         </svg>
-        {cargo.map((hold, index) => (
+        {markers.map(({ side, y, labels }) => (
           <span
-            key={hold.hold}
-            className="glass-panel absolute left-[54%] max-w-[40%] truncate px-2 py-1 text-xs @3xl:max-w-[12%]"
-            style={{ top: index === 0 ? '39%' : '56%' }}
+            key={side + ':' + y}
+            className="absolute flex max-w-[42%] -translate-y-1/2 flex-col gap-1 @3xl:max-w-[12%]"
+            style={{ top: `${50 + (y * 100) / 90}%`, [side < 0 ? 'right' : 'left']: '54%' }}
           >
-            {hold.hold} {hold.done}/{hold.total}
+            {labels.map(({ text, service }, index) => (
+              <span
+                key={index}
+                className="glass-panel flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-medium"
+              >
+                <ServiceLight state={serviceLight(service)} />
+                <span className="truncate">{text}</span>
+              </span>
+            ))}
           </span>
         ))}
-        {active.map((s) => {
-          const [side, y] = pins[s.id]
-          return (
-            <span
-              key={s.id}
-              className="glass-panel absolute flex rounded-full font-medium max-w-[42%] @3xl:max-w-[12%] -translate-y-1/2 items-center gap-1.5 px-2 py-1 text-xs"
-              style={{ top: `${50 + (y * 100) / 90}%`, [side < 0 ? 'right' : 'left']: '54%' }}
-            >
-              <ServiceLight state={serviceLight(s)} />
-              <span className="truncate">
-                {s.displayName}
-                {s.id === 'Boarding' || s.id === 'Deboarding' ? ' · L1' : s.id === 'Catering' ? ' · R1' : ''}
-              </span>
-            </span>
-          )
-        })}
       </div>
     </div>
   )

@@ -55,3 +55,19 @@ it('moves the same bridge and cabin around a fixed hinge when the GSX phase chan
   rerender(<StandPicture geometry={geometry} services={[{ ...jetway, detail: { phase: 'undocking' } }]} />)
   expect(cabin?.getAttribute('style')).toBe(folded)
 })
+
+it('stacks both L1 services and locates rear-only cargo behind the wing', () => {
+  const geometry = buildStandPicture(mine, [mine, next])
+  const rear = { hold: 'rear', unit: 'ULDs', done: 3, total: 6, trip: 1, trips: 2, train: 'idle' }
+  const services = [
+    { ...jetway, id: 'Deboarding', displayName: 'Deboarding' },
+    { ...jetway, id: 'Boarding', displayName: 'Boarding', state: 'performing', detail: { cargo: [rear] } }
+  ]
+  const { getByText } = render(<StandPicture geometry={geometry} services={services} />)
+  const door = getByText('Deboarding · L1').parentElement?.parentElement
+  expect(door).toHaveClass('flex-col')
+  expect(door).toContainElement(getByText('Boarding · L1'))
+  expect(door?.querySelectorAll('[data-slot="status-light"]')).toHaveLength(2)
+  const hold = getByText('rear 3/6').parentElement?.parentElement
+  expect(parseFloat(hold?.style.top ?? '')).toBeGreaterThan(50)
+})

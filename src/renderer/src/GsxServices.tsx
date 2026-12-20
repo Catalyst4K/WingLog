@@ -160,11 +160,12 @@ export function ServicesList(props: {
   menu: React.ReactNode
 }): React.JSX.Element {
   const { t } = useTranslation()
-  if (props.services.length === 0) return <>{props.menu}</>
+  const panel = 'glass-panel relative z-10 min-w-0 p-4 order-4'
+  if (props.services.length === 0) return <div className={panel}>{props.menu}</div>
   const visible = visibleServices(props.services)
   const hidden = hiddenServices(props.services)
   return (
-    <section className="flex flex-col" aria-label={t('gsxRemotePanel.services')}>
+    <section className={`${panel} flex flex-col`} aria-label={t('gsxRemotePanel.services')}>
       <SectionHeading className="order-1 @3xl:order-2" level={3} title={t('gsxRemotePanel.services')} />
       <div className="order-2 pt-1 pb-3 @3xl:order-1 @3xl:pb-6">{props.menu}</div>
       <ul className="order-3 m-0 flex list-none flex-col p-0">

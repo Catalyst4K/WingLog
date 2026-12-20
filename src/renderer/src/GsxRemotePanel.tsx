@@ -478,31 +478,29 @@ export function GsxRemotePanel(props: { canEditRoutines?: boolean; fullPage?: bo
               <GateHeader gate={gate} connected={status.state === 'connected'} />
             </div>
           )}
-          <div className="glass-panel relative z-10 min-w-0 p-4 order-4">
-            <ServicesList
-              services={services}
-              menu={
-                <div className="flex flex-col gap-5">
-                  <MenuHeader
-                    menu={menu}
-                    onToggle={asyncHandler('GsxRemotePanel gsx.toggleMenu', () =>
-                      live.command('gsx.toggleMenu')
-                    )}
-                  />
-                  <MenuEntries
-                    menu={menu}
-                    onPick={asyncHandler('GsxRemotePanel gsx.pickMenu', (index) =>
-                      live.command('gsx.pickMenu', index)
-                    )}
-                    onSearch={asyncHandler('GsxRemotePanel gsx.search', (text) =>
-                      live.command('gsx.search', text)
-                    )}
-                    atcStand={atcStand}
-                  />
-                </div>
-              }
-            />
-          </div>
+          <ServicesList
+            services={services}
+            menu={
+              <div className="flex flex-col gap-5">
+                <MenuHeader
+                  menu={menu}
+                  onToggle={asyncHandler('GsxRemotePanel gsx.toggleMenu', () =>
+                    live.command('gsx.toggleMenu')
+                  )}
+                />
+                <MenuEntries
+                  menu={menu}
+                  onPick={asyncHandler('GsxRemotePanel gsx.pickMenu', (index) =>
+                    live.command('gsx.pickMenu', index)
+                  )}
+                  onSearch={asyncHandler('GsxRemotePanel gsx.search', (text) =>
+                    live.command('gsx.search', text)
+                  )}
+                  atcStand={atcStand}
+                />
+              </div>
+            }
+          />
         </div>
         {gate?.airportIcao &&
           status.state === 'connected' &&
