@@ -856,17 +856,17 @@
       "zoom": "缩放",
       "wholeRoute": "整条航路",
       "stepClimb": "阶梯爬升至 {{altitude}}",
-      "show": "Profile"
+      "show": "剖面"
     },
     "flightInProgress": "进行中的航班",
     "change": "更改",
-    "details": "Details",
-    "less": "Less",
-    "plannedTitle": "Planned",
-    "startsByItself": "Starts by itself when the aircraft moves",
-    "noFlightOnSimPc": "No flight on the sim PC",
-    "noFlightOnSimPcBody": "Plan one in Dispatch, here or on the sim PC, and it shows here.",
-    "openDispatch": "Open Dispatch"
+    "details": "详情",
+    "less": "收起",
+    "plannedTitle": "已计划",
+    "startsByItself": "飞机一移动就会自动开始",
+    "noFlightOnSimPc": "模拟器电脑上没有航班",
+    "noFlightOnSimPcBody": "在签派中计划一个航班（在这里或模拟器电脑上），它就会显示在这里。",
+    "openDispatch": "打开签派"
   },
   "flightMap": {
     "stopCentering": "停止以飞机为中心",
@@ -920,16 +920,16 @@
     "holdShort": "{{runway}} 前等待",
     "holdAt": "在 {{point}} 等待",
     "layer": {
-      "vfr": "VFR overlay",
-      "vfrHint": "Airfields, range rings, scale, recent track",
-      "networkTraffic": "{{network}} traffic",
-      "wholeNetwork": "Whole network",
-      "wholeNetworkHint": "Off: only traffic near you",
-      "simTraffic": "Sim traffic",
-      "atc": "{{network}} ATC",
-      "taxiChart": "Taxi chart",
-      "on": "On",
-      "off": "Off"
+      "vfr": "VFR 图层",
+      "vfrHint": "机场、距离圈、比例尺、近期航迹",
+      "networkTraffic": "{{network}} 交通",
+      "wholeNetwork": "整个网络",
+      "wholeNetworkHint": "关：仅显示附近交通",
+      "simTraffic": "模拟器交通",
+      "atc": "{{network}} 管制",
+      "taxiChart": "滑行图",
+      "on": "开",
+      "off": "关"
     }
   },
   "logbookView": {
@@ -1023,7 +1023,7 @@
     "route": "航路",
     "planned": "计划",
     "flown": "实飞",
-    "estimated": "Estimated",
+    "estimated": "估算",
     "airportsTo": "{{dep}}至{{arr}}",
     "speedMode": "速度显示为",
     "fuelPercentOfPlan": "计划的 {{pct}}%",

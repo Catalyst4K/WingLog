@@ -855,17 +855,17 @@
       "zoom": "확대/축소",
       "wholeRoute": "전체 경로",
       "stepClimb": "{{altitude}}까지 단계 상승",
-      "show": "Profile"
+      "show": "고도 프로필"
     },
     "flightInProgress": "비행 중",
     "change": "변경",
-    "details": "Details",
-    "less": "Less",
-    "plannedTitle": "Planned",
-    "startsByItself": "Starts by itself when the aircraft moves",
-    "noFlightOnSimPc": "No flight on the sim PC",
-    "noFlightOnSimPcBody": "Plan one in Dispatch, here or on the sim PC, and it shows here.",
-    "openDispatch": "Open Dispatch"
+    "details": "상세",
+    "less": "접기",
+    "plannedTitle": "계획됨",
+    "startsByItself": "항공기가 움직이면 자동으로 시작됩니다",
+    "noFlightOnSimPc": "시뮬레이터 PC에 비행이 없습니다",
+    "noFlightOnSimPcBody": "운항 계획에서 이 PC나 시뮬레이터 PC로 계획하면 여기에 표시됩니다.",
+    "openDispatch": "운항 계획 열기"
   },
   "flightMap": {
     "stopCentering": "항공기 중심 고정 해제",
@@ -919,16 +919,16 @@
     "holdShort": "활주로 {{runway}} 진입 전 대기",
     "holdAt": "{{point}}에서 대기",
     "layer": {
-      "vfr": "VFR overlay",
-      "vfrHint": "Airfields, range rings, scale, recent track",
-      "networkTraffic": "{{network}} traffic",
-      "wholeNetwork": "Whole network",
-      "wholeNetworkHint": "Off: only traffic near you",
-      "simTraffic": "Sim traffic",
+      "vfr": "VFR 오버레이",
+      "vfrHint": "비행장, 거리 링, 축척, 최근 항적",
+      "networkTraffic": "{{network}} 트래픽",
+      "wholeNetwork": "전체 네트워크",
+      "wholeNetworkHint": "꺼짐: 주변 트래픽만",
+      "simTraffic": "시뮬레이터 트래픽",
       "atc": "{{network}} ATC",
-      "taxiChart": "Taxi chart",
-      "on": "On",
-      "off": "Off"
+      "taxiChart": "지상 이동 차트",
+      "on": "켜짐",
+      "off": "꺼짐"
     }
   },
   "logbookView": {
@@ -1022,7 +1022,7 @@
     "route": "경로",
     "planned": "계획",
     "flown": "실제 항적",
-    "estimated": "Estimated",
+    "estimated": "추정",
     "airportsTo": "{{dep}} 출발 {{arr}} 도착",
     "speedMode": "속도 표시 방식",
     "fuelPercentOfPlan": "계획의 {{pct}}%",

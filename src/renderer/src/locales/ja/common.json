@@ -855,17 +855,17 @@
       "zoom": "拡大率",
       "wholeRoute": "経路全体",
       "stepClimb": "{{altitude}} まで段階上昇",
-      "show": "Profile"
+      "show": "高度断面"
     },
     "flightInProgress": "飛行中",
     "change": "変更",
-    "details": "Details",
-    "less": "Less",
-    "plannedTitle": "Planned",
-    "startsByItself": "Starts by itself when the aircraft moves",
-    "noFlightOnSimPc": "No flight on the sim PC",
-    "noFlightOnSimPcBody": "Plan one in Dispatch, here or on the sim PC, and it shows here.",
-    "openDispatch": "Open Dispatch"
+    "details": "詳細",
+    "less": "閉じる",
+    "plannedTitle": "計画済み",
+    "startsByItself": "機体が動き出すと自動で開始します",
+    "noFlightOnSimPc": "シムPCにフライトがありません",
+    "noFlightOnSimPcBody": "運航計画で、このPCかシムPCで計画すると、ここに表示されます。",
+    "openDispatch": "運航計画を開く"
   },
   "flightMap": {
     "stopCentering": "自機の追従を解除",
@@ -919,16 +919,16 @@
     "holdShort": "滑走路 {{runway}} の手前で待機",
     "holdAt": "{{point}} で待機",
     "layer": {
-      "vfr": "VFR overlay",
-      "vfrHint": "Airfields, range rings, scale, recent track",
-      "networkTraffic": "{{network}} traffic",
-      "wholeNetwork": "Whole network",
-      "wholeNetworkHint": "Off: only traffic near you",
-      "simTraffic": "Sim traffic",
-      "atc": "{{network}} ATC",
-      "taxiChart": "Taxi chart",
-      "on": "On",
-      "off": "Off"
+      "vfr": "VFR表示",
+      "vfrHint": "飛行場、距離リング、縮尺、最近の航跡",
+      "networkTraffic": "{{network}} の他機",
+      "wholeNetwork": "ネットワーク全体",
+      "wholeNetworkHint": "オフ：自機周辺の他機のみ",
+      "simTraffic": "シムの他機",
+      "atc": "{{network}} のATC",
+      "taxiChart": "地上走行図",
+      "on": "オン",
+      "off": "オフ"
     }
   },
   "logbookView": {
@@ -1022,7 +1022,7 @@
     "route": "経路",
     "planned": "計画",
     "flown": "実際の航跡",
-    "estimated": "Estimated",
+    "estimated": "推定",
     "airportsTo": "{{dep}} 発 {{arr}} 行き",
     "speedMode": "速度の表示形式",
     "fuelPercentOfPlan": "計画の {{pct}} %",

@@ -868,17 +868,17 @@
       "zoom": "Zoom",
       "wholeRoute": "Intera rotta",
       "stepClimb": "Salita a gradini a {{altitude}}",
-      "show": "Profile"
+      "show": "Profilo"
     },
     "flightInProgress": "Volo in corso",
     "change": "Modifica",
-    "details": "Details",
-    "less": "Less",
-    "plannedTitle": "Planned",
-    "startsByItself": "Starts by itself when the aircraft moves",
-    "noFlightOnSimPc": "No flight on the sim PC",
-    "noFlightOnSimPcBody": "Plan one in Dispatch, here or on the sim PC, and it shows here.",
-    "openDispatch": "Open Dispatch"
+    "details": "Dettagli",
+    "less": "Meno",
+    "plannedTitle": "Pianificato",
+    "startsByItself": "Parte da solo quando l’aeromobile si muove",
+    "noFlightOnSimPc": "Nessun volo sul PC del simulatore",
+    "noFlightOnSimPcBody": "Pianificane uno in Pianificazione, qui o sul PC del simulatore, e comparirà qui.",
+    "openDispatch": "Apri Pianificazione"
   },
   "flightMap": {
     "stopCentering": "Interrompi centratura sull'aeromobile",
@@ -932,16 +932,16 @@
     "holdShort": "Attendere prima di {{runway}}",
     "holdAt": "Attendere a {{point}}",
     "layer": {
-      "vfr": "VFR overlay",
-      "vfrHint": "Airfields, range rings, scale, recent track",
-      "networkTraffic": "{{network}} traffic",
-      "wholeNetwork": "Whole network",
-      "wholeNetworkHint": "Off: only traffic near you",
-      "simTraffic": "Sim traffic",
-      "atc": "{{network}} ATC",
-      "taxiChart": "Taxi chart",
-      "on": "On",
-      "off": "Off"
+      "vfr": "Overlay VFR",
+      "vfrHint": "Aeroporti, cerchi di distanza, scala, traccia recente",
+      "networkTraffic": "Traffico {{network}}",
+      "wholeNetwork": "Tutta la rete",
+      "wholeNetworkHint": "Disattivo: solo il traffico vicino",
+      "simTraffic": "Traffico del sim",
+      "atc": "ATC {{network}}",
+      "taxiChart": "Carta di rullaggio",
+      "on": "Attivo",
+      "off": "Disattivo"
     }
   },
   "logbookView": {
@@ -1036,7 +1036,7 @@
     "route": "Rotta",
     "planned": "Pianificata",
     "flown": "Volata",
-    "estimated": "Estimated",
+    "estimated": "Stimata",
     "airportsTo": "{{dep}} per {{arr}}",
     "speedMode": "Velocità mostrata come",
     "fuelPercentOfPlan": "{{pct}} % del piano",

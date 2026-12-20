@@ -894,17 +894,17 @@
       "zoom": "Масштаб",
       "wholeRoute": "Весь маршрут",
       "stepClimb": "Ступенчатый набор до {{altitude}}",
-      "show": "Profile"
+      "show": "Профиль"
     },
     "flightInProgress": "Текущий рейс",
     "change": "Изменить",
-    "details": "Details",
-    "less": "Less",
-    "plannedTitle": "Planned",
-    "startsByItself": "Starts by itself when the aircraft moves",
-    "noFlightOnSimPc": "No flight on the sim PC",
-    "noFlightOnSimPcBody": "Plan one in Dispatch, here or on the sim PC, and it shows here.",
-    "openDispatch": "Open Dispatch"
+    "details": "Подробнее",
+    "less": "Свернуть",
+    "plannedTitle": "Запланирован",
+    "startsByItself": "Начнётся сам, когда самолёт тронется",
+    "noFlightOnSimPc": "На ПК симулятора нет рейса",
+    "noFlightOnSimPcBody": "Спланируйте его в «Диспетчеризации», здесь или на ПК симулятора, и он появится здесь.",
+    "openDispatch": "Открыть «Диспетчеризацию»"
   },
   "flightMap": {
     "stopCentering": "Прекратить центрирование на самолёте",
@@ -958,16 +958,16 @@
     "holdShort": "Ждать перед {{runway}}",
     "holdAt": "Ждать у {{point}}",
     "layer": {
-      "vfr": "VFR overlay",
-      "vfrHint": "Airfields, range rings, scale, recent track",
-      "networkTraffic": "{{network}} traffic",
-      "wholeNetwork": "Whole network",
-      "wholeNetworkHint": "Off: only traffic near you",
-      "simTraffic": "Sim traffic",
-      "atc": "{{network}} ATC",
-      "taxiChart": "Taxi chart",
-      "on": "On",
-      "off": "Off"
+      "vfr": "Слой VFR",
+      "vfrHint": "Аэродромы, кольца дальности, масштаб, недавний путь",
+      "networkTraffic": "Трафик {{network}}",
+      "wholeNetwork": "Вся сеть",
+      "wholeNetworkHint": "Выкл.: только трафик рядом",
+      "simTraffic": "Трафик симулятора",
+      "atc": "Диспетчеры {{network}}",
+      "taxiChart": "Карта руления",
+      "on": "Вкл.",
+      "off": "Выкл."
     }
   },
   "logbookView": {
@@ -1064,7 +1064,7 @@
     "route": "Маршрут",
     "planned": "По плану",
     "flown": "Пролетено",
-    "estimated": "Estimated",
+    "estimated": "Расчётный",
     "airportsTo": "{{dep}} — {{arr}}",
     "speedMode": "Скорость в виде",
     "fuelPercentOfPlan": "{{pct}} % от плана",

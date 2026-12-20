@@ -865,17 +865,17 @@
       "zoom": "Zoom",
       "wholeRoute": "Ganze Strecke",
       "stepClimb": "Stufensteigflug auf {{altitude}}",
-      "show": "Profile"
+      "show": "Profil"
     },
     "flightInProgress": "Laufender Flug",
     "change": "Ändern",
     "details": "Details",
-    "less": "Less",
-    "plannedTitle": "Planned",
-    "startsByItself": "Starts by itself when the aircraft moves",
-    "noFlightOnSimPc": "No flight on the sim PC",
-    "noFlightOnSimPcBody": "Plan one in Dispatch, here or on the sim PC, and it shows here.",
-    "openDispatch": "Open Dispatch"
+    "less": "Weniger",
+    "plannedTitle": "Geplant",
+    "startsByItself": "Startet von selbst, sobald sich das Flugzeug bewegt",
+    "noFlightOnSimPc": "Kein Flug auf dem Sim-PC",
+    "noFlightOnSimPcBody": "Plane einen in der Flugplanung, hier oder auf dem Sim-PC, dann erscheint er hier.",
+    "openDispatch": "Flugplanung öffnen"
   },
   "flightMap": {
     "stopCentering": "Zentrierung auf Flugzeug stoppen",
@@ -929,16 +929,16 @@
     "holdShort": "Vor {{runway}} halten",
     "holdAt": "Halten bei {{point}}",
     "layer": {
-      "vfr": "VFR overlay",
-      "vfrHint": "Airfields, range rings, scale, recent track",
-      "networkTraffic": "{{network}} traffic",
-      "wholeNetwork": "Whole network",
-      "wholeNetworkHint": "Off: only traffic near you",
-      "simTraffic": "Sim traffic",
-      "atc": "{{network}} ATC",
-      "taxiChart": "Taxi chart",
-      "on": "On",
-      "off": "Off"
+      "vfr": "VFR-Overlay",
+      "vfrHint": "Flugplätze, Entfernungsringe, Maßstab, letzte Strecke",
+      "networkTraffic": "{{network}}-Verkehr",
+      "wholeNetwork": "Ganzes Netzwerk",
+      "wholeNetworkHint": "Aus: nur Verkehr in deiner Nähe",
+      "simTraffic": "Sim-Verkehr",
+      "atc": "{{network}}-ATC",
+      "taxiChart": "Rollkarte",
+      "on": "An",
+      "off": "Aus"
     }
   },
   "logbookView": {
@@ -1033,7 +1033,7 @@
     "route": "Strecke",
     "planned": "Geplant",
     "flown": "Geflogen",
-    "estimated": "Estimated",
+    "estimated": "Geschätzt",
     "airportsTo": "{{dep}} nach {{arr}}",
     "speedMode": "Geschwindigkeit als",
     "fuelPercentOfPlan": "{{pct}} % vom Plan",

@@ -885,17 +885,17 @@
       "zoom": "Масштаб",
       "wholeRoute": "Увесь маршрут",
       "stepClimb": "Ступінчастий набір висоти до {{altitude}}",
-      "show": "Profile"
+      "show": "Профіль"
     },
     "flightInProgress": "Триває політ",
     "change": "Змінити",
-    "details": "Details",
-    "less": "Less",
-    "plannedTitle": "Planned",
-    "startsByItself": "Starts by itself when the aircraft moves",
-    "noFlightOnSimPc": "No flight on the sim PC",
-    "noFlightOnSimPcBody": "Plan one in Dispatch, here or on the sim PC, and it shows here.",
-    "openDispatch": "Open Dispatch"
+    "details": "Докладніше",
+    "less": "Згорнути",
+    "plannedTitle": "Заплановано",
+    "startsByItself": "Почнеться саме, коли літак рушить",
+    "noFlightOnSimPc": "На ПК із симулятором немає рейсу",
+    "noFlightOnSimPcBody": "Сплануйте його в «Плануванні», тут або на ПК із симулятором, і він з’явиться тут.",
+    "openDispatch": "Відкрити «Планування»"
   },
   "flightMap": {
     "stopCentering": "Не центрувати на літаку",
@@ -949,16 +949,16 @@
     "holdShort": "Зупиніться перед ЗПС {{runway}}",
     "holdAt": "Зачекайте в точці {{point}}",
     "layer": {
-      "vfr": "VFR overlay",
-      "vfrHint": "Airfields, range rings, scale, recent track",
-      "networkTraffic": "{{network}} traffic",
-      "wholeNetwork": "Whole network",
-      "wholeNetworkHint": "Off: only traffic near you",
-      "simTraffic": "Sim traffic",
-      "atc": "{{network}} ATC",
-      "taxiChart": "Taxi chart",
-      "on": "On",
-      "off": "Off"
+      "vfr": "Шар VFR",
+      "vfrHint": "Аеродроми, кільця відстані, масштаб, недавній трек",
+      "networkTraffic": "Рух у мережі {{network}}",
+      "wholeNetwork": "Уся мережа",
+      "wholeNetworkHint": "Вимкнено: лише рух поблизу",
+      "simTraffic": "Літаки в симуляторі",
+      "atc": "ATC у мережі {{network}}",
+      "taxiChart": "Схема руління",
+      "on": "Увімкнено",
+      "off": "Вимкнено"
     }
   },
   "logbookView": {
@@ -1055,7 +1055,7 @@
     "route": "Маршрут",
     "planned": "Запланований",
     "flown": "Фактичний",
-    "estimated": "Estimated",
+    "estimated": "Розрахунковий",
     "airportsTo": "З {{dep}} до {{arr}}",
     "speedMode": "Показувати швидкість як",
     "fuelPercentOfPlan": "{{pct}} % від плану",

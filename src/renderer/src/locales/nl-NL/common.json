@@ -865,17 +865,17 @@
       "zoom": "Zoom",
       "wholeRoute": "Hele route",
       "stepClimb": "Stapsgewijze klim naar {{altitude}}",
-      "show": "Profile"
+      "show": "Profiel"
     },
     "flightInProgress": "Vlucht bezig",
     "change": "Wijzigen",
     "details": "Details",
-    "less": "Less",
-    "plannedTitle": "Planned",
-    "startsByItself": "Starts by itself when the aircraft moves",
-    "noFlightOnSimPc": "No flight on the sim PC",
-    "noFlightOnSimPcBody": "Plan one in Dispatch, here or on the sim PC, and it shows here.",
-    "openDispatch": "Open Dispatch"
+    "less": "Minder",
+    "plannedTitle": "Gepland",
+    "startsByItself": "Start vanzelf zodra het toestel beweegt",
+    "noFlightOnSimPc": "Geen vlucht op de sim-pc",
+    "noFlightOnSimPcBody": "Plan er een in Planning, hier of op de sim-pc, en hij verschijnt hier.",
+    "openDispatch": "Planning openen"
   },
   "flightMap": {
     "stopCentering": "Toestel niet meer centreren",
@@ -929,16 +929,16 @@
     "holdShort": "Wacht vóór baan {{runway}}",
     "holdAt": "Wacht bij {{point}}",
     "layer": {
-      "vfr": "VFR overlay",
-      "vfrHint": "Airfields, range rings, scale, recent track",
-      "networkTraffic": "{{network}} traffic",
-      "wholeNetwork": "Whole network",
-      "wholeNetworkHint": "Off: only traffic near you",
-      "simTraffic": "Sim traffic",
-      "atc": "{{network}} ATC",
-      "taxiChart": "Taxi chart",
-      "on": "On",
-      "off": "Off"
+      "vfr": "VFR-laag",
+      "vfrHint": "Vliegvelden, afstandsringen, schaal, recent spoor",
+      "networkTraffic": "Verkeer op {{network}}",
+      "wholeNetwork": "Hele netwerk",
+      "wholeNetworkHint": "Uit: alleen verkeer in de buurt",
+      "simTraffic": "Simulatorverkeer",
+      "atc": "ATC op {{network}}",
+      "taxiChart": "Taxikaart",
+      "on": "Aan",
+      "off": "Uit"
     }
   },
   "logbookView": {
@@ -1033,7 +1033,7 @@
     "route": "Route",
     "planned": "Gepland",
     "flown": "Gevlogen",
-    "estimated": "Estimated",
+    "estimated": "Geschat",
     "airportsTo": "Van {{dep}} naar {{arr}}",
     "speedMode": "Snelheid tonen als",
     "fuelPercentOfPlan": "{{pct}}% van plan",
