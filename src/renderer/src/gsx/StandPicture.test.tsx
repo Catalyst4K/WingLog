@@ -36,3 +36,22 @@ it('shows a docked or folded jetway at a terminal and omits it on a remote apron
   expect(container).toHaveTextContent('N6')
   expect(container).not.toHaveTextContent('Jetway')
 })
+
+it('moves the same bridge and cabin around a fixed hinge when the GSX phase changes', () => {
+  const geometry = buildStandPicture(mine, [mine, next])
+  const { container, rerender } = render(<StandPicture geometry={geometry} services={[]} />)
+  const bridge = container.querySelectorAll('[data-jetway]')[1]
+  const arm = bridge.querySelector('g > g[style]')
+  const cabin = bridge.querySelector('rect')?.parentElement
+  const before = arm?.getAttribute('style')
+  const folded = cabin?.getAttribute('style')
+  expect(folded).toContain('rotate(0rad)')
+  rerender(<StandPicture geometry={geometry} services={[jetway]} />)
+  expect(container.querySelector('[data-jetway="docked"]')).toBe(bridge)
+  expect(arm?.getAttribute('style')).not.toBe(before)
+  const angle = arm?.getAttribute('style')?.match(/rotate\(([^)]+)\)/)?.[1]
+  expect(cabin?.getAttribute('style')).toContain(`rotate(-${angle})`)
+  expect(arm).toHaveClass('motion-safe:transition-transform')
+  rerender(<StandPicture geometry={geometry} services={[{ ...jetway, detail: { phase: 'undocking' } }]} />)
+  expect(cabin?.getAttribute('style')).toBe(folded)
+})

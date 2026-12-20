@@ -10,8 +10,8 @@ import { ServiceLight } from '../GsxServices'
 
 type Service = GsxRemoteServiceStatus
 const pins: Record<string, [number, number]> = {
-  Boarding: [-1, -12],
-  Deboarding: [-1, -12],
+  Boarding: [-1, -9],
+  Deboarding: [-1, -9],
   Catering: [1, -14],
   Refueling: [1, 2],
   Departure: [-1, 19],
@@ -19,7 +19,7 @@ const pins: Record<string, [number, number]> = {
   OperateStairs: [-1, 10],
   Lavatory: [1, 15],
   Water: [1, 10],
-  Cleaning: [-1, -5],
+  Cleaning: [-1, -3],
   DeIce: [-1, 2]
 }
 const aircraft =
@@ -32,8 +32,13 @@ const aircraft =
  */
 function Jetway(props: { edge: number; ahead: number; docked: boolean }): React.JSX.Element {
   const pivot = props.edge + 4
-  const x = props.docked ? -2.8 : -21
-  const y = props.docked ? -16.6 - props.ahead : pivot + 5
+  // The folded cabin follows the tube. Its own hinge turns the doorway flush with L1 on docking.
+  const dx = props.docked ? 10.2 : -8
+  const dy = props.docked ? -16.6 - props.ahead - pivot : 5
+  const angle = Math.atan2(dy, dx)
+  const reach = Math.hypot(dx, dy)
+  const cabinAngle = props.docked ? -angle : 0
+  const motion = 'motion-safe:transition-transform motion-safe:duration-[950ms] motion-safe:ease-in-out'
   return (
     <g
       data-jetway={props.docked ? 'docked' : 'folded'}
@@ -44,12 +49,20 @@ function Jetway(props: { edge: number; ahead: number; docked: boolean }): React.
     >
       <path d={`M-13 ${props.edge}V${pivot}`} strokeWidth="2.2" />
       <path d={`M-13 ${props.edge}V${pivot}`} stroke="var(--terminal)" strokeWidth="1.55" />
-      <path d={`M-13 ${pivot}L${x} ${y}`} strokeWidth="1.95" />
-      <path d={`M-13 ${pivot}L${x} ${y}`} stroke="var(--terminal)" strokeWidth="1.3" />
+      <g transform={`translate(-13 ${pivot})`}>
+        <g className={motion} style={{ transform: `rotate(${angle}rad)` }}>
+          <g className={motion} style={{ transform: `scaleX(${reach / 10})` }}>
+            <path d="M0 0H10" strokeWidth="1.95" />
+            <path d="M0 0H10" stroke="var(--terminal)" strokeWidth="1.3" />
+          </g>
+          <g className={motion} style={{ transform: `translateX(${reach}px) rotate(${cabinAngle}rad)` }}>
+            <rect x="-1.15" y="-1.15" width="2.3" height="2.3" rx=".35" />
+            <path d="M.92 -.82v1.64" stroke="currentColor" strokeWidth=".4" opacity=".7" />
+          </g>
+        </g>
+      </g>
       <circle cx="-13" cy={pivot} r="1.35" />
       <circle cx="-13" cy={pivot} r=".43" fill="var(--stand-line)" stroke="none" />
-      <rect x={x - 1.15} y={y - 1.15} width="2.3" height="2.3" rx=".35" />
-      <path d={`M${x + 0.85} ${y - 0.78}v1.56`} stroke="currentColor" opacity=".55" />
     </g>
   )
 }
@@ -133,7 +146,7 @@ export function StandPicture(props: {
           </g>
         ))}
         <path fill="currentColor" d={aircraft} />
-        {!g.remote && <Jetway edge={edge} ahead={0} docked={docked} />}
+        {!g.remote && <Jetway key={g.mine.name} edge={edge} ahead={0} docked={docked} />}
       </svg>
       {cargo.map((hold, index) => (
         <span
