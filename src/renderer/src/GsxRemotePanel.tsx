@@ -419,10 +419,10 @@ const NO_SERVICES: GsxRemoteServiceStatus[] = []
  * The GSX Remote panel, live from GSX's state.
  *
  * @param props `canEditRoutines`: whether the routine editor is offered; a computer running WingLog does (its routines are rows that sync
- *   with the others), a phone does not.
+ *   with the others), a phone does not. The desktop fullPage layout scrolls the control columns independently.
  * @returns The element.
  */
-export function GsxRemotePanel(props: { canEditRoutines?: boolean }): React.JSX.Element {
+export function GsxRemotePanel(props: { canEditRoutines?: boolean; fullPage?: boolean }): React.JSX.Element {
   const { t } = useTranslation()
   const [settings, setSettings] = useState<GsxRemoteSettings | null>(null)
   // Live state through the LiveClient (live-data-seam.md, part C), each fetched on mount as
@@ -443,16 +443,17 @@ export function GsxRemotePanel(props: { canEditRoutines?: boolean }): React.JSX.
     runAsync('GsxRemotePanel settingsGetGsxRemote', winglogApi().settingsGetGsxRemote().then(setSettings))
   }, [])
 
-  if (settings === null) return <p className="text-xs text-muted-foreground">{t('gsxRemotePanel.loading')}</p>
+  if (settings === null)
+    return <p className="p-4 text-xs text-muted-foreground">{t('gsxRemotePanel.loading')}</p>
 
   if (!settings.enabled || !settings.port) {
-    return <p className="text-xs text-muted-foreground">{t('gsxRemotePanel.notConfigured')}</p>
+    return <p className="p-4 text-xs text-muted-foreground">{t('gsxRemotePanel.notConfigured')}</p>
   }
 
   return (
-    <div className="@container flex flex-col gap-5">
+    <div className="@container flex h-full flex-col">
       {status.state !== 'connected' && (
-        <p className="text-sm text-muted-foreground">
+        <p className="px-4 pt-4 text-sm text-muted-foreground">
           {status.state === 'connecting' ? t('gsxRemotePanel.connecting') : t('gsxRemotePanel.disconnected')}
         </p>
       )}
@@ -467,8 +468,11 @@ export function GsxRemotePanel(props: { canEditRoutines?: boolean }): React.JSX.
           )}
         />
       )}
-      <div className="relative isolate grid grid-cols-1 items-start gap-3 @3xl:min-h-[72vh] @3xl:content-start @3xl:grid-cols-[minmax(17rem,34%)_1fr_minmax(16rem,33%)] @3xl:p-3">
-        <div className="contents @3xl:flex @3xl:flex-col @3xl:gap-3">
+      {/* On desktop only the controls scroll. The apron stays anchored to the available page. */}
+      <div
+        className={`relative isolate grid grid-cols-1 items-start gap-3 @3xl:grid-cols-[clamp(16rem,33%,27rem)_1fr_clamp(16rem,33%,27rem)] ${props.fullPage ? 'p-4 @3xl:min-h-0 @3xl:flex-1 @3xl:grid-rows-[minmax(0,1fr)]' : ''}`}
+      >
+        <div className="contents @3xl:flex @3xl:flex-col @3xl:gap-3 @3xl:max-h-full @3xl:overflow-y-auto @3xl:[&>*]:shrink-0 @3xl:-mx-3 @3xl:px-3 @3xl:pb-3">
           {(gate || status.state === 'connected') && (
             <div className="glass-panel relative z-10 p-4 order-1">
               <GateHeader gate={gate} connected={status.state === 'connected'} />
@@ -510,7 +514,7 @@ export function GsxRemotePanel(props: { canEditRoutines?: boolean }): React.JSX.
               services={services}
             />
           )}
-        <div className="contents @3xl:col-start-3 @3xl:flex @3xl:flex-col @3xl:gap-3">
+        <div className="contents @3xl:col-start-3 @3xl:flex @3xl:flex-col @3xl:gap-3 @3xl:max-h-full @3xl:overflow-y-auto @3xl:[&>*]:shrink-0 @3xl:-mx-3 @3xl:px-3 @3xl:pb-3">
           <div className="relative z-10 min-w-0 order-3 flex flex-col gap-3">
             <GsxRoutines canEdit={props.canEditRoutines ?? true} />
           </div>

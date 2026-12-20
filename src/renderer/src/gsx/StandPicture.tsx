@@ -85,94 +85,97 @@ export function StandPicture(props: {
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none relative isolate order-2 h-80 overflow-hidden rounded-xl bg-[#e4e0d4] [--stand-line:#aea693] [--terminal:#d6d0c0] dark:[--stand-line:#68665e] dark:[--terminal:#383733] text-[#15171a] dark:bg-[#2a2a27] dark:text-[#f3f0e9] @3xl:absolute @3xl:inset-0 @3xl:h-auto"
+      className="pointer-events-none relative isolate order-2 h-80 overflow-hidden rounded-xl bg-[#e4e0d4] [--stand-line:#aea693] [--terminal:#d6d0c0] dark:[--stand-line:#68665e] dark:[--terminal:#383733] text-[#15171a] dark:bg-[#2a2a27] dark:text-[#f3f0e9] @3xl:absolute @3xl:inset-0 @3xl:h-auto @3xl:rounded-none"
     >
-      <svg
-        className="absolute inset-0 size-full"
-        viewBox="-60 -45 120 90"
-        preserveAspectRatio="xMidYMid meet"
-        overflow="visible"
-      >
-        <rect x="-300" y="27.5" width="600" height="13" fill="currentColor" opacity=".045" />
-        <path d="M-300 34H300" stroke="#e5b611" strokeWidth=".3" />
-        <path d="M-300 21H300" stroke="var(--stand-line)" strokeWidth=".21" strokeDasharray="1.25 1" />
-        {!g.remote && (
-          <g>
-            <rect
-              x="-300"
-              y={edge - 80}
-              width="600"
-              height="80"
-              fill="var(--terminal)"
-              stroke="var(--stand-line)"
-              strokeWidth=".28"
-            />
-            {props.area && (
+      {/* Match the SVG scale when a tall viewport limits the drawing by width. */}
+      <div className="absolute inset-x-0 top-1/2 h-full max-h-[75cqw] -translate-y-1/2">
+        <svg
+          className="absolute inset-0 size-full"
+          viewBox="-60 -45 120 90"
+          preserveAspectRatio="xMidYMid meet"
+          overflow="visible"
+        >
+          <rect x="-300" y="27.5" width="600" height="13" fill="currentColor" opacity=".045" />
+          <path d="M-300 34H300" stroke="#e5b611" strokeWidth=".3" />
+          <path d="M-300 21H300" stroke="var(--stand-line)" strokeWidth=".21" strokeDasharray="1.25 1" />
+          {!g.remote && (
+            <g>
+              <rect
+                x="-300"
+                y={edge - 80}
+                width="600"
+                height="80"
+                fill="var(--terminal)"
+                stroke="var(--stand-line)"
+                strokeWidth=".28"
+              />
+              {props.area && (
+                <text
+                  y={edge - 6}
+                  fontSize="2.1"
+                  letterSpacing=".32"
+                  textAnchor="middle"
+                  fill="currentColor"
+                  opacity=".72"
+                >
+                  {props.area.toUpperCase()}
+                </text>
+              )}
+            </g>
+          )}
+          {[g.mine, ...g.row].map((s) => (
+            <g key={s.name} transform={`translate(${s.rightM} 0)`}>
+              <path
+                d={`M0 ${g.remote ? -s.aheadM - 20 : edge + 0.4} V27 Q0 34 ${s.rightM < 0 ? 7 : -7} 34`}
+                fill="none"
+                stroke="#e5b611"
+                strokeWidth=".24"
+              />
+              <path d={`M-2 ${-s.aheadM - 20}h4`} stroke="var(--stand-line)" strokeWidth=".48" />
               <text
-                y={edge - 6}
-                fontSize="2.1"
-                letterSpacing=".32"
+                y={g.remote ? -s.aheadM - 23 : edge - 1.6}
+                fontSize="3.3"
+                fontWeight="600"
                 textAnchor="middle"
                 fill="currentColor"
-                opacity=".72"
               >
-                {props.area.toUpperCase()}
+                {s.name}
               </text>
-            )}
-          </g>
-        )}
-        {[g.mine, ...g.row].map((s) => (
-          <g key={s.name} transform={`translate(${s.rightM} 0)`}>
-            <path
-              d={`M0 ${g.remote ? -s.aheadM - 20 : edge + 0.4} V27 Q0 34 ${s.rightM < 0 ? 7 : -7} 34`}
-              fill="none"
-              stroke="#e5b611"
-              strokeWidth=".24"
-            />
-            <path d={`M-2 ${-s.aheadM - 20}h4`} stroke="var(--stand-line)" strokeWidth=".48" />
-            <text
-              y={g.remote ? -s.aheadM - 23 : edge - 1.6}
-              fontSize="3.3"
-              fontWeight="600"
-              textAnchor="middle"
-              fill="currentColor"
-            >
-              {s.name}
-            </text>
-            {occupied.includes(s.name) && s !== g.mine && (
-              <path d={aircraft} transform={`translate(0 ${-s.aheadM})`} fill="currentColor" opacity=".2" />
-            )}
-            {!g.remote && s !== g.mine && <Jetway edge={edge} ahead={s.aheadM} docked={false} />}
-          </g>
-        ))}
-        <path fill="currentColor" d={aircraft} />
-        {!g.remote && <Jetway key={g.mine.name} edge={edge} ahead={0} docked={docked} />}
-      </svg>
-      {cargo.map((hold, index) => (
-        <span
-          key={hold.hold}
-          className="glass-panel absolute left-[54%] max-w-[40%] truncate px-2 py-1 text-xs @3xl:max-w-[12%]"
-          style={{ top: index === 0 ? '39%' : '56%' }}
-        >
-          {hold.hold} {hold.done}/{hold.total}
-        </span>
-      ))}
-      {active.map((s) => {
-        const [side, y] = pins[s.id]
-        return (
+              {occupied.includes(s.name) && s !== g.mine && (
+                <path d={aircraft} transform={`translate(0 ${-s.aheadM})`} fill="currentColor" opacity=".2" />
+              )}
+              {!g.remote && s !== g.mine && <Jetway edge={edge} ahead={s.aheadM} docked={false} />}
+            </g>
+          ))}
+          <path fill="currentColor" d={aircraft} />
+          {!g.remote && <Jetway key={g.mine.name} edge={edge} ahead={0} docked={docked} />}
+        </svg>
+        {cargo.map((hold, index) => (
           <span
-            key={s.id}
-            className="glass-panel absolute flex rounded-full font-medium max-w-[42%] @3xl:max-w-[12%] -translate-y-1/2 items-center gap-1.5 px-2 py-1 text-xs"
-            style={{ top: `${50 + (y * 100) / 90}%`, [side < 0 ? 'right' : 'left']: '54%' }}
+            key={hold.hold}
+            className="glass-panel absolute left-[54%] max-w-[40%] truncate px-2 py-1 text-xs @3xl:max-w-[12%]"
+            style={{ top: index === 0 ? '39%' : '56%' }}
           >
-            <ServiceLight state={serviceLight(s)} />
-            <span className="truncate">
-              {s.displayName}
-              {s.id === 'Boarding' || s.id === 'Deboarding' ? ' · L1' : s.id === 'Catering' ? ' · R1' : ''}
-            </span>
+            {hold.hold} {hold.done}/{hold.total}
           </span>
-        )
-      })}
+        ))}
+        {active.map((s) => {
+          const [side, y] = pins[s.id]
+          return (
+            <span
+              key={s.id}
+              className="glass-panel absolute flex rounded-full font-medium max-w-[42%] @3xl:max-w-[12%] -translate-y-1/2 items-center gap-1.5 px-2 py-1 text-xs"
+              style={{ top: `${50 + (y * 100) / 90}%`, [side < 0 ? 'right' : 'left']: '54%' }}
+            >
+              <ServiceLight state={serviceLight(s)} />
+              <span className="truncate">
+                {s.displayName}
+                {s.id === 'Boarding' || s.id === 'Deboarding' ? ' · L1' : s.id === 'Catering' ? ' · R1' : ''}
+              </span>
+            </span>
+          )
+        })}
+      </div>
     </div>
   )
 }

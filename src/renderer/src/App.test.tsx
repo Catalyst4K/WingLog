@@ -697,7 +697,9 @@ describe('App', () => {
     expect(await screen.findByText('Track', { selector: 'h1' }, lazyTimeout)).toBeInTheDocument()
 
     await clickTab(user, 'Ground services')
-    expect(await screen.findByText('Ground services', { selector: 'h1' }, lazyTimeout)).toBeInTheDocument()
+    const ground = await screen.findByText('Ground services', { selector: 'h1' }, lazyTimeout)
+    expect(ground.closest('.flex-1.overflow-hidden')).toHaveClass('relative', 'min-h-0')
+    expect(ground.closest('.p-4.sm\\:p-8')).toBeNull()
 
     await clickTab(user, 'BeyondATC')
     expect(await screen.findByText('BeyondATC', { selector: 'h1' }, lazyTimeout)).toBeInTheDocument()
