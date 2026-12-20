@@ -693,6 +693,7 @@ describe('BeyondAtcPanel', () => {
 
     await user.click(await screen.findByRole('button', { name: /Singapore Approach\s+RWY 02L\s+124\.050/ }))
 
+    expect(screen.getByRole('dialog')).toHaveTextContent('Singapore Approach')
     expect(beyondAtcSetFrequency).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: /COM1/ }))
     expect(beyondAtcSetFrequency).toHaveBeenCalledWith('124.050')
@@ -766,4 +767,21 @@ describe('Desktop frequencies', () => {
     await user.click(screen.getByRole('button', { name: /COM1/ }))
     expect(set).toHaveBeenCalledWith('124.900')
   })
+})
+
+it('shows the explicit handoff and names the station before tuning', async () => {
+  const set = vi.fn().mockResolvedValue(undefined)
+  withWinglog({
+    beyondAtcSetFrequencyCom2: set,
+    beyondAtcGetTranscript: vi
+      .fn()
+      .mockResolvedValue([{ speaker: 'atc', text: 'Contact Singapore Ground 124.300 when ready.', ts: 1 }])
+  })
+  render(<BeyondAtcPanel />)
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: 'Tune' }))
+  expect(screen.getByRole('dialog')).toHaveTextContent('Singapore Ground 124.300')
+  expect(set).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: /COM2/ }))
+  expect(set).toHaveBeenCalledWith('124.300')
 })

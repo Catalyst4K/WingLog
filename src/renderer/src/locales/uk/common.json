@@ -1298,6 +1298,7 @@
     "otherFrequency": "Інша частота…",
     "clearedRunway": "Дозволено {{runway}}",
     "plannedRunway": "план {{runway}}",
+    "tuneStation": "Налаштувати",
     "changeFrequency": "Частоти",
     "automation": "Автоматизація"
   },

@@ -1274,6 +1274,7 @@
     "otherFrequency": "Andere frequentie…",
     "clearedRunway": "Vrijgegeven {{runway}}",
     "plannedRunway": "plan {{runway}}",
+    "tuneStation": "Afstemmen",
     "changeFrequency": "Frequenties",
     "automation": "Automatisering"
   },

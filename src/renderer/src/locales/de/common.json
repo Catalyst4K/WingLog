@@ -1274,6 +1274,7 @@
     "otherFrequency": "Andere Frequenz…",
     "clearedRunway": "Freigabe {{runway}}",
     "plannedRunway": "Plan {{runway}}",
+    "tuneStation": "Einstellen",
     "changeFrequency": "Frequenzen",
     "automation": "Automatik"
   },

@@ -1262,6 +1262,7 @@
     "otherFrequency": "その他の周波数…",
     "clearedRunway": "許可 {{runway}}",
     "plannedRunway": "計画 {{runway}}",
+    "tuneStation": "同調",
     "changeFrequency": "周波数",
     "automation": "自動化"
   },

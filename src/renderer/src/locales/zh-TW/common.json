@@ -1263,6 +1263,7 @@
     "otherFrequency": "其他頻率…",
     "clearedRunway": "已許可 {{runway}}",
     "plannedRunway": "計畫 {{runway}}",
+    "tuneStation": "調諧",
     "changeFrequency": "頻率",
     "automation": "自動化"
   },

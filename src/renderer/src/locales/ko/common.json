@@ -1262,6 +1262,7 @@
     "otherFrequency": "다른 주파수…",
     "clearedRunway": "허가 {{runway}}",
     "plannedRunway": "계획 {{runway}}",
+    "tuneStation": "주파수 설정",
     "changeFrequency": "주파수",
     "automation": "자동화"
   },
