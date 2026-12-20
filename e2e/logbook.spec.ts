@@ -127,6 +127,17 @@ for (const motion of ['no-preference', 'reduce'] as const) {
       await flight.hover()
       await expect(flight).toHaveAttribute('data-pinned', 'true')
       await expectMoved()
+
+      // L1 (Callum, 2026-12-20): drag the globe away, and a rest on the pinned row turns it back.
+      const globe = await window.getByTestId('route-globe').boundingBox()
+      if (!globe) throw new Error('the globe has no box')
+      await window.mouse.move(globe.x + globe.width * 0.75, globe.y + globe.height * 0.5)
+      await window.mouse.down()
+      await window.mouse.move(globe.x + globe.width * 0.6, globe.y + globe.height * 0.4, { steps: 8 })
+      await window.mouse.up()
+      await watchViews(window)
+      await flight.hover()
+      await expectMoved()
       await flight.click()
       await expect(window.getByText('EGLL → EGCC')).toBeVisible()
     } finally {

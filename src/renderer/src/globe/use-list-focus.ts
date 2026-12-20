@@ -26,6 +26,8 @@ export function useListFocus(): {
   pinnedKey: string | null
   /** The handlers for a row: its key and the place the globe turns to for it. */
   rowHandlers: (key: string, centre: LonLat) => RowFocusHandlers
+  /** For `ListGlobe`'s `onMovedByHand`: after a drag, a rest on the pinned row turns the globe back to it. */
+  onGlobeMoved: () => void
 } {
   const [turnTo, setTurnTo] = useState<{ key: string; centre: LonLat } | null>(null)
   const tracker = useMemo(() => createRestTracker<string>(REST_MS), [])
@@ -65,5 +67,6 @@ export function useListFocus(): {
     }),
     [point, leave]
   )
-  return { turnTo, pinnedKey: turnTo?.key ?? null, rowHandlers }
+  const onGlobeMoved = useCallback(() => tracker.release(), [tracker])
+  return { turnTo, pinnedKey: turnTo?.key ?? null, rowHandlers, onGlobeMoved }
 }

@@ -48,7 +48,7 @@ export function FleetList(props: {
   const { t, i18n } = useTranslation()
   const narrow = useNarrowWindow()
   const [tab, setTab] = useState<FleetTab>('active')
-  const { turnTo, pinnedKey, rowHandlers } = useListFocus()
+  const { turnTo, pinnedKey, rowHandlers, onGlobeMoved } = useListFocus()
 
   const located = props.active.map((a) => ({ registration: a.registration, icao: props.airportOf(a) }))
   const airportCodes = fleetAirportCodes(located)
@@ -131,6 +131,7 @@ export function FleetList(props: {
       airports={globe.airports}
       openingCentre={globe.openingCentre}
       turnTo={turnTo}
+      onMovedByHand={onGlobeMoved}
       narrow={narrow}
       label={t('fleetView.globeLabel')}
       className={narrow ? 'relative -mt-12 h-[640px]' : undefined}

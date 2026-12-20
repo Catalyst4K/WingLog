@@ -80,8 +80,10 @@ export interface RestTracker<Key> {
   leave: () => void
   /** Called once the rest may be over. Gives the row to turn to the first time it has been rested on, and null otherwise. */
   settle: (nowMs: number) => Key | null
-  /** The row the globe is on, which the list keeps marked. Null before any row has been rested on. */
+  /** The row the globe was last turned to, which the list keeps marked. Null before any row has been rested on. */
   pinned: () => Key | null
+  /** The pilot has moved the globe away from the pin: the pin stays marked, and a rest on it turns the globe back (L1). */
+  release: () => void
 }
 
 /**
@@ -94,6 +96,8 @@ export function createRestTracker<Key>(restMs: number = REST_MS): RestTracker<Ke
   let pointed: Key | null = null
   let since = 0
   let pin: Key | null = null
+  // True while the globe still looks at the pin; a rest on the pin then has nothing to do.
+  let onPin = false
   return {
     point: (key, nowMs) => {
       if (key === pointed) return
@@ -104,10 +108,14 @@ export function createRestTracker<Key>(restMs: number = REST_MS): RestTracker<Ke
       pointed = null
     },
     settle: (nowMs) => {
-      if (pointed === null || pointed === pin || nowMs - since < restMs) return null
+      if (pointed === null || (pointed === pin && onPin) || nowMs - since < restMs) return null
       pin = pointed
+      onPin = true
       return pin
     },
-    pinned: () => pin
+    pinned: () => pin,
+    release: () => {
+      onPin = false
+    }
   }
 }

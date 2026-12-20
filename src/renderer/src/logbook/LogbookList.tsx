@@ -53,12 +53,13 @@ export function LogbookList(props: {
 }): React.JSX.Element {
   const { t } = useTranslation()
   const narrow = useNarrowWindow()
-  const { turnTo, globe, flightFocus, landingFocus, pinnedFlightId, pinnedLandingId } = useLogbookGlobe(
-    props.routeMap,
-    // Only a row on screen draws its route bold or rings its airport: not one on the other tab, or hidden by the network filter.
-    props.tab === 'flights' ? props.shownFlights : [],
-    props.tab === 'landings' ? props.landings : undefined
-  )
+  const { turnTo, onGlobeMoved, globe, flightFocus, landingFocus, pinnedFlightId, pinnedLandingId } =
+    useLogbookGlobe(
+      props.routeMap,
+      // Only a row on screen draws its route bold or rings its airport: not one on the other tab, or hidden by the network filter.
+      props.tab === 'flights' ? props.shownFlights : [],
+      props.tab === 'landings' ? props.landings : undefined
+    )
 
   const hasFlights = !props.loading && props.flights.length > 0
   const isStats = props.tab === 'stats'
@@ -108,6 +109,7 @@ export function LogbookList(props: {
       airports={globe.airports}
       openingCentre={globe.openingCentre}
       turnTo={turnTo}
+      onMovedByHand={onGlobeMoved}
       narrow={narrow}
       label={t('home.globeLabel', { count: globe.routes.length })}
       className={narrow ? 'relative -mt-12 h-[640px]' : undefined}
@@ -153,13 +155,14 @@ function useLogbookGlobe(
   landings: LandingListRow[] | undefined
 ): {
   turnTo: ReturnType<typeof useListFocus>['turnTo']
+  onGlobeMoved: () => void
   globe: ReturnType<typeof logbookGlobeInputs> | null
   flightFocus: (flight: LogbookFlight) => RowFocusHandlers | undefined
   landingFocus: (landing: LandingListRow) => RowFocusHandlers | undefined
   pinnedFlightId: number | null
   pinnedLandingId: number | null
 } {
-  const { turnTo, pinnedKey, rowHandlers } = useListFocus()
+  const { turnTo, pinnedKey, rowHandlers, onGlobeMoved } = useListFocus()
   const positions = routeMap ? routeMapPositions(routeMap) : new Map<string, [number, number]>()
 
   const pinnedFlight = flights.find((f) => `f:${f.id}` === pinnedKey) ?? null
@@ -177,6 +180,7 @@ function useLogbookGlobe(
 
   return {
     turnTo,
+    onGlobeMoved,
     globe,
     flightFocus,
     landingFocus,

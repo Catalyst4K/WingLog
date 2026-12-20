@@ -78,6 +78,8 @@ export function RouteGlobe(props: {
   /** Called when a drag starts and when it ends. */
   onDragStart?: () => void
   onDragEnd?: () => void
+  /** Called when the pilot moves the view themselves (a drag, or the double-click back to the opening view); a zoom keeps the centre. */
+  onMovedByHand?: () => void
   className?: string
 }): React.JSX.Element {
   const boxRef = useRef<HTMLDivElement>(null)
@@ -196,6 +198,7 @@ export function RouteGlobe(props: {
     onTurn: (rotation) => {
       cancelTurn.current()
       moved.current = true
+      props.onMovedByHand?.()
       view.current = { ...view.current, rotation }
       requestDraw.current()
     },
@@ -214,6 +217,7 @@ export function RouteGlobe(props: {
         className="block size-full cursor-grab touch-none active:cursor-grabbing"
         {...drag}
         onDoubleClick={() => {
+          props.onMovedByHand?.()
           moved.current = false
           view.current = { rotation: rotationFor([openingLon, openingLat]), zoom: 1 }
           requestDraw.current()

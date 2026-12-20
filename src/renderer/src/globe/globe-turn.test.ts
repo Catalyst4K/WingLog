@@ -115,6 +115,23 @@ describe('the rest tracker', () => {
     expect(tracker.pinned()).toBe('a')
   })
 
+  it('turns back to the pinned row on a rest once the globe was moved away by hand, and not before (L1)', () => {
+    const tracker = createRestTracker<string>()
+    tracker.point('a', 0)
+    expect(tracker.settle(200)).toBe('a')
+    tracker.leave()
+    tracker.point('a', 300)
+    expect(tracker.settle(500)).toBeNull() // still looking at it
+    tracker.leave()
+    tracker.release() // a drag took the globe away
+    expect(tracker.pinned()).toBe('a') // the row stays marked
+    tracker.point('a', 600)
+    expect(tracker.settle(800)).toBe('a')
+    tracker.leave()
+    tracker.point('a', 900)
+    expect(tracker.settle(1100)).toBeNull() // back on it: nothing more to do
+  })
+
   it('turns again when the pointer comes back to the pinned row after resting on another', () => {
     const tracker = createRestTracker<string>()
     tracker.point('a', 0)

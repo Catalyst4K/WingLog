@@ -174,6 +174,19 @@ describe('useListFocus', () => {
     expect(result.current.pinnedKey).toBe('a')
   })
 
+  it('gives a new turn to the pinned row after the globe was moved by hand (L1)', () => {
+    const { result } = renderHook(() => useListFocus())
+    act(() => result.current.rowHandlers('a', EGLL).onPointerEnter())
+    act(() => vi.advanceTimersByTime(150))
+    const first = result.current.turnTo
+    act(() => result.current.rowHandlers('a', EGLL).onPointerLeave())
+    act(() => result.current.onGlobeMoved())
+    act(() => result.current.rowHandlers('a', EGLL).onPointerEnter())
+    act(() => vi.advanceTimersByTime(150))
+    expect(result.current.turnTo).toEqual({ key: 'a', centre: EGLL })
+    expect(result.current.turnTo).not.toBe(first) // a new object: the globe turns again
+  })
+
   it('turns nothing when rows are swept past without resting', () => {
     const { result } = renderHook(() => useListFocus())
     const rows: [string, LonLat][] = [
