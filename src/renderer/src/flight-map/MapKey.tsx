@@ -167,15 +167,36 @@ function KeyPanel(props: { className: string; onHide: () => void }): React.JSX.E
  * the other map settings. On the PC (`inCluster`) a Key button in the map's bottom-right buttons, with the list opening above them
  * (board 09); on the phone a Key button at the map's top left that the list replaces.
  *
- * @param props Whether it sits in the PC's bottom-right cluster.
+ * @param props Whether it sits in the PC's bottom-right cluster, or heads the map's button column (a Logbook flight).
  * @returns The element.
  */
-export function MapKey(props: { inCluster?: boolean }): React.JSX.Element {
+export function MapKey(props: { inCluster?: boolean; inColumn?: boolean }): React.JSX.Element {
   const { t } = useTranslation()
   const [open, setOpen] = useState(uiMemory().mapKeyOpen)
   const choose = (next: boolean): void => {
     uiMemory().mapKeyOpen = next
     setOpen(next)
+  }
+  if (props.inColumn) {
+    // A Logbook flight's map, whose bottom the sheet covers: Key heads the buttons' column, its list opening to the left (board 14).
+    return (
+      <>
+        {open && (
+          <KeyPanel
+            className="glass-solid absolute top-0 right-full mr-2 w-60 rounded-[10px] p-2.5 text-xs text-popover-foreground"
+            onHide={() => choose(false)}
+          />
+        )}
+        <Button
+          variant="ghost"
+          className="h-9 px-1.5 text-xs font-semibold hover:bg-foreground/10"
+          aria-expanded={open}
+          onClick={() => choose(!open)}
+        >
+          {t('flightMap.key.show')}
+        </Button>
+      </>
+    )
   }
   if (props.inCluster) {
     return (

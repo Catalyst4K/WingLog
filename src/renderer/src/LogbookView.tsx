@@ -184,31 +184,30 @@ export function LogbookView(props: {
     // to a different flight from Logbook's own list (even after arriving via Fleet)
     // falls back to the ordinary "back to list" behaviour.
     const cameFromFleet = flight.id === initialFlightId && initialFlightOriginAircraftId != null
+    // The flight is a map page (board 14): edge to edge under the header, so not padded; its loading line pads itself.
     return (
-      <PaddedPage>
-        <FlightDetailLoader
-          listRow={flight}
-          aircraft={aircraft.find((a) => a.id === flight.aircraftId)}
-          fleetAircraft={aircraft}
-          weightUnit={props.weightUnit}
-          landingDistanceUnit={props.landingDistanceUnit}
-          mapLanguage={props.mapLanguage}
-          backToAircraft={cameFromFleet}
-          onBack={
-            cameFromFleet
-              ? () => {
-                  if (initialFlightOriginAircraftId != null)
-                    props.onBackToAircraft?.(initialFlightOriginAircraftId)
-                }
-              : () => setView({ kind: 'list' })
-          }
-          onDeleted={() => {
-            setView({ kind: 'list' })
-            runAsync('LogbookView reload', reload())
-          }}
-          onAircraftLinked={asyncHandler('LogbookView reload', () => reload())}
-        />
-      </PaddedPage>
+      <FlightDetailLoader
+        listRow={flight}
+        aircraft={aircraft.find((a) => a.id === flight.aircraftId)}
+        fleetAircraft={aircraft}
+        weightUnit={props.weightUnit}
+        landingDistanceUnit={props.landingDistanceUnit}
+        mapLanguage={props.mapLanguage}
+        backToAircraft={cameFromFleet}
+        onBack={
+          cameFromFleet
+            ? () => {
+                if (initialFlightOriginAircraftId != null)
+                  props.onBackToAircraft?.(initialFlightOriginAircraftId)
+              }
+            : () => setView({ kind: 'list' })
+        }
+        onDeleted={() => {
+          setView({ kind: 'list' })
+          runAsync('LogbookView reload', reload())
+        }}
+        onAircraftLinked={asyncHandler('LogbookView reload', () => reload())}
+      />
     )
   }
 

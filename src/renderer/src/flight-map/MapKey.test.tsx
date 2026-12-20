@@ -61,4 +61,15 @@ describe('MapKey', () => {
     expect(screen.queryByRole('region', { name: 'Map key' })).not.toBeInTheDocument()
     expect(uiMemory().mapKeyOpen).toBe(false)
   })
+
+  it("heads a Logbook flight's button column: a Key button whose list opens beside it", async () => {
+    const user = userEvent.setup()
+    render(<MapKey inColumn />)
+    const key = screen.getByRole('button', { name: 'Key' })
+    expect(key).toHaveAttribute('aria-expanded', 'false')
+    await user.click(key)
+    expect(screen.getByRole('region', { name: 'Map key' })).toHaveClass('right-full')
+    await user.click(screen.getByRole('button', { name: 'Hide' }))
+    expect(screen.queryByRole('region', { name: 'Map key' })).not.toBeInTheDocument()
+  })
 })

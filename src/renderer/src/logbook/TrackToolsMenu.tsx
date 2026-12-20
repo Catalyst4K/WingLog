@@ -1,6 +1,6 @@
 /** The flight page's "Track tools" menu: keep the capture, clean up the track, fill gaps from the plan, gathered into one button. */
 
-import { Wrench } from 'lucide-react'
+import { ChevronDown } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { TrackPoint } from '@shared/ipc'
 import type { EstimatedStretch } from '@shared/track-gap-fill'
@@ -27,9 +27,9 @@ export function TrackToolsMenu(props: {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button type="button" variant="outline" size="sm">
-          <Wrench />
+        <Button type="button" variant="outline">
           {t('logbookView.trackTools')}
+          <ChevronDown />
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="flex w-56 flex-col items-stretch gap-1 p-1.5 *:justify-start">

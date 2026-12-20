@@ -1,9 +1,8 @@
-/** A flight's detail page: heading and summary strip, landing, map, charts and receipts. */
+/** A flight's page (glass-map-pages.md step 2, board 14): the map fills it, a headline card floats on it, and a sheet scrolls up over it. */
 
 import { winglogApi } from '../data/winglog-api'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import type {
   Aircraft,
@@ -21,10 +20,13 @@ import { useConfirm } from '../hooks/use-confirm'
 import { TrackToolsMenu } from './TrackToolsMenu'
 import { asyncHandler, runAsync } from '../report-error'
 import { isFreeFlight } from './logbook-format'
-import { FlightSummary } from './FlightSummary'
+import { FlightHeadline, FlightSummary } from './FlightSummary'
+import { RouteLegend } from './RouteLegend'
+import { useFlightPageLayout } from './use-flight-page-layout'
+import { PaddedPage } from '../components/PaddedPage'
+import { cn } from '@/lib/utils'
 import { AltitudeChart, FuelChart, SpeedChart } from './FlightCharts'
 import { LandingCard } from './LandingCard'
-import { SectionHeading } from '@/components/SectionHeading'
 import { useFlightProfile, useFlightRoute, useFlightTrack, useTrackEstimate } from './use-flight-detail'
 
 /**
@@ -62,15 +64,24 @@ export function FlightDetailLoader(
   // Keeps showing the previous copy while a re-fetch for the same flight is in flight, rather
   // than flashing "Loading…" after every list reload.
   if (!loaded || loaded.row.id !== listRow.id)
-    return <p className="text-sm text-muted-foreground">{t('logbookView.loading')}</p>
+    return (
+      <PaddedPage>
+        <p className="text-sm text-muted-foreground">{t('logbookView.loading')}</p>
+      </PaddedPage>
+    )
   if (!loaded.flight)
-    return <p className="text-sm text-muted-foreground">{t('logbookView.flightNotFound')}</p>
+    return (
+      <PaddedPage>
+        <p className="text-sm text-muted-foreground">{t('logbookView.flightNotFound')}</p>
+      </PaddedPage>
+    )
   return <FlightDetail {...rest} flight={loaded.flight} />
 }
 
 /**
- * A flight's detail page: the heading and summary strip, the landing, the map, the altitude and speed
- * charts, the fuel chart and GSX invoices.
+ * A flight's page: the map fills it, framed in what the headline and the sheet leave clear; the headline card (Back, the flight, its
+ * actions) floats at its top left; the sheet rests below the map and scrolls up over it, which stays put: the summary strip, the landing
+ * beside the altitude, the speed beside the fuel, then the Ground services receipts.
  *
  * @param props The flight, its aircraft and the fleet, the units, and the navigation handlers.
  * @returns The element.
@@ -103,6 +114,8 @@ function FlightDetail(props: {
   const { displayRoute, displayWaypoints, routeIsApproximate } = useFlightRoute(flight)
   const profile = useFlightProfile(flight.ofpJson, trackPoints)
   const [speedMode, setSpeedMode] = useState<'ias' | 'mach'>('ias')
+  const hasProfile = profile.profile.length > 1
+  const { onPage, onHeadline, narrow, restPx, overlayTopPx, sheet } = useFlightPageLayout()
 
   async function handleDelete(): Promise<void> {
     const ok = await confirm({
@@ -147,113 +160,108 @@ function FlightDetail(props: {
         ]
       : null
 
-  return (
-    <div className="@container flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+  const free = isFreeFlight(flight) && flight.aircraftId == null
+  const actions = (
+    <>
+      {flight.ofpJson && (
         <Button
           type="button"
-          variant="ghost"
-          size="sm"
-          onClick={props.onBack}
-          className="w-fit text-muted-foreground"
+          variant="outline"
+          onClick={asyncHandler('LogbookView handleViewOfpPdf', handleViewOfpPdf)}
         >
-          <ArrowLeft />
-          {props.backToAircraft ? t('logbookView.backToAircraft') : t('logbookView.backToLogbook')}
+          {t('logbookView.viewOfpPdf')}
         </Button>
-        <div className="flex flex-wrap items-center gap-2">
-          {flight.ofpJson && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={asyncHandler('LogbookView handleViewOfpPdf', handleViewOfpPdf)}
-            >
-              {t('logbookView.viewOfpPdf')}
-            </Button>
-          )}
-          {isFreeFlight(flight) && flight.aircraftId == null && (
-            <Button type="button" variant="outline" onClick={() => setAddToFleetOpen(true)}>
-              {t('logbookView.addToFleet')}
-            </Button>
-          )}
-          <TrackToolsMenu
-            flightId={flight.id}
-            onCleaned={setTrackPoints}
-            estimate={estimate}
-            onEstimateChanged={setEstimate}
-          />
-          <Button
-            type="button"
-            variant="destructive"
-            onClick={asyncHandler('LogbookView handleDelete', handleDelete)}
-          >
-            <Trash2 />
-            {t('logbookView.deleteFlight')}
-          </Button>
-        </div>
-      </div>
-
-      <FlightSummary flight={flight} aircraft={props.aircraft} weightUnit={weightUnit} />
-
-      <div className="flex flex-col gap-6 @3xl:flex-row @3xl:items-start">
-        <section className="min-w-0 @3xl:flex-[1.5_1_0]" aria-label={t('logbookView.route')}>
-          <SectionHeading
-            level={3}
-            title={t('logbookView.route')}
-            aside={
-              <span className="flex gap-4">
-                <span className="inline-flex items-center gap-1.5">
-                  <svg width="22" height="6" aria-hidden="true" className="text-plan">
-                    <line
-                      x1="1"
-                      y1="3"
-                      x2="21"
-                      y2="3"
-                      stroke="currentColor"
-                      strokeWidth="1.8"
-                      strokeDasharray="5 3"
-                    />
-                  </svg>
-                  {t('logbookView.planned')}
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <svg width="22" height="6" aria-hidden="true" className="text-foreground">
-                    <line x1="1" y1="3" x2="21" y2="3" stroke="currentColor" strokeWidth="3.4" />
-                  </svg>
-                  {t('logbookView.flown')}
-                </span>
-              </span>
-            }
-          />
-          <div className="h-[min(44vh,420px)] min-h-64">
-            <FlightMap
-              live={false}
-              route={displayRoute}
-              waypoints={displayWaypoints}
-              trackPoints={trackPoints}
-              estimatedTrack={estimatedLines}
-              routeIsApproximate={routeIsApproximate}
-              mapLanguage={props.mapLanguage}
-            />
-          </div>
-        </section>
-        <LandingCard flightId={flight.id} landingDistanceUnit={props.landingDistanceUnit} />
-      </div>
-
-      {profile.profile.length > 1 && (
-        <div className="flex flex-col gap-6 @3xl:flex-row @3xl:items-start">
-          <AltitudeChart profile={profile} />
-          <SpeedChart profile={profile} speedMode={speedMode} onSpeedModeChange={setSpeedMode} />
-        </div>
       )}
+      {free && (
+        <Button type="button" variant="outline" onClick={() => setAddToFleetOpen(true)}>
+          {t('logbookView.addToFleet')}
+        </Button>
+      )}
+      <TrackToolsMenu
+        flightId={flight.id}
+        onCleaned={setTrackPoints}
+        estimate={estimate}
+        onEstimateChanged={setEstimate}
+      />
+      <span aria-hidden="true" className="mx-1 h-6 w-px bg-border" />
+      <Button
+        type="button"
+        variant="destructive"
+        onClick={asyncHandler('LogbookView handleDelete', handleDelete)}
+      >
+        {t('logbookView.deleteFlight')}
+      </Button>
+    </>
+  )
 
-      <div className="flex flex-col gap-6 @3xl:flex-row @3xl:items-start">
-        {fuelData && <FuelChart data={fuelData} weightUnit={weightUnit} />}
-
-        <GsxInvoicesCard flightId={flight.id} />
+  return (
+    <div ref={onPage} className="relative h-full overflow-hidden">
+      {/* The headline and the sheet come first, for the keyboard and screen readers; the map lies under them. The scroller lets the
+          mouse through to the map wherever the headline and the sheet aren't. */}
+      <div
+        className="pointer-events-none absolute inset-0 z-10 overflow-y-auto"
+        data-testid="flight-page-scroll"
+      >
+        <div className="relative px-4 pb-4" style={{ paddingTop: restPx }}>
+          <FlightHeadline
+            onElement={onHeadline}
+            flight={flight}
+            aircraft={props.aircraft}
+            backLabel={
+              props.backToAircraft ? t('logbookView.backToAircraft') : t('logbookView.backToLogbook')
+            }
+            onBack={props.onBack}
+            actions={actions}
+            className={cn('pointer-events-auto absolute top-4 left-4', narrow ? 'right-4' : 'w-fit max-w-xl')}
+          />
+          <div className="pointer-events-auto relative">
+            <RouteLegend
+              approximate={routeIsApproximate}
+              estimated={estimatedLines.length > 0}
+              className="absolute bottom-full left-0 mb-2"
+            />
+            <div className="glass-panel @container flex flex-col gap-6 p-5" data-testid="flight-sheet">
+              <FlightSummary flight={flight} weightUnit={weightUnit} />
+              <div className="flex flex-col gap-6 @3xl:flex-row @3xl:items-start">
+                <LandingCard flightId={flight.id} landingDistanceUnit={props.landingDistanceUnit} />
+                {hasProfile ? (
+                  <AltitudeChart profile={profile} />
+                ) : (
+                  // With no altitude beside it, the landing keeps its half of the row rather than stretching its diagram across the sheet.
+                  <div aria-hidden="true" className="hidden @3xl:block @3xl:flex-[1_1_0]" />
+                )}
+              </div>
+              {(hasProfile || fuelData) && (
+                <div className="flex flex-col gap-6 @3xl:flex-row @3xl:items-start">
+                  {hasProfile && (
+                    <SpeedChart profile={profile} speedMode={speedMode} onSpeedModeChange={setSpeedMode} />
+                  )}
+                  {fuelData && <FuelChart data={fuelData} weightUnit={weightUnit} />}
+                </div>
+              )}
+              <GsxInvoicesCard flightId={flight.id} />
+            </div>
+          </div>
+        </div>
+      </div>
+      {/* Its own layer under the scroller, so the map's buttons stay under the sheet as it scrolls up. */}
+      <div className="absolute inset-0 z-0">
+        <FlightMap
+          live={false}
+          page
+          route={displayRoute}
+          waypoints={displayWaypoints}
+          trackPoints={trackPoints}
+          estimatedTrack={estimatedLines}
+          routeIsApproximate={routeIsApproximate}
+          mapLanguage={props.mapLanguage}
+          overlayTopPx={overlayTopPx}
+          sheet={sheet}
+        />
       </div>
 
       {confirmDialog}
-      {isFreeFlight(flight) && flight.aircraftId == null && (
+      {free && (
         <AddFlightToFleetDialog
           open={addToFleetOpen}
           onOpenChange={setAddToFleetOpen}

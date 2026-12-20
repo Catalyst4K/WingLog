@@ -319,6 +319,8 @@ export function MapControls(
     onZoomOut: () => void
     /** Where the column's top sits, in px from the map's top: below a page's cards when they span the map (Track at 760). */
     topPx?: number
+    /** Key, at the column's head (a Logbook flight's map, board 14). Not on the phone. */
+    keySlot?: React.ReactNode
   }
 ): React.JSX.Element {
   const { t } = useTranslation()
@@ -335,6 +337,12 @@ export function MapControls(
       style={phone ? undefined : { top: props.topPx ?? 16 }}
       data-testid="map-controls"
     >
+      {!phone && props.keySlot && (
+        <>
+          {props.keySlot}
+          <hr className="mx-1 border-border" />
+        </>
+      )}
       {props.live && (
         <ToggleControl
           on={props.followEnabled}

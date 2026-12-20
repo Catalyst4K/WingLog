@@ -1,32 +1,40 @@
-/** A Logbook flight's heading and its summary strip (winglog-backend docs/plans/v2-design.md, "The screens": Logbook flight). */
+/** A Logbook flight's headline card and its summary strip (glass-map-pages.md step 2, board 14). */
 
+import { ChevronLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { Aircraft, Flight, WeightUnit } from '@shared/ipc'
 import { parseGoArounds, type SavedGoAround } from '@shared/go-arounds'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { StatCell, StatStrip } from '@/components/StatStrip'
 import { AirlineLogo } from '../AirlineLogo'
 import { displayIcao } from '../display-icao'
 import { useAirportName } from '../use-airport-name'
 import { formatMinutes, formatWeight } from '../units'
 import { formatFlightDate, isFreeFlight } from './logbook-format'
+import { NETWORK_NAMES } from '../flight-map/network-names'
 
 /**
- * The flight's heading as on the canvas (r3-flight): its number large with the route in the mono face and a quiet line of the airports'
- * names, date, aircraft and type under them, then a thin box of figures: block and air time, fuel burn with the plan's figure under it in
- * magenta, and whether it was flown online.
+ * The flight's headline card (board 14): Back, then its number large with the route in the mono face, the network it was flown on and
+ * "Free flight" when it was one, a quiet line of the airports' names, date, aircraft and type, then the page's actions.
  *
- * @param props The flight, its fleet aircraft and the weight unit.
+ * @param props The flight and its fleet aircraft, Back's label and handler, the actions, the classes that place the card, and a callback
+ *   for its element.
  * @returns The element.
  */
-export function FlightSummary(props: {
+export function FlightHeadline(props: {
   flight: Flight
   aircraft: Aircraft | undefined
-  weightUnit: WeightUnit
+  backLabel: string
+  onBack: () => void
+  actions: React.ReactNode
+  className: string
+  /** Called with the card's element (as its ref), so the page can measure it. */
+  onElement?: (element: HTMLElement | null) => void
 }): React.JSX.Element {
   const { t } = useTranslation()
-  const { flight, aircraft, weightUnit } = props
-  const freeFlight = isFreeFlight(flight)
+  const { flight, aircraft, onElement } = props
   const depName = useAirportName(flight.depIcao)
   const arrName = useAirportName(flight.arrIcao)
   const subtitle = [
@@ -38,51 +46,85 @@ export function FlightSummary(props: {
     .filter(Boolean)
     .join(' · ')
   const route = `${displayIcao(flight.depIcao)} → ${displayIcao(flight.arrIcao)}`
-  const goArounds = parseGoArounds(flight.goAroundsJson)
   return (
-    <section className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-baseline gap-x-[18px] gap-y-1">
+    <header
+      ref={onElement}
+      data-testid="flight-headline"
+      className={cn('glass-panel flex flex-col gap-2 p-4', props.className)}
+    >
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        onClick={props.onBack}
+        className="-ml-2 h-7 w-fit px-2 text-muted-foreground"
+      >
+        <ChevronLeft />
+        {props.backLabel}
+      </Button>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         {flight.flightNumber ? (
           <>
             <span className="flex items-center gap-3">
               <AirlineLogo iata={aircraft?.operatorIata ?? null} size={30} />
-              <h2 className="m-0 font-display text-[36px] leading-[1.1] font-bold tracking-[-0.02em]">
+              <h2 className="m-0 font-display text-[34px] leading-[1.1] font-bold tracking-[-0.02em]">
                 {flight.flightNumber}
               </h2>
             </span>
             <span className="font-mono text-lg">{route}</span>
           </>
         ) : (
-          <h2 className="m-0 font-mono text-[32px] leading-[1.1] font-medium">{route}</h2>
+          <h2 className="m-0 font-mono text-[30px] leading-[1.1] font-medium">{route}</h2>
         )}
-        {freeFlight && (
-          <Badge variant="outline" className="text-xs font-normal">
+        {flight.onlineNetwork && (
+          <Badge variant="outline" className="rounded-[4px] border-foreground text-xs font-semibold">
+            {NETWORK_NAMES[flight.onlineNetwork]}
+          </Badge>
+        )}
+        {isFreeFlight(flight) && (
+          <Badge variant="outline" className="rounded-[4px] border-foreground text-xs font-semibold">
             {t('logbookView.freeFlight')}
           </Badge>
         )}
-        <span className="text-muted-foreground">{subtitle}</span>
       </div>
-      <StatStrip>
-        <StatCell label={t('logbookView.fields.blockTime')}>{formatMinutes(flight.blockMinutes)}</StatCell>
-        <StatCell label={t('logbookView.fields.airTime')}>{formatMinutes(flight.airMinutes)}</StatCell>
-        <StatCell
-          label={t('logbookView.fields.fuelBurn')}
-          plan={
-            flight.fuelPlannedKg != null
-              ? `${t('logbookView.fields.planned')} ${formatWeight(flight.fuelPlannedKg, weightUnit)}`
-              : undefined
-          }
-        >
-          {formatWeight(flight.fuelBurnKg, weightUnit)}
-        </StatCell>
-        <StatCell label={t('logbookView.fields.online')}>
-          {flight.onlineNetwork
-            ? `${flight.onlineNetwork === 'ivao' ? 'IVAO' : 'VATSIM'} · ${flight.onlineCallsign ?? '—'}`
-            : t('logbookView.fields.offline')}
-        </StatCell>
-        <GoAroundsCell goArounds={goArounds} />
-      </StatStrip>
-    </section>
+      <p className="m-0 text-sm text-muted-foreground">{subtitle}</p>
+      <div className="mt-1 flex flex-wrap items-center gap-2">{props.actions}</div>
+    </header>
+  )
+}
+
+/**
+ * The flight's summary strip, at the top of its sheet: block and air time, fuel burn with the plan's figure under it in magenta, whether
+ * it was flown online, and its go-arounds.
+ *
+ * @param props The flight and the weight unit.
+ * @returns The element.
+ */
+export function FlightSummary(props: { flight: Flight; weightUnit: WeightUnit }): React.JSX.Element {
+  const { t } = useTranslation()
+  const { flight, weightUnit } = props
+  const goArounds = parseGoArounds(flight.goAroundsJson)
+  return (
+    <StatStrip>
+      <StatCell label={t('logbookView.fields.blockTime')}>{formatMinutes(flight.blockMinutes)}</StatCell>
+      <StatCell label={t('logbookView.fields.airTime')}>{formatMinutes(flight.airMinutes)}</StatCell>
+      <StatCell
+        label={t('logbookView.fields.fuelBurn')}
+        plan={
+          flight.fuelPlannedKg != null
+            ? `${t('logbookView.fields.planned')} ${formatWeight(flight.fuelPlannedKg, weightUnit)}`
+            : undefined
+        }
+      >
+        {formatWeight(flight.fuelBurnKg, weightUnit)}
+      </StatCell>
+      <StatCell label={t('logbookView.fields.online')}>
+        {flight.onlineNetwork
+          ? `${NETWORK_NAMES[flight.onlineNetwork]} · ${flight.onlineCallsign ?? '—'}`
+          : t('logbookView.fields.offline')}
+      </StatCell>
+      <GoAroundsCell goArounds={goArounds} />
+    </StatStrip>
   )
 }
 

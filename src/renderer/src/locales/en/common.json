@@ -1033,6 +1033,7 @@
     "route": "Route",
     "planned": "Planned",
     "flown": "Flown",
+    "estimated": "Estimated",
     "airportsTo": "{{dep}} to {{arr}}",
     "speedMode": "Speed shown as",
     "fuelPercentOfPlan": "{{pct}} % of plan",

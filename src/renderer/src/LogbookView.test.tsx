@@ -1711,6 +1711,63 @@ describe('FlightDetail', () => {
   })
 })
 
+describe('A flight as a map page (glass-map-pages.md step 2, board 14)', () => {
+  async function openFlight(overrides: Partial<Flight> = {}): Promise<void> {
+    setWinglog({
+      logbookListCompletedFlights: vi.fn().mockResolvedValue([makeFlight(overrides)]),
+      aircraftList: vi.fn().mockResolvedValue([makeAircraft()])
+    })
+    render(<LogbookView weightUnit="kg" landingDistanceUnit="ft" />)
+    await userEvent.click(await screen.findByText('TA100'))
+    await screen.findByRole('heading', { name: 'TA100' })
+  }
+
+  it('puts Back, the flight and its actions in the headline card, the network beside the route', async () => {
+    await openFlight({ ofpJson: '{}', onlineNetwork: 'vatsim', onlineCallsign: 'BAW23' })
+    const headline = screen.getByTestId('flight-headline')
+    expect(within(headline).getByRole('heading', { name: 'TA100' })).toBeInTheDocument()
+    expect(within(headline).getByText('VATSIM')).toBeInTheDocument()
+    for (const name of ['Back to logbook', 'View OFP PDF', 'Track tools', 'Delete flight']) {
+      expect(within(headline).getByRole('button', { name })).toBeInTheDocument()
+    }
+  })
+
+  it('scrolls the sheet over the map: the map is not in the scroller, and the headline and the sheet come before it', async () => {
+    await openFlight()
+    const scroller = screen.getByTestId('flight-page-scroll')
+    const sheet = screen.getByTestId('flight-sheet')
+    const controls = screen.getByTestId('map-controls')
+    expect(scroller).toContainElement(sheet)
+    expect(scroller).toContainElement(screen.getByTestId('flight-headline'))
+    expect(scroller).not.toContainElement(controls)
+    // Reading order: the headline, then the sheet, then the map's buttons.
+    expect(
+      screen.getByTestId('flight-headline').compareDocumentPosition(sheet) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+    expect(sheet.compareDocumentPosition(controls) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // The sheet holds the summary strip; the map is out of it.
+    expect(within(sheet).getByText('2h 0m')).toBeInTheDocument()
+  })
+
+  it('heads the map buttons with Key, under the sheet with nothing at the bottom right', async () => {
+    await openFlight()
+    const controls = screen.getByTestId('map-controls')
+    const key = within(controls).getByRole('button', { name: 'Key' })
+    expect(key).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(key)
+    expect(within(controls).getByRole('region', { name: 'Map key' })).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Key' })).toHaveLength(1)
+  })
+
+  it('shows the legend above the sheet: Planned and Flown, or the approximate route in place of Planned', async () => {
+    await openFlight({ ofpJson: '{}' })
+    const legend = screen.getByTestId('route-legend')
+    expect(legend).toHaveTextContent('Planned')
+    expect(legend).toHaveTextContent('Flown')
+    expect(legend).not.toHaveTextContent('Estimated')
+  })
+})
+
 describe('LogbookView translations', () => {
   afterEach(async () => {
     await i18n.changeLanguage('en')

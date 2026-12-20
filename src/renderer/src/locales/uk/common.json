@@ -1055,6 +1055,7 @@
     "route": "Маршрут",
     "planned": "Запланований",
     "flown": "Фактичний",
+    "estimated": "Estimated",
     "airportsTo": "З {{dep}} до {{arr}}",
     "speedMode": "Показувати швидкість як",
     "fuelPercentOfPlan": "{{pct}} % від плану",

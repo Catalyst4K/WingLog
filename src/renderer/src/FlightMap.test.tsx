@@ -486,6 +486,28 @@ describe('FlightMap', () => {
       expect(secondMap.fitBounds).not.toHaveBeenCalled()
     })
 
+    it("under a Logbook flight's sheet, frames the flight clear of what the page covers, and again only when that changes", async () => {
+      const cover = { top: 0, right: 64, bottom: 340, left: 600 }
+      const props = {
+        route: ROUTE,
+        trackPoints: [],
+        live: false,
+        page: true,
+        sheet: { bottomPx: 300, cover }
+      }
+      const { map, rerender } = await renderReady(props)
+      expect(map.fitBounds).toHaveBeenCalledTimes(1)
+      expect(map.fitBounds.mock.calls[0]![1]).toMatchObject({
+        padding: { top: 40, right: 104, bottom: 380, left: 640 }
+      })
+      // A new object with the same numbers frames nothing again; a new size does.
+      rerender({ ...props, sheet: { bottomPx: 300, cover: { ...cover } } })
+      expect(map.fitBounds).toHaveBeenCalledTimes(1)
+      rerender({ ...props, sheet: { bottomPx: 200, cover: { ...cover, bottom: 240 } } })
+      expect(map.fitBounds).toHaveBeenCalledTimes(2)
+      expect(map.fitBounds.mock.calls[1]![1]).toMatchObject({ padding: { bottom: 280 } })
+    })
+
     it('a genuinely new route is still fitted', async () => {
       const { secondMap } = await mountTwice(
         { route: ROUTE, trackPoints: [], live: true },

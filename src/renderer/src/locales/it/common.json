@@ -1036,6 +1036,7 @@
     "route": "Rotta",
     "planned": "Pianificata",
     "flown": "Volata",
+    "estimated": "Estimated",
     "airportsTo": "{{dep}} per {{arr}}",
     "speedMode": "Velocità mostrata come",
     "fuelPercentOfPlan": "{{pct}} % del piano",

@@ -1033,6 +1033,7 @@
     "route": "Route",
     "planned": "Gepland",
     "flown": "Gevlogen",
+    "estimated": "Estimated",
     "airportsTo": "Van {{dep}} naar {{arr}}",
     "speedMode": "Snelheid tonen als",
     "fuelPercentOfPlan": "{{pct}}% van plan",

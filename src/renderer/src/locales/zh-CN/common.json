@@ -1023,6 +1023,7 @@
     "route": "航路",
     "planned": "计划",
     "flown": "实飞",
+    "estimated": "Estimated",
     "airportsTo": "{{dep}}至{{arr}}",
     "speedMode": "速度显示为",
     "fuelPercentOfPlan": "计划的 {{pct}}%",

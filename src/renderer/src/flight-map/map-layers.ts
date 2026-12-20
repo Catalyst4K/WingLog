@@ -244,16 +244,36 @@ export function applyLabelStyle(map: MapLibreMap, language: MapLanguage): void {
   }
 }
 
+/** How far, in px, a framed route stays from each edge of the map's free area. */
+const FIT_MARGIN_PX = 40
+
+/** The parts of a map a page covers, in px from each edge: a framed route stays clear of them. */
+export interface MapCover {
+  top: number
+  right: number
+  bottom: number
+  left: number
+}
+
 /**
  * Frames the given coordinates: fits a box around several, or centres on one.
  *
  * @param map The map.
  * @param coords The coordinates, [lon, lat]. Nothing happens for none.
+ * @param cover What the page covers of the map (a Logbook flight's headline and sheet): the box fits in the rest.
  */
-export function fitBoundsTo(map: MapLibreMap, coords: [number, number][]): void {
+export function fitBoundsTo(map: MapLibreMap, coords: [number, number][], cover?: MapCover): void {
   if (coords.length > 1) {
     const bounds = coords.reduce((b, coord) => b.extend(coord), new LngLatBounds(coords[0], coords[0]))
-    map.fitBounds(bounds, { padding: 40, duration: 0 })
+    const padding = cover
+      ? {
+          top: cover.top + FIT_MARGIN_PX,
+          right: cover.right + FIT_MARGIN_PX,
+          bottom: cover.bottom + FIT_MARGIN_PX,
+          left: cover.left + FIT_MARGIN_PX
+        }
+      : FIT_MARGIN_PX
+    map.fitBounds(bounds, { padding, duration: 0 })
   } else if (coords.length === 1) {
     map.jumpTo({ center: coords[0], zoom: SINGLE_POINT_ZOOM })
   }
