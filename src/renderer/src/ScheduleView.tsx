@@ -6,6 +6,7 @@ import type { Airline, Aircraft, FleetStats, ScheduledFlight, ScheduleDispatch }
 import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
 import { AirlineChips, type FleetPage } from './airlines/FleetAirlines'
+import { CountCard } from './components/CountCard'
 import { ListColumn } from './components/ListColumn'
 import { ListGlobe } from './globe/ListGlobe'
 import { useAirportPositions } from './globe/use-airport-positions'
@@ -30,7 +31,7 @@ export function ScheduleView(props: {
   onTrack: () => void
   hasPlan: boolean
 }): React.JSX.Element {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [data, setData] = useState<{
     rows: ScheduledFlight[]
     aircraft: Aircraft[]
@@ -113,10 +114,21 @@ export function ScheduleView(props: {
     }
   }
 
+  const count = rows.length > 0 && (
+    <CountCard
+      items={[
+        {
+          value: new Intl.NumberFormat(i18n.language).format(rows.length),
+          label: t('home.totals.flights', { count: rows.length })
+        }
+      ]}
+    />
+  )
   const column = (
     <ListColumn
       label={t('app.tabs.schedule')}
       narrow={narrow}
+      countCard={count}
       header={
         <div className="flex flex-wrap items-center justify-between gap-3">
           <AirlineChips
@@ -125,6 +137,7 @@ export function ScheduleView(props: {
             select={setSelected}
             count={(id) => data.rows.filter((row) => matches(planes.get(row.aircraftId), id)).length}
           />
+          {narrow && count}
           <Button disabled={!aircraft.length} onClick={() => setEditor(null)}>
             {t('schedule.add')}
           </Button>
@@ -137,6 +150,7 @@ export function ScheduleView(props: {
         <ScheduleRows
           rows={rows}
           planes={planes}
+          airlines={data.airlines}
           expected={expected}
           focus={(row) => {
             const centre = routeCentre(at, row.depIcao, row.arrIcao)

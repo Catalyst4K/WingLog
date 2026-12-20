@@ -11,6 +11,7 @@ import {
   DialogDescription,
   DialogFooter
 } from '@/components/ui/dialog'
+import { FleetEditorSheet } from '../components/FleetEditorSheet'
 import { Input } from '@/components/ui/input'
 import { winglogApi } from '../data/winglog-api'
 import { asyncHandler, runAsync } from '../report-error'
@@ -127,12 +128,23 @@ function initialForm(
   }
 }
 
+async function moveAircraft(ids: number[], airlineId: number): Promise<void> {
+  if (ids.length === 1) await winglogApi().aircraftUpdate({ id: ids[0], airlineId })
+  else await winglogApi().fleetMoveAircraft(ids, airlineId)
+}
+
 const saveLabels = {
   edit: 'ownFleet.save',
   new: 'ownFleet.save',
   move: 'ownFleet.move',
   delete: 'ownFleet.delete'
 } as const
+const editorContent = {
+  new: FleetEditorSheet,
+  edit: FleetEditorSheet,
+  move: DialogContent,
+  delete: DialogContent
+}
 function Editor(
   p: Props & { mode: Mode; current?: Airline; candidates: Aircraft[]; close: () => void }
 ): React.JSX.Element {
@@ -141,7 +153,7 @@ function Editor(
   const [mode, setMode] = useState(p.mode)
   const currentId = p.page
   const [keep, setKeep] = useState(false)
-  const [id, setId] = useState(p.candidates[0]?.id)
+  const [ids, setIds] = useState(() => p.candidates.slice(0, 1).map((plane) => plane.id))
   const [form, setForm] = useState(() => initialForm(a))
   const [used, setUsed] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
@@ -180,13 +192,14 @@ function Editor(
     let next: FleetPage = 'all'
     if (mode === 'delete' && a) await winglogApi().fleetAirlineDelete(a.id, keep)
     else if (mode === 'move' && a) {
-      await winglogApi().aircraftUpdate({ id, airlineId: a.id })
+      await moveAircraft(ids, a.id)
       next = a.id
     } else next = (await winglogApi().fleetAirlineSave(form, a?.id)).id
     await p.reload()
     p.select(next)
     p.close()
   }
+  const Content = editorContent[mode]
   return (
     <Dialog
       open
@@ -194,7 +207,7 @@ function Editor(
         if (!open && !busy) p.close()
       }}
     >
-      <DialogContent className="max-h-[90vh] overflow-y-auto">
+      <Content>
         <DialogHeader>
           <DialogTitle>{t(`ownFleet.${mode}`)}</DialogTitle>
           <DialogDescription>
@@ -209,7 +222,7 @@ function Editor(
           </DialogDescription>
         </DialogHeader>
         <form
-          className="grid gap-4"
+          className="flex flex-1 flex-col gap-4"
           onSubmit={asyncHandler('Save airline', async (e) => {
             e.preventDefault()
             await perform(save)
@@ -221,18 +234,21 @@ function Editor(
               {t('ownFleet.keep')}
             </label>
           ) : mode === 'move' ? (
-            <select
-              className="rounded-md border bg-background p-2"
-              aria-label={t('ownFleet.move')}
-              value={id}
-              onChange={(e) => setId(Number(e.target.value))}
-            >
-              {p.candidates.map((row) => (
-                <option key={row.id} value={row.id}>
-                  {row.registration} · {row.icaoType}
-                </option>
+            <div className="grid max-h-72 gap-2 overflow-y-auto">
+              {p.candidates.map((plane) => (
+                <label key={plane.id} className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={ids.includes(plane.id)}
+                    onChange={(event) => {
+                      setIds(event.target.checked ? [...ids, plane.id] : ids.filter((id) => id !== plane.id))
+                    }}
+                  />
+                  <span>{plane.registration}</span>
+                  <span className="font-mono text-xs text-muted-foreground">{plane.icaoType}</span>
+                </label>
               ))}
-            </select>
+            </div>
           ) : (
             <>
               <div className="grid grid-cols-2 gap-3">
@@ -298,7 +314,7 @@ function Editor(
               {error}
             </p>
           )}
-          <DialogFooter>
+          <DialogFooter className="mt-auto">
             {mode === 'edit' && (
               <Button type="button" variant="destructive" disabled={busy} onClick={() => setMode('delete')}>
                 {t('ownFleet.delete')}
@@ -308,7 +324,7 @@ function Editor(
               {t('ownFleet.cancel')}
             </Button>
             <Button
-              disabled={busy || (mode === 'move' && !id)}
+              disabled={busy || (mode === 'move' && !ids.length)}
               type="submit"
               variant={mode === 'delete' ? 'destructive' : 'default'}
             >
@@ -316,7 +332,7 @@ function Editor(
             </Button>
           </DialogFooter>
         </form>
-      </DialogContent>
+      </Content>
     </Dialog>
   )
 }

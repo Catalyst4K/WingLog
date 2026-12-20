@@ -61,6 +61,11 @@ export function FleetList(props: {
 
   const number = new Intl.NumberFormat(i18n.language)
   const airportCount = airportCodes.length
+  const activeIds = new Set(props.active.map((plane) => plane.id))
+  const hours = props.stats.reduce(
+    (sum, row) => (activeIds.has(row.aircraftId) ? sum + row.totalHours : sum),
+    0
+  )
   const countCard = props.active.length > 0 && (
     <CountCard
       items={[
@@ -68,7 +73,11 @@ export function FleetList(props: {
           value: number.format(props.active.length),
           label: t('home.totals.aircraft', { count: props.active.length })
         },
-        { value: number.format(airportCount), label: t('home.totals.airports', { count: airportCount }) }
+        { value: number.format(airportCount), label: t('home.totals.airports', { count: airportCount }) },
+        {
+          value: number.format(Math.floor(hours)),
+          label: t('home.totals.blockHours', { count: Math.floor(hours) })
+        }
       ]}
     />
   )

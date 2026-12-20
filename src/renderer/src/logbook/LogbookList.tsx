@@ -69,13 +69,13 @@ export function LogbookList(props: {
 
   const header = (
     <div className="flex flex-col gap-2">
+      {props.filters}
       <FolderTabsList className="w-auto">
         <FolderTabsTrigger value="flights">{t('logbookView.tabs.flights')}</FolderTabsTrigger>
         <FolderTabsTrigger value="landings">{t('logbookView.tabs.landings')}</FolderTabsTrigger>
         <FolderTabsTrigger value="stats">{t('logbookView.tabs.stats')}</FolderTabsTrigger>
       </FolderTabsList>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        {props.filters}
         {props.tab === 'flights' && hasOnlineFlights(props.flights) && (
           <OnlineFilterBar value={props.onlineFilter} onChange={props.onOnlineFilterChange} />
         )}

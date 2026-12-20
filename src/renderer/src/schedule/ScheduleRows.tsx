@@ -1,11 +1,12 @@
 /** Schedule rows grouped by UTC date. */
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Aircraft, ScheduledFlight } from '@shared/ipc'
+import type { Airline, Aircraft, ScheduledFlight } from '@shared/ipc'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { RowFocusHandlers } from '../globe/use-list-focus'
 import { asyncHandler } from '../report-error'
+import { AirlineMark } from '../airlines/FleetAirlines'
 import { scheduleDays } from './schedule-data'
 
 /**
@@ -15,6 +16,7 @@ import { scheduleDays } from './schedule-data'
 export function ScheduleRows(props: {
   rows: ScheduledFlight[]
   planes: Map<number, Aircraft>
+  airlines: Airline[]
   expected: (aircraft: Aircraft, out: string, id: number) => string | null
   focus: (row: ScheduledFlight) => RowFocusHandlers | undefined
   onFly: (row: ScheduledFlight, plane: Aircraft) => Promise<void>
@@ -53,7 +55,8 @@ export function ScheduleRows(props: {
                   {row.scheduledOutUtc.slice(11, 16)}
                 </time>
                 <div className="min-w-36 flex-1">
-                  <div className="font-semibold">
+                  <div className="flex items-center gap-2 font-semibold">
+                    <AirlineMark airline={props.airlines.find((airline) => airline.id === plane.airlineId)} />
                     {row.depIcao} → {row.arrIcao}
                   </div>
                   <div className="font-mono text-xs text-muted-foreground">

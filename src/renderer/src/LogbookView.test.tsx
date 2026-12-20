@@ -408,7 +408,7 @@ describe('LogbookView list', () => {
     expect(screen.getByText('K301')).toBeInTheDocument()
     expect(screen.queryByText('WL123')).not.toBeInTheDocument()
     expect(api.logbookGetStats).toHaveBeenCalledWith(9)
-    await user.click(screen.getByRole('button', { name: /^Personal$/ }))
+    await user.click(screen.getByRole('button', { name: /^Personal/ }))
     expect(screen.getByText('WL123')).toBeInTheDocument()
     expect(screen.queryByText('K301')).not.toBeInTheDocument()
   })

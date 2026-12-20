@@ -159,6 +159,7 @@ export type UseAnotherPcSimResult = 'restarting' | 'flight-active'
 
 export interface WingLogApi {
   fleetAirlines: (includeDeleted?: boolean) => Promise<Airline[]>
+  fleetMoveAircraft: (aircraftIds: number[], airlineId: number) => Promise<void>
   fleetAirlineSave: (input: NewAirline, id?: number) => Promise<Airline>
   fleetAirlineDelete: (id: number, keep: boolean) => Promise<void>
   fleetAirlineLogo: () => Promise<string | null>

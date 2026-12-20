@@ -4,14 +4,8 @@ import { useTranslation } from 'react-i18next'
 import type { Aircraft, ScheduledFlight } from '@shared/ipc'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter
-} from '@/components/ui/dialog'
+import { Dialog, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog'
+import { FleetEditorSheet } from '../components/FleetEditorSheet'
 import { winglogApi } from '../data/winglog-api'
 import { asyncHandler } from '../report-error'
 
@@ -64,12 +58,12 @@ export function ScheduleEditor(props: {
         if (!open && !busy) props.onClose()
       }}
     >
-      <DialogContent>
+      <FleetEditorSheet>
         <DialogHeader>
           <DialogTitle>{t(row ? 'schedule.edit' : 'schedule.add')}</DialogTitle>
           <DialogDescription>{t('schedule.utc')}</DialogDescription>
         </DialogHeader>
-        <form onSubmit={asyncHandler('Save scheduled flight', save)} className="grid gap-4">
+        <form onSubmit={asyncHandler('Save scheduled flight', save)} className="flex flex-1 flex-col gap-4">
           <label className="grid gap-1">
             {t('schedule.aircraft')}
             <select
@@ -125,14 +119,14 @@ export function ScheduleEditor(props: {
               {error}
             </p>
           )}
-          <DialogFooter>
+          <DialogFooter className="mt-auto">
             <Button type="button" variant="outline" disabled={busy} onClick={props.onClose}>
               {t('ownFleet.cancel')}
             </Button>
             <Button disabled={busy || !aircraftId}>{t('ownFleet.save')}</Button>
           </DialogFooter>
         </form>
-      </DialogContent>
+      </FleetEditorSheet>
     </Dialog>
   )
 }

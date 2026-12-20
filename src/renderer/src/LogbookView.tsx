@@ -1,6 +1,7 @@
 /** The Logbook tab: the flight and landing lists over the globe (`LogbookList`), Stats, and each flight's detail. */
 
 import { AirlineChips, AirlineMark } from './airlines/FleetAirlines'
+import { useClientPairing } from './app/use-host-link'
 import { useAirlineLogbook } from './logbook/use-airline-logbook'
 import { winglogApi } from './data/winglog-api'
 import { useEffect, useState } from 'react'
@@ -223,7 +224,7 @@ export function LogbookView(props: {
       tab={tab}
       onTabChange={setTab}
       loading={loading}
-      filters={<LogbookAirlineFilters airline={airline} />}
+      filters={<LogbookAirlineFilters airline={airline} flights={flights} />}
       {...logbookSummaries(airline, stats, allLandings, routeMap, pageFlights)}
       flights={pageFlights}
       shownFlights={shownFlights}
@@ -254,11 +255,14 @@ export function LogbookView(props: {
 }
 
 function LogbookAirlineFilters({
-  airline
+  airline,
+  flights
 }: {
   airline: ReturnType<typeof useAirlineLogbook>
-}): React.JSX.Element {
+  flights: LogbookFlight[]
+}): React.JSX.Element | null {
   const { t, i18n } = useTranslation()
+  if (useClientPairing() === 'unpaired') return null
   const current = airline.current
   const date =
     current &&
@@ -267,7 +271,14 @@ function LogbookAirlineFilters({
     )
   return (
     <>
-      <AirlineChips airlines={airline.live} page={airline.page} select={airline.select} />
+      <AirlineChips
+        airlines={airline.live}
+        page={airline.page}
+        select={airline.select}
+        count={(id) =>
+          id === 'all' ? flights.length : flights.filter((flight) => flight.airlineId === id).length
+        }
+      />
       {current && (
         <p className="flex items-center gap-2 text-sm">
           <AirlineMark airline={current} />

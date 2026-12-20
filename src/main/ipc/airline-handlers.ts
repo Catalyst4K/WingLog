@@ -1,6 +1,9 @@
 /** Local airline editing and logo preparation. */
 import { dialog, nativeImage, type IpcMain } from 'electron'
 import { IpcChannels, type NewAirline } from '@shared/ipc'
+import { isRetired } from '@shared/aircraft'
+import { getLiveAircraftById, updateAircraft } from '../db/aircraft-repo'
+import { AIRLINE_LOGO_MAX_BYTES } from '../airlines/stored-logo'
 import { CUSTOM_PHOTO_MAX_FILE_BYTES } from '@shared/aircraft-photo'
 import { readLimitedFile } from '../db/import-limits'
 import {
@@ -85,7 +88,7 @@ export function registerAirlineHandlers(
       })
       .resize({ width: 128, height: 128, quality: 'best' })
       .toPNG()
-    if (!png.length || png.length > 80000) throw new Error(t('errors.photoTooDetailed'))
+    if (!png.length || png.length > AIRLINE_LOGO_MAX_BYTES) throw new Error(t('errors.photoTooDetailed'))
     picked = 'data:image/png;base64,' + png.toString('base64')
     return picked
   })
@@ -110,6 +113,20 @@ export function registerAirlineHandlers(
     picked = null
     scheduleBackgroundSync()
     return saved
+  })
+  ipc.handle(IpcChannels.fleetMoveAircraft, (_, rawIds: unknown, rawAirline: unknown) => {
+    const airlineId = checkedId(rawAirline)
+    if (!Array.isArray(rawIds) || rawIds.length === 0 || rawIds.length > 1000)
+      throw new Error('Choose aircraft to move')
+    const ids = new Set(rawIds.map(checkedId))
+    db.transaction((tx) => {
+      for (const id of ids) {
+        const plane = getLiveAircraftById(tx, id)
+        if (!plane || isRetired(plane)) throw new Error(t('errors.aircraftNotFoundOrRetired', { id }))
+        updateAircraft(tx, { id, airlineId })
+      }
+    })
+    scheduleBackgroundSync()
   })
   ipc.handle(IpcChannels.fleetAirlineDelete, (_, id: unknown, keep: unknown) => {
     if (typeof keep !== 'boolean') throw new Error('Invalid aircraft choice')

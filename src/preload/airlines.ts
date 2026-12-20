@@ -5,6 +5,7 @@ const airlineApi: Pick<
   WingLogApi,
   | 'fleetAirlines'
   | 'fleetAirlineSave'
+  | 'fleetMoveAircraft'
   | 'fleetAirlineDelete'
   | 'fleetAirlineLogo'
   | 'fleetAirlineCodes'
@@ -34,6 +35,12 @@ const airlineApi: Pick<
    * @returns The main process response.
    */
   fleetAirlines: (includeDeleted) => ipcRenderer.invoke(IpcChannels.fleetAirlines, includeDeleted),
+  /** Move the selected aircraft together.
+   * @param ids The selected aircraft.
+   * @param airlineId The destination airline.
+   * @returns Completion of the move.
+   */
+  fleetMoveAircraft: (ids, airlineId) => ipcRenderer.invoke(IpcChannels.fleetMoveAircraft, ids, airlineId),
   /** Save a whole editor form.
    * @param input Airline details.
    * @param id Existing airline when editing.

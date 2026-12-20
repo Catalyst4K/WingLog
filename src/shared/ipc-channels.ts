@@ -2,6 +2,7 @@
 
 export const IpcChannels = {
   fleetAirlines: 'fleet:fleetAirlines',
+  fleetMoveAircraft: 'fleet:move-aircraft',
   fleetAirlineSave: 'fleet:fleetAirlineSave',
   fleetAirlineDelete: 'fleet:fleetAirlineDelete',
   fleetAirlineLogo: 'fleet:fleetAirlineLogo',

@@ -443,7 +443,6 @@ export function AircraftForm(
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <FleetField airlines={props.airlines} initial={props.initial} fleet={fleet} setFleet={setFleet} />
         <Label>{t('fleetView.sortColumns.airline')}</Label>
         <Combobox
           value={form.operator}
@@ -463,6 +462,8 @@ export function AircraftForm(
           placeholder={t('aircraftForm.airlinePlaceholder')}
         />
       </div>
+
+      <FleetField airlines={props.airlines} initial={props.initial} fleet={fleet} setFleet={setFleet} />
 
       <AirframeProfileField
         options={displayedOptions}
@@ -504,7 +505,7 @@ function FleetField(props: {
 }): React.JSX.Element | null {
   const { t } = useTranslation()
   const { fleet, setFleet } = props
-  return props.airlines?.length ? (
+  return props.airlines ? (
     <label className="grid gap-1.5 text-sm">
       {t('ownFleet.fleet')}
       <select
