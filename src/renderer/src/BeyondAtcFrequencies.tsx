@@ -1,5 +1,5 @@
 /** BeyondATC's station rows and desktop radio choice. */
-import { useMemo, useState } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Headset } from 'lucide-react'
 import type { BeyondAtcFrequencyOption } from '@shared/ipc'
@@ -12,7 +12,6 @@ import {
 } from '@shared/beyondatc-frequencies'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import type { BeyondAtcRadiosProps } from './BeyondAtcControls'
 
@@ -29,6 +28,38 @@ const FREQUENCY_TYPE_KEY: Record<string, string> = {
   Center: 'beyondAtcPanel.frequencyType.center'
 }
 
+interface RadioChoice {
+  selected: string | null
+  tune: (radio: 'COM1' | 'COM2', frequency: string) => void
+}
+
+/**
+ * @param props The selected station and the two live radio commands.
+ * @returns Inline radio targets, with no command sent until one is pressed.
+ */
+function RadioButtons(props: { frequency: string; choice: RadioChoice }): React.JSX.Element {
+  const frequency = validFrequency(props.frequency)
+  return (
+    <span className="inline-flex shrink-0 gap-1" role="group" aria-label={props.frequency}>
+      {(['COM1', 'COM2'] as const).map((radio) => (
+        <Button
+          key={radio}
+          type="button"
+          size="sm"
+          className="h-8 px-2 text-xs"
+          variant={radio === 'COM1' ? 'default' : 'outline'}
+          disabled={!frequency}
+          onClick={() => {
+            if (frequency) props.choice.tune(radio, frequency)
+          }}
+        >
+          {radio}
+        </Button>
+      ))}
+    </span>
+  )
+}
+
 /**
  * One selectable station: its name, the runways it serves when known (BeyondATC's list carries none; they are learned from the station
  * once tuned), its frequency, and a mark on the one already tuned.
@@ -39,34 +70,43 @@ const FREQUENCY_TYPE_KEY: Record<string, string> = {
 function FrequencyStationButton(props: {
   station: BeyondAtcFrequencyOption
   tuned: boolean
-  onSelect: (frequency: string, name: string) => void
+  onSelect: (frequency: string, key: string) => void
+  choice?: RadioChoice
 }): React.JSX.Element {
   const { t } = useTranslation()
   const { station } = props
+  const key = useId()
+  const selected = props.choice?.selected === key
   return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="sm"
-      className="h-auto w-full flex-wrap justify-start gap-2 py-1.5 text-left text-sm whitespace-normal"
-      aria-current={props.tuned || undefined}
-      onClick={() => props.onSelect(station.frequency, stationDisplayName(station.name))}
-    >
-      <span className="min-w-[7ch] flex-1 [overflow-wrap:anywhere]">{stationDisplayName(station.name)}</span>{' '}
-      {station.runways && (
-        <>
-          <Badge variant="outline" className="font-normal">
-            {t('beyondAtcPanel.frequencyPicker.runways', { runways: station.runways })}
-          </Badge>{' '}
-        </>
-      )}
-      {props.tuned && (
-        <>
-          <Badge>{t('beyondAtcPanel.frequencyPicker.tuned')}</Badge>{' '}
-        </>
-      )}
-      <span className="font-mono tabular-nums">{station.frequency}</span>
-    </Button>
+    <div className="flex flex-wrap items-center justify-between gap-1">
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="h-auto min-w-0 flex-1 basis-[7ch] flex-wrap justify-start gap-2 px-1.5 py-1.5 text-left text-sm whitespace-normal"
+        aria-current={props.tuned || undefined}
+        aria-expanded={props.choice && selected}
+        onClick={() => props.onSelect(station.frequency, key)}
+      >
+        <span className="min-w-[7ch] flex-1 [overflow-wrap:anywhere]">
+          {stationDisplayName(station.name)}
+        </span>{' '}
+        {station.runways && (
+          <>
+            <Badge variant="outline" className="font-normal">
+              {t('beyondAtcPanel.frequencyPicker.runways', { runways: station.runways })}
+            </Badge>{' '}
+          </>
+        )}
+        {props.tuned && (
+          <>
+            <Badge>{t('beyondAtcPanel.frequencyPicker.tuned')}</Badge>{' '}
+          </>
+        )}
+        {!selected && <span className="font-mono tabular-nums">{station.frequency}</span>}
+      </Button>
+      {selected && props.choice && <RadioButtons choice={props.choice} frequency={station.frequency} />}
+    </div>
   )
 }
 
@@ -80,7 +120,8 @@ export function AirportFrequencies(props: {
   airport: AirportFrequencyGroups | undefined
   secondFrequency?: string
   tunedFrequency: string | null
-  onSelect: (frequency: string, name: string) => void
+  onSelect: (frequency: string, key: string) => void
+  choice?: RadioChoice
 }): React.JSX.Element {
   const { t } = useTranslation()
   if (!props.airport || props.airport.groups.length === 0)
@@ -91,7 +132,7 @@ export function AirportFrequencies(props: {
         const typeKey = FREQUENCY_TYPE_KEY[group.type]
         return (
           <section
-            className="@min-[17rem]/stations:grid @min-[17rem]/stations:grid-cols-[4.5rem_1fr]"
+            className="@min-[17rem]/stations:grid @min-[17rem]/stations:grid-cols-[4.5rem_minmax(0,1fr)]"
             key={group.type}
             aria-label={typeKey ? t(typeKey) : group.type}
           >
@@ -99,13 +140,14 @@ export function AirportFrequencies(props: {
               {typeKey ? t(typeKey) : group.type}
             </h3>
             <ul className="flex flex-col gap-0.5">
-              {group.stations.map((station) => (
-                <li key={`${station.name}-${station.frequency}`}>
+              {group.stations.map((station, index) => (
+                <li key={`${station.name}-${station.frequency}-${index}`}>
                   <FrequencyStationButton
                     station={station}
                     tuned={[props.tunedFrequency, props.secondFrequency].some(
                       (f) => !!f && normaliseFrequency(station.frequency) === normaliseFrequency(f)
                     )}
+                    choice={props.choice}
                     onSelect={props.onSelect}
                   />
                 </li>
@@ -133,40 +175,45 @@ function handoff(instruction = ''): { name: string; frequency: string } | null {
  */
 export function FrequencyList(props: BeyondAtcRadiosProps & { contact?: string }): React.JSX.Element | null {
   const { t } = useTranslation()
-  const [choice, setChoice] = useState<{ frequency: string; name: string } | null>(null)
+  const [selected, setSelected] = useState<string | null>(null)
   const [draft, setDraft] = useState('')
   const groups = useMemo(
-    () => routeFrequencies(props.frequencyOptions, props.progress),
+    () =>
+      routeFrequencies(
+        props.frequencyOptions.filter((option) => validFrequency(option.frequency) !== null),
+        props.progress
+      ),
     [props.frequencyOptions, props.progress]
   )
   const contact = handoff(props.contact)
-  const frequency = choice?.frequency || draft.trim()
-  const radios = [
-    {
-      label: 'COM1',
-      frequency: props.facility?.frequency,
-      name: props.facility?.name,
-      set: props.onSetFrequency
-    },
-    {
-      label: 'COM2',
-      frequency: props.com2?.frequency,
-      name: props.com2?.label,
-      set: props.onSetFrequencyCom2
+  const contactKey = `contact-${contact?.frequency}`
+  const toggle = (key: string): void => setSelected((current) => (current === key ? null : key))
+  const choice: RadioChoice = {
+    selected,
+    tune: (radio, frequency) => {
+      const send = radio === 'COM1' ? props.onSetFrequency : props.onSetFrequencyCom2
+      send(frequency)
+      setSelected(null)
+      setDraft('')
     }
-  ]
+  }
   return (
-    <section className="flex min-w-0 flex-col gap-3">
+    <section
+      className="flex min-w-0 flex-col gap-3"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') setSelected(null)
+      }}
+    >
       <div className="glass-panel p-4 ring-2 ring-inset ring-foreground/75">
         <h2 className="mb-3 flex items-center gap-2 font-display text-[17px] font-bold">
           <Headset className="size-4" />
           {t('beyondAtcPanel.changeFrequency')}
         </h2>
         <div className="flex items-baseline justify-between gap-2">
-          <strong>{radios[0].name ?? t('beyondAtcPanel.frequencyUnknown')}</strong>
+          <strong>{props.facility?.name ?? t('beyondAtcPanel.frequencyUnknown')}</strong>
           <span className="text-sm text-muted-foreground">COM1</span>
         </div>
-        <div className="font-mono text-3xl font-bold">{radios[0].frequency || '—'}</div>
+        <div className="font-mono text-3xl font-bold">{props.facility?.frequency || '—'}</div>
       </div>
       {contact && (
         <div className="glass-panel p-4">
@@ -178,9 +225,13 @@ export function FrequencyList(props: BeyondAtcRadiosProps & { contact?: string }
           </div>
           <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
             <span className="font-mono text-xl">{normaliseFrequency(contact.frequency)}</span>
-            <Button size="sm" variant="outline" onClick={() => setChoice(contact)}>
-              {t('beyondAtcPanel.tuneStation')}
-            </Button>
+            {selected === contactKey ? (
+              <RadioButtons frequency={contact.frequency} choice={choice} />
+            ) : (
+              <Button size="sm" variant="outline" onClick={() => toggle(contactKey)}>
+                {t('beyondAtcPanel.tuneStation')}
+              </Button>
+            )}
           </div>
         </div>
       )}
@@ -193,71 +244,35 @@ export function FrequencyList(props: BeyondAtcRadiosProps & { contact?: string }
           </h3>
           <AirportFrequencies
             airport={group}
-            tunedFrequency={radios[0].frequency ?? null}
-            secondFrequency={radios[1].frequency}
-            onSelect={(frequency, name) => setChoice({ frequency, name })}
+            tunedFrequency={props.facility?.frequency ?? null}
+            secondFrequency={props.com2?.frequency}
+            choice={choice}
+            onSelect={(_, key) => toggle(key)}
           />
         </div>
       ))}
-      <Dialog
-        open={choice !== null}
-        onOpenChange={(open) => {
-          if (!open) setChoice(null)
-        }}
+      <Button
+        type="button"
+        variant="outline"
+        className="self-end"
+        aria-expanded={selected === 'manual'}
+        onClick={() => toggle('manual')}
       >
-        <DialogTrigger asChild>
-          <Button
-            variant="outline"
-            className="self-end"
-            onClick={() => {
-              setDraft('')
-              setChoice({ frequency: '', name: '' })
-            }}
-          >
-            {t('beyondAtcPanel.otherFrequency')}
-          </Button>
-        </DialogTrigger>
-        <DialogContent className="sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle>
-              {choice?.frequency ? (
-                <>
-                  {choice.name} <span className="font-mono">{choice.frequency}</span>
-                </>
-              ) : (
-                t('beyondAtcPanel.otherFrequency')
-              )}
-            </DialogTitle>
-          </DialogHeader>
-          {choice?.frequency === '' && (
-            <Input
-              inputMode="decimal"
-              aria-label={t('beyondAtcPanel.otherFrequency')}
-              value={draft}
-              placeholder={t('beyondAtcPanel.frequencyPlaceholder')}
-              onChange={(event) => setDraft(event.target.value)}
-            />
-          )}
-          <div className="grid grid-cols-2 gap-2">
-            {radios.map((r) => (
-              <Button
-                key={r.label}
-                variant={r.label === 'COM1' ? 'default' : 'outline'}
-                disabled={validFrequency(frequency) === null}
-                className="h-auto min-w-0 flex-col py-3"
-                onClick={() => {
-                  r.set(frequency)
-                  setChoice(null)
-                }}
-              >
-                {r.label}
-                <span className="font-mono text-sm">{r.frequency || '—'}</span>
-                <span className="max-w-full truncate text-xs">{r.name}</span>
-              </Button>
-            ))}
-          </div>
-        </DialogContent>
-      </Dialog>
+        {t('beyondAtcPanel.otherFrequency')}
+      </Button>
+      {selected === 'manual' && (
+        <div className="glass-panel flex flex-wrap items-center gap-2 p-3">
+          <Input
+            className="min-w-24 flex-1"
+            inputMode="decimal"
+            aria-label={t('beyondAtcPanel.otherFrequency')}
+            value={draft}
+            placeholder={t('beyondAtcPanel.frequencyPlaceholder')}
+            onChange={(event) => setDraft(event.target.value)}
+          />
+          <RadioButtons frequency={draft} choice={choice} />
+        </div>
+      )}
     </section>
   )
 }

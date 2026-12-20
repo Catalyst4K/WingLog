@@ -693,7 +693,8 @@ describe('BeyondAtcPanel', () => {
 
     await user.click(await screen.findByRole('button', { name: /Singapore Approach\s+RWY 02L\s+124\.050/ }))
 
-    expect(screen.getByRole('dialog')).toHaveTextContent('Singapore Approach')
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Singapore Approach/ })).not.toHaveTextContent('124.050')
     expect(beyondAtcSetFrequency).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: /COM1/ }))
     expect(beyondAtcSetFrequency).toHaveBeenCalledWith('124.050')
@@ -751,10 +752,23 @@ describe('Desktop frequencies', () => {
       '121.500'
     ])
     expect(rows[2]).toHaveAttribute('aria-current', 'true')
+    await user.click(rows[0])
     await user.click(rows[1])
+    expect(rows[0]).toHaveTextContent('123.500')
+    expect(screen.getAllByRole('button', { name: 'COM1' })).toHaveLength(1)
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('button', { name: 'COM1' })).not.toBeInTheDocument()
     expect(set).not.toHaveBeenCalled()
-    await user.click(screen.getByRole('button', { name: /COM2/ }))
-    expect(set).toHaveBeenCalledWith('122.500')
+    for (const row of rows) {
+      const frequency = row.textContent?.slice(-7)
+      await user.click(row)
+      expect(row).toHaveAttribute('aria-expanded', 'true')
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'COM2' }))
+      expect(set).toHaveBeenLastCalledWith(frequency)
+      expect(row).toHaveAttribute('aria-expanded', 'false')
+    }
+    expect(set).toHaveBeenCalledTimes(4)
   })
   it('allows a manual frequency without a list', async () => {
     const set = vi.fn().mockResolvedValue(undefined)
@@ -780,7 +794,8 @@ it('shows the explicit handoff and names the station before tuning', async () =>
   render(<BeyondAtcPanel />)
   const user = userEvent.setup()
   await user.click(await screen.findByRole('button', { name: 'Tune' }))
-  expect(screen.getByRole('dialog')).toHaveTextContent('Singapore Ground 124.300')
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  expect(screen.getByText('Singapore Ground')).toBeVisible()
   expect(set).not.toHaveBeenCalled()
   await user.click(screen.getByRole('button', { name: /COM2/ }))
   expect(set).toHaveBeenCalledWith('124.300')
