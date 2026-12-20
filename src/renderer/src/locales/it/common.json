@@ -1295,6 +1295,10 @@
       "runways": "Pista {{runways}}",
       "enroute": "In rotta"
     },
+    "otherFrequency": "Altra frequenza…",
+    "clearedRunway": "Autorizzata {{runway}}",
+    "plannedRunway": "prevista {{runway}}",
+    "tuneStation": "Sintonizza",
     "changeFrequency": "Frequenze",
     "automation": "Automazione"
   },

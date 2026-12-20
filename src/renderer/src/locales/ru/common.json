@@ -1325,6 +1325,10 @@
       "runways": "ВПП {{runways}}",
       "enroute": "На маршруте"
     },
+    "otherFrequency": "Другая частота…",
+    "clearedRunway": "Разрешена {{runway}}",
+    "plannedRunway": "план {{runway}}",
+    "tuneStation": "Настроить",
     "changeFrequency": "Частоты",
     "automation": "Автоматизация"
   },
