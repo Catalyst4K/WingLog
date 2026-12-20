@@ -854,10 +854,18 @@
       "title": "経路の高度断面",
       "zoom": "拡大率",
       "wholeRoute": "経路全体",
-      "stepClimb": "{{altitude}} まで段階上昇"
+      "stepClimb": "{{altitude}} まで段階上昇",
+      "show": "Profile"
     },
     "flightInProgress": "飛行中",
-    "change": "変更"
+    "change": "変更",
+    "details": "Details",
+    "less": "Less",
+    "plannedTitle": "Planned",
+    "startsByItself": "Starts by itself when the aircraft moves",
+    "noFlightOnSimPc": "No flight on the sim PC",
+    "noFlightOnSimPcBody": "Plan one in Dispatch, here or on the sim PC, and it shows here.",
+    "openDispatch": "Open Dispatch"
   },
   "flightMap": {
     "stopCentering": "自機の追従を解除",
@@ -909,7 +917,19 @@
       "fixApproach": "進入フィックス"
     },
     "holdShort": "滑走路 {{runway}} の手前で待機",
-    "holdAt": "{{point}} で待機"
+    "holdAt": "{{point}} で待機",
+    "layer": {
+      "vfr": "VFR overlay",
+      "vfrHint": "Airfields, range rings, scale, recent track",
+      "networkTraffic": "{{network}} traffic",
+      "wholeNetwork": "Whole network",
+      "wholeNetworkHint": "Off: only traffic near you",
+      "simTraffic": "Sim traffic",
+      "atc": "{{network}} ATC",
+      "taxiChart": "Taxi chart",
+      "on": "On",
+      "off": "Off"
+    }
   },
   "logbookView": {
     "loading": "読み込み中…",

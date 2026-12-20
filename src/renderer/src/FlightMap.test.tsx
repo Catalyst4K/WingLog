@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetLazyValues } from '@shared/lazy'
 import { resetUiMemory } from './ui-memory'
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { SimTelemetry, TrackPoint } from '@shared/ipc'
 import type { TaxiRoute } from '@shared/live'
@@ -9,6 +9,40 @@ import type { Waypoint } from '@shared/route'
 import i18n from './i18n'
 import type { FlightMapProps } from './FlightMap'
 import { lineToDraw } from './use-taxi-route-highlight'
+
+/**
+ * The named layer's row in the PC map's Layers panel, opening the panel first if it is closed (glass-map-pages.md step 1).
+ *
+ * @param name The layer's name, as the row says it.
+ * @returns The row.
+ */
+async function layerRow(name: string): Promise<HTMLElement> {
+  const open = screen.queryByRole('group', { name })
+  if (open) return open
+  await userEvent.click(screen.getByRole('button', { name: 'Layers' }))
+  return screen.findByRole('group', { name })
+}
+
+/**
+ * Switches the named layer to its other side, as its old toggle button did.
+ *
+ * @param name The layer's name.
+ */
+async function toggleLayer(name: string): Promise<void> {
+  const row = await layerRow(name)
+  const on = within(row).getByRole('button', { name: 'On' })
+  await userEvent.click(
+    on.getAttribute('aria-pressed') === 'true' ? within(row).getByRole('button', { name: 'Off' }) : on
+  )
+}
+
+/**
+ * @param name The layer's name.
+ * @returns The layer's On button: pressed while the layer is on.
+ */
+async function layerOnButton(name: string): Promise<HTMLElement> {
+  return within(await layerRow(name)).getByRole('button', { name: 'On' })
+}
 
 /** The mocked maplibre-gl Map's real shape — deliberately not the real library's own `Map`
  *  type, which has none of the extra test surface (sources/layers/handlers,
@@ -860,13 +894,13 @@ describe('FlightMap', () => {
       'vfr-recent-trail'
     ]
 
-    const toggleButton = (): HTMLElement => screen.getByRole('button', { name: /VFR overlay/ })
+    const layer = 'VFR overlay'
 
     it('is off by default: nothing loaded, no layers, no scale bar', async () => {
       const list = stubWinglog()
       const { map } = await renderReady({ route: [], trackPoints: [], live: true })
 
-      expect(toggleButton()).toHaveAttribute('aria-pressed', 'false')
+      expect(await layerOnButton(layer)).toHaveAttribute('aria-pressed', 'false')
       expect(list).not.toHaveBeenCalled()
       expect(map.layers['vfr-airfields-major']).toBeUndefined()
       expect(map.controls).toEqual([])
@@ -875,12 +909,13 @@ describe('FlightMap', () => {
     it("offers no overlay on a finished flight's static map", async () => {
       stubWinglog()
       await renderReady({ route: [], trackPoints: [], live: false })
-      expect(screen.queryByRole('button', { name: /VFR overlay/ })).not.toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Layers' }))
+      expect(await screen.findByRole('group', { name: 'Taxi chart' })).toBeInTheDocument()
+      expect(screen.queryByRole('group', { name: 'VFR overlay' })).not.toBeInTheDocument()
     })
 
     it('switching it on loads the airfields once and adds every layer, under the route, with a nautical scale bar', async () => {
       const list = stubWinglog()
-      const user = userEvent.setup()
       const { map } = await renderReady({
         route: [],
         trackPoints: [point()],
@@ -888,7 +923,7 @@ describe('FlightMap', () => {
         telemetry: TELEMETRY
       })
 
-      await user.click(toggleButton())
+      await toggleLayer(layer)
 
       await waitFor(() => expect(list).toHaveBeenCalledTimes(1))
       for (const id of VFR_LAYERS) expect(map.layers[id], id).toBeDefined()
@@ -899,14 +934,13 @@ describe('FlightMap', () => {
       expect(airfieldData.features).toHaveLength(3)
       expect(map.addControl).toHaveBeenCalledTimes(1)
       expect(map.controls[0]?.opts).toEqual({ unit: 'nautical' })
-      expect(toggleButton()).toHaveAttribute('aria-pressed', 'true')
+      expect(await layerOnButton(layer)).toHaveAttribute('aria-pressed', 'true')
     })
 
     it('only shows small strips and heliports at closer zooms than airports', async () => {
       stubWinglog()
-      const user = userEvent.setup()
       const { map } = await renderReady({ route: [], trackPoints: [point()], live: true })
-      await user.click(toggleButton())
+      await toggleLayer(layer)
       await waitFor(() => expect(map.layers['vfr-airfields-minor']).toBeDefined())
 
       const minzoom = (id: string): number => (map.layers[id] as unknown as { minzoom: number }).minzoom
@@ -917,7 +951,6 @@ describe('FlightMap', () => {
 
     it('draws three range rings and the last-10-minutes trail around the aircraft', async () => {
       stubWinglog()
-      const user = userEvent.setup()
       const points = [0, 4, 8, 12, 16].map((m, i) =>
         point({
           id: i + 1,
@@ -926,7 +959,7 @@ describe('FlightMap', () => {
         })
       )
       const { map } = await renderReady({ route: [], trackPoints: points, live: true, telemetry: TELEMETRY })
-      await user.click(toggleButton())
+      await toggleLayer(layer)
 
       await waitFor(() => expect(map.sources['vfr-range-rings'].setData).toHaveBeenCalled())
       const rings = map.sources['vfr-range-rings'].setData.mock.calls.at(-1)?.[0] as {
@@ -942,7 +975,6 @@ describe('FlightMap', () => {
 
     it('draws the rings and the trail head where the marker is drawn, not at the newest point or the telemetry', async () => {
       stubWinglog()
-      const user = userEvent.setup()
       const points = [0, 4, 8].map((m, i) =>
         point({
           id: i + 1,
@@ -956,7 +988,7 @@ describe('FlightMap', () => {
         live: true,
         telemetry: TELEMETRY
       })
-      await user.click(toggleButton())
+      await toggleLayer(layer)
       // The marker is part-way along the last leg (the animation has not finished).
       ;(markers[0].setLngLat as (coords: [number, number]) => void)([-0.485, 51.4])
       await waitFor(() => {
@@ -974,11 +1006,10 @@ describe('FlightMap', () => {
 
     it('shows the nearest landable airfield (not a heliport) with distance and bearing', async () => {
       stubWinglog()
-      const user = userEvent.setup()
       await renderReady({ route: [], trackPoints: [point()], live: true, telemetry: TELEMETRY })
 
       expect(screen.queryByLabelText('Nearest airfield')).not.toBeInTheDocument()
-      await user.click(toggleButton())
+      await toggleLayer(layer)
 
       const chip = await screen.findByLabelText('Nearest airfield')
       expect(chip.textContent).toMatch(/^Nearest: EGLL Heathrow · \d+(\.\d)? nm · 2\d\d°$/)
@@ -986,18 +1017,17 @@ describe('FlightMap', () => {
 
     it('switching it off hides the layers and removes the scale bar, keeping them for next time', async () => {
       stubWinglog()
-      const user = userEvent.setup()
       const { map } = await renderReady({
         route: [],
         trackPoints: [point()],
         live: true,
         telemetry: TELEMETRY
       })
-      await user.click(toggleButton())
+      await toggleLayer(layer)
       await waitFor(() => expect(map.controls).toHaveLength(1))
       map.setLayoutProperty.mockClear()
 
-      await user.click(toggleButton())
+      await toggleLayer(layer)
 
       for (const id of VFR_LAYERS)
         expect(map.setLayoutProperty).toHaveBeenCalledWith(id, 'visibility', 'none')
@@ -1008,24 +1038,22 @@ describe('FlightMap', () => {
 
     it('does not re-request the airfields when toggled off and on again', async () => {
       const list = stubWinglog()
-      const user = userEvent.setup()
       await renderReady({ route: [], trackPoints: [point()], live: true, telemetry: TELEMETRY })
-      await user.click(toggleButton())
+      await toggleLayer(layer)
       await waitFor(() => expect(list).toHaveBeenCalledTimes(1))
-      await user.click(toggleButton())
-      await user.click(toggleButton())
+      await toggleLayer(layer)
+      await toggleLayer(layer)
       expect(list).toHaveBeenCalledTimes(1)
     })
 
     it('remembers being on across a remount (leaving Track and coming back)', async () => {
       const list = stubWinglog()
-      const user = userEvent.setup()
       const { FlightMap, instances, rerender } = await renderReady({
         route: [],
         trackPoints: [point()],
         live: true
       })
-      await user.click(toggleButton())
+      await toggleLayer(layer)
       await waitFor(() => expect(list).toHaveBeenCalledTimes(1))
       cleanup()
 
@@ -1036,7 +1064,7 @@ describe('FlightMap', () => {
         instances[0].fireStyleLoad()
       })
 
-      expect(toggleButton()).toHaveAttribute('aria-pressed', 'true')
+      expect(await layerOnButton(layer)).toHaveAttribute('aria-pressed', 'true')
       await waitFor(() => expect(instances[0].layers['vfr-range-rings-line']).toBeDefined())
       // The list is cached in the renderer — no second trip over IPC.
       expect(list).toHaveBeenCalledTimes(1)
@@ -1045,7 +1073,6 @@ describe('FlightMap', () => {
 
     it('still draws rings and the scale bar when the airfield list cannot be loaded', async () => {
       stubWinglog(() => Promise.reject(new Error('ipc down')))
-      const user = userEvent.setup()
       const { map } = await renderReady({
         route: [],
         trackPoints: [point()],
@@ -1053,7 +1080,7 @@ describe('FlightMap', () => {
         telemetry: TELEMETRY
       })
 
-      await user.click(toggleButton())
+      await toggleLayer(layer)
 
       await waitFor(() => expect(map.controls).toHaveLength(1))
       await waitFor(() => expect(map.sources['vfr-range-rings'].setData).toHaveBeenCalled())
@@ -1097,13 +1124,13 @@ describe('FlightMap', () => {
       return { hasTaxiNetwork, refreshTaxiNetwork, getTaxiNetwork, onBeyondAtcTranscript }
     }
 
-    const toggleButton = (): HTMLElement => screen.getByRole('button', { name: /taxi chart/i })
+    const layer = 'Taxi chart'
 
     it('is off by default: nothing fetched, no layer', async () => {
       const { hasTaxiNetwork } = stubWinglog()
       const { map } = await renderReady({ route: [], trackPoints: [], live: true, depIcao: 'EGKB' })
 
-      expect(toggleButton()).toHaveAttribute('aria-pressed', 'false')
+      expect(await layerOnButton(layer)).toHaveAttribute('aria-pressed', 'false')
       expect(hasTaxiNetwork).not.toHaveBeenCalled()
       expect(map.layers['taxi-chart-line']).toBeUndefined()
     })
@@ -1111,15 +1138,14 @@ describe('FlightMap', () => {
     it("is offered even on a finished flight's static map, unlike the VFR overlay", async () => {
       stubWinglog()
       await renderReady({ route: [], trackPoints: [], live: false, depIcao: 'EGKB' })
-      expect(toggleButton()).toBeInTheDocument()
+      expect(await layerRow(layer)).toBeInTheDocument()
     })
 
     it('switching it on refreshes an uncached airport, then loads and draws its segments', async () => {
       const { hasTaxiNetwork, refreshTaxiNetwork, getTaxiNetwork } = stubWinglog()
-      const user = userEvent.setup()
       const { map } = await renderReady({ route: [], trackPoints: [], live: true, depIcao: 'EGKB' })
 
-      await user.click(toggleButton())
+      await toggleLayer(layer)
 
       await waitFor(() => expect(hasTaxiNetwork).toHaveBeenCalledWith('EGKB'))
       expect(refreshTaxiNetwork).toHaveBeenCalledWith('EGKB')
@@ -1129,15 +1155,14 @@ describe('FlightMap', () => {
           { features: unknown[] } | undefined
         expect(data?.features).toHaveLength(1)
       })
-      expect(toggleButton()).toHaveAttribute('aria-pressed', 'true')
+      expect(await layerOnButton(layer)).toHaveAttribute('aria-pressed', 'true')
     })
 
     it('does not refresh an already-cached airport', async () => {
       const { hasTaxiNetwork, refreshTaxiNetwork, getTaxiNetwork } = stubWinglog({ EGKB: true })
-      const user = userEvent.setup()
       await renderReady({ route: [], trackPoints: [], live: true, depIcao: 'EGKB' })
 
-      await user.click(toggleButton())
+      await toggleLayer(layer)
 
       await waitFor(() => expect(getTaxiNetwork).toHaveBeenCalledWith('EGKB'))
       expect(hasTaxiNetwork).toHaveBeenCalledWith('EGKB')
@@ -1146,7 +1171,6 @@ describe('FlightMap', () => {
 
     it('loads departure and arrival independently, merging both into one chart', async () => {
       const { getTaxiNetwork } = stubWinglog({ EGKB: true, VHHH: true })
-      const user = userEvent.setup()
       const { map } = await renderReady({
         route: [],
         trackPoints: [],
@@ -1155,7 +1179,7 @@ describe('FlightMap', () => {
         arrIcao: 'VHHH'
       })
 
-      await user.click(toggleButton())
+      await toggleLayer(layer)
 
       await waitFor(() => expect(getTaxiNetwork).toHaveBeenCalledWith('EGKB'))
       await waitFor(() => expect(getTaxiNetwork).toHaveBeenCalledWith('VHHH'))
@@ -1188,10 +1212,9 @@ describe('FlightMap', () => {
         onBeyondAtcState: vi.fn(() => () => {}),
         onBeyondAtcTranscript: vi.fn(() => () => {})
       }
-      const user = userEvent.setup()
       await renderReady({ route: [], trackPoints: [], live: true, depIcao: 'EGKB' })
 
-      await user.click(toggleButton())
+      await toggleLayer(layer)
 
       expect(await screen.findByText(/EGKB/)).toBeInTheDocument()
       await act(async () => {
@@ -1202,25 +1225,23 @@ describe('FlightMap', () => {
 
     it('switching it off hides the layer, keeping it cached for next time', async () => {
       const { getTaxiNetwork } = stubWinglog()
-      const user = userEvent.setup()
       const { map } = await renderReady({ route: [], trackPoints: [], live: true, depIcao: 'EGKB' })
-      await user.click(toggleButton())
+      await toggleLayer(layer)
       await waitFor(() => expect(getTaxiNetwork).toHaveBeenCalledWith('EGKB'))
       map.setLayoutProperty.mockClear()
 
-      await user.click(toggleButton())
+      await toggleLayer(layer)
 
       expect(map.setLayoutProperty).toHaveBeenCalledWith('taxi-chart-line', 'visibility', 'none')
     })
 
     it('does not re-fetch when toggled off and on again', async () => {
       const { getTaxiNetwork } = stubWinglog()
-      const user = userEvent.setup()
       await renderReady({ route: [], trackPoints: [], live: true, depIcao: 'EGKB' })
-      await user.click(toggleButton())
+      await toggleLayer(layer)
       await waitFor(() => expect(getTaxiNetwork).toHaveBeenCalledTimes(1))
-      await user.click(toggleButton())
-      await user.click(toggleButton())
+      await toggleLayer(layer)
+      await toggleLayer(layer)
       expect(getTaxiNetwork).toHaveBeenCalledTimes(1)
     })
 
@@ -1240,14 +1261,13 @@ describe('FlightMap', () => {
         onBeyondAtcState: vi.fn(() => () => {}),
         onBeyondAtcTranscript: vi.fn(() => () => {})
       }
-      const user = userEvent.setup()
       await renderReady({ route: [], trackPoints: [], live: true, depIcao: 'EGKB' })
 
-      await user.click(toggleButton())
+      await toggleLayer(layer)
 
       await waitFor(() => expect(refreshTaxiNetwork).toHaveBeenCalledWith('EGKB'))
       await waitFor(() => expect(screen.queryByText(/EGKB/)).not.toBeInTheDocument())
-      expect(toggleButton()).toHaveAttribute('aria-pressed', 'true')
+      expect(await layerOnButton(layer)).toHaveAttribute('aria-pressed', 'true')
     })
   })
 
@@ -1287,7 +1307,7 @@ describe('FlightMap', () => {
       return { push: (route) => act(() => listener?.(route)), get, subscribe }
     }
 
-    const toggleButton = (): HTMLElement => screen.getByRole('button', { name: /taxi chart/i })
+    const layer = 'Taxi chart'
     const traceLine = (map: FakeMapInstance): unknown =>
       (map.sources['taxi-route-trace']?.setData.mock.calls.at(-1)?.[0] as { geometry: unknown } | undefined)
         ?.geometry
@@ -1303,7 +1323,7 @@ describe('FlightMap', () => {
         telemetry: { latitude: 51.33, longitude: 0.03 } as SimTelemetry,
         ...over
       })
-      await userEvent.setup().click(toggleButton())
+      await toggleLayer(layer)
       return map
     }
 
@@ -1477,7 +1497,7 @@ describe('FlightMap', () => {
       withTaxiRoute(ROUTE)
       const map = await chartOn()
       await waitFor(() => expect(visibility(map)).toBe('visible'))
-      await userEvent.setup().click(toggleButton())
+      await toggleLayer(layer)
       await waitFor(() => expect(visibility(map)).toBe('none'))
     })
 

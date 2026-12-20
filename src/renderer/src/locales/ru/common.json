@@ -893,10 +893,18 @@
       "title": "Профиль маршрута",
       "zoom": "Масштаб",
       "wholeRoute": "Весь маршрут",
-      "stepClimb": "Ступенчатый набор до {{altitude}}"
+      "stepClimb": "Ступенчатый набор до {{altitude}}",
+      "show": "Profile"
     },
     "flightInProgress": "Текущий рейс",
-    "change": "Изменить"
+    "change": "Изменить",
+    "details": "Details",
+    "less": "Less",
+    "plannedTitle": "Planned",
+    "startsByItself": "Starts by itself when the aircraft moves",
+    "noFlightOnSimPc": "No flight on the sim PC",
+    "noFlightOnSimPcBody": "Plan one in Dispatch, here or on the sim PC, and it shows here.",
+    "openDispatch": "Open Dispatch"
   },
   "flightMap": {
     "stopCentering": "Прекратить центрирование на самолёте",
@@ -948,7 +956,19 @@
       "fixApproach": "Точка захода"
     },
     "holdShort": "Ждать перед {{runway}}",
-    "holdAt": "Ждать у {{point}}"
+    "holdAt": "Ждать у {{point}}",
+    "layer": {
+      "vfr": "VFR overlay",
+      "vfrHint": "Airfields, range rings, scale, recent track",
+      "networkTraffic": "{{network}} traffic",
+      "wholeNetwork": "Whole network",
+      "wholeNetworkHint": "Off: only traffic near you",
+      "simTraffic": "Sim traffic",
+      "atc": "{{network}} ATC",
+      "taxiChart": "Taxi chart",
+      "on": "On",
+      "off": "Off"
+    }
   },
   "logbookView": {
     "loading": "Загрузка…",

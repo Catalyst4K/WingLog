@@ -874,10 +874,18 @@
       "title": "Perfil da rota",
       "zoom": "Zoom",
       "wholeRoute": "Rota completa",
-      "stepClimb": "Subida em etapas até {{altitude}}"
+      "stepClimb": "Subida em etapas até {{altitude}}",
+      "show": "Profile"
     },
     "flightInProgress": "Voo em andamento",
-    "change": "Alterar"
+    "change": "Alterar",
+    "details": "Details",
+    "less": "Less",
+    "plannedTitle": "Planned",
+    "startsByItself": "Starts by itself when the aircraft moves",
+    "noFlightOnSimPc": "No flight on the sim PC",
+    "noFlightOnSimPcBody": "Plan one in Dispatch, here or on the sim PC, and it shows here.",
+    "openDispatch": "Open Dispatch"
   },
   "flightMap": {
     "stopCentering": "Parar de centralizar na aeronave",
@@ -929,7 +937,19 @@
       "fixApproach": "Fixo de aproximação"
     },
     "holdShort": "Aguarde antes da pista {{runway}}",
-    "holdAt": "Aguarde em {{point}}"
+    "holdAt": "Aguarde em {{point}}",
+    "layer": {
+      "vfr": "VFR overlay",
+      "vfrHint": "Airfields, range rings, scale, recent track",
+      "networkTraffic": "{{network}} traffic",
+      "wholeNetwork": "Whole network",
+      "wholeNetworkHint": "Off: only traffic near you",
+      "simTraffic": "Sim traffic",
+      "atc": "{{network}} ATC",
+      "taxiChart": "Taxi chart",
+      "on": "On",
+      "off": "Off"
+    }
   },
   "logbookView": {
     "loading": "Carregando…",

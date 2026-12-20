@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { Waypoint } from './route'
 import type { ProfilePoint } from './route-profile'
-import { clipProfile, distanceAlongRoute, routeProfile, stepClimbs, zoomWindow } from './route-profile'
+import {
+  clipProfile,
+  distanceAlongRoute,
+  isDrawableProfile,
+  routeProfile,
+  stepClimbs,
+  zoomWindow
+} from './route-profile'
 
 function waypoint(ident: string, lon: number, altitudeFt: number, extra: Partial<Waypoint> = {}): Waypoint {
   return { ident, lon, lat: 0, altitudeFt, segment: 'enroute', ...extra }
@@ -59,6 +66,22 @@ describe('routeProfile', () => {
     expect(
       routeProfile([waypoint('A', 0, 0, { runwayPoint: true }), waypoint('B', 1, 0, { runwayPoint: true })])
     ).toBeNull()
+  })
+})
+
+describe('isDrawableProfile', () => {
+  it('is true for a route that climbs and goes somewhere', () => {
+    expect(
+      isDrawableProfile(
+        routeProfile([waypoint('EGLL', 0, 83), waypoint('TOC', 3, 35000), waypoint('JFK', 6, 13)])
+      )
+    ).toBe(true)
+  })
+
+  it('is false with no profile, no altitude, or no length', () => {
+    expect(isDrawableProfile(null)).toBe(false)
+    expect(isDrawableProfile(routeProfile([waypoint('A', 0, 0), waypoint('B', 2, 0)]))).toBe(false)
+    expect(isDrawableProfile(routeProfile([waypoint('A', 1, 5000), waypoint('B', 1, 5000)]))).toBe(false)
   })
 })
 

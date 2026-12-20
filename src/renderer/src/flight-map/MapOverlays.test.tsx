@@ -21,7 +21,7 @@ function traffic(network: NetworkTraffic['network'], state: NetworkTraffic['stat
 
 type TrafficProp = NonNullable<Parameters<typeof MapControls>[0]['networkTraffic']>
 
-function controls(
+async function controls(
   networkTraffic:
     | (Omit<TrafficProp, 'onToggleSim' | 'onToggleAtc' | 'onToggleWhole' | 'whole' | 'atc'> & {
         onToggleSim?: () => void
@@ -32,10 +32,12 @@ function controls(
       })
     | undefined,
   live = true
-): void {
+): Promise<void> {
+  // The per-layer buttons are the phone's, behind its Layers button; the PC's panel of rows is tested below.
   render(
     <MapControls
       live={live}
+      foldLayers
       followEnabled
       onToggleFollow={() => {}}
       vfrEnabled={false}
@@ -56,41 +58,42 @@ function controls(
       onZoomOut={() => {}}
     />
   )
+  return userEvent.click(screen.getByRole('button', { name: 'Layers' }))
 }
 
 describe('the network traffic button', () => {
-  it('is hidden while no network is chosen', () => {
-    controls({ layers: LAYERS_OFF, traffic: traffic(null, 'noNetwork'), onToggle: () => {} })
+  it('is hidden while no network is chosen', async () => {
+    await controls({ layers: LAYERS_OFF, traffic: traffic(null, 'noNetwork'), onToggle: () => {} })
     expect(screen.queryByRole('button', { name: /VATSIM|IVAO/ })).not.toBeInTheDocument()
   })
 
-  it('is hidden before the topics have arrived, and on a map that is not live', () => {
-    controls({ layers: null, traffic: null, onToggle: () => {} })
+  it('is hidden before the topics have arrived, and on a map that is not live', async () => {
+    await controls({ layers: null, traffic: null, onToggle: () => {} })
     expect(screen.queryByRole('button', { name: /VATSIM|IVAO/ })).not.toBeInTheDocument()
   })
 
-  it('is not shown on a finished flight', () => {
-    controls({ layers: LAYERS_OFF, traffic: traffic('vatsim', 'off'), onToggle: () => {} }, false)
+  it('is not shown on a finished flight', async () => {
+    await controls({ layers: LAYERS_OFF, traffic: traffic('vatsim', 'off'), onToggle: () => {} }, false)
     expect(screen.queryByRole('button', { name: /VATSIM|IVAO/ })).not.toBeInTheDocument()
   })
 
   it('offers to show the chosen network’s traffic while the switch is off, and sends the toggle on click', async () => {
     const onToggle = vi.fn()
-    controls({ layers: LAYERS_OFF, traffic: traffic('vatsim', 'off'), onToggle })
+    await controls({ layers: LAYERS_OFF, traffic: traffic('vatsim', 'off'), onToggle })
     const button = screen.getByRole('button', { name: 'Show VATSIM traffic' })
     expect(button).toHaveAttribute('aria-pressed', 'false')
     await userEvent.click(button)
     expect(onToggle).toHaveBeenCalledTimes(1)
   })
 
-  it('reads as on, offering to hide, while the switch is on', () => {
-    controls({ layers: LAYERS_ON, traffic: traffic('ivao', 'shown'), onToggle: () => {} })
+  it('reads as on, offering to hide, while the switch is on', async () => {
+    await controls({ layers: LAYERS_ON, traffic: traffic('ivao', 'shown'), onToggle: () => {} })
     expect(screen.getByRole('button', { name: 'Hide IVAO traffic' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('is disabled for IVAO without a VID, with a title that says what to do', async () => {
     const onToggle = vi.fn()
-    controls({ layers: LAYERS_OFF, traffic: traffic('ivao', 'needsVid'), onToggle })
+    await controls({ layers: LAYERS_OFF, traffic: traffic('ivao', 'needsVid'), onToggle })
     const button = screen.getByRole('button', { name: 'Show IVAO traffic' })
     expect(button).toBeDisabled()
     expect(button).toHaveAttribute('title', 'Enter your IVAO VID in Settings to see IVAO traffic')
@@ -98,13 +101,13 @@ describe('the network traffic button', () => {
     expect(onToggle).not.toHaveBeenCalled()
   })
 
-  it('does not read as on for IVAO without a VID even if the switch was left on', () => {
-    controls({ layers: LAYERS_ON, traffic: traffic('ivao', 'needsVid'), onToggle: () => {} })
+  it('does not read as on for IVAO without a VID even if the switch was left on', async () => {
+    await controls({ layers: LAYERS_ON, traffic: traffic('ivao', 'needsVid'), onToggle: () => {} })
     expect(screen.getByRole('button', { name: 'Show IVAO traffic' })).toHaveAttribute('aria-pressed', 'false')
   })
 
-  it('has no button when the map was given no traffic', () => {
-    controls(undefined)
+  it('has no button when the map was given no traffic', async () => {
+    await controls(undefined)
     expect(screen.queryByRole('button', { name: /traffic/ })).not.toBeInTheDocument()
   })
 })
@@ -113,7 +116,7 @@ describe('the sim traffic button', () => {
   it('is there with no network chosen, offers to show, and sends its own toggle on click', async () => {
     const onToggle = vi.fn()
     const onToggleSim = vi.fn()
-    controls({ layers: LAYERS_OFF, traffic: traffic(null, 'noNetwork'), onToggle, onToggleSim })
+    await controls({ layers: LAYERS_OFF, traffic: traffic(null, 'noNetwork'), onToggle, onToggleSim })
     const button = screen.getByRole('button', { name: 'Show sim traffic' })
     expect(button).toHaveAttribute('aria-pressed', 'false')
     await userEvent.click(button)
@@ -121,15 +124,20 @@ describe('the sim traffic button', () => {
     expect(onToggle).not.toHaveBeenCalled()
   })
 
-  it('reads as on while its switch is on and the sim layer draws', () => {
+  it('reads as on while its switch is on and the sim layer draws', async () => {
     const layers = { ...LAYERS_OFF, simOn: true, drawSim: true }
-    controls({ layers, traffic: traffic('vatsim', 'off'), onToggle: () => {} })
+    await controls({ layers, traffic: traffic('vatsim', 'off'), onToggle: () => {} })
     expect(screen.getByRole('button', { name: 'Hide sim traffic' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('reads as off and can still be pressed while the network layer draws: pressing it swaps the layers (Callum, 2026-10-29)', async () => {
     const onToggleSim = vi.fn()
-    controls({ layers: LAYERS_ON, traffic: traffic('vatsim', 'shown'), onToggle: () => {}, onToggleSim })
+    await controls({
+      layers: LAYERS_ON,
+      traffic: traffic('vatsim', 'shown'),
+      onToggle: () => {},
+      onToggleSim
+    })
     const button = screen.getByRole('button', { name: 'Show sim traffic' })
     expect(button).toBeEnabled()
     expect(button).toHaveAttribute('aria-pressed', 'false')
@@ -137,16 +145,16 @@ describe('the sim traffic button', () => {
     expect(onToggleSim).toHaveBeenCalledOnce()
   })
 
-  it('is not shown on a finished flight', () => {
-    controls({ layers: LAYERS_OFF, traffic: traffic('vatsim', 'off'), onToggle: () => {} }, false)
+  it('is not shown on a finished flight', async () => {
+    await controls({ layers: LAYERS_OFF, traffic: traffic('vatsim', 'off'), onToggle: () => {} }, false)
     expect(screen.queryByRole('button', { name: /sim traffic/ })).not.toBeInTheDocument()
   })
 
   it.each([
     ['when switched off in Settings', { ...LAYERS_OFF, simOffered: false }],
     ['before the topics have arrived', null]
-  ])('is not offered %s', (_case, layers) => {
-    controls({ layers, traffic: traffic(null, 'noNetwork'), onToggle: () => {} })
+  ])('is not offered %s', async (_case, layers) => {
+    await controls({ layers, traffic: traffic(null, 'noNetwork'), onToggle: () => {} })
     expect(screen.queryByRole('button', { name: /sim traffic/ })).not.toBeInTheDocument()
   })
 })
@@ -158,8 +166,8 @@ function atc(network: NetworkAtc['network'], state: NetworkAtc['state']): Networ
 describe('the ATC button', () => {
   const LAYERS_ATC = { ...LAYERS_OFF, atcOn: true, drawAtc: true }
 
-  it('is hidden while no network is chosen, before the topic arrives, and on a finished flight', () => {
-    controls({
+  it('is hidden while no network is chosen, before the topic arrives, and on a finished flight', async () => {
+    await controls({
       layers: LAYERS_OFF,
       traffic: traffic(null, 'noNetwork'),
       atc: atc(null, 'noNetwork'),
@@ -167,10 +175,10 @@ describe('the ATC button', () => {
     })
     expect(screen.queryByRole('button', { name: /ATC/ })).not.toBeInTheDocument()
     cleanup()
-    controls({ layers: LAYERS_OFF, traffic: traffic('vatsim', 'off'), atc: null, onToggle: () => {} })
+    await controls({ layers: LAYERS_OFF, traffic: traffic('vatsim', 'off'), atc: null, onToggle: () => {} })
     expect(screen.queryByRole('button', { name: /ATC/ })).not.toBeInTheDocument()
     cleanup()
-    controls(
+    await controls(
       {
         layers: LAYERS_OFF,
         traffic: traffic('vatsim', 'off'),
@@ -185,7 +193,7 @@ describe('the ATC button', () => {
   it('offers to show the chosen network’s ATC while its switch is off, and sends its own toggle on click', async () => {
     const onToggleAtc = vi.fn()
     const onToggle = vi.fn()
-    controls({
+    await controls({
       layers: LAYERS_OFF,
       traffic: traffic('vatsim', 'off'),
       atc: atc('vatsim', 'off'),
@@ -199,8 +207,8 @@ describe('the ATC button', () => {
     expect(onToggle).not.toHaveBeenCalled()
   })
 
-  it('reads as on, offering to hide, while its switch is on; and names IVAO for IVAO', () => {
-    controls({
+  it('reads as on, offering to hide, while its switch is on; and names IVAO for IVAO', async () => {
+    await controls({
       layers: LAYERS_ATC,
       traffic: traffic('vatsim', 'off'),
       atc: atc('vatsim', 'shown'),
@@ -208,7 +216,7 @@ describe('the ATC button', () => {
     })
     expect(screen.getByRole('button', { name: 'Hide VATSIM ATC' })).toHaveAttribute('aria-pressed', 'true')
     cleanup()
-    controls({
+    await controls({
       layers: LAYERS_OFF,
       traffic: traffic('ivao', 'off'),
       atc: atc('ivao', 'off'),
@@ -217,8 +225,8 @@ describe('the ATC button', () => {
     expect(screen.getByRole('button', { name: 'Show IVAO ATC' })).toBeInTheDocument()
   })
 
-  it('is disabled for IVAO without a VID, with a title that says what to do, and reads as off', () => {
-    controls({
+  it('is disabled for IVAO without a VID, with a title that says what to do, and reads as off', async () => {
+    await controls({
       layers: LAYERS_ATC,
       traffic: traffic('ivao', 'needsVid'),
       atc: atc('ivao', 'needsVid'),
@@ -230,8 +238,8 @@ describe('the ATC button', () => {
     expect(button).toHaveAttribute('title', 'Enter your IVAO VID in Settings to see IVAO ATC')
   })
 
-  it('is a button of its own: pressed with traffic on, it does not read as the traffic button', () => {
-    controls({
+  it('is a button of its own: pressed with traffic on, it does not read as the traffic button', async () => {
+    await controls({
       layers: { ...LAYERS_ATC, networkOn: true, drawNetwork: true },
       traffic: traffic('vatsim', 'shown'),
       atc: atc('vatsim', 'shown'),
@@ -243,14 +251,14 @@ describe('the ATC button', () => {
 })
 
 describe('the network traffic area button', () => {
-  it('is hidden while the network traffic is not drawn', () => {
-    controls({ layers: LAYERS_OFF, traffic: traffic('vatsim', 'off'), onToggle: () => {} })
+  it('is hidden while the network traffic is not drawn', async () => {
+    await controls({ layers: LAYERS_OFF, traffic: traffic('vatsim', 'off'), onToggle: () => {} })
     expect(screen.queryByRole('button', { name: /whole network|near the aircraft/ })).not.toBeInTheDocument()
   })
 
   it('offers the whole network while traffic is nearby, and sends the press', async () => {
     const onToggleWhole = vi.fn()
-    controls({
+    await controls({
       layers: LAYERS_ON,
       traffic: traffic('vatsim', 'shown'),
       onToggle: () => {},
@@ -260,8 +268,8 @@ describe('the network traffic area button', () => {
     expect(onToggleWhole).toHaveBeenCalledTimes(1)
   })
 
-  it('offers going back to the aircraft’s surroundings while the whole network is shown', () => {
-    controls({
+  it('offers going back to the aircraft’s surroundings while the whole network is shown', async () => {
+    await controls({
       layers: LAYERS_ON,
       whole: true,
       traffic: traffic('vatsim', 'shown'),
@@ -471,12 +479,6 @@ describe('the layers on a small screen (the phone)', () => {
     expect(onToggleVfr).toHaveBeenCalled()
     await userEvent.click(screen.getByRole('button', { name: /taxi chart/i }))
     expect(onToggleTaxiChart).toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: /VATSIM/ })).toBeInTheDocument()
-  })
-
-  it('shows the layer buttons in the column when not folded', () => {
-    controls({ layers: LAYERS_ON, traffic: traffic('vatsim', 'shown'), onToggle: () => {} })
-    expect(screen.queryByRole('button', { name: 'Layers' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: /VATSIM/ })).toBeInTheDocument()
   })
 })

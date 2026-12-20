@@ -864,10 +864,18 @@
       "title": "Streckenprofil",
       "zoom": "Zoom",
       "wholeRoute": "Ganze Strecke",
-      "stepClimb": "Stufensteigflug auf {{altitude}}"
+      "stepClimb": "Stufensteigflug auf {{altitude}}",
+      "show": "Profile"
     },
     "flightInProgress": "Laufender Flug",
-    "change": "Ändern"
+    "change": "Ändern",
+    "details": "Details",
+    "less": "Less",
+    "plannedTitle": "Planned",
+    "startsByItself": "Starts by itself when the aircraft moves",
+    "noFlightOnSimPc": "No flight on the sim PC",
+    "noFlightOnSimPcBody": "Plan one in Dispatch, here or on the sim PC, and it shows here.",
+    "openDispatch": "Open Dispatch"
   },
   "flightMap": {
     "stopCentering": "Zentrierung auf Flugzeug stoppen",
@@ -919,7 +927,19 @@
       "fixApproach": "Anflugpunkt"
     },
     "holdShort": "Vor {{runway}} halten",
-    "holdAt": "Halten bei {{point}}"
+    "holdAt": "Halten bei {{point}}",
+    "layer": {
+      "vfr": "VFR overlay",
+      "vfrHint": "Airfields, range rings, scale, recent track",
+      "networkTraffic": "{{network}} traffic",
+      "wholeNetwork": "Whole network",
+      "wholeNetworkHint": "Off: only traffic near you",
+      "simTraffic": "Sim traffic",
+      "atc": "{{network}} ATC",
+      "taxiChart": "Taxi chart",
+      "on": "On",
+      "off": "Off"
+    }
   },
   "logbookView": {
     "loading": "Wird geladen…",

@@ -867,10 +867,18 @@
       "title": "Profil de la route",
       "zoom": "Zoom",
       "wholeRoute": "Route entière",
-      "stepClimb": "Montée par paliers à {{altitude}}"
+      "stepClimb": "Montée par paliers à {{altitude}}",
+      "show": "Profile"
     },
     "flightInProgress": "Vol en cours",
-    "change": "Modifier"
+    "change": "Modifier",
+    "details": "Details",
+    "less": "Less",
+    "plannedTitle": "Planned",
+    "startsByItself": "Starts by itself when the aircraft moves",
+    "noFlightOnSimPc": "No flight on the sim PC",
+    "noFlightOnSimPcBody": "Plan one in Dispatch, here or on the sim PC, and it shows here.",
+    "openDispatch": "Open Dispatch"
   },
   "flightMap": {
     "stopCentering": "Arrêter de centrer sur l'appareil",
@@ -922,7 +930,19 @@
       "fixApproach": "Point d'approche"
     },
     "holdShort": "Attendre avant {{runway}}",
-    "holdAt": "Attendre à {{point}}"
+    "holdAt": "Attendre à {{point}}",
+    "layer": {
+      "vfr": "VFR overlay",
+      "vfrHint": "Airfields, range rings, scale, recent track",
+      "networkTraffic": "{{network}} traffic",
+      "wholeNetwork": "Whole network",
+      "wholeNetworkHint": "Off: only traffic near you",
+      "simTraffic": "Sim traffic",
+      "atc": "{{network}} ATC",
+      "taxiChart": "Taxi chart",
+      "on": "On",
+      "off": "Off"
+    }
   },
   "logbookView": {
     "loading": "Chargement…",

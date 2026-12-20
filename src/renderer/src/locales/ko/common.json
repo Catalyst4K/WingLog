@@ -854,10 +854,18 @@
       "title": "경로 고도 프로필",
       "zoom": "확대/축소",
       "wholeRoute": "전체 경로",
-      "stepClimb": "{{altitude}}까지 단계 상승"
+      "stepClimb": "{{altitude}}까지 단계 상승",
+      "show": "Profile"
     },
     "flightInProgress": "비행 중",
-    "change": "변경"
+    "change": "변경",
+    "details": "Details",
+    "less": "Less",
+    "plannedTitle": "Planned",
+    "startsByItself": "Starts by itself when the aircraft moves",
+    "noFlightOnSimPc": "No flight on the sim PC",
+    "noFlightOnSimPcBody": "Plan one in Dispatch, here or on the sim PC, and it shows here.",
+    "openDispatch": "Open Dispatch"
   },
   "flightMap": {
     "stopCentering": "항공기 중심 고정 해제",
@@ -909,7 +917,19 @@
       "fixApproach": "접근 픽스"
     },
     "holdShort": "활주로 {{runway}} 진입 전 대기",
-    "holdAt": "{{point}}에서 대기"
+    "holdAt": "{{point}}에서 대기",
+    "layer": {
+      "vfr": "VFR overlay",
+      "vfrHint": "Airfields, range rings, scale, recent track",
+      "networkTraffic": "{{network}} traffic",
+      "wholeNetwork": "Whole network",
+      "wholeNetworkHint": "Off: only traffic near you",
+      "simTraffic": "Sim traffic",
+      "atc": "{{network}} ATC",
+      "taxiChart": "Taxi chart",
+      "on": "On",
+      "off": "Off"
+    }
   },
   "logbookView": {
     "loading": "불러오는 중…",

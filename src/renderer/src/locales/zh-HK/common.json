@@ -854,10 +854,18 @@
       "title": "航路剖面",
       "zoom": "縮放",
       "wholeRoute": "整條航路",
-      "stepClimb": "階梯爬升至 {{altitude}}"
+      "stepClimb": "階梯爬升至 {{altitude}}",
+      "show": "Profile"
     },
     "flightInProgress": "進行中的航班",
-    "change": "更改"
+    "change": "更改",
+    "details": "Details",
+    "less": "Less",
+    "plannedTitle": "Planned",
+    "startsByItself": "Starts by itself when the aircraft moves",
+    "noFlightOnSimPc": "No flight on the sim PC",
+    "noFlightOnSimPcBody": "Plan one in Dispatch, here or on the sim PC, and it shows here.",
+    "openDispatch": "Open Dispatch"
   },
   "flightMap": {
     "stopCentering": "停止以飛機為中心",
@@ -909,7 +917,19 @@
       "fixApproach": "進場點"
     },
     "holdShort": "{{runway}} 前等待",
-    "holdAt": "在 {{point}} 等待"
+    "holdAt": "在 {{point}} 等待",
+    "layer": {
+      "vfr": "VFR overlay",
+      "vfrHint": "Airfields, range rings, scale, recent track",
+      "networkTraffic": "{{network}} traffic",
+      "wholeNetwork": "Whole network",
+      "wholeNetworkHint": "Off: only traffic near you",
+      "simTraffic": "Sim traffic",
+      "atc": "{{network}} ATC",
+      "taxiChart": "Taxi chart",
+      "on": "On",
+      "off": "Off"
+    }
   },
   "logbookView": {
     "loading": "載入中…",

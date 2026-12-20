@@ -30,6 +30,8 @@ export interface TrackTimesInput {
 export interface TrackTimes {
   elapsedMs: number | null
   remainingMs: number | null
+  /** Distance left along the route, in nautical miles, while there is a live estimate; null otherwise. */
+  remainingNm: number | null
   /** The live estimate, or the scheduled arrival when there isn't one (`etaIsPlanned`). */
   etaMs: number | null
   etaIsPlanned: boolean
@@ -112,6 +114,7 @@ export function computeTrackTimes(input: TrackTimesInput): TrackTimes {
     return {
       elapsedMs,
       remainingMs,
+      remainingNm,
       etaMs,
       etaIsPlanned: false,
       vsScheduleMin: Number.isFinite(scheduled) ? Math.round((etaMs - scheduled) / 60_000) : null
@@ -120,6 +123,7 @@ export function computeTrackTimes(input: TrackTimesInput): TrackTimes {
   return {
     elapsedMs,
     remainingMs: null,
+    remainingNm: null,
     etaMs: Number.isFinite(scheduled) ? scheduled : null,
     etaIsPlanned: Number.isFinite(scheduled),
     vsScheduleMin: null

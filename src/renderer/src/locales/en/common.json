@@ -864,10 +864,18 @@
       "title": "Route profile",
       "zoom": "Zoom",
       "wholeRoute": "Whole route",
-      "stepClimb": "Step climb to {{altitude}}"
+      "stepClimb": "Step climb to {{altitude}}",
+      "show": "Profile"
     },
     "flightInProgress": "Flight in progress",
-    "change": "Change"
+    "change": "Change",
+    "details": "Details",
+    "less": "Less",
+    "plannedTitle": "Planned",
+    "startsByItself": "Starts by itself when the aircraft moves",
+    "noFlightOnSimPc": "No flight on the sim PC",
+    "noFlightOnSimPcBody": "Plan one in Dispatch, here or on the sim PC, and it shows here.",
+    "openDispatch": "Open Dispatch"
   },
   "flightMap": {
     "stopCentering": "Stop centering on aircraft",
@@ -919,7 +927,19 @@
       "fixApproach": "Approach fix"
     },
     "holdShort": "Hold short {{runway}}",
-    "holdAt": "Hold at {{point}}"
+    "holdAt": "Hold at {{point}}",
+    "layer": {
+      "vfr": "VFR overlay",
+      "vfrHint": "Airfields, range rings, scale, recent track",
+      "networkTraffic": "{{network}} traffic",
+      "wholeNetwork": "Whole network",
+      "wholeNetworkHint": "Off: only traffic near you",
+      "simTraffic": "Sim traffic",
+      "atc": "{{network}} ATC",
+      "taxiChart": "Taxi chart",
+      "on": "On",
+      "off": "Off"
+    }
   },
   "logbookView": {
     "loading": "Loading…",

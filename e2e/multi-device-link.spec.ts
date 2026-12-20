@@ -386,16 +386,16 @@ test('a client pairs with the host by address and code, follows its sim and keep
             { timeout: 15_000 }
           )
           .toBe('BPK7F')
-        // The host's Track page is open and shows no flight; it is not left or reopened while the client starts one (F13).
+        // The host's Track page is open and shows no flight (its card, not Finish & save, which a planned flight keeps under Details); it is not left or reopened while the client starts one (F13).
         await host.window.getByRole('tab', { name: 'Track' }).click()
-        await expect(host.window.getByRole('button', { name: 'Finish & save' })).toHaveCount(0)
+        await expect(host.window.getByRole('region', { name: 'Flight in progress' })).toHaveCount(0)
         await client.window.evaluate((id) => window.winglog.trackingStart(id), planned.id)
         await expect
           .poll(() => host.window.evaluate(async () => (await window.winglog.trackingGetActive()) !== null), {
             timeout: 30_000
           })
           .toBe(true)
-        await expect(host.window.getByRole('button', { name: 'Finish & save' })).toBeVisible({
+        await expect(host.window.getByRole('region', { name: 'Flight in progress' })).toBeVisible({
           timeout: 15_000
         })
         // A Cancel on the client of a flight the sim PC has started is refused once and at once, with the reason (pre-release clean-up, step 3): not
@@ -449,7 +449,7 @@ test('a client pairs with the host by address and code, follows its sim and keep
           })
           .toBe(true)
         // A finish emits no track point, so only the data-changed message can take the flight off the host's page, with no tab change (F13).
-        await expect(host.window.getByRole('button', { name: 'Finish & save' })).toHaveCount(0, {
+        await expect(host.window.getByRole('region', { name: 'Flight in progress' })).toHaveCount(0, {
           timeout: 15_000
         })
 
@@ -470,7 +470,7 @@ test('a client pairs with the host by address and code, follows its sim and keep
         })
         expect(hostFlight).toBeTruthy()
         // Then the host cancels it and the client's page leaves it (F9).
-        await expect(client.window.getByRole('button', { name: 'Finish & save' })).toBeVisible({
+        await expect(client.window.getByRole('region', { name: 'Flight in progress' })).toBeVisible({
           timeout: 30_000
         })
         await expect
@@ -504,7 +504,7 @@ test('a client pairs with the host by address and code, follows its sim and keep
           await host.window.evaluate(async () => (await window.winglog.trackingGetActive()) !== null)
         ).toBe(true)
         await host.window.evaluate(() => window.winglog.trackingStop())
-        await expect(client.window.getByRole('button', { name: 'Finish & save' })).toHaveCount(0, {
+        await expect(client.window.getByRole('region', { name: 'Flight in progress' })).toHaveCount(0, {
           timeout: 20_000
         })
         // A cancelled flight is dropped from the list; either way it did not complete by itself.

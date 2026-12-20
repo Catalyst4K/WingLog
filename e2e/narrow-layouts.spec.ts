@@ -214,3 +214,58 @@ test('at 760 px with no add-ons set up, Settings stays a tab and there is no Mor
     await cleanup()
   }
 })
+
+test('Track is a map page: the map fills the window under the header, and its cards, buttons and readout never overlap', async () => {
+  // glass-map-pages.md step 1, board 09: the cards float over the map's top left (spanning it at 760), the map's buttons sit at the top
+  // right (below the cards at 760), the readout at the bottom left and Key at the bottom right.
+  const {
+    app,
+    window: page,
+    cleanup
+  } = await launchApp({
+    env: {
+      WINGLOG_E2E_FIXTURE: `${process.cwd()}/src/main/tracking/__fixtures__/tier2-vfr-no-ofp-short-hop.ndjson`,
+      WINGLOG_E2E_REPLAY_MODE: 'paced',
+      WINGLOG_E2E_REPLAY_SPEED: '1'
+    }
+  })
+  const box = async (testId: string): Promise<{ x: number; y: number; width: number; height: number }> => {
+    const rect = await page.getByTestId(testId).boundingBox()
+    if (!rect) throw new Error(`${testId} is not on screen`)
+    return rect
+  }
+  const apart = (
+    a: { x: number; y: number; width: number; height: number },
+    b: { x: number; y: number; width: number; height: number }
+  ): boolean => a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y
+  try {
+    await page.getByRole('tab', { name: 'Track' }).click()
+    await expect(page.getByText('Flying something already?')).toBeVisible()
+    for (const [width, height] of [
+      [1280, 800],
+      [760, 1000]
+    ] as const) {
+      await setWidth(app, width, height)
+      await expect(page.getByTestId('map-readout')).toBeVisible()
+      // Wait for the cards' height to reach the overlays (a ResizeObserver).
+      await page.waitForTimeout(300)
+      const header = await page.locator('header').first().boundingBox()
+      const map = await page.locator('.maplibregl-map').first().boundingBox()
+      expect(map && header).toBeTruthy()
+      expect(Math.abs(map!.y - (header!.y + header!.height))).toBeLessThanOrEqual(1)
+      // The window's real height: a screen smaller than the size asked for clamps it.
+      const innerHeight = await page.evaluate(() => window.innerHeight)
+      expect(Math.abs(map!.y + map!.height - innerHeight)).toBeLessThanOrEqual(1)
+      expect(map!.width).toBeGreaterThanOrEqual((await page.evaluate(() => window.innerWidth)) - 1)
+      const cards = await box('track-cards')
+      const controls = await box('map-controls')
+      const readout = await box('map-readout')
+      expect(apart(cards, controls)).toBe(true)
+      expect(apart(cards, readout)).toBe(true)
+      expect(apart(controls, readout)).toBe(true)
+      await expectNoHorizontalScroll(page)
+    }
+  } finally {
+    await cleanup()
+  }
+})

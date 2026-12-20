@@ -864,10 +864,18 @@
       "title": "Routeprofiel",
       "zoom": "Zoom",
       "wholeRoute": "Hele route",
-      "stepClimb": "Stapsgewijze klim naar {{altitude}}"
+      "stepClimb": "Stapsgewijze klim naar {{altitude}}",
+      "show": "Profile"
     },
     "flightInProgress": "Vlucht bezig",
-    "change": "Wijzigen"
+    "change": "Wijzigen",
+    "details": "Details",
+    "less": "Less",
+    "plannedTitle": "Planned",
+    "startsByItself": "Starts by itself when the aircraft moves",
+    "noFlightOnSimPc": "No flight on the sim PC",
+    "noFlightOnSimPcBody": "Plan one in Dispatch, here or on the sim PC, and it shows here.",
+    "openDispatch": "Open Dispatch"
   },
   "flightMap": {
     "stopCentering": "Toestel niet meer centreren",
@@ -919,7 +927,19 @@
       "fixApproach": "Naderingsfix"
     },
     "holdShort": "Wacht vóór baan {{runway}}",
-    "holdAt": "Wacht bij {{point}}"
+    "holdAt": "Wacht bij {{point}}",
+    "layer": {
+      "vfr": "VFR overlay",
+      "vfrHint": "Airfields, range rings, scale, recent track",
+      "networkTraffic": "{{network}} traffic",
+      "wholeNetwork": "Whole network",
+      "wholeNetworkHint": "Off: only traffic near you",
+      "simTraffic": "Sim traffic",
+      "atc": "{{network}} ATC",
+      "taxiChart": "Taxi chart",
+      "on": "On",
+      "off": "Off"
+    }
   },
   "logbookView": {
     "loading": "Laden…",

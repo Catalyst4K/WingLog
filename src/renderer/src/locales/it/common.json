@@ -867,10 +867,18 @@
       "title": "Profilo della rotta",
       "zoom": "Zoom",
       "wholeRoute": "Intera rotta",
-      "stepClimb": "Salita a gradini a {{altitude}}"
+      "stepClimb": "Salita a gradini a {{altitude}}",
+      "show": "Profile"
     },
     "flightInProgress": "Volo in corso",
-    "change": "Modifica"
+    "change": "Modifica",
+    "details": "Details",
+    "less": "Less",
+    "plannedTitle": "Planned",
+    "startsByItself": "Starts by itself when the aircraft moves",
+    "noFlightOnSimPc": "No flight on the sim PC",
+    "noFlightOnSimPcBody": "Plan one in Dispatch, here or on the sim PC, and it shows here.",
+    "openDispatch": "Open Dispatch"
   },
   "flightMap": {
     "stopCentering": "Interrompi centratura sull'aeromobile",
@@ -922,7 +930,19 @@
       "fixApproach": "Punto di avvicinamento"
     },
     "holdShort": "Attendere prima di {{runway}}",
-    "holdAt": "Attendere a {{point}}"
+    "holdAt": "Attendere a {{point}}",
+    "layer": {
+      "vfr": "VFR overlay",
+      "vfrHint": "Airfields, range rings, scale, recent track",
+      "networkTraffic": "{{network}} traffic",
+      "wholeNetwork": "Whole network",
+      "wholeNetworkHint": "Off: only traffic near you",
+      "simTraffic": "Sim traffic",
+      "atc": "{{network}} ATC",
+      "taxiChart": "Taxi chart",
+      "on": "On",
+      "off": "Off"
+    }
   },
   "logbookView": {
     "loading": "Caricamento…",

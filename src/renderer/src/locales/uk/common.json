@@ -884,10 +884,18 @@
       "title": "Профіль маршруту",
       "zoom": "Масштаб",
       "wholeRoute": "Увесь маршрут",
-      "stepClimb": "Ступінчастий набір висоти до {{altitude}}"
+      "stepClimb": "Ступінчастий набір висоти до {{altitude}}",
+      "show": "Profile"
     },
     "flightInProgress": "Триває політ",
-    "change": "Змінити"
+    "change": "Змінити",
+    "details": "Details",
+    "less": "Less",
+    "plannedTitle": "Planned",
+    "startsByItself": "Starts by itself when the aircraft moves",
+    "noFlightOnSimPc": "No flight on the sim PC",
+    "noFlightOnSimPcBody": "Plan one in Dispatch, here or on the sim PC, and it shows here.",
+    "openDispatch": "Open Dispatch"
   },
   "flightMap": {
     "stopCentering": "Не центрувати на літаку",
@@ -939,7 +947,19 @@
       "fixApproach": "Точка заходу на посадку"
     },
     "holdShort": "Зупиніться перед ЗПС {{runway}}",
-    "holdAt": "Зачекайте в точці {{point}}"
+    "holdAt": "Зачекайте в точці {{point}}",
+    "layer": {
+      "vfr": "VFR overlay",
+      "vfrHint": "Airfields, range rings, scale, recent track",
+      "networkTraffic": "{{network}} traffic",
+      "wholeNetwork": "Whole network",
+      "wholeNetworkHint": "Off: only traffic near you",
+      "simTraffic": "Sim traffic",
+      "atc": "{{network}} ATC",
+      "taxiChart": "Taxi chart",
+      "on": "On",
+      "off": "Off"
+    }
   },
   "logbookView": {
     "loading": "Завантаження…",
