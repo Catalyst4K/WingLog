@@ -1019,6 +1019,7 @@
     "connecting": "GSX 연결 중…",
     "disconnected": "GSX에 연결되지 않았습니다.",
     "menuHeaderClosed": "GSX 메뉴",
+    "standDetails": "주기장 세부 정보",
     "tapToOpen": "탭하여 열기",
     "commands": "명령",
     "services": "서비스",

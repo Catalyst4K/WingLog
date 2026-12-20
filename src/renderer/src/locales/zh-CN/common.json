@@ -1020,6 +1020,7 @@
     "connecting": "正在连接 GSX…",
     "disconnected": "未连接到 GSX。",
     "menuHeaderClosed": "GSX 菜单",
+    "standDetails": "机位详情",
     "tapToOpen": "点击打开",
     "commands": "命令",
     "services": "服务",

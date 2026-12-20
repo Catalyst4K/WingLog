@@ -165,12 +165,7 @@ export function ServicesList(props: {
   const hidden = hiddenServices(props.services)
   return (
     <section className="flex flex-col" aria-label={t('gsxRemotePanel.services')}>
-      <SectionHeading
-        className="order-1 @3xl:order-2"
-        level={3}
-        title={t('gsxRemotePanel.services')}
-        aside={t('gsxRemotePanel.servicesLegend')}
-      />
+      <SectionHeading className="order-1 @3xl:order-2" level={3} title={t('gsxRemotePanel.services')} />
       <div className="order-2 pt-1 pb-3 @3xl:order-1 @3xl:pb-6">{props.menu}</div>
       <ul className="order-3 m-0 flex list-none flex-col p-0">
         {visible.map((service) => (

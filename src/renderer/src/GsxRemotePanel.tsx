@@ -1,5 +1,6 @@
 /** The GSX Remote tab's panel: GSX's menu, command bar, gate and service progress. */
 
+import { LiveStand } from './gsx/StandPicture'
 import { winglogApi } from './data/winglog-api'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -62,12 +63,12 @@ function MenuHeader(props: { menu: GsxRemoteMenuState; onToggle: () => void }): 
   const { t } = useTranslation()
   const closed = !props.menu.menuShown
   const title = closed ? t('gsxRemotePanel.menuHeaderClosed') : props.menu.title || props.menu.header
-  const subtitle = closed ? t('gsxRemotePanel.tapToOpen') : props.menu.subtitle
+  const subtitle = closed ? null : props.menu.subtitle
   return (
     <button
       type="button"
       onClick={props.onToggle}
-      className="flex min-h-[72px] items-center justify-between gap-4 rounded-md border border-input bg-card px-5 text-left transition-colors hover:bg-muted/60"
+      className="flex min-h-12 items-center justify-between gap-4 rounded-md border border-input bg-background/40 px-3 text-left transition-colors hover:bg-muted/60"
     >
       <span className="flex flex-col items-start">
         <span className="text-lg font-semibold text-foreground">{title}</span>
@@ -94,7 +95,7 @@ function GateHeader(props: { gate: GsxRemoteGateInfo | null; connected: boolean 
   if (!props.gate && !props.connected) return null
   const parking = props.gate ? parseGsxParking(props.gate.parking) : null
   return (
-    <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2 border-b border-border pb-4">
+    <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
       <div className="min-w-0">
         {props.gate && parking && (
           <>
@@ -105,9 +106,10 @@ function GateHeader(props: { gate: GsxRemoteGateInfo | null; connected: boolean 
               {gateSubtitle(props.gate, parking.area)}
             </p>
             {props.gate.gateProperties.length > 0 && (
-              <p className="m-0 mt-1.5 text-[13px] text-muted-foreground">
+              <details className="mt-2 text-sm text-muted-foreground">
+                <summary className="cursor-pointer">{t('gsxRemotePanel.standDetails')}</summary>
                 {props.gate.gateProperties.join(' · ')}
-              </p>
+              </details>
             )}
           </>
         )}
@@ -465,43 +467,56 @@ export function GsxRemotePanel(props: { canEditRoutines?: boolean }): React.JSX.
           )}
         />
       )}
-      <GateHeader gate={gate} connected={status.state === 'connected'} />
-      {/* The page's order is the phone's: Routines, then Services with the GSX menu at its top, then Commands. From about 48 rem (the app's one
-          wrap width) the services take the left column, with the menu above them, and the routines and commands the right (r7-full-gsx). */}
-      <div className="grid grid-cols-1 items-start gap-6 @3xl:grid-cols-[1.4fr_1fr]">
-        <div className="min-w-0 @3xl:col-start-2 @3xl:row-start-1">
-          <GsxRoutines canEdit={props.canEditRoutines ?? true} />
+      <div className="relative isolate grid grid-cols-1 items-start gap-3 @3xl:min-h-[72vh] @3xl:content-start @3xl:grid-cols-[minmax(17rem,34%)_1fr_minmax(16rem,33%)] @3xl:p-3">
+        <div className="contents @3xl:flex @3xl:flex-col @3xl:gap-3">
+          {(gate || status.state === 'connected') && (
+            <div className="glass-panel relative z-10 p-4 order-1">
+              <GateHeader gate={gate} connected={status.state === 'connected'} />
+            </div>
+          )}
+          <div className="glass-panel relative z-10 min-w-0 p-4 order-4">
+            <ServicesList
+              services={services}
+              menu={
+                <div className="flex flex-col gap-5">
+                  <MenuHeader
+                    menu={menu}
+                    onToggle={asyncHandler('GsxRemotePanel gsx.toggleMenu', () =>
+                      live.command('gsx.toggleMenu')
+                    )}
+                  />
+                  <MenuEntries
+                    menu={menu}
+                    onPick={asyncHandler('GsxRemotePanel gsx.pickMenu', (index) =>
+                      live.command('gsx.pickMenu', index)
+                    )}
+                    onSearch={asyncHandler('GsxRemotePanel gsx.search', (text) =>
+                      live.command('gsx.search', text)
+                    )}
+                    atcStand={atcStand}
+                  />
+                </div>
+              }
+            />
+          </div>
         </div>
-        <div className="min-w-0 @3xl:col-start-1 @3xl:row-span-2 @3xl:row-start-1">
-          <ServicesList
-            services={services}
-            menu={
-              <div className="flex flex-col gap-5">
-                <MenuHeader
-                  menu={menu}
-                  onToggle={asyncHandler('GsxRemotePanel gsx.toggleMenu', () =>
-                    live.command('gsx.toggleMenu')
-                  )}
-                />
-                <MenuEntries
-                  menu={menu}
-                  onPick={asyncHandler('GsxRemotePanel gsx.pickMenu', (index) =>
-                    live.command('gsx.pickMenu', index)
-                  )}
-                  onSearch={asyncHandler('GsxRemotePanel gsx.search', (text) =>
-                    live.command('gsx.search', text)
-                  )}
-                  atcStand={atcStand}
-                />
-              </div>
-            }
-          />
-        </div>
-        <div className="min-w-0 @3xl:col-start-2 @3xl:row-start-2">
-          <CommandBar
-            commandBar={commandBar}
-            onRun={asyncHandler('GsxRemotePanel gsx.runCommand', (id) => live.command('gsx.runCommand', id))}
-          />
+        {gate?.airportIcao &&
+          status.state === 'connected' &&
+          typeof winglogApi().navdataGetStands === 'function' && (
+            <LiveStand key={gate.airportIcao} icao={gate.airportIcao} services={services} />
+          )}
+        <div className="contents @3xl:col-start-3 @3xl:flex @3xl:flex-col @3xl:gap-3">
+          <div className="relative z-10 min-w-0 order-3 flex flex-col gap-3">
+            <GsxRoutines canEdit={props.canEditRoutines ?? true} />
+          </div>
+          <div className="relative z-10 min-w-0 order-5">
+            <CommandBar
+              commandBar={commandBar}
+              onRun={asyncHandler('GsxRemotePanel gsx.runCommand', (id) =>
+                live.command('gsx.runCommand', id)
+              )}
+            />
+          </div>
         </div>
       </div>
     </div>
