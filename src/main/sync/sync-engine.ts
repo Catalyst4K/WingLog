@@ -39,11 +39,18 @@ import { checkedPeerTime, isoSendTime, isPeerTimeAhead } from '../db/sync-rows'
 import type { MergeOutcome } from '../db/merge-upsert'
 import { getSetting, setSetting } from '../db/settings-repo'
 import type { SyncRow, SyncTable } from '../backend/sync-client'
-import { aircraft, flight, flightInvoice, gsxRoutine, landing } from '../db/schema'
-import { getGsxRoutineByUuid, upsertGsxRoutineByUuid } from '../db/gsx-routine-repo'
-import { BUILT_IN_ROUTINES, checkRoutine } from '@shared/gsx-routines'
+import { aircraft, flight, flightInvoice, landing } from '../db/schema'
+import { getGsxRoutineByUuid } from '../db/gsx-routine-repo'
+import { applyGsxRoutine, serializeGsxRoutine } from './gsx-routine-wire'
 import { ofpFromWire, ofpToWire } from './ofp-wire'
 import { timeSlicer } from './time-slice'
+import {
+  applyAirline,
+  applyScheduledFlight,
+  serializeAirline,
+  serializeScheduledFlight
+} from './virtual-airline-sync'
+import { airlineReference, writeAirlineReference } from './sync-airline-reference'
 import { validateSyncFields } from './sync-row-validation'
 
 export interface SyncSession {
@@ -177,7 +184,7 @@ function serializeAircraft(db: WingLogDb, row: typeof aircraft.$inferSelect): Sy
     updatedAt: row.updatedAt as string,
     data: JSON.stringify({
       ...omit(row, ['id', 'uuid', 'updatedAt', 'replacedByAircraftId', 'airlineId', 'fieldTimes']),
-      fieldTimes: sentFieldTimes(aircraft, 'aircraft', row),
+      ...airlineReference(db, 'aircraft', row, sentFieldTimes(aircraft, 'aircraft', row)),
       replacedByAircraftUuid
     })
   }
@@ -230,7 +237,6 @@ function applyAircraft(db: WingLogDb, row: SyncRow): ApplyResult {
   if (!data || typeof data.registration !== 'string' || typeof data.icaoType !== 'string') {
     return { ok: false, error: 'malformed aircraft data' }
   }
-  // `airlineId` is a local id: a pulled row never writes one (step 2 of docs/plans/virtual-airline.md maps the airline's uuid instead).
   const checked = validateSyncFields(aircraft, data, ['replacedByAircraftId', 'airlineId'])
   if (!checked.ok) return checked
   let uuid = resolveAircraftUuid(db, row.uuid)
@@ -249,15 +255,17 @@ function applyAircraft(db: WingLogDb, row: SyncRow): ApplyResult {
   // the registration: the other device's name for it (an old registration) must not rename the aircraft back.
   const keep = uuid === row.uuid ? [] : ['registration']
   try {
-    const outcome = upsertAircraftByUuid(
-      db,
-      {
-        ...checked.fields,
-        fieldTimes: data.fieldTimes,
-        uuid,
-        updatedAt: row.updatedAt
-      } as Parameters<typeof upsertAircraftByUuid>[1],
-      keep
+    const outcome = writeAirlineReference(db, 'aircraft', uuid, data, row.updatedAt, (tx, airlineFields) =>
+      upsertAircraftByUuid(
+        tx,
+        {
+          ...checked.fields,
+          ...airlineFields,
+          uuid,
+          updatedAt: row.updatedAt
+        } as Parameters<typeof upsertAircraftByUuid>[1],
+        keep
+      )
     )
     return merged(outcome, uuid)
   } catch (err) {
@@ -307,7 +315,7 @@ function serializeFlight(db: WingLogDb, row: typeof flight.$inferSelect): SyncRo
     updatedAt: row.updatedAt as string,
     data: JSON.stringify({
       ...omit(row, ['id', 'uuid', 'updatedAt', 'aircraftId', 'airlineId', 'ofpJson', 'fieldTimes']),
-      fieldTimes: sentFieldTimes(flight, 'flight', row),
+      ...airlineReference(db, 'flight', row, sentFieldTimes(flight, 'flight', row)),
       aircraftUuid,
       ofpJsonZ: ofpToWire(row.ofpJson)
     })
@@ -388,17 +396,19 @@ function applyFlight(db: WingLogDb, row: SyncRow): ApplyResult {
     }
   }
   try {
-    const outcome = upsertFlightByUuid(
-      db,
-      {
-        ...checked.fields,
-        ...ofp.fields,
-        fieldTimes: data.fieldTimes,
-        aircraftId,
-        uuid,
-        updatedAt: row.updatedAt
-      } as Parameters<typeof upsertFlightByUuid>[1],
-      keep
+    const outcome = writeAirlineReference(db, 'flight', uuid, data, row.updatedAt, (tx, airlineFields) =>
+      upsertFlightByUuid(
+        tx,
+        {
+          ...checked.fields,
+          ...ofp.fields,
+          ...airlineFields,
+          aircraftId,
+          uuid,
+          updatedAt: row.updatedAt
+        } as Parameters<typeof upsertFlightByUuid>[1],
+        keep
+      )
     )
     return merged(outcome, uuid)
   } catch (err) {
@@ -501,60 +511,6 @@ function applyFlightInvoice(db: WingLogDb, row: SyncRow): ApplyResult {
   }
 }
 
-// --- gsxRoutine ---------------------------------------------------------------------------
-
-function serializeGsxRoutine(row: typeof gsxRoutine.$inferSelect): SyncRow {
-  return {
-    uuid: row.uuid,
-    updatedAt: row.updatedAt,
-    data: JSON.stringify({ kind: row.kind, data: row.data, deletedAt: row.deletedAt })
-  }
-}
-
-/**
- * Applies one pulled GSX routine row. External data, so it is checked as a routine is checked when the pilot saves one: a row that is not
- * a valid routine, or whose key is not the routine's own id, is refused and never run.
- *
- * @param db The database.
- * @param row The pulled row.
- * @returns Whether it applied, or the reason it didn't.
- */
-function applyGsxRoutine(db: WingLogDb, row: SyncRow): ApplyResult {
-  const data = parseRowData(row.data)
-  if (!data || (data.kind !== 'routine' && data.kind !== 'hidden') || typeof data.data !== 'string') {
-    return { ok: false, error: 'malformed gsxRoutine data' }
-  }
-  const deletedAt = data.deletedAt ?? null
-  if (deletedAt !== null && (typeof deletedAt !== 'string' || deletedAt.length > 40)) {
-    return { ok: false, error: 'malformed gsxRoutine deletedAt' }
-  }
-  let stored = '{}'
-  if (data.kind === 'hidden') {
-    if (!BUILT_IN_ROUTINES.some((routine) => `hidden-${routine.id}` === row.uuid)) {
-      return { ok: false, error: 'a hidden routine that is not a built-in' }
-    }
-  } else if (deletedAt === null) {
-    let parsed: unknown
-    try {
-      parsed = JSON.parse(data.data)
-    } catch {
-      return { ok: false, error: 'the routine is not valid JSON' }
-    }
-    const checked = checkRoutine(parsed)
-    if (!checked.ok) return { ok: false, error: `not a valid routine: ${checked.reason}` }
-    if (checked.routine.id !== row.uuid) return { ok: false, error: 'the routine id is not the row key' }
-    stored = JSON.stringify(checked.routine)
-  }
-  const applied = upsertGsxRoutineByUuid(db, {
-    uuid: row.uuid,
-    kind: data.kind,
-    data: stored,
-    deletedAt,
-    updatedAt: row.updatedAt
-  })
-  return { ok: true, applied, uuid: row.uuid }
-}
-
 // --- dispatch -----------------------------------------------------------------------------
 
 /**
@@ -579,6 +535,10 @@ export function serializeChange(db: WingLogDb, table: SyncTable, uuid: string): 
  */
 function serializeStoredRow(db: WingLogDb, table: SyncTable, uuid: string): SyncRow | null {
   switch (table) {
+    case 'airline':
+      return serializeAirline(db, uuid)
+    case 'scheduledFlight':
+      return serializeScheduledFlight(db, uuid)
     case 'aircraft': {
       const row = db.select().from(aircraft).where(eq(aircraft.uuid, uuid)).get()
       return row ? serializeAircraft(db, row) : null
@@ -623,6 +583,10 @@ export function applyPulledRow(db: WingLogDb, table: SyncTable, pulled: SyncRow)
   }
   const row = { ...pulled, updatedAt }
   switch (table) {
+    case 'airline':
+      return applyAirline(db, row, parseRowData(row.data))
+    case 'scheduledFlight':
+      return applyScheduledFlight(db, row, parseRowData(row.data), resolveAircraftUuid)
     case 'aircraft':
       return applyAircraft(db, row)
     case 'flight':
@@ -632,7 +596,7 @@ export function applyPulledRow(db: WingLogDb, table: SyncTable, pulled: SyncRow)
     case 'flightInvoice':
       return applyFlightInvoice(db, row)
     case 'gsxRoutine':
-      return applyGsxRoutine(db, row)
+      return applyGsxRoutine(db, row, parseRowData(row.data))
   }
 }
 

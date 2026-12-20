@@ -72,6 +72,12 @@ export interface ScheduledFlight {
   state: ScheduledFlightState
 }
 
+/** The schedule row and the operator code used to prefill Dispatch. */
+export interface ScheduleDispatch {
+  flight: ScheduledFlight
+  operatorIcao: string
+}
+
 /** What the pilot gives to schedule a flight, already checked. */
 export interface NewScheduledFlight {
   aircraftId: number

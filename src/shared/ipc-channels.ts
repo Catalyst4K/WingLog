@@ -1,6 +1,14 @@
 /** Every IPC channel's name. Re-exported from ipc.ts; main and preload use it, the renderer never does. */
 
 export const IpcChannels = {
+  fleetAirlines: 'fleet:fleetAirlines',
+  fleetAirlineSave: 'fleet:fleetAirlineSave',
+  fleetAirlineDelete: 'fleet:fleetAirlineDelete',
+  fleetAirlineLogo: 'fleet:fleetAirlineLogo',
+  fleetAirlineCodes: 'fleet:fleetAirlineCodes',
+  scheduleList: 'schedule:list',
+  scheduleSave: 'schedule:save',
+  scheduleDelete: 'schedule:delete',
   aircraftList: 'aircraft:list',
   aircraftCreate: 'aircraft:create',
   aircraftUpdate: 'aircraft:update',

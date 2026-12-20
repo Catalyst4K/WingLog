@@ -256,6 +256,7 @@ export interface LogbookImportSummary {
 }
 
 export interface NewFlight {
+  scheduledFlightUuid?: string
   aircraftId: number
   status?: FlightStatus
   flightNumber?: string | null

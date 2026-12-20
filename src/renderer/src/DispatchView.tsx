@@ -4,6 +4,7 @@ import { winglogApi } from './data/winglog-api'
 import { useState } from 'react'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
+import type { ScheduleDispatch } from '@shared/ipc'
 import type { AltitudeUnit, DispatchOfp, ProcedureSelection, WeightUnit, WindSpeedUnit } from '@shared/ipc'
 import { Card, CardContent } from '@/components/ui/card'
 import { DispatchAdvancedDialog } from './DispatchAdvancedDialog'
@@ -37,6 +38,8 @@ export function DispatchView(props: {
   /** ofpId of the OFP that's already been turned into a flight, if any — also lifted, so
    *  "still planning this" vs. "already flying this, shown for reference" survives a
    *  tab switch the same way `ofp` does. */
+  scheduled?: ScheduleDispatch | null
+  clearScheduled?: () => void
   dispatchedOfpId: string | null
   onDispatchedOfpIdChange: (ofpId: string | null) => void
   /** Discard plan was confirmed: the plan shown goes, and a flight's own plan comes back if one is going. */
@@ -48,9 +51,22 @@ export function DispatchView(props: {
 }): React.JSX.Element {
   const { t } = useTranslation()
   const { ofp } = props
-  const form = usePlanForm()
+  const fields = usePlanForm(props.scheduled)
+  const form = {
+    ...fields,
+    setDepIcao: (icao: string) => {
+      if (icao !== props.scheduled?.flight.depIcao) props.clearScheduled?.()
+      fields.setDepIcao(icao)
+    },
+    setDestIcao: (icao: string) => {
+      if (icao !== props.scheduled?.flight.arrIcao) props.clearScheduled?.()
+      fields.setDestIcao(icao)
+    }
+  }
   const [advancedOpen, setAdvancedOpen] = useState(false)
-  const [selectedAircraftId, setSelectedAircraftId] = useState<number | null>(null)
+  const [selectedAircraftId, setSelectedAircraftId] = useState<number | null>(
+    props.scheduled?.flight.aircraftId ?? null
+  )
   const [fetching, setFetching] = useState(false)
   const [generating, setGenerating] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -78,6 +94,7 @@ export function DispatchView(props: {
     useDispatchLists()
 
   function handlePlanAircraftChange(id: number): void {
+    if (id !== props.scheduled?.flight.aircraftId) props.clearScheduled?.()
     form.chooseAircraft(id, aircraft, fleetStats)
     setSelectedAircraftId(id)
   }
@@ -132,7 +149,9 @@ export function DispatchView(props: {
   async function handleFetch(): Promise<void> {
     setFetching(true)
     try {
-      applyFetchedOfp(await winglogApi().dispatchFetchOfp())
+      const fetched = await winglogApi().dispatchFetchOfp()
+      props.clearScheduled?.()
+      applyFetchedOfp(fetched)
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err))
     } finally {
@@ -145,7 +164,13 @@ export function DispatchView(props: {
     if (!selected || !form.depIcao || !form.destIcao) return
     setGenerating(true)
     try {
-      applyFetchedOfp(await winglogApi().dispatchGenerateOfp(planRequest(form, selected)))
+      const fetched = await winglogApi().dispatchGenerateOfp(planRequest(form, selected))
+      if (
+        fetched.depIcao !== props.scheduled?.flight.depIcao ||
+        fetched.arrIcao !== props.scheduled?.flight.arrIcao
+      )
+        props.clearScheduled?.()
+      applyFetchedOfp(fetched)
       toast.success(t('dispatchView.planGenerated'))
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err))
@@ -228,7 +253,18 @@ export function DispatchView(props: {
     if (!ofp || selectedAircraftId == null) return
     setSaving(true)
     try {
-      await winglogApi().flightCreate(flightFromOfp(ofp, selectedAircraftId, props.selection))
+      const input = flightFromOfp(ofp, selectedAircraftId, props.selection)
+      const scheduled = props.scheduled?.flight
+      if (
+        scheduled &&
+        input.aircraftId === scheduled.aircraftId &&
+        input.depIcao === scheduled.depIcao &&
+        input.arrIcao === scheduled.arrIcao
+      ) {
+        input.scheduledFlightUuid = scheduled.uuid
+      }
+      await winglogApi().flightCreate(input)
+      props.clearScheduled?.()
       // The OFP itself stays put — Dispatch doubles as a weights/info reference for
       // whatever's currently dispatched until it's overwritten by the next fetch (see
       // alreadyFlown below) or the app closes. Only the "start a new plan" side resets.
@@ -321,7 +357,10 @@ export function DispatchView(props: {
                 replacing={fetching || generating}
                 airframeCapture={airframeCapture}
                 selectedAircraftId={selectedAircraftId}
-                onSelectAircraft={setSelectedAircraftId}
+                onSelectAircraft={(id) => {
+                  if (id !== props.scheduled?.flight.aircraftId) props.clearScheduled?.()
+                  setSelectedAircraftId(id)
+                }}
                 onViewOfpPdf={handleViewOfpPdf}
                 onSaveAirframe={handleSaveAirframe}
                 onFly={handleFlyClick}

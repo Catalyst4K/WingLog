@@ -321,6 +321,7 @@ function createWinglog(overrides: Partial<WingLogApi> = {}): WingLogApi {
     onSimConnectionStatus: vi.fn(() => () => {}),
     onSimTelemetry: vi.fn(() => () => {}),
     // FleetView (eager)
+    fleetAirlines: vi.fn().mockResolvedValue([]),
     aircraftList: vi.fn().mockResolvedValue([]),
     fleetListLastParked: vi.fn().mockResolvedValue([]),
     logbookFleetStats: vi.fn().mockResolvedValue([]),
@@ -604,6 +605,7 @@ describe('App', () => {
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
       'Home',
       'Fleet',
+      'Schedule',
       'Dispatch',
       'Track',
       'Ground services',

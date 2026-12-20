@@ -14,10 +14,11 @@ import { aircraft } from './schema'
  *  total, and unlike a flown-route length, available for a CSV-imported flight too.
  *
  * @param db The database.
+ * @param airlineId Optional filter for Personal or an airline.
  * @returns The number of flights, total block minutes and total distance.
  */
-export function getLogbookStats(db: WingLogDb): LogbookStats {
-  const completed = listCompletedFlights(db)
+export function getLogbookStats(db: WingLogDb, airlineId?: number | null): LogbookStats {
+  const completed = listCompletedFlights(db, airlineId)
   const totalBlockMinutes = completed.reduce((sum, f) => sum + (f.blockMinutes ?? 0), 0)
   const totalNm = completed.reduce((sum, f) => sum + (greatCircleDistanceNm(f.depIcao, f.arrIcao) ?? 0), 0)
   return { totalFlights: completed.length, totalBlockMinutes, totalNm }

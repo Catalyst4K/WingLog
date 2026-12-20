@@ -1,5 +1,7 @@
 /** The Fleet tab: the aircraft list, one aircraft's detail page, and the add / edit / replace flows. */
 
+import type { Airline } from '@shared/ipc'
+import { FleetAirlines, type FleetPage } from './airlines/FleetAirlines'
 import { winglogApi } from './data/winglog-api'
 import { useDataChanged } from './app/use-data-changed'
 import { useClientPairing } from './app/use-host-link'
@@ -46,6 +48,10 @@ export function FleetView(props: {
 }): React.JSX.Element {
   const { t } = useTranslation()
   const pairing = useClientPairing()
+  const [airlines, setAirlines] = useState<Airline[]>([])
+  const [selected, setSelected] = useState<FleetPage>('all')
+  const page = typeof selected === 'number' && !airlines.some((a) => a.id === selected) ? 'all' : selected
+  const inPage = (a: Aircraft): boolean => page === 'all' || a.airlineId === page
   const [aircraft, setAircraft] = useState<Aircraft[]>([])
   const [stats, setStats] = useState<FleetStats[]>([])
   const [lastParked, setLastParked] = useState<AircraftLastParked[]>([])
@@ -55,7 +61,10 @@ export function FleetView(props: {
   const [replaceTarget, setReplaceTarget] = useState<Aircraft | null>(null)
   const [confirm, confirmDialog] = useConfirm()
 
-  useResetSignal(props.resetSignal, () => setView({ kind: 'list' }))
+  useResetSignal(props.resetSignal, () => {
+    setSelected('all')
+    setView({ kind: 'list' })
+  })
 
   useEffect(() => {
     if (props.initialAircraftId != null) props.onInitialAircraftConsumed?.()
@@ -65,7 +74,7 @@ export function FleetView(props: {
   }, [])
 
   const activeAircraft = aircraft.filter((a) => !isRetired(a))
-  const retiredAircraft = aircraft.filter((a) => isRetired(a))
+  const retiredAircraft = aircraft.filter((a) => isRetired(a) && inPage(a))
 
   function statsFor(aircraftId: number): FleetStats | undefined {
     return stats.find((s) => s.aircraftId === aircraftId)
@@ -110,14 +119,16 @@ export function FleetView(props: {
     sortDir: activeSortDir,
     sortedRows: sortedActiveAircraft,
     handleSort: handleActiveSort
-  } = useSortable<Aircraft, FleetSortKey>(activeAircraft, fleetComparators, 'registration')
+  } = useSortable<Aircraft, FleetSortKey>(activeAircraft.filter(inPage), fleetComparators, 'registration')
 
   function reload(): Promise<void> {
     return Promise.all([
       winglogApi().aircraftList(),
       winglogApi().logbookFleetStats(),
-      winglogApi().fleetListLastParked()
-    ]).then(([aircraftList, fleetStats, parked]) => {
+      winglogApi().fleetListLastParked(),
+      winglogApi().fleetAirlines()
+    ]).then(([aircraftList, fleetStats, parked, rows]) => {
+      setAirlines(rows)
       setAircraft(aircraftList)
       setStats(fleetStats)
       setLastParked(parked)
@@ -131,12 +142,14 @@ export function FleetView(props: {
 
   async function handleCreate(data: NewAircraft): Promise<void> {
     await winglogApi().aircraftCreate(data)
+    if (page !== 'all') setSelected(data.airlineId ?? null)
     await reload()
     setView({ kind: 'list' })
   }
 
   async function handleUpdate(id: number, changes: Partial<NewAircraft>): Promise<void> {
     await winglogApi().aircraftUpdate({ id, ...changes })
+    if (page !== 'all' && changes.airlineId !== undefined) setSelected(changes.airlineId)
     await reload()
     setView({ kind: 'detail', id })
   }
@@ -223,6 +236,8 @@ export function FleetView(props: {
     return (
       <PaddedPage>
         <AircraftForm
+          airlines={airlines}
+          defaultFleet={typeof page === 'number' ? page : null}
           title={t('fleetView.newAircraft')}
           onSubmit={handleCreate}
           onCancel={() => setView({ kind: 'list' })}
@@ -242,6 +257,7 @@ export function FleetView(props: {
       <PaddedPage>
         <AircraftForm
           title={t('fleetView.editAircraft', { registration: existing.registration })}
+          airlines={airlines}
           initial={existing}
           onSubmit={(data) => handleUpdate(view.id, data)}
           onCancel={() => setView({ kind: 'detail', id: view.id })}
@@ -300,6 +316,17 @@ export function FleetView(props: {
 
   return (
     <FleetList
+      airlines={airlines}
+      pages={
+        <FleetAirlines
+          airlines={airlines}
+          page={page}
+          select={setSelected}
+          active={activeAircraft}
+          editable={!!newAircraftButton}
+          reload={reload}
+        />
+      }
       fleet={aircraft}
       active={sortedActiveAircraft}
       retired={retiredAircraft}

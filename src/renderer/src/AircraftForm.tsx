@@ -1,5 +1,6 @@
 /** The Fleet aircraft form: identity, registration lookup, airline and SimBrief airframe. */
 
+import type { Airline } from '@shared/ipc'
 import { winglogApi } from './data/winglog-api'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -137,8 +138,16 @@ type SaveProps =
  * @param props The aircraft being edited (or none for a new one), and the save and cancel handlers.
  * @returns The element.
  */
-export function AircraftForm(props: SaveProps & { title: string; onCancel: () => void }): React.JSX.Element {
+export function AircraftForm(
+  props: SaveProps & {
+    airlines?: Airline[]
+    defaultFleet?: number | null
+    title: string
+    onCancel: () => void
+  }
+): React.JSX.Element {
   const { t } = useTranslation()
+  const [fleet, setFleet] = useState(props.initial?.airlineId ?? props.defaultFleet ?? null)
   const [form, setForm] = useState<FormState>(props.initial ? toFormState(props.initial) : EMPTY_FORM)
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
@@ -366,7 +375,12 @@ export function AircraftForm(props: SaveProps & { title: string; onCancel: () =>
         airframeEngines,
         airframeRegistration
       })
-      if (props.initial) await props.onSubmit(opened ? changedFields(opened, saving) : saving)
+      if (props.initial)
+        await props.onSubmit({
+          ...(opened ? changedFields(opened, saving) : saving),
+          ...(fleet !== props.initial.airlineId ? { airlineId: fleet } : {})
+        })
+      else if (fleet !== null) await props.onSubmit({ ...saving, airlineId: fleet })
       else await props.onSubmit(saving)
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -429,7 +443,8 @@ export function AircraftForm(props: SaveProps & { title: string; onCancel: () =>
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <Label>{t('aircraftForm.airline')}</Label>
+        <FleetField airlines={props.airlines} initial={props.initial} fleet={fleet} setFleet={setFleet} />
+        <Label>{t('fleetView.sortColumns.airline')}</Label>
         <Combobox
           value={form.operator}
           onChange={(value) => {
@@ -479,4 +494,34 @@ export function AircraftForm(props: SaveProps & { title: string; onCancel: () =>
       </div>
     </form>
   )
+}
+
+function FleetField(props: {
+  airlines?: Airline[]
+  initial?: Aircraft
+  fleet: number | null
+  setFleet: (id: number | null) => void
+}): React.JSX.Element | null {
+  const { t } = useTranslation()
+  const { fleet, setFleet } = props
+  return props.airlines?.length ? (
+    <label className="grid gap-1.5 text-sm">
+      {t('ownFleet.fleet')}
+      <select
+        className="rounded-md border bg-background p-2"
+        value={fleet ?? ''}
+        onChange={(e) => setFleet(Number(e.target.value) || null)}
+      >
+        <option value="">{t('ownFleet.personal')}</option>
+        {props.airlines.map((a) => (
+          <option key={a.id} value={a.id}>
+            {a.name}
+          </option>
+        ))}
+      </select>
+      <span className="text-muted-foreground">
+        {t(props.initial && fleet !== props.initial.airlineId ? 'ownFleet.history' : 'ownFleet.hint')}
+      </span>
+    </label>
+  ) : null
 }

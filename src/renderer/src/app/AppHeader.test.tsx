@@ -28,6 +28,7 @@ describe('AppHeader', () => {
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       'Home',
       'Fleet',
+      'Schedule',
       'Dispatch',
       'Track',
       'Logbook',
@@ -44,7 +45,7 @@ describe('AppHeader', () => {
         />
       </Tabs>
     )
-    expect(screen.getAllByRole('tab')).toHaveLength(8)
+    expect(screen.getAllByRole('tab')).toHaveLength(9)
   })
 
   it("is a glass bar, the tabs in the app's order with the add-ons between Track and Logbook", () => {
@@ -53,6 +54,7 @@ describe('AppHeader', () => {
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
       'Home',
       'Fleet',
+      'Schedule',
       'Dispatch',
       'Track',
       'Ground services',
@@ -206,12 +208,13 @@ describe('AppHeader in a narrow window', () => {
     )
   }
 
-  it('keeps Home, Fleet, Dispatch, Track and Logbook in the bar and folds the rest behind More', async () => {
+  it('keeps Home, Fleet, Schedule, Dispatch, Track and Logbook in the bar and folds the rest behind More', async () => {
     narrow()
     renderHeader({ state: 'disconnected' }, { gsx: true, beyondAtc: true })
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
       'Home',
       'Fleet',
+      'Schedule',
       'Dispatch',
       'Track',
       'Logbook'
@@ -255,6 +258,7 @@ describe('AppHeader in a narrow window', () => {
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
       'Home',
       'Fleet',
+      'Schedule',
       'Dispatch',
       'Track',
       'Logbook',
@@ -278,7 +282,7 @@ describe('AppHeader in a narrow window', () => {
       vi.fn(() => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }))
     )
     renderHeader({ state: 'disconnected' })
-    expect(screen.getAllByRole('tab')).toHaveLength(6)
+    expect(screen.getAllByRole('tab')).toHaveLength(7)
     expect(screen.queryByRole('button', { name: 'More' })).not.toBeInTheDocument()
   })
 })

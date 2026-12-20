@@ -3,6 +3,8 @@
  * flights, the Logbook's lists and statistics, and the sync helpers. Deleting is a soft delete, so
  * anything user-facing filters `deletedAt`.
  */
+/* eslint max-lines: ["error", { "max": 510, "skipBlankLines": true, "skipComments": true }] -- Keep planned flight creation and schedule linking in one transaction. */
+import { linkScheduledFlightToFlight } from './scheduled-flight-repo'
 import { randomUUID } from 'node:crypto'
 import { and, desc, eq, getTableColumns, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import type { NewFreeFlightInput, PausedInterval } from '@shared/ipc'
@@ -255,17 +257,23 @@ export const isFlightInProgress = (db: WingLogDb): boolean => getInProgressFligh
  * @returns The new planned flight.
  */
 export function createFlight(db: WingLogDb, input: NewFlight): Flight {
-  const [row] = db
-    .insert(flight)
-    .values({
-      ...input,
-      airlineId: airlineIdOfAircraft(db, input.aircraftId),
-      uuid: randomUUID(),
-      updatedAt: new Date().toISOString()
-    })
-    .returning()
-    .all()
-  return toFlight(row)
+  const { scheduledFlightUuid, ...fields } = input
+  return db.transaction((tx) => {
+    const [row] = tx
+      .insert(flight)
+      .values({
+        ...fields,
+        airlineId: airlineIdOfAircraft(tx, input.aircraftId),
+        uuid: randomUUID(),
+        updatedAt: new Date().toISOString()
+      })
+      .returning()
+      .all()
+    if (scheduledFlightUuid && !linkScheduledFlightToFlight(tx, scheduledFlightUuid, row.uuid ?? '')) {
+      throw new Error('This scheduled flight is no longer available')
+    }
+    return toFlight(row)
+  })
 }
 
 /**
@@ -786,14 +794,25 @@ export function setSelectedProcedures(db: WingLogDb, id: number, selection: Proc
  *  the stats/score/fleet summaries built on top of this got the same saving for free.
  *
  * @param db The database.
+ * @param airlineId All when omitted, Personal when null, otherwise the historical airline ID.
  * @returns The flights, with `hasOfp` in place of the OFP.
  */
-export function listCompletedFlights(db: WingLogDb): LogbookFlight[] {
+export function listCompletedFlights(db: WingLogDb, airlineId?: number | null): LogbookFlight[] {
   const { ofpJson, ...columns } = getTableColumns(flight)
   return db
     .select({ ...columns, hasOfp: sql<number>`${ofpJson} is not null` })
     .from(flight)
-    .where(and(eq(flight.status, 'completed'), isNull(flight.deletedAt)))
+    .where(
+      and(
+        eq(flight.status, 'completed'),
+        isNull(flight.deletedAt),
+        airlineId === undefined
+          ? undefined
+          : airlineId === null
+            ? isNull(flight.airlineId)
+            : eq(flight.airlineId, airlineId)
+      )
+    )
     .orderBy(desc(flight.actualInUtc))
     .all()
     .map(({ hasOfp, ...row }) => {

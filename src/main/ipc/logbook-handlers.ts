@@ -5,6 +5,7 @@
  */
 import { shell, type BrowserWindow, type IpcMain } from 'electron'
 import { IpcChannels, type TrackPoint } from '@shared/ipc'
+import { checkedAirlineFilter } from './airline-handlers'
 import type { WingLogDb } from '../db/client'
 import { asDataFormat } from './data-format'
 import {
@@ -61,14 +62,12 @@ export function registerLogbookHandlers(
 ): void {
   ipcMain.handle(IpcChannels.flightList, () => listFlightSummaries(db))
 
-  ipcMain.handle(IpcChannels.logbookListCompletedFlights, () => listCompletedFlights(db))
+  registerAirlineLogbookQueries(ipcMain, db)
 
   ipcMain.handle(IpcChannels.logbookGetFlight, (_event, id: unknown) => {
     if (typeof id !== 'number' || !Number.isInteger(id)) return null
     return getLiveFlight(db, id) ?? null
   })
-
-  ipcMain.handle(IpcChannels.logbookGetStats, () => getLogbookStats(db))
 
   ipcMain.handle(IpcChannels.logbookFleetStats, () => getFleetStats(db))
 
@@ -190,4 +189,14 @@ export function registerLogbookHandlers(
     setEstimatedTrack(db, flightId as number, null)
     scheduleBackgroundSync()
   })
+}
+
+function registerAirlineLogbookQueries(ipcMain: IpcMain, db: WingLogDb): void {
+  ipcMain.handle(IpcChannels.logbookListCompletedFlights, (_, id: unknown) =>
+    listCompletedFlights(db, checkedAirlineFilter(db, id))
+  )
+
+  ipcMain.handle(IpcChannels.logbookGetStats, (_, id: unknown) =>
+    getLogbookStats(db, checkedAirlineFilter(db, id))
+  )
 }

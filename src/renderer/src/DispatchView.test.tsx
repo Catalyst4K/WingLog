@@ -188,6 +188,7 @@ afterEach(() => {
 })
 
 function Harness(props: {
+  scheduled?: import('@shared/ipc').ScheduleDispatch
   aircraft?: Aircraft[]
   weightUnit?: 'kg' | 'lb'
   altitudeUnit?: 'ft' | 'm' | 'hybrid'
@@ -203,6 +204,7 @@ function Harness(props: {
   const [selection, setSelection] = useState<ProcedureSelection>(emptyProcedureSelection())
   return (
     <DispatchView
+      scheduled={props.scheduled}
       weightUnit={props.weightUnit ?? 'kg'}
       altitudeUnit={props.altitudeUnit ?? 'ft'}
       windSpeedUnit={props.windSpeedUnit ?? 'kt'}
@@ -603,6 +605,48 @@ describe('DispatchView', () => {
   })
 
   describe('generating a plan', () => {
+    it('prefills a scheduled departure and attaches its UUID when Fly saves the generated OFP', async () => {
+      const departure = '2031-04-05T07:30:00.000Z'
+      const api = createWinglog({ aircraftList: vi.fn().mockResolvedValue([makeAircraft()]) })
+      window.winglog = api
+      const user = userEvent.setup()
+      render(
+        <Harness
+          scheduled={{
+            operatorIcao: 'TAX',
+            flight: {
+              id: 123,
+              uuid: 'scheduled-uuid',
+              aircraftId: 1,
+              depIcao: 'EGLL',
+              arrIcao: 'EDDF',
+              flightNumber: '02',
+              scheduledOutUtc: departure,
+              flightUuid: null,
+              state: 'fly-now'
+            }
+          }}
+        />
+      )
+      const generate = await screen.findByRole('button', { name: 'Generate…' })
+      await waitFor(() => expect(generate).toBeEnabled())
+      await user.click(generate)
+      expect(api.dispatchGenerateOfp).toHaveBeenCalledWith(
+        expect.objectContaining({
+          origIcao: 'EGLL',
+          destIcao: 'EDDF',
+          flightNumber: '02',
+          airlineIcao: 'TAX'
+        })
+      )
+      await user.click(await screen.findByRole('button', { name: 'Fly' }))
+      await waitFor(() =>
+        expect(api.flightCreate).toHaveBeenCalledWith(
+          expect.objectContaining({ scheduledFlightUuid: 'scheduled-uuid', aircraftId: 1 })
+        )
+      )
+    })
+
     it('generates a plan, shows a success toast, and toggles the loading label', async () => {
       let resolveGenerate: (v: DispatchOfp) => void = () => {}
       const dispatchGenerateOfp = vi.fn(

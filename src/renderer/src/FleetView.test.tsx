@@ -157,6 +157,7 @@ function makeLanding(overrides: Partial<AircraftLanding> = {}): AircraftLanding 
 
 function buildWinglog(overrides: Partial<WingLogApi> = {}): WingLogApi {
   return {
+    fleetAirlines: vi.fn().mockResolvedValue([]),
     aircraftList: vi.fn().mockResolvedValue([]),
     fleetListLastParked: vi.fn().mockResolvedValue([]),
     logbookFleetStats: vi.fn().mockResolvedValue([]),
@@ -199,6 +200,74 @@ function setWinglog(overrides: Partial<WingLogApi> = {}): WingLogApi {
 describe('FleetView', () => {
   afterEach(async () => {
     await i18n.changeLanguage('en')
+  })
+
+  const airline = { id: 42, name: 'Atlantic', iata: 'K3', icao: 'KSX' }
+
+  it('allows shared codes and recovers from an unreadable logo', async () => {
+    const user = userEvent.setup()
+    const api = setWinglog({
+      fleetAirlineCodes: vi.fn(async (icao: string) => (icao === 'SIA' ? ['SIA'] : [])),
+      fleetAirlineLogo: vi
+        .fn()
+        .mockRejectedValueOnce(new Error('Unreadable picture'))
+        .mockResolvedValue('data:image/png;base64,AA=='),
+      fleetAirlineSave: vi.fn().mockResolvedValue(airline)
+    })
+    render(<FleetView onOpenFlightInLogbook={vi.fn()} />)
+    await user.click(await screen.findByRole('button', { name: /New airline/ }))
+    await user.type(screen.getByLabelText('Name'), 'Atlantic')
+    await user.type(screen.getByLabelText('ICAO'), 'sia')
+    expect(await screen.findByText(/SIA is also/)).toBeInTheDocument()
+    await user.click(screen.getByText('Choose a picture…'))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Unreadable picture')
+    await user.click(screen.getByText('Choose a picture…'))
+    expect(await screen.findByText('Use IATA code')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(api.fleetAirlineSave).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'Atlantic', icao: 'SIA', logo: 'data:image/png;base64,AA==' }),
+      undefined
+    )
+  })
+  it.each([false, true])('filters the aircraft and confirms deletion with keep active = %s', async (keep) => {
+    const user = userEvent.setup()
+    const api = setWinglog({
+      fleetAirlines: vi.fn().mockResolvedValue([airline]),
+      fleetAirlineCodes: vi.fn().mockResolvedValue([]),
+      fleetAirlineDelete: vi.fn().mockResolvedValue(undefined),
+      aircraftList: vi
+        .fn()
+        .mockResolvedValue([
+          makeAircraft({ id: 1, registration: 'G-ONE', airlineId: 42 }),
+          makeAircraft({ id: 2, registration: 'G-TWO', airlineId: null })
+        ])
+    })
+    render(<FleetView onOpenFlightInLogbook={vi.fn()} />)
+    await user.click(await screen.findByRole('button', { name: /Atlantic/ }))
+    expect(screen.getByText('G-ONE')).toBeInTheDocument()
+    expect(screen.queryByText('G-TWO')).toBeNull()
+    await user.click(screen.getByText('Edit airline'))
+    await user.click(screen.getByRole('button', { name: 'Delete airline' }))
+    const box = screen.getByRole('checkbox')
+    expect(box).not.toBeChecked()
+    if (keep) await user.click(box)
+    await user.click(screen.getByRole('button', { name: 'Delete airline' }))
+    expect(api.fleetAirlineDelete).toHaveBeenCalledWith(42, keep)
+  })
+
+  it('moves only the fleet assignment and explains what happens to past flights', async () => {
+    const user = userEvent.setup()
+    const api = setWinglog({
+      fleetAirlines: vi.fn().mockResolvedValue([airline]),
+      aircraftList: vi.fn().mockResolvedValue([makeAircraft({ id: 4, airlineId: null })]),
+      aircraftUpdate: vi.fn().mockResolvedValue({})
+    })
+    render(<FleetView onOpenFlightInLogbook={vi.fn()} />)
+    await user.click(await screen.findByRole('button', { name: /Atlantic/ }))
+    await user.click(screen.getByText('Move aircraft here…'))
+    expect(screen.getByText(/Flights already flown/)).toBeInTheDocument()
+    await user.click(screen.getAllByRole('button', { name: /Move aircraft here/ }).at(-1)!)
+    expect(api.aircraftUpdate).toHaveBeenCalledWith({ id: 4, airlineId: 42 })
   })
 
   it('renders its title and empty state in the active i18next language, not a hardcoded English string', async () => {
@@ -428,7 +497,7 @@ describe('FleetView', () => {
     await user.click(screen.getByText('Type'))
     expect(registrationOrder()).toEqual(['A-LOW', 'B-MID', 'C-NULL', 'D-ZERO']) // A320 < B738 < C172 < D172
 
-    await user.click(screen.getByText('Airline'))
+    await user.click(screen.getByText('Operator'))
     // '' ties between C-NULL/D-ZERO (stable sort keeps their original relative order), then
     // Alpha Air, then Zed Air.
     expect(registrationOrder()).toEqual(['C-NULL', 'D-ZERO', 'A-LOW', 'B-MID'])

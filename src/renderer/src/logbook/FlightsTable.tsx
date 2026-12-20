@@ -1,5 +1,7 @@
 /** The Logbook's flights tab. */
 
+import type { Airline } from '@shared/ipc'
+import { AirlineMark } from '../airlines/FleetAirlines'
 import { useTranslation } from 'react-i18next'
 import type { LogbookFlight, WeightUnit } from '@shared/ipc'
 import { Badge } from '@/components/ui/badge'
@@ -36,6 +38,7 @@ export function FlightsTable(props: {
   onSort: (key: SortKey) => void
   registrationFor: (flight: LogbookFlight) => string
   /** The IATA code of the airline of the flight's fleet aircraft, for the logo before the flight number. */
+  airlineFor?: (flight: LogbookFlight) => Airline | undefined
   operatorIataFor: (flight: LogbookFlight) => string | null
   scoreFor: (flightId: number) => number | null
   landingCountFor: (flightId: number) => number
@@ -114,7 +117,7 @@ export function FlightsTable(props: {
                 </TableCell>
                 <TableCell className="order-1 p-0 @3xl:order-none @3xl:p-2">
                   <span className="inline-flex items-center gap-2.5">
-                    <AirlineLogo iata={props.operatorIataFor(f)} size={20} />
+                    <FlightAirline airline={props.airlineFor?.(f)} operator={props.operatorIataFor(f)} />
                     <span className="font-display font-bold tracking-[-0.01em]">{f.flightNumber ?? '—'}</span>
                     {f.onlineNetwork && (
                       <Badge
@@ -163,5 +166,15 @@ export function FlightsTable(props: {
         </TableBody>
       </Table>
     </div>
+  )
+}
+
+function FlightAirline(props: { airline?: Airline; operator: string | null }): React.JSX.Element {
+  return props.airline ? (
+    <span aria-label={props.airline.name} role="img">
+      <AirlineMark airline={props.airline} />
+    </span>
+  ) : (
+    <AirlineLogo iata={props.operator} size={20} />
   )
 }

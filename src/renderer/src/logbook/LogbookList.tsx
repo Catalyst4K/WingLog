@@ -32,6 +32,8 @@ const MINUTES_PER_HOUR = 60
  * @returns The element.
  */
 export function LogbookList(props: {
+  filters: React.ReactNode
+  airlineId?: number | null
   tab: LogbookTab
   onTabChange: (tab: LogbookTab) => void
   loading: boolean
@@ -72,9 +74,12 @@ export function LogbookList(props: {
         <FolderTabsTrigger value="landings">{t('logbookView.tabs.landings')}</FolderTabsTrigger>
         <FolderTabsTrigger value="stats">{t('logbookView.tabs.stats')}</FolderTabsTrigger>
       </FolderTabsList>
-      {props.tab === 'flights' && hasOnlineFlights(props.flights) && (
-        <OnlineFilterBar value={props.onlineFilter} onChange={props.onOnlineFilterChange} />
-      )}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {props.filters}
+        {props.tab === 'flights' && hasOnlineFlights(props.flights) && (
+          <OnlineFilterBar value={props.onlineFilter} onChange={props.onOnlineFilterChange} />
+        )}
+      </div>
     </div>
   )
   const column = (
@@ -97,7 +102,11 @@ export function LogbookList(props: {
         />
       </FolderTabsContent>
       <FolderTabsContent value="stats">
-        <StatsView onOpenFlight={props.onOpenFlight} />
+        <StatsView
+          key={String(props.airlineId)}
+          airlineId={props.airlineId}
+          onOpenFlight={props.onOpenFlight}
+        />
       </FolderTabsContent>
     </ListColumn>
   )

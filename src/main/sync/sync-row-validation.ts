@@ -20,7 +20,8 @@ const LARGE_TEXT_LIMITS: Record<string, number> = {
   ofpJson: 16 * 1024 * 1024,
   flownRouteJson: 1024 * 1024,
   estimatedTrackJson: 1024 * 1024,
-  receiptJson: 1024 * 1024
+  receiptJson: 1024 * 1024,
+  logo: 106690
 }
 
 /** Columns the sync engine sets itself, so a pulled row's own value for them is ignored. */
@@ -55,7 +56,8 @@ function fieldProblem(
       const allowed = column.enumValues as readonly string[] | undefined
       if (allowed && !allowed.includes(value)) return `${key} is not one of the allowed values`
       const limit = LARGE_TEXT_LIMITS[key] ?? DEFAULT_MAX_TEXT_LENGTH
-      return value.length > limit ? `${key} is too long` : null
+      if (value.length > limit) return `${key} is too long`
+      return key === 'logo' && !storedAirlineLogo(value) ? 'logo must be a small PNG image' : null
     }
   }
 }
@@ -91,4 +93,20 @@ export function validateSyncFields(
     fields[key] = value
   }
   return { ok: true, fields }
+}
+
+function storedAirlineLogo(value: string): boolean {
+  const prefix = 'data:image/png;base64,'
+  if (!value.startsWith(prefix)) return false
+  const encoded = value.slice(prefix.length)
+  const bytes = Buffer.from(encoded, 'base64')
+  if (bytes.length < 33 || bytes.length > 80000 || bytes.toString('base64') !== encoded) return false
+  return (
+    bytes.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex')) &&
+    bytes.toString('ascii', 12, 16) === 'IHDR' &&
+    bytes.readUInt32BE(16) > 0 &&
+    bytes.readUInt32BE(16) <= 128 &&
+    bytes.readUInt32BE(20) > 0 &&
+    bytes.readUInt32BE(20) <= 128
+  )
 }

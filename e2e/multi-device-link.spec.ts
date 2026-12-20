@@ -292,6 +292,71 @@ test('a client pairs with the host by address and code, follows its sim and keep
         expect(await client.window.evaluate(() => window.winglog.hostLinkGetStatus())).toMatchObject({
           sync: { state: 'idle' }
         })
+
+        // The client's airline and assignment travel with the scheduled flight, then the host's edit and deletion travel back.
+        await client.window.evaluate(async () => {
+          const api = window.winglog
+          const airline = await api.fleetAirlineSave({ name: 'Twin Atlantic' })
+          const plane = (await api.aircraftList()).find((a) => a.registration === 'G-MACX')!
+          await api.aircraftUpdate({ id: plane.id, airlineId: airline.id })
+          await api.scheduleSave({
+            aircraftId: plane.id,
+            depIcao: 'EGLL',
+            arrIcao: 'EGCC',
+            scheduledOutUtc: '2031-04-05T07:30:00.000Z'
+          })
+        })
+        await expect
+          .poll(
+            () =>
+              host.window.evaluate(async () => {
+                const api = window.winglog
+                const airline = (await api.fleetAirlines()).find((a) => a.name === 'Twin Atlantic')
+                const plane = (await api.aircraftList()).find((a) => a.registration === 'G-MACX')
+                return (
+                  !!airline &&
+                  plane?.airlineId === airline.id &&
+                  (await api.scheduleList()).some((row) => row.aircraftId === plane.id)
+                )
+              }),
+            { timeout: 20_000 }
+          )
+          .toBe(true)
+        await host.window.evaluate(async () => {
+          const api = window.winglog
+          const existing = (await api.scheduleList()).find(
+            (row) => row.depIcao === 'EGLL' && row.arrIcao === 'EGCC'
+          )!
+          await api.scheduleSave({ ...existing, flightNumber: '123' }, existing.id)
+        })
+        await expect
+          .poll(
+            () =>
+              client.window.evaluate(async () =>
+                (await window.winglog.scheduleList()).map((row) => row.flightNumber)
+              ),
+            { timeout: 20_000 }
+          )
+          .toContain('123')
+        await host.window.evaluate(async () => {
+          const api = window.winglog
+          const airline = (await api.fleetAirlines()).find((a) => a.name === 'Twin Atlantic')!
+          await api.fleetAirlineDelete(airline.id, true)
+        })
+        await expect
+          .poll(
+            () =>
+              client.window.evaluate(async () => {
+                const api = window.winglog
+                return [
+                  (await api.fleetAirlines()).some((a) => a.name === 'Twin Atlantic'),
+                  (await api.scheduleList()).some((row) => row.flightNumber === '123')
+                ]
+              }),
+            { timeout: 20_000 }
+          )
+          .toEqual([false, false])
+
         // A GSX routine made on the client reaches the host, and one edited on the host comes back: they are rows that sync like the logbook.
         const cabinTurn = {
           id: 'cabin-turn',
