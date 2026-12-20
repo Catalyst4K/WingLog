@@ -54,6 +54,8 @@ export interface Aircraft {
   planespottersPhotoUrl: string | null
   planespottersPhotographer: string | null
   planespottersPageUrl: string | null
+  /** The airline whose fleet it is in (docs/plans/virtual-airline.md); null is the personal fleet. */
+  airlineId: number | null
 }
 
 export interface NewAircraft {
@@ -74,6 +76,8 @@ export interface NewAircraft {
   planespottersPhotoUrl?: string | null
   planespottersPhotographer?: string | null
   planespottersPageUrl?: string | null
+  /** The airline's id, or null for the personal fleet. Left out, a new aircraft is personal and an edit keeps its airline. */
+  airlineId?: number | null
 }
 
 /**

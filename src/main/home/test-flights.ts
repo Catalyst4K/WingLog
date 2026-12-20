@@ -84,6 +84,7 @@ export function flightMaker(): (fields: FlightFields) => LogbookFlight {
     selectedArrivalIcao: null,
     onlineNetwork: null,
     onlineCallsign: null,
+    airlineId: null,
     goAroundsJson: null,
     hasOfp: false,
     ...fields

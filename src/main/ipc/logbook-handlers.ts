@@ -11,13 +11,12 @@ import {
   listFlightSummaries,
   listCompletedFlights,
   getLiveFlight,
-  getLogbookStats,
-  getFleetStats,
   getFlight,
   setFlownRoute,
   getEstimatedTrackJson,
   setEstimatedTrack
 } from '../db/flight-repo'
+import { getFleetStats, getLogbookStats } from '../db/flight-stats-repo'
 import { importLogbookCsv, importLogbookJson, exportLogbook } from '../db/logbook-import'
 import { listInvoicesForFlight } from '../db/flight-invoice-repo'
 import { extractOfpPdfUrl } from '../simbrief/ofp-pdf'

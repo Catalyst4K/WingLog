@@ -153,6 +153,7 @@ function makeAircraft(overrides: Partial<Aircraft> = {}): Aircraft {
     planespottersPhotoUrl: null,
     planespottersPhotographer: null,
     planespottersPageUrl: null,
+    airlineId: null,
     ...overrides
   }
 }
@@ -203,6 +204,7 @@ function makeFlight(overrides: Partial<Flight> = {}): Flight {
     onlineNetwork: null,
     onlineCallsign: null,
     goAroundsJson: null,
+    airlineId: null,
     ...overrides
   }
 }

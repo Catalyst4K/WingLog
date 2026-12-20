@@ -24,7 +24,12 @@ import type { WingLogDb } from '../db/client'
 import { hasInvoiceUnderOtherUuid, upsertFlightInvoiceByUuid } from '../db/flight-invoice-repo'
 import { mergeEmptyAircraft } from '../db/aircraft-merge-repo'
 import { findLiveFlightByContent } from '../db/flight-match-repo'
-import { getFlightIdByUuid, getFlightUuidById, upsertFlightByUuid } from '../db/flight-repo'
+import {
+  getFlightIdByUuid,
+  getFlightUuidById,
+  resolveFlightUuid,
+  upsertFlightByUuid
+} from '../db/flight-repo'
 import { normaliseFieldTimes } from '../db/field-merge'
 import { fieldUnits, type MergedTable } from '../db/field-units'
 import { hasLandingUnderOtherUuid, upsertLandingByUuid } from '../db/landing-repo'
@@ -171,7 +176,7 @@ function serializeAircraft(db: WingLogDb, row: typeof aircraft.$inferSelect): Sy
     uuid: row.uuid as string,
     updatedAt: row.updatedAt as string,
     data: JSON.stringify({
-      ...omit(row, ['id', 'uuid', 'updatedAt', 'replacedByAircraftId', 'fieldTimes']),
+      ...omit(row, ['id', 'uuid', 'updatedAt', 'replacedByAircraftId', 'airlineId', 'fieldTimes']),
       fieldTimes: sentFieldTimes(aircraft, 'aircraft', row),
       replacedByAircraftUuid
     })
@@ -225,7 +230,8 @@ function applyAircraft(db: WingLogDb, row: SyncRow): ApplyResult {
   if (!data || typeof data.registration !== 'string' || typeof data.icaoType !== 'string') {
     return { ok: false, error: 'malformed aircraft data' }
   }
-  const checked = validateSyncFields(aircraft, data, ['replacedByAircraftId'])
+  // `airlineId` is a local id: a pulled row never writes one (step 2 of docs/plans/virtual-airline.md maps the airline's uuid instead).
+  const checked = validateSyncFields(aircraft, data, ['replacedByAircraftId', 'airlineId'])
   if (!checked.ok) return checked
   let uuid = resolveAircraftUuid(db, row.uuid)
   if (getAircraftIdByUuid(db, uuid) === undefined) {
@@ -291,18 +297,6 @@ export function linkPulledReplacements(db: WingLogDb, rows: { row: SyncRow; appl
 
 // --- flight -----------------------------------------------------------------------------
 
-/**
- * The local uuid of a flight that another device holds under a different uuid: the same route and the same out-time. Landings and
- * receipts refer to a flight by uuid, so they follow the alias too.
- *
- * @param db The database.
- * @param uuid The uuid on the incoming flight, or on a landing's or receipt's reference to it.
- * @returns The local uuid it stands for, or the same uuid when it has no alias.
- */
-function resolveFlightUuid(db: WingLogDb, uuid: string): string {
-  return getSetting(db, `flightAlias:${uuid}`) ?? uuid
-}
-
 function serializeFlight(db: WingLogDb, row: typeof flight.$inferSelect): SyncRow | null {
   // A free flight tracked with no fleet aircraft (free-flight-tracking.md's "don't add to fleet" option) has no aircraftId. It syncs with a
   // null aircraftUuid: the flight's own simRegistration and simIcaoType already say which aircraft it was.
@@ -312,7 +306,7 @@ function serializeFlight(db: WingLogDb, row: typeof flight.$inferSelect): SyncRo
     uuid: row.uuid as string,
     updatedAt: row.updatedAt as string,
     data: JSON.stringify({
-      ...omit(row, ['id', 'uuid', 'updatedAt', 'aircraftId', 'ofpJson', 'fieldTimes']),
+      ...omit(row, ['id', 'uuid', 'updatedAt', 'aircraftId', 'airlineId', 'ofpJson', 'fieldTimes']),
       fieldTimes: sentFieldTimes(flight, 'flight', row),
       aircraftUuid,
       ofpJsonZ: ofpToWire(row.ofpJson)
@@ -380,7 +374,7 @@ function applyFlight(db: WingLogDb, row: SyncRow): ApplyResult {
     aircraftId = found
     incomingAircraftId = found
   }
-  const checked = validateSyncFields(flight, data, ['aircraftId'])
+  const checked = validateSyncFields(flight, data, ['aircraftId', 'airlineId'])
   if (!checked.ok) return checked
   const ofp = ofpFromWire(data)
   if (!ofp.ok) return ofp

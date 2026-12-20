@@ -125,6 +125,7 @@ export interface AppVersion {
 }
 
 export type * from './types/aircraft'
+export type * from './types/airline'
 export type * from './types/airports'
 export type * from './types/sim'
 export type * from './types/flight'

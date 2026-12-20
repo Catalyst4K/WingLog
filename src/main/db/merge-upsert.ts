@@ -1,14 +1,14 @@
 /**
  * Applies another computer's (or the cloud's) copy of a row to this database by merging it field by field (field-merge.ts), and decides
- * whether the result has to be sent on (winglog-backend docs/plans/flight-458-notes.md, step 5a). Used by the three tables with a time per
- * field; invoices and GSX routines keep the whole-row rule (sync-rows.ts).
+ * whether the result has to be sent on (winglog-backend docs/plans/flight-458-notes.md, step 5a). Used by the tables with a time per
+ * field; airlines, invoices and GSX routines keep the whole-row rule (sync-rows.ts).
  */
 
 import { eq } from 'drizzle-orm'
 import type { WingLogDb } from './client'
 import { mergeRow, normaliseFieldTimes, wholeRowTimes, type FieldTimes, type RowValues } from './field-merge'
 import { fieldUnits, type FieldUnits, type MergedTable } from './field-units'
-import { aircraft, flight } from './schema'
+import { aircraft, flight, scheduledFlight } from './schema'
 import { isoSendTime } from './sync-rows'
 
 export interface MergeOutcome {
@@ -26,8 +26,10 @@ export type IncomingRow = RowValues & { uuid: string; updatedAt?: string | null 
  * @returns Its units.
  */
 function unitsOf(table: MergedTable): FieldUnits {
-  const name = table === aircraft ? 'aircraft' : table === flight ? 'flight' : 'landing'
-  return fieldUnits(table, name)
+  if (table === aircraft) return fieldUnits(table, 'aircraft')
+  if (table === flight) return fieldUnits(table, 'flight')
+  if (table === scheduledFlight) return fieldUnits(table, 'scheduled_flight')
+  return fieldUnits(table, 'landing')
 }
 
 /**
@@ -70,7 +72,7 @@ export function mergeUpsert(
   input: IncomingRow,
   keep: readonly string[] = []
 ): MergeOutcome {
-  // Drizzle cannot type one query over a union of tables; the columns used here are on all three.
+  // Drizzle cannot type one query over a union of tables; the columns used here are on all of them.
   const target = table as typeof aircraft
   const units = unitsOf(table)
   const { uuid, updatedAt, fieldTimes: peerTimes, ...fields } = input
