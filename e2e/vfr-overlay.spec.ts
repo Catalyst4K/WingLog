@@ -15,10 +15,14 @@ test('the VFR overlay loads the real airfield list and toggles on and off', asyn
     await window.getByRole('tab', { name: 'Track' }).click()
     await expect(window.getByRole('heading', { name: 'Track' })).toBeVisible()
 
-    const toggle = window.getByRole('button', { name: /VFR overlay/ })
-    await expect(toggle).toHaveAttribute('aria-pressed', 'false')
-    await toggle.click()
-    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    // The overlay is a row of the map's Layers panel (glass-map-pages.md step 1): an Off/On pair.
+    await window.getByRole('button', { name: 'Layers', exact: true }).click()
+    const row = window.getByRole('group', { name: 'VFR overlay', exact: true })
+    const on = row.getByRole('button', { name: 'On', exact: true })
+    const off = row.getByRole('button', { name: 'Off', exact: true })
+    await expect(on).toHaveAttribute('aria-pressed', 'false')
+    await on.click()
+    await expect(on).toHaveAttribute('aria-pressed', 'true')
 
     // The real channel, real ~43k-row vendored list, with a known large airport in it.
     const summary = await window.evaluate(async () => {
@@ -33,8 +37,8 @@ test('the VFR overlay loads the real airfield list and toggles on and off', asyn
     expect(summary.count).toBeGreaterThan(40_000)
     expect(summary.egll).toBe('large_airport')
 
-    await toggle.click()
-    await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    await off.click()
+    await expect(on).toHaveAttribute('aria-pressed', 'false')
     expect(pageErrors).toEqual([])
   } finally {
     await cleanup()

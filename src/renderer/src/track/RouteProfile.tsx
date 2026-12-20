@@ -5,7 +5,14 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AltitudeUnit } from '@shared/ipc'
 import type { ProfilePoint, RouteProfile as Profile } from '@shared/route-profile'
-import { clipProfile, distanceAlongRoute, routeProfile, stepClimbs, zoomWindow } from '@shared/route-profile'
+import {
+  clipProfile,
+  distanceAlongRoute,
+  isDrawableProfile,
+  routeProfile,
+  stepClimbs,
+  zoomWindow
+} from '@shared/route-profile'
 import type { Waypoint } from '@shared/route'
 import { SegmentButton, SegmentedGroup } from '../settings/ui/SettingsCard'
 import { formatAltitude } from '../units'
@@ -80,7 +87,7 @@ export function RouteProfile(props: {
   const { t } = useTranslation()
   const [zoom, setZoom] = useState<Zoom>('route')
   const profile = routeProfile(props.waypoints)
-  if (!profile || profile.maxAltitudeFt <= 0 || profile.totalNm <= 0) return null
+  if (!isDrawableProfile(profile)) return null
   const along = props.aircraft
     ? distanceAlongRoute(props.waypoints, profile.cumulativeNm, [props.aircraft.lon, props.aircraft.lat])
     : null

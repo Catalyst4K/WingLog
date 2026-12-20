@@ -8,6 +8,7 @@ import type {
   LogbookFlight,
   ProcedureSelection,
   SimTelemetry,
+  HostLinkStatus,
   TrackPoint,
   WingLogApi
 } from '@shared/ipc'
@@ -16,6 +17,7 @@ import { EMPTY_BEYONDATC_STATE } from '@shared/beyondatc-state'
 import { emptyProcedureSelection } from '@shared/procedure-selection'
 import { CapabilitiesContext } from './app/capabilities-context'
 import { TrackView } from './TrackView'
+import { resetUiMemory } from './ui-memory'
 
 // sonner's real toast has nothing to render into in these tests (no <Toaster/> mounted)
 // and isn't a spy — mock it so `toast.error`/`toast.success` assertions work, matching the
@@ -34,6 +36,8 @@ beforeAll(() => {
 
 afterEach(() => {
   vi.clearAllMocks()
+  // Details and the profile are remembered between mounts (ui-memory.ts); each test starts as the app does.
+  resetUiMemory()
 })
 
 // FlightMap (rendered for real by TrackView, per the batch instructions) pulls in
@@ -310,6 +314,7 @@ function buildWinglog(overrides: Partial<WingLogApi> = {}): WingLogApi {
     navdataHasTaxiNetwork: vi.fn().mockResolvedValue(false),
     navdataGetTaxiNetwork: vi.fn().mockResolvedValue([]),
     logbookGreatCircleRoute: vi.fn().mockResolvedValue(null),
+    settingsGetTracking: vi.fn().mockResolvedValue({ autoStart: true, autoFinish: true }),
     ...overrides
   } as WingLogApi
 }
@@ -404,6 +409,9 @@ describe('TrackView', () => {
 
       expect(await screen.findByText('ETA (planned)')).toBeInTheDocument()
       expect(screen.getByText('07:15Z')).toBeInTheDocument()
+      // Flown and To go are in Details, closed by default (glass-map-pages.md step 1).
+      expect(screen.queryByText('Flown')).not.toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Details' }))
       expect(readout('Flown')).toHaveTextContent('--:--:--')
       expect(readout('To go')).toHaveTextContent('--:--')
     })
@@ -425,6 +433,7 @@ describe('TrackView', () => {
       })
       renderTrack({ telemetry: makeTelemetry({ onGround: true, groundSpeedMs: 8 }) })
 
+      await userEvent.click(await screen.findByRole('button', { name: 'Details' }))
       await userEvent.click(await screen.findByRole('button', { name: 'File on VATSIM' }))
 
       await waitFor(() => expect(onlinePrefileForFlight).toHaveBeenCalledWith(5, 'vatsim'))
@@ -546,6 +555,8 @@ describe('TrackView', () => {
       expect(readout('To go')?.textContent).toMatch(/^\d+:\d\d$/)
       expect(readout('ETA')?.textContent).toMatch(/^\d\d:\d\dZ$/)
       expect(screen.queryByText('ETA (planned)')).not.toBeInTheDocument()
+      // About 2,600 nm to go, in the app's language's number format and unit.
+      expect(screen.getByText(/^\d,\d{3} nm$/)).toBeInTheDocument()
     })
   })
 
@@ -720,19 +731,78 @@ describe('TrackView', () => {
       expect(await screen.findByText('Start a free flight')).toBeInTheDocument()
     })
 
-    it('offers no way to start a free flight on a client, whose sim is on the sim PC', async () => {
-      const api = setWinglog()
-      const selection = emptyProcedureSelection()
+    /** A client's link to its sim PC, whose own sim is in `hostSim`. */
+    const clientLink = (
+      hostSim: HostLinkStatus['hostSim'],
+      state: HostLinkStatus['state'] = 'connected'
+    ): HostLinkStatus => ({
+      state,
+      address: '192.168.1.20:41800',
+      paired: true,
+      hostSim,
+      sync: { state: 'idle', lastSyncedAt: null, problem: null }
+    })
+
+    /** Renders Track on a client whose link reads as given. */
+    function renderClientTrack(link: HostLinkStatus, overrides: Partial<WingLogApi> = {}): WingLogApi {
+      const api = setWinglog({
+        hostLinkGetStatus: vi.fn().mockResolvedValue(link),
+        onHostLinkStatus: vi.fn(() => () => {}),
+        ...overrides
+      })
       render(
         <CapabilitiesContext.Provider value={{ runMode: 'client', canHostSim: false, multiDevice: true }}>
-          <TrackView telemetry={makeTelemetry()} selection={selection} onSelectionChange={vi.fn()} />
+          <TrackView
+            telemetry={makeTelemetry()}
+            selection={emptyProcedureSelection()}
+            onSelectionChange={vi.fn()}
+            onOpenDispatch={onOpenDispatch}
+          />
         </CapabilitiesContext.Provider>
       )
-      // The page has loaded once its planned-flight list has been read; the card and banner are never there.
-      await waitFor(() => expect(api.flightList).toHaveBeenCalled())
-      expect(screen.queryByText('Free flight')).not.toBeInTheDocument()
+      return api
+    }
+    const onOpenDispatch = vi.fn()
+
+    it('on a client whose sim PC has the sim, offers the free flight as the sim PC does (D-G2), and starts it there', async () => {
+      renderClientTrack(clientLink('connected'))
+      await userEvent.click(await screen.findByRole('button', { name: 'Free flight' }))
+      expect(await screen.findByText('Start a free flight')).toBeInTheDocument()
+      expect(screen.queryByText('No flight on the sim PC')).not.toBeInTheDocument()
+    })
+
+    it('on a client whose sim PC has no sim, says there is no flight there and opens Dispatch instead (decision 12)', async () => {
+      renderClientTrack(clientLink('disconnected'))
+      expect(await screen.findByText('No flight on the sim PC')).toBeInTheDocument()
+      expect(
+        screen.getByText('Plan one in Dispatch, on this computer or the sim PC, and it shows here.')
+      ).toBeInTheDocument()
       expect(screen.queryByText('Flying something already?')).not.toBeInTheDocument()
-      expect(screen.queryByText('Start a free flight')).not.toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'Open Dispatch' }))
+      expect(onOpenDispatch).toHaveBeenCalled()
+    })
+
+    it('on a client that cannot reach its sim PC, says the same, and never offers the free flight', async () => {
+      renderClientTrack(clientLink('connected', 'offline'))
+      expect(await screen.findByText('No flight on the sim PC')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Free flight' })).not.toBeInTheDocument()
+    })
+
+    it('on a client with a planned flight, shows the flight and no free-flight or no-flight card', async () => {
+      renderClientTrack(clientLink('disconnected'), {
+        flightList: vi.fn().mockResolvedValue([makeFlight({ id: 3, status: 'planned', ofpJson: '{}' })])
+      })
+      expect(await screen.findByRole('button', { name: 'Start tracking' })).toBeInTheDocument()
+      expect(screen.queryByText('No flight on the sim PC')).not.toBeInTheDocument()
+      expect(screen.queryByText('Flying something already?')).not.toBeInTheDocument()
+    })
+
+    it('on the sim PC never shows the client’s card', async () => {
+      const api = setWinglog()
+      renderTrack({ telemetry: makeTelemetry() })
+      expect(await screen.findByText('Flying something already?')).toBeInTheDocument()
+      await waitFor(() => expect(api.flightList).toHaveBeenCalled())
+      expect(screen.queryByText('No flight on the sim PC')).not.toBeInTheDocument()
     })
 
     it('shows a toast instead of opening the dialog when the sim is not connected', async () => {
@@ -1501,6 +1571,29 @@ describe('TrackView', () => {
     expect(screen.getByText(/Speed: 233 kt/)).toBeInTheDocument()
   })
 
+  it('shows the readout as the three figures alone in a narrow window (board 09 at 760)', async () => {
+    const narrowWindow = vi.fn().mockReturnValue({
+      matches: true,
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    })
+    vi.stubGlobal('matchMedia', narrowWindow)
+    try {
+      setWinglog({
+        aircraftList: vi.fn().mockResolvedValue([AIRCRAFT]),
+        flightList: vi.fn().mockResolvedValue([makeFlight({ status: 'active' })]),
+        trackingGetActive: vi.fn().mockResolvedValue({ flightId: 1, phase: 'taxi' })
+      })
+      renderTrack({ telemetry: OVERLAY_TELEMETRY })
+      await screen.findByText('Taxi out')
+      const readout = screen.getByTestId('map-readout')
+      expect(readout).toHaveTextContent(/^233 kt · .+ · 270°$/)
+      expect(readout).not.toHaveTextContent('Speed:')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('loads existing track points for an already-active flight on mount', async () => {
     const winglog = setWinglog({
       aircraftList: vi.fn().mockResolvedValue([AIRCRAFT]),
@@ -1569,5 +1662,121 @@ describe('TrackView', () => {
     expect(reads()).toBe(before + 5)
     expect(await screen.findByText('Taxi in')).not.toHaveClass('sr-only')
     expect(screen.getByText('Taxi out')).toHaveClass('sr-only')
+  })
+})
+
+describe('Track as a map page (glass-map-pages.md step 1, board 09)', () => {
+  /** A tracked flight with a plan, on the ground at the gate. */
+  function trackPlannedFlight(): void {
+    setWinglog({
+      aircraftList: vi.fn().mockResolvedValue([AIRCRAFT]),
+      flightList: vi
+        .fn()
+        .mockResolvedValue([makeFlight({ id: 5, status: 'active', ofpJson: '{}', aircraftId: AIRCRAFT.id })]),
+      trackingGetActive: vi.fn().mockResolvedValue({ flightId: 5, phase: 'taxi' })
+    })
+  }
+
+  /** A Dispatch preview whose route climbs to FL360, so it has a route profile. */
+  const climbingOfp = (): DispatchOfp =>
+    makeDispatchOfp({
+      ofpJson: JSON.stringify({
+        navlog: {
+          fix: [
+            { pos_long: '-0.45', pos_lat: '51.47', ident: 'EGLL', via_airway: null, altitude_feet: '0' },
+            { pos_long: '2.0', pos_lat: '52.0', ident: 'MID', via_airway: null, altitude_feet: '36000' },
+            { pos_long: '4.76', pos_lat: '52.31', ident: 'EHAM', via_airway: null, altitude_feet: '0' }
+          ]
+        }
+      })
+    })
+
+  it('keeps Details closed by default: the flight, phase, ETA and procedures show, and Cancel, File and Finish wait in Details', async () => {
+    trackPlannedFlight()
+    renderTrack({ telemetry: makeTelemetry() })
+    const card = await screen.findByRole('region', { name: 'Flight in progress' })
+    expect(within(card).getByTestId('phase-lights')).toBeInTheDocument()
+    expect(within(card).getByText('Procedures')).toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: 'Finish & save' })).not.toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: 'Cancel flight' })).not.toBeInTheDocument()
+    expect(within(card).queryByText('A35K · G-XWBS')).not.toBeInTheDocument()
+
+    await userEvent.click(within(card).getByRole('button', { name: 'Details' }))
+    expect(within(card).getByRole('button', { name: 'Less' })).toHaveAttribute('aria-expanded', 'true')
+    expect(within(card).getByText('A35K · G-XWBS')).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'Finish & save' })).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'Cancel flight' })).toBeInTheDocument()
+  })
+
+  it('remembers Details open when Track is left and opened again, as the map choices are', async () => {
+    trackPlannedFlight()
+    const first = renderTrack({ telemetry: makeTelemetry() })
+    await userEvent.click(await screen.findByRole('button', { name: 'Details' }))
+    first.unmount()
+    renderTrack({ telemetry: makeTelemetry() })
+    expect(await screen.findByRole('button', { name: 'Less' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Finish & save' })).toBeInTheDocument()
+  })
+
+  it('shows a free flight whole: its tag, its airports and its buttons, with no Details', async () => {
+    setWinglog({
+      flightList: vi.fn().mockResolvedValue([makeFlight({ id: 7, status: 'active', ofpJson: null })]),
+      trackingGetActive: vi.fn().mockResolvedValue({ flightId: 7, phase: 'cruise' })
+    })
+    renderTrack({ telemetry: makeTelemetry() })
+    const card = await screen.findByRole('region', { name: 'Flight in progress' })
+    expect(within(card).getByText('Free flight')).toBeInTheDocument()
+    expect(within(card).getByText('Departure')).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'Finish & save' })).toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: 'Details' })).not.toBeInTheDocument()
+  })
+
+  it('says a planned flight starts by itself only while automatic start is on', async () => {
+    const planned = [makeFlight({ id: 3, status: 'planned', ofpJson: '{}' })]
+    setWinglog({ flightList: vi.fn().mockResolvedValue(planned) })
+    const first = renderTrack()
+    expect(await screen.findByText('Planned')).toBeInTheDocument()
+    expect(await screen.findByText('Starts by itself when the aircraft moves')).toBeInTheDocument()
+    first.unmount()
+
+    setWinglog({
+      flightList: vi.fn().mockResolvedValue(planned),
+      settingsGetTracking: vi.fn().mockResolvedValue({ autoStart: false, autoFinish: true })
+    })
+    renderTrack()
+    expect(await screen.findByText('Planned')).toBeInTheDocument()
+    await waitFor(() => expect(window.winglog.settingsGetTracking).toHaveBeenCalled())
+    expect(screen.queryByText('Starts by itself when the aircraft moves')).not.toBeInTheDocument()
+  })
+
+  it('puts Profile beside Key at the map’s bottom right; the profile is closed by default and opens over the map', async () => {
+    setWinglog()
+    renderTrack({ previewOfp: climbingOfp() })
+    const profile = await screen.findByRole('button', { name: 'Profile' })
+    const key = screen.getByRole('button', { name: 'Key' })
+    expect(profile.parentElement).toBe(key.parentElement)
+    expect(screen.queryByTestId('route-profile')).not.toBeInTheDocument()
+    await userEvent.click(profile)
+    expect(profile).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByTestId('route-profile')).toBeInTheDocument()
+  })
+
+  it('has no Profile button when the route has no profile to draw', async () => {
+    setWinglog()
+    renderTrack({ previewOfp: null })
+    expect(await screen.findByRole('button', { name: 'Key' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Profile' })).not.toBeInTheDocument()
+  })
+
+  it('opens the layers as a panel of Off and On rows from one Layers button', async () => {
+    setWinglog()
+    renderTrack({ telemetry: makeTelemetry() })
+    await userEvent.click(await screen.findByRole('button', { name: 'Layers' }))
+    const vfr = await screen.findByRole('group', { name: 'VFR overlay' })
+    expect(within(vfr).getByRole('button', { name: 'Off' })).toHaveAttribute('aria-pressed', 'true')
+    const taxi = screen.getByRole('group', { name: 'Taxi chart' })
+    await userEvent.click(within(taxi).getByRole('button', { name: 'On' }))
+    expect(within(taxi).getByRole('button', { name: 'On' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(taxi).getByRole('button', { name: 'Off' })).toHaveAttribute('aria-pressed', 'false')
   })
 })

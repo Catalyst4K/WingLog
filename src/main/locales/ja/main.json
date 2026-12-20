@@ -50,7 +50,7 @@
     "simPcDidNotAnswer": "シムPCの応答がタイムアウトしました。少し待ってからもう一度お試しください。",
     "procedureChoiceOtherFlight": "シムPCが別のフライトを表示しているため、選択は反映されませんでした。フライトを確認して選び直してください。",
     "procedureChoiceNoFlight": "シムPCに選択を適用できるフライトがありません。フライトが表示されたら選び直してください。",
-    "freeFlightOnSimPc": "フリーフライトはシムPCで開始してください。",
+    "invalidFreeFlight": "このフリーフライトの内容が正しくありません。機体、空港、便名を確認してください。",
     "credentialEncryptionUnavailable": "この端末ではOSによる認証情報の暗号化が利用できません",
     "notLoggedIn": "ログインしていません",
     "photoInvalid": "「{{field}}」はWingLogで保存できる画像またはリンクではありません",
@@ -63,7 +63,10 @@
       "not-planned": "シムPCではすでに開始またはキャンセルされたフライトです。",
       "other-flight-tracking": "シムPCはすでに別のフライトを記録中です。",
       "not-tracked": "シムPCが現在記録しているフライトとは異なります。",
-      "invalid": "シムPCが要求を受け付けませんでした。シムPCのWingLogを確認してください。"
+      "invalid": "シムPCが要求を受け付けませんでした。シムPCのWingLogを確認してください。",
+      "flight-planned": "シムPCにフライトが計画されています。先にシムPCで開始するか、キャンセルしてください。",
+      "no-aircraft": "シムPCの機材にその機体がないか、退役済みです。",
+      "sim-not-connected": "シミュレーターがまだシムPCに接続されていません。シミュレーターを起動してから、もう一度お試しください。"
     }
   },
   "labels": {

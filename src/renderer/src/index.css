@@ -230,6 +230,17 @@
  * `filter: invert()` is what actually flips them — a plain color override would do
  * nothing there either.
  */
+/* A PC map (glass-map-pages.md): MapLibre's attribution sits just left of the Key cluster at the bottom right, its 24px button
+ * level with the cluster's 40px buttons. FlightMap's MapCorner sets --map-corner-width to the cluster's width. On a Logbook flight's
+ * map, with no cluster, it sits at the corner just above the page's sheet (--map-bottom-inset, set by FlightMap's `sheet`). */
+.flight-map-pc .maplibregl-ctrl-bottom-right {
+  right: calc(1rem + var(--map-corner-width, 0px) + 0.5rem);
+  bottom: calc(var(--map-bottom-inset, 0px) + 1rem + 8px);
+}
+.flight-map-pc .maplibregl-ctrl-bottom-right .maplibregl-ctrl {
+  margin: 0;
+}
+
 .dark .maplibregl-ctrl-group {
   background: var(--popover);
 }

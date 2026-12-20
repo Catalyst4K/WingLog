@@ -864,10 +864,18 @@
       "title": "Routeprofiel",
       "zoom": "Zoom",
       "wholeRoute": "Hele route",
-      "stepClimb": "Stapsgewijze klim naar {{altitude}}"
+      "stepClimb": "Stapsgewijze klim naar {{altitude}}",
+      "show": "Profiel"
     },
     "flightInProgress": "Vlucht bezig",
-    "change": "Wijzigen"
+    "change": "Wijzigen",
+    "details": "Details",
+    "less": "Minder",
+    "plannedTitle": "Gepland",
+    "startsByItself": "Start vanzelf zodra het toestel beweegt",
+    "noFlightOnSimPc": "Geen vlucht op de sim-pc",
+    "noFlightOnSimPcBody": "Plan er een in Planning, op deze computer of op de sim-pc, en hij verschijnt hier.",
+    "openDispatch": "Planning openen"
   },
   "flightMap": {
     "stopCentering": "Toestel niet meer centreren",
@@ -919,7 +927,19 @@
       "fixApproach": "Naderingsfix"
     },
     "holdShort": "Wacht vóór baan {{runway}}",
-    "holdAt": "Wacht bij {{point}}"
+    "holdAt": "Wacht bij {{point}}",
+    "layer": {
+      "vfr": "VFR-laag",
+      "vfrHint": "Vliegvelden, afstandsringen, schaal, recent vliegspoor",
+      "networkTraffic": "Verkeer op {{network}}",
+      "wholeNetwork": "Hele netwerk",
+      "wholeNetworkHint": "Uit: alleen verkeer in de buurt",
+      "simTraffic": "Simulatorverkeer",
+      "atc": "ATC op {{network}}",
+      "taxiChart": "Taxikaart",
+      "on": "Aan",
+      "off": "Uit"
+    }
   },
   "logbookView": {
     "loading": "Laden…",
@@ -1013,6 +1033,7 @@
     "route": "Route",
     "planned": "Gepland",
     "flown": "Gevlogen",
+    "estimated": "Geschat",
     "airportsTo": "Van {{dep}} naar {{arr}}",
     "speedMode": "Snelheid tonen als",
     "fuelPercentOfPlan": "{{pct}}% van plan",

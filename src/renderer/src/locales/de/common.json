@@ -864,10 +864,18 @@
       "title": "Streckenprofil",
       "zoom": "Zoom",
       "wholeRoute": "Ganze Strecke",
-      "stepClimb": "Stufensteigflug auf {{altitude}}"
+      "stepClimb": "Stufensteigflug auf {{altitude}}",
+      "show": "Profil"
     },
     "flightInProgress": "Laufender Flug",
-    "change": "Ändern"
+    "change": "Ändern",
+    "details": "Details",
+    "less": "Weniger",
+    "plannedTitle": "Geplant",
+    "startsByItself": "Startet von selbst, sobald sich das Flugzeug bewegt",
+    "noFlightOnSimPc": "Kein Flug auf dem Sim-PC",
+    "noFlightOnSimPcBody": "Plane einen in der Flugplanung, hier oder auf dem Sim-PC, dann erscheint er hier.",
+    "openDispatch": "Flugplanung öffnen"
   },
   "flightMap": {
     "stopCentering": "Zentrierung auf Flugzeug stoppen",
@@ -886,7 +894,7 @@
     "nearest": "Nächster:",
     "hideTaxiChart": "Rollkarte ausblenden",
     "showTaxiChart": "Rollkarte anzeigen",
-    "showTaxiChartTitle": "Rollkarte anzeigen — vollständiges Rollwegnetz des Abflug-/Zielflughafens",
+    "showTaxiChartTitle": "Rollkarte anzeigen",
     "loadingTaxiChart": "Rollkarte für {{icao}} wird geladen … kann bei großen Flughäfen einige Minuten dauern",
     "approximateRoute": "Ungefähre Route — kein Flugplan für diesen Flug hinterlegt",
     "showNetworkTraffic": "{{network}}-Verkehr anzeigen",
@@ -919,7 +927,19 @@
       "fixApproach": "Anflugpunkt"
     },
     "holdShort": "Vor {{runway}} halten",
-    "holdAt": "Halten bei {{point}}"
+    "holdAt": "Halten bei {{point}}",
+    "layer": {
+      "vfr": "VFR-Overlay",
+      "vfrHint": "Flugplätze, Entfernungsringe, Maßstab, letzte Spur",
+      "networkTraffic": "{{network}}-Verkehr",
+      "wholeNetwork": "Ganzes Netzwerk",
+      "wholeNetworkHint": "Aus: nur Verkehr in deiner Nähe",
+      "simTraffic": "Sim-Verkehr",
+      "atc": "{{network}}-ATC",
+      "taxiChart": "Rollkarte",
+      "on": "An",
+      "off": "Aus"
+    }
   },
   "logbookView": {
     "loading": "Wird geladen…",
@@ -1013,6 +1033,7 @@
     "route": "Strecke",
     "planned": "Geplant",
     "flown": "Geflogen",
+    "estimated": "Geschätzt",
     "airportsTo": "{{dep}} nach {{arr}}",
     "speedMode": "Geschwindigkeit als",
     "fuelPercentOfPlan": "{{pct}} % vom Plan",

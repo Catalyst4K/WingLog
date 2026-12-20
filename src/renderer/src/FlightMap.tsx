@@ -1,7 +1,16 @@
 /** The map shared by Dispatch, Track and the Logbook: route, waypoints, track, aircraft and overlays. */
 
-import { useMemo, useRef, type RefObject } from 'react'
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+  type RefObject
+} from 'react'
 import type { FlightPhase, MapLanguage, SimTelemetry, TrackPoint } from '@shared/ipc'
+import { useFoldedAttribution } from './flight-map/use-folded-attribution'
 import { cn } from '@/lib/utils'
 import type { TransitionAltitudes, Waypoint } from '@shared/route'
 import { filterVisibleTrackPoints } from './track-point-visibility'
@@ -12,7 +21,7 @@ import { useNetworkTrafficOverlay } from './use-network-traffic-overlay'
 import { useNetworkAtcOverlay } from './use-network-atc-overlay'
 import { useLiveClient } from './live/LiveClient'
 import { runAsync } from './report-error'
-import { ROUTE_SOURCE_ID, type ProcedureNames } from './flight-map/map-layers'
+import { ROUTE_SOURCE_ID, type MapCover, type ProcedureNames } from './flight-map/map-layers'
 import { isMapVisible } from './flight-map/map-state'
 import { ErrorBoundary } from './ErrorBoundary'
 import { MapControls, MapPills } from './flight-map/MapOverlays'
@@ -78,6 +87,20 @@ export interface FlightMapProps {
    *  meanwhile — with follow on, the aircraft is about to be, and framing the route first
    *  flashed it before jumping to the aircraft on every visit to Track. */
   trackLoading?: boolean
+  /** The map is the page's background (Track): it runs to the page's edges, with no panel border, and the page's glass floats on it. */
+  page?: boolean
+  /** How far down the map, in px, the overlays at its top left (the pills) and top right (the buttons) start: below the page's cards. */
+  overlayTopPx?: { left: number; right: number }
+  /** More buttons beside Key at the map's bottom right (Track's Profile). Not on the phone. */
+  mapActions?: ReactNode
+  /** The readout with the three figures alone, no words between them (Track in a narrow window). */
+  figuresOnly?: boolean
+  /**
+   * A Logbook flight's page (board 14): Key heads the button column, as the page's sheet covers the map's bottom; `bottomPx` is how much
+   * it covers there (MapLibre's credit sits above it); `cover` is what the page covers on each side, so the flight is framed in the rest.
+   * The page draws the route's legend itself, so the map's own approximate-route caption is left out.
+   */
+  sheet?: { bottomPx: number; cover?: MapCover }
 }
 
 // Stable reference for the default so the route/waypoint effect doesn't re-fire on
@@ -103,6 +126,104 @@ export function FlightMap(props: FlightMapProps): React.JSX.Element {
 }
 
 /**
+ * The classes of the map's own box: a panel on the PC, edge to edge on the phone and as a page's background; hidden until framed.
+ *
+ * @param page Whether the map is the page's background.
+ * @param phone Whether it is the phone's map (folded layers).
+ * @param visible Whether it is framed and may show.
+ * @returns The class names.
+ */
+function mapBoxClass(page: boolean, phone: boolean, visible: boolean): string {
+  return cn(
+    'h-full w-full overflow-hidden transition-opacity duration-150',
+    !page && 'min-h-64',
+    !phone && !page && 'rounded-xl border border-border',
+    !visible && 'opacity-0'
+  )
+}
+
+/**
+ * What changes on a map under a Logbook flight's sheet (board 14).
+ *
+ * @param sheet The sheet, if there is one.
+ * @param page Whether the map is a page's background.
+ * @param routeIsApproximate Whether the route is a synthesized line.
+ * @returns What the page covers (for framing); Key for the button column, or none; whether the bottom-right corner (Key and the page's
+ *   buttons) shows; whether the map shows its own approximate-route caption; and whether MapLibre's credit starts folded.
+ */
+function sheetLayout(
+  sheet: FlightMapProps['sheet'],
+  page: boolean,
+  routeIsApproximate: boolean
+): {
+  cover: MapCover | undefined
+  keySlot: ReactNode
+  corner: boolean
+  approximateCaption: boolean
+  foldAttribution: boolean
+} {
+  if (!sheet) {
+    return {
+      cover: undefined,
+      keySlot: null,
+      corner: true,
+      approximateCaption: routeIsApproximate,
+      foldAttribution: page
+    }
+  }
+  // The page draws the route's legend above its sheet, beside which an open credit would run (at 760 it did).
+  return {
+    cover: sheet.cover,
+    keySlot: <MapKey inColumn />,
+    corner: false,
+    approximateCaption: false,
+    foldAttribution: true
+  }
+}
+
+/**
+ * @param sheet A Logbook flight's sheet, if the map is under one.
+ * @returns The style that lifts MapLibre's credit above the sheet (index.css reads `--map-bottom-inset`), or none.
+ */
+function sheetStyle(sheet: FlightMapProps['sheet']): CSSProperties | undefined {
+  return sheet ? ({ '--map-bottom-inset': `${sheet.bottomPx}px` } as CSSProperties) : undefined
+}
+
+/**
+ * The map's bottom-right corner: on the PC Key and the page's own buttons beside it, the key's list opening above them (board 09); on
+ * the phone the key stays at the top left.
+ *
+ * @param props Whether it is the phone's map, the page's buttons, and whether the corner shows at all (not under a Logbook flight's sheet).
+ * @returns The element.
+ */
+function MapCorner(props: {
+  phone: boolean
+  mapActions?: ReactNode
+  shown: boolean
+}): React.JSX.Element | null {
+  const [cluster, setCluster] = useState<HTMLDivElement | null>(null)
+  // MapLibre's attribution sits just left of this cluster (index.css), so it follows the cluster's width (Profile comes and goes).
+  useEffect(() => {
+    const map = cluster?.parentElement
+    // No ResizeObserver in a test environment: the attribution keeps its corner.
+    if (!cluster || !map || typeof ResizeObserver === 'undefined') return undefined
+    const observer = new ResizeObserver(() =>
+      map.style.setProperty('--map-corner-width', `${cluster.offsetWidth}px`)
+    )
+    observer.observe(cluster)
+    return () => observer.disconnect()
+  }, [cluster])
+  if (!props.shown) return null
+  if (props.phone) return <MapKey />
+  return (
+    <div ref={setCluster} className="absolute right-4 bottom-4 z-10 flex items-end gap-2">
+      <MapKey inCluster />
+      {props.mapActions}
+    </div>
+  )
+}
+
+/**
  * @param props The map's props (FlightMap), and where a map leaves its view for the next.
  * @returns The element.
  */
@@ -122,7 +243,12 @@ function FlightMapView({
   mapLanguage = 'en',
   depIcao = null,
   arrIcao = null,
-  trackLoading = false
+  trackLoading = false,
+  page = false,
+  overlayTopPx,
+  mapActions,
+  figuresOnly = false,
+  sheet
 }: FlightMapProps & { carriedRef: RefObject<MapCamera | null> }): React.JSX.Element {
   // Points a resume-track-cleanup pass has flagged as junk (winglog-backend's docs/
   // plans/resume-track-cleanup.md) never get drawn — filtered once here rather than in
@@ -133,6 +259,8 @@ function FlightMapView({
   const { followEnabled, setFollowEnabled, followingAircraftRef } = useFollowToggle(live, hasAircraft)
   const instance = useMapInstance(live, mapLanguage, carriedRef)
   const { mapContainerRef, mapRef, mapReady, framed } = instance
+  const underSheet = sheetLayout(sheet, page, routeIsApproximate)
+  useFoldedAttribution(mapRef, mapReady, underSheet.foldAttribution)
   useRouteLayers(instance, {
     route,
     waypoints,
@@ -143,7 +271,7 @@ function FlightMapView({
     mapLanguage,
     routeIsApproximate
   })
-  useTrailLayers(instance, { trackPoints, route, live, followEnabled })
+  useTrailLayers(instance, { trackPoints, route, live, followEnabled, cover: underSheet.cover })
   useEstimatedTrail(instance, estimatedTrack)
   useMapInteraction(instance, live, followEnabled, hasAircraft)
   // After the route and trail have framed the new map.
@@ -163,21 +291,17 @@ function FlightMapView({
   const networkTraffic = useNetworkTrafficOverlay({ mapRef, mapReady, live })
   const { atc } = useNetworkAtcOverlay({ mapRef, mapReady, live, layers: networkTraffic.layers })
   const taxiChart = useTaxiChartOverlay({ mapRef, mapReady, depIcao, arrIcao })
-  useTaxiRouteHighlight({ mapRef, mapReady, enabled: taxiChart.enabled, depIcao, arrIcao })
+  useTaxiRouteHighlight({ mapRef, mapReady, enabled: taxiChart.enabled, live, depIcao, arrIcao })
 
   const mapVisible = isMapVisible({ live, framed, followEnabled, trackLoading, hasAircraft })
 
   return (
-    <div className="relative h-full">
+    // On the PC, MapLibre's attribution sits just left of Key's cluster (index.css).
+    <div className={cn('relative h-full', !foldLayers && 'flight-map-pc')} style={sheetStyle(sheet)}>
       <div
         ref={mapContainerRef}
         data-framed={mapVisible}
-        className={cn(
-          'h-full min-h-64 w-full overflow-hidden transition-opacity duration-150',
-          // The phone's map runs to the edges of the screen; on the PC it is a panel.
-          !foldLayers && 'rounded-xl border border-border',
-          !mapVisible && 'opacity-0'
-        )}
+        className={mapBoxClass(page, foldLayers, mapVisible)}
       />
       <MapControls
         live={live}
@@ -211,8 +335,10 @@ function FlightMapView({
         onToggleTaxiChart={taxiChart.toggle}
         onZoomIn={() => mapRef.current?.zoomIn()}
         onZoomOut={() => mapRef.current?.zoomOut()}
+        topPx={overlayTopPx?.right}
+        keySlot={underSheet.keySlot}
       />
-      <MapKey />
+      <MapCorner phone={foldLayers} mapActions={mapActions} shown={underSheet.corner} />
       <MapPills
         live={live}
         telemetry={telemetry}
@@ -220,11 +346,13 @@ function FlightMapView({
         transition={telemetryTransition}
         vfr={vfr}
         taxiChart={taxiChart}
-        routeIsApproximate={routeIsApproximate}
+        routeIsApproximate={underSheet.approximateCaption}
         phone={foldLayers}
         traffic={networkTraffic.traffic}
         simTraffic={{ layers: networkTraffic.layers, traffic: networkTraffic.simTraffic }}
         atc={{ layers: networkTraffic.layers, atc }}
+        pillsTopPx={overlayTopPx?.left}
+        figuresOnly={figuresOnly}
       />
     </div>
   )

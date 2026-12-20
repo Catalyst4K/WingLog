@@ -306,7 +306,7 @@ export interface WingLogApi {
   /** Creates and starts tracking a free flight (free-flight-tracking.md) — no planned
    *  stage, no filed OFP, seeded from whatever the sim is already doing (mid-air included).
    *  Resolves to the new flight's id. Same throw conditions as trackingStart. */
-  trackingStartFree: (input: StartFreeFlightInput) => Promise<number>
+  trackingStartFree: (input: StartFreeFlightInput) => Promise<number | null>
   /** Resolves the "Start a free flight" dialog's prefill from the current sim telemetry —
    *  call once when the dialog opens, not on every telemetry tick. */
   trackingGetFreeFlightPrefill: (input: {

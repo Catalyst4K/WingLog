@@ -146,6 +146,42 @@ for (const motion of ['no-preference', 'reduce'] as const) {
   })
 }
 
+test('a flight is a map page: the sheet scrolls up over the map, which stays put, down to the receipts (glass-map-pages.md step 2)', async () => {
+  const { app, window, cleanup } = await launchApp({ userDataDir })
+  try {
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1280, 800))
+    await window.getByRole('tab', { name: 'Logbook' }).click()
+    await window.getByRole('row', { name: /EGLL.*EGCC/ }).click()
+    const sheet = window.getByTestId('flight-sheet')
+    await expect(sheet).toBeVisible()
+    // The headline floats on the map with the flight's actions; the map fills the page under it.
+    const headline = window.getByTestId('flight-headline')
+    await expect(headline.getByRole('button', { name: 'Track tools' })).toBeVisible()
+    const map = window.locator('.maplibregl-map').first()
+    const mapBefore = await map.boundingBox()
+    const sheetBefore = await sheet.boundingBox()
+    expect(mapBefore && sheetBefore).toBeTruthy()
+    // At rest the sheet starts below the map's top part, leaving the route in view above it.
+    expect(sheetBefore!.y).toBeGreaterThan(mapBefore!.y + 300)
+
+    // The mouse wheel over the sheet scrolls the page, though the scroller lets clicks through to the map.
+    await window.mouse.move(sheetBefore!.x + 40, sheetBefore!.y + 40)
+    await window.mouse.wheel(0, 200)
+    await expect.poll(async () => (await sheet.boundingBox())!.y).toBeLessThan(sheetBefore!.y - 100)
+    expect(await map.boundingBox()).toEqual(mapBefore)
+
+    // Scroll down to the receipts: the sheet moves up, the map doesn't.
+    const receipts = sheet.getByRole('region', { name: 'Ground services' })
+    await receipts.scrollIntoViewIfNeeded()
+    await expect(receipts).toBeInViewport()
+    const sheetAfter = await sheet.boundingBox()
+    expect(sheetAfter!.y).toBeLessThan(sheetBefore!.y)
+    expect(await map.boundingBox()).toEqual(mapBefore)
+  } finally {
+    await cleanup()
+  }
+})
+
 test('browses to a completed flight, sees its landing/track detail, and deletes it', async () => {
   const { window, cleanup } = await launchApp({ userDataDir })
   try {

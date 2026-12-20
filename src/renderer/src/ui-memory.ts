@@ -27,6 +27,10 @@ export interface UiMemory {
   vfrEnabled: boolean
   /** Whether the map key is open (closed by default). */
   mapKeyOpen: boolean
+  /** Whether Track's flight card shows its details (closed by default, glass-map-pages.md step 1). */
+  trackDetailsOpen: boolean
+  /** Whether Track's route profile is open over the map (closed by default). */
+  routeProfileOpen: boolean
   /** The airfield list, fetched once (~43k rows), so it isn't sent over IPC again. */
   vfrAirfields: Airfield[] | null
 }
@@ -42,6 +46,8 @@ function initial(): UiMemory {
     approachCleared: new Set(),
     vfrEnabled: false,
     mapKeyOpen: false,
+    trackDetailsOpen: false,
+    routeProfileOpen: false,
     vfrAirfields: null
   }
 }

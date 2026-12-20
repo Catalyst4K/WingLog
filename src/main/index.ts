@@ -303,7 +303,11 @@ function registerTrackingAreas(
   registerFlightHandlers(ipcMain, trackingDeps)
   rest.trackingController.setAutoFinish(getTrackingSettings(rest.db).autoFinish)
   // What a twin may make this computer do with a flight, built from the same pieces the window's buttons use.
-  return makeFlightControl({ ...trackingDeps, trackingController: rest.trackingController })
+  return makeFlightControl({
+    ...trackingDeps,
+    trackingController: rest.trackingController,
+    isSimConnected: () => sim.getStatus().state === 'connected'
+  })
 }
 
 /**

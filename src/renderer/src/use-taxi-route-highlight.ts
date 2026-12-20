@@ -133,6 +133,8 @@ export interface UseTaxiRouteHighlightArgs {
   /** Only ever shown alongside the base taxi chart — a route on a hidden chart would be invisible and confusing once the chart is turned back
    *  on. Pass `taxiChart.enabled` from useTaxiChartOverlay. */
   enabled: boolean
+  /** Whether the map follows the aircraft now. The line is the aircraft's now, so a past flight's map never draws it. */
+  live: boolean
   depIcao: string | null | undefined
   arrIcao: string | null | undefined
 }
@@ -145,10 +147,12 @@ export interface UseTaxiRouteHighlightArgs {
 export function useTaxiRouteHighlight({
   mapRef,
   mapReady,
-  enabled,
+  enabled: chartOn,
+  live: liveMap,
   depIcao,
   arrIcao
 }: UseTaxiRouteHighlightArgs): void {
+  const enabled = liveMap && chartOn
   const client = useLiveClient()
   const { t } = useTranslation()
   const hidden = useBeyondAtcHidden()

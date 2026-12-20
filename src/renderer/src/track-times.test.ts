@@ -59,6 +59,7 @@ describe('computeTrackTimes', () => {
   it('estimates from ground speed along the rest of the route, against the schedule', () => {
     const times = computeTrackTimes(base)
     const remainingNm = remainingRouteNm(ROUTE, at(MIA))!
+    expect(times.remainingNm).toBe(remainingNm)
     expect(times.remainingMs).toBeCloseTo(((remainingNm * 1852) / 250) * 1000, -3)
     expect(times.etaMs).toBe(NOW + times.remainingMs!)
     expect(times.etaIsPlanned).toBe(false)
@@ -78,6 +79,7 @@ describe('computeTrackTimes', () => {
     expect(times).toEqual({
       elapsedMs: null,
       remainingMs: null,
+      remainingNm: null,
       etaMs: Date.parse('2026-10-02T07:15:00Z'),
       etaIsPlanned: true,
       vsScheduleMin: null

@@ -874,10 +874,18 @@
       "title": "Perfil da rota",
       "zoom": "Zoom",
       "wholeRoute": "Rota completa",
-      "stepClimb": "Subida em etapas até {{altitude}}"
+      "stepClimb": "Subida em etapas até {{altitude}}",
+      "show": "Perfil"
     },
     "flightInProgress": "Voo em andamento",
-    "change": "Alterar"
+    "change": "Alterar",
+    "details": "Detalhes",
+    "less": "Menos",
+    "plannedTitle": "Planejado",
+    "startsByItself": "Começa sozinho quando a aeronave se move",
+    "noFlightOnSimPc": "Nenhum voo no PC do simulador",
+    "noFlightOnSimPcBody": "Crie um voo em Planejar, neste computador ou no PC do simulador, e ele aparecerá aqui.",
+    "openDispatch": "Abrir Planejar"
   },
   "flightMap": {
     "stopCentering": "Parar de centralizar na aeronave",
@@ -929,7 +937,19 @@
       "fixApproach": "Fixo de aproximação"
     },
     "holdShort": "Aguarde antes da pista {{runway}}",
-    "holdAt": "Aguarde em {{point}}"
+    "holdAt": "Aguarde em {{point}}",
+    "layer": {
+      "vfr": "Camada VFR",
+      "vfrHint": "Aeródromos, anéis de distância, escala, trajetória recente",
+      "networkTraffic": "Tráfego da rede {{network}}",
+      "wholeNetwork": "Rede inteira",
+      "wholeNetworkHint": "Desativado: só o tráfego próximo",
+      "simTraffic": "Tráfego do simulador",
+      "atc": "ATC da rede {{network}}",
+      "taxiChart": "Carta de táxi",
+      "on": "Ativado",
+      "off": "Desativado"
+    }
   },
   "logbookView": {
     "loading": "Carregando…",
@@ -1024,6 +1044,7 @@
     "route": "Rota",
     "planned": "Planejada",
     "flown": "Percorrida",
+    "estimated": "Estimada",
     "airportsTo": "De {{dep}} para {{arr}}",
     "speedMode": "Exibir velocidade como",
     "fuelPercentOfPlan": "{{pct}}% do previsto",

@@ -867,10 +867,18 @@
       "title": "Perfil de la ruta",
       "zoom": "Zoom",
       "wholeRoute": "Ruta completa",
-      "stepClimb": "Ascenso escalonado a {{altitude}}"
+      "stepClimb": "Ascenso escalonado a {{altitude}}",
+      "show": "Perfil"
     },
     "flightInProgress": "Vuelo en curso",
-    "change": "Cambiar"
+    "change": "Cambiar",
+    "details": "Detalles",
+    "less": "Menos",
+    "plannedTitle": "Planificado",
+    "startsByItself": "El seguimiento empieza automáticamente cuando la aeronave se mueve",
+    "noFlightOnSimPc": "No hay vuelo en el PC del simulador",
+    "noFlightOnSimPcBody": "Planifica uno en Despacho, en este ordenador o en el PC del simulador, y aparecerá aquí.",
+    "openDispatch": "Abrir Despacho"
   },
   "flightMap": {
     "stopCentering": "Dejar de centrar en la aeronave",
@@ -889,7 +897,7 @@
     "nearest": "Más cercano:",
     "hideTaxiChart": "Ocultar carta de rodaje",
     "showTaxiChart": "Mostrar carta de rodaje",
-    "showTaxiChartTitle": "Mostrar carta de rodaje — red completa de calles de rodaje del aeropuerto de salida/llegada",
+    "showTaxiChartTitle": "Mostrar carta de rodaje",
     "loadingTaxiChart": "Cargando la carta de rodaje de {{icao}}… puede tardar varios minutos en aeropuertos grandes",
     "approximateRoute": "Ruta aproximada — no hay plan de vuelo registrado para este vuelo",
     "showNetworkTraffic": "Mostrar tráfico de {{network}}",
@@ -922,7 +930,19 @@
       "fixApproach": "Punto de aproximación"
     },
     "holdShort": "Esperar antes de {{runway}}",
-    "holdAt": "Esperar en {{point}}"
+    "holdAt": "Esperar en {{point}}",
+    "layer": {
+      "vfr": "Superposición VFR",
+      "vfrHint": "Aeródromos, anillos de distancia, escala, trayectoria reciente",
+      "networkTraffic": "Tráfico de {{network}}",
+      "wholeNetwork": "Toda la red",
+      "wholeNetworkHint": "Desactivado: solo el tráfico cercano",
+      "simTraffic": "Tráfico del sim",
+      "atc": "ATC de {{network}}",
+      "taxiChart": "Carta de rodaje",
+      "on": "Activado",
+      "off": "Desactivado"
+    }
   },
   "logbookView": {
     "loading": "Cargando…",
@@ -1016,6 +1036,7 @@
     "route": "Ruta",
     "planned": "Planificada",
     "flown": "Volada",
+    "estimated": "Estimada",
     "airportsTo": "{{dep}} a {{arr}}",
     "speedMode": "Velocidad mostrada como",
     "fuelPercentOfPlan": "{{pct}} % del plan",

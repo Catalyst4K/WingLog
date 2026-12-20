@@ -21,6 +21,7 @@ import {
   createFlightMap,
   ensureWorkerReady,
   fitBoundsTo,
+  type MapCover,
   isDarkTheme,
   lineString,
   multiLineString,
@@ -316,10 +317,23 @@ export function useEstimatedTrail(instance: MapInstance, estimatedTrack: [number
  */
 export function useTrailLayers(
   instance: MapInstance,
-  options: { trackPoints: TrackPoint[]; route: [number, number][]; live: boolean; followEnabled: boolean }
+  options: {
+    trackPoints: TrackPoint[]
+    route: [number, number][]
+    live: boolean
+    followEnabled: boolean
+    /** Logbook only: what the page covers of the map, so the flight is framed in the rest. A change frames it again. */
+    cover?: MapCover
+  }
 ): void {
   const { mapRef, markerRef, hasCenteredRef, mapReady, setFramed } = instance
-  const { trackPoints, route, live, followEnabled } = options
+  const { trackPoints, route, live, followEnabled, cover } = options
+  // Read when framing, so the framing effect runs again only when the cover's numbers change, not for each new object.
+  const coverRef = useRef(cover)
+  useEffect(() => {
+    coverRef.current = cover
+  })
+  const coverKey = cover ? `${cover.top},${cover.right},${cover.bottom},${cover.left}` : ''
 
   // Static (Logbook) mode: draw the whole trail once and fit the view to it. No follow,
   // no animation — the flight already happened.
@@ -338,8 +352,9 @@ export function useTrailLayers(
     // No flown trail to fit to yet (e.g. Dispatch's fetched-but-not-flown OFP preview) —
     // fall back to the planned route so the map still zooms to something useful instead
     // of sitting at the whole-world default view.
-    fitBoundsTo(mapRef.current, coords.length > 0 ? coords : route)
-  }, [mapReady, trackPoints, route, live, mapRef, markerRef])
+    fitBoundsTo(mapRef.current, coords.length > 0 ? coords : route, coverRef.current)
+    // coverKey stands for the cover (read through coverRef).
+  }, [mapReady, trackPoints, route, live, mapRef, markerRef, coverKey])
 
   // Live (TrackView) mode: trail + marker follow the accumulated track points.
   useEffect(() => {

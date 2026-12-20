@@ -855,10 +855,18 @@
       "title": "航路剖面",
       "zoom": "缩放",
       "wholeRoute": "整条航路",
-      "stepClimb": "阶梯爬升至 {{altitude}}"
+      "stepClimb": "阶梯爬升至 {{altitude}}",
+      "show": "剖面"
     },
     "flightInProgress": "进行中的航班",
-    "change": "更改"
+    "change": "更改",
+    "details": "详情",
+    "less": "收起",
+    "plannedTitle": "已计划",
+    "startsByItself": "飞机一移动就会自动开始",
+    "noFlightOnSimPc": "模拟器电脑上没有航班",
+    "noFlightOnSimPcBody": "在这台电脑或模拟器电脑的“签派”中规划航班，它就会显示在这里。",
+    "openDispatch": "打开签派"
   },
   "flightMap": {
     "stopCentering": "停止以飞机为中心",
@@ -877,7 +885,7 @@
     "nearest": "最近：",
     "hideTaxiChart": "隐藏滑行图",
     "showTaxiChart": "显示滑行图",
-    "showTaxiChartTitle": "显示滑行图 — 出发/到达机场的完整滑行道网络",
+    "showTaxiChartTitle": "显示滑行图",
     "loadingTaxiChart": "正在加载 {{icao}} 的滑行图……大型机场可能需要几分钟",
     "approximateRoute": "近似航路 — 该航班没有存档的飞行计划",
     "showNetworkTraffic": "显示 {{network}} 交通",
@@ -910,7 +918,19 @@
       "fixApproach": "进近点"
     },
     "holdShort": "{{runway}} 前等待",
-    "holdAt": "在 {{point}} 等待"
+    "holdAt": "在 {{point}} 等待",
+    "layer": {
+      "vfr": "VFR 图层",
+      "vfrHint": "机场、距离环、比例尺、近期航迹",
+      "networkTraffic": "{{network}} 交通",
+      "wholeNetwork": "整个网络",
+      "wholeNetworkHint": "关：仅显示附近交通",
+      "simTraffic": "模拟器交通",
+      "atc": "{{network}} 管制",
+      "taxiChart": "滑行图",
+      "on": "开",
+      "off": "关"
+    }
   },
   "logbookView": {
     "loading": "加载中…",
@@ -1003,6 +1023,7 @@
     "route": "航路",
     "planned": "计划",
     "flown": "实飞",
+    "estimated": "估算",
     "airportsTo": "{{dep}}至{{arr}}",
     "speedMode": "速度显示为",
     "fuelPercentOfPlan": "计划的 {{pct}}%",

@@ -308,6 +308,8 @@ export interface NewFreeFlightInput {
   flightNumber: string | null
   fuelOutKg: number
   simVersion?: string
+  /** The flight's uuid, when it was chosen elsewhere (a second computer's free flight); made here when left out. */
+  uuid?: string
 }
 
 /** A flight's dev-build capture: none, kept automatically (newest 50), or kept for good. */

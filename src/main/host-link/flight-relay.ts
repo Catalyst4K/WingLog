@@ -4,9 +4,14 @@
  * level with the sim PC first so the sim PC has it, and named to it by uuid. A refusal comes back as an error the screen shows.
  */
 
-import { getFlightUuidById } from '../db/flight-repo'
+import { randomUUID } from 'node:crypto'
+import type { FreeFlightFields } from '@shared/free-flight-fields'
+import { getAircraftUuidById } from '../db/aircraft-repo'
+import { getFlightIdByUuid, getFlightUuidById } from '../db/flight-repo'
 import type { WingLogDb } from '../db/client'
 import { t } from '../i18n'
+import { MAX_UUID_CHARS } from '../lan/twin-flight'
+import { logger } from '../logging/logger'
 
 /** Asks the sim PC a lookup (`HostLink.query`). */
 type Ask = (name: string, ...args: unknown[]) => Promise<unknown>
@@ -27,6 +32,12 @@ export interface FlightRelayPort {
   finish(): Promise<void>
   stop(): Promise<void>
   cancel(flightId: number): Promise<void>
+  /**
+   * Has the sim PC start a free flight.
+   *
+   * @returns The new flight's id here, or null when it has not reached this computer yet (it is tracking on the sim PC all the same).
+   */
+  startFree(input: { aircraftId: number | null; fields: FreeFlightFields }): Promise<number | null>
   /** Sets the destination of the free flight the sim PC is tracking. A blank or null code means not set. */
   setDestination(flightId: number, icao: string | null): Promise<void>
   /** Sets the departure of the free flight the sim PC is tracking. A blank or null code means not set. */
@@ -68,6 +79,32 @@ export class FlightRelay implements FlightRelayPort {
 
   cancel(flightId: number): Promise<void> {
     return this.send('flight.cancel', flightId)
+  }
+
+  async startFree(input: { aircraftId: number | null; fields: FreeFlightFields }): Promise<number | null> {
+    const { sync, ask } = this.connected()
+    if (!sync.connected()) throw new Error(sync.refusal())
+    // An aircraft added here a moment ago must reach the sim PC first, which names it by its uuid.
+    if (!(await sync.run())) {
+      throw new Error(sync.connected() ? t('errors.simPcSyncFailed') : sync.refusal())
+    }
+    let aircraftUuid: string | null = null
+    if (input.aircraftId !== null) {
+      aircraftUuid = getAircraftUuidById(this.db, input.aircraftId) ?? null
+      if (!aircraftUuid) throw new Error(t('errors.aircraftNotFoundOrRetired', { id: input.aircraftId }))
+    }
+    // The new flight's uuid is chosen here, so a request the link sends again (a lost answer) names the same flight and the sim PC
+    // answers "done" instead of starting a second one.
+    const flightUuid = randomUUID()
+    const answer = await ask('flight.startFree', { flightUuid, aircraftUuid, ...input.fields })
+    // The sim PC has accepted: nothing from here on may fail the press, or a second press would find the flight already tracked.
+    const started =
+      typeof answer === 'string' && answer.length > 0 && answer.length <= MAX_UUID_CHARS ? answer : flightUuid
+    await sync.run().catch((error: unknown) => {
+      logger.warn('[flight-relay] sync after a free flight started failed:', error)
+      return false
+    })
+    return getFlightIdByUuid(this.db, started) ?? null
   }
 
   setDestination(flightId: number, icao: string | null): Promise<void> {

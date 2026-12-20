@@ -854,10 +854,18 @@
       "title": "経路の高度断面",
       "zoom": "拡大率",
       "wholeRoute": "経路全体",
-      "stepClimb": "{{altitude}} まで段階上昇"
+      "stepClimb": "{{altitude}} まで段階上昇",
+      "show": "高度断面"
     },
     "flightInProgress": "飛行中",
-    "change": "変更"
+    "change": "変更",
+    "details": "詳細",
+    "less": "閉じる",
+    "plannedTitle": "予定便",
+    "startsByItself": "機体が動き出すと自動で開始します",
+    "noFlightOnSimPc": "シムPCにフライトがありません",
+    "noFlightOnSimPcBody": "このPCまたはシムPCの「運航計画」でフライトを計画すると、ここに表示されます。",
+    "openDispatch": "運航計画を開く"
   },
   "flightMap": {
     "stopCentering": "自機の追従を解除",
@@ -909,7 +917,19 @@
       "fixApproach": "進入フィックス"
     },
     "holdShort": "滑走路 {{runway}} の手前で待機",
-    "holdAt": "{{point}} で待機"
+    "holdAt": "{{point}} で待機",
+    "layer": {
+      "vfr": "VFR表示",
+      "vfrHint": "飛行場、距離環、縮尺、直近の航跡",
+      "networkTraffic": "{{network}} の他機",
+      "wholeNetwork": "ネットワーク全体",
+      "wholeNetworkHint": "オフ：自機周辺の他機のみ",
+      "simTraffic": "シムの他機",
+      "atc": "{{network}} のATC",
+      "taxiChart": "地上走行図",
+      "on": "オン",
+      "off": "オフ"
+    }
   },
   "logbookView": {
     "loading": "読み込み中…",
@@ -1002,6 +1022,7 @@
     "route": "経路",
     "planned": "計画",
     "flown": "実際の航跡",
+    "estimated": "推定",
     "airportsTo": "{{dep}} 発 {{arr}} 行き",
     "speedMode": "速度の表示形式",
     "fuelPercentOfPlan": "計画の {{pct}} %",

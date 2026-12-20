@@ -50,7 +50,7 @@
     "simPcDidNotAnswer": "시뮬레이터 PC의 응답 시간이 초과되었습니다. 잠시 후 다시 시도하세요.",
     "procedureChoiceOtherFlight": "시뮬레이터 PC에 다른 비행이 표시되어 선택이 적용되지 않았습니다. 비행을 확인하고 다시 선택하세요.",
     "procedureChoiceNoFlight": "시뮬레이터 PC에 선택을 적용할 비행이 없습니다. 비행이 표시되면 다시 선택하세요.",
-    "freeFlightOnSimPc": "자유 비행은 시뮬레이터 PC에서 시작하세요.",
+    "invalidFreeFlight": "이 자유 비행의 정보가 올바르지 않습니다. 항공기, 공항, 편명을 확인하세요.",
     "credentialEncryptionUnavailable": "이 기기에서는 운영 체제의 자격 증명 암호화를 사용할 수 없습니다",
     "notLoggedIn": "로그인하지 않았습니다",
     "photoInvalid": "‘{{field}}’ 항목은 WingLog에 저장할 수 있는 이미지나 링크가 아닙니다",
@@ -63,7 +63,10 @@
       "not-planned": "시뮬레이터 PC에서 이미 시작되었거나 취소된 비행입니다.",
       "other-flight-tracking": "시뮬레이터 PC에서 이미 다른 비행을 기록하고 있습니다.",
       "not-tracked": "시뮬레이터 PC에서 지금 기록 중인 비행과 다릅니다.",
-      "invalid": "시뮬레이터 PC가 요청을 받아들이지 않았습니다. 해당 PC의 WingLog를 확인하세요."
+      "invalid": "시뮬레이터 PC가 요청을 받아들이지 않았습니다. 해당 PC의 WingLog를 확인하세요.",
+      "flight-planned": "시뮬레이터 PC에 계획된 비행이 있습니다. 먼저 그쪽에서 시작하거나 취소하세요.",
+      "no-aircraft": "시뮬레이터 PC의 보유 항공기에 해당 항공기가 없거나 퇴역한 항공기입니다.",
+      "sim-not-connected": "시뮬레이터가 아직 시뮬레이터 PC에 연결되지 않았습니다. 시뮬레이터를 실행한 뒤 다시 시도하세요."
     }
   },
   "labels": {

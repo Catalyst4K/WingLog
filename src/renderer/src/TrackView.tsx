@@ -1,7 +1,12 @@
-/** The Track tab: the live flight, its map, times and tracking controls. State is in track/use-track-state.ts, cards in track/TrackCards.tsx. */
+/**
+ * The Track tab: the flight's map fills the page and glass cards float on it (glass-map-pages.md step 1, board 09): the flight at the
+ * top left, the map's buttons at the top right, the readout at the bottom left, Key and Profile at the bottom right. State is in
+ * track/use-track-state.ts, cards in track/TrackCards.tsx and track/NotTrackingCards.tsx.
+ */
 
+import { ChevronDown, ChevronUp } from 'lucide-react'
 import { winglogApi } from './data/winglog-api'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import { useCapabilities } from './app/capabilities-context'
@@ -21,14 +26,169 @@ import { flightLabel } from './flight-label'
 import type { ProcedureAirports } from '@shared/procedure-selection'
 import { useShownRoute } from './use-shown-route'
 import { useDefaultApproach } from './use-default-approach'
-import { parseTransitionAltitudes } from '@shared/route'
+import { parseTransitionAltitudes, type TransitionAltitudes, type Waypoint } from '@shared/route'
 import { StartFreeFlightDialog } from './StartFreeFlightDialog'
 import { runAsync } from './report-error'
 import { AutoTuneOnlineWarning } from './online/AutoTuneOnlineWarning'
 import { useProfileAircraft } from './track/use-profile-aircraft'
 import { RouteProfile } from './track/RouteProfile'
-import { ActiveFlightCard, FlightEndedDialog, FlightToolbar, NotTrackingCards } from './track/TrackCards'
+import { isDrawableProfile, routeProfile } from '@shared/route-profile'
+import { ActiveFlightCard, FlightEndedDialog } from './track/TrackCards'
+import { FlightToolbar } from './track/FlightToolbar'
+import { NotTrackingCards, type FreeFlightOffer } from './track/NotTrackingCards'
 import { useFlightOfp, useFreeFlightBanner, useTrackedFlights, useTrackTimes } from './track/use-track-state'
+import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
+import { useHostLinkStatus } from './app/use-host-link'
+import { simReach } from './components/sim-reach'
+import { useNarrowWindow } from './hooks/use-narrow-window'
+import { uiMemory } from './ui-memory'
+
+/** The gap between the page's edge and the cards and the map's buttons (px). */
+const OVERLAY_GAP_PX = 16
+/** The gap between the cards and the map's overlays below them (px). */
+const CARDS_TO_OVERLAY_PX = 8
+
+/**
+ * What a page with no flight offers for a free flight. A free flight is the sim's own aircraft, so the sim PC offers one, and a client
+ * does while its sim PC has the sim (it starts there, glass-map-pages.md step 1b, D-G3); while the sim PC hasn't, a client says there is
+ * no flight on it (decision 12, D-G2). Nothing until a client has read its link.
+ *
+ * @param isClient Whether this computer is a client.
+ * @param link The client's link to its sim PC (null before it has been read).
+ * @returns The offer.
+ */
+function freeFlightOffer(isClient: boolean, link: ReturnType<typeof useHostLinkStatus>): FreeFlightOffer {
+  if (!isClient) return 'offer'
+  if (link === null) return 'none'
+  return simReach(link.state, link.hostSim ?? undefined) === 'ready' ? 'offer' : 'noFlightOnSimPc'
+}
+
+/**
+ * The sim PC's (or this computer's) automatic start setting, for the planned card's note. Off until read, and when it can't be.
+ *
+ * @returns Whether automatic start is on.
+ */
+function useAutoStart(): boolean {
+  const [autoStart, setAutoStart] = useState(false)
+  useEffect(() => {
+    let current = true
+    runAsync(
+      'TrackView settingsGetTracking',
+      winglogApi()
+        .settingsGetTracking()
+        .then((settings) => {
+          if (current) setAutoStart(settings?.autoStart === true)
+        })
+    )
+    return () => {
+      current = false
+    }
+  }, [])
+  return autoStart
+}
+
+/**
+ * Where the map's overlays start, below the cards: the pills at the top left always, the buttons at the top right too at 760, where the
+ * cards span the map. Follows the cards' height as it changes.
+ *
+ * @param narrow Whether the window is narrow (the cards span the map).
+ * @returns The ref for the cards' column, and the overlays' tops in px from the map's top.
+ */
+function useCardsInset(narrow: boolean): {
+  cardsRef: (element: HTMLDivElement | null) => void
+  overlayTopPx: { left: number; right: number }
+} {
+  const [element, setElement] = useState<HTMLDivElement | null>(null)
+  const [height, setHeight] = useState(0)
+  useEffect(() => {
+    // No ResizeObserver in a test environment: the overlays stay at the top.
+    if (!element || typeof ResizeObserver === 'undefined') return undefined
+    const observer = new ResizeObserver(() => setHeight(element.offsetHeight))
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [element])
+  const belowCards = height > 0 ? OVERLAY_GAP_PX + height + CARDS_TO_OVERLAY_PX : OVERLAY_GAP_PX
+  return {
+    cardsRef: setElement,
+    overlayTopPx: { left: belowCards, right: narrow ? belowCards : OVERLAY_GAP_PX }
+  }
+}
+
+/**
+ * Profile, at the map's bottom right beside Key: opens and closes the route profile above them. Its state is remembered (ui-memory.ts).
+ *
+ * @param props Whether the profile is open, and the handler.
+ * @returns The element.
+ */
+function ProfileToggle(props: { open: boolean; onToggle: () => void }): React.JSX.Element {
+  const { t } = useTranslation()
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      className="glass-panel h-10 px-4 font-semibold"
+      aria-expanded={props.open}
+      onClick={props.onToggle}
+    >
+      {t('trackView.profile.show')}
+      {props.open ? <ChevronDown aria-hidden="true" /> : <ChevronUp aria-hidden="true" />}
+    </Button>
+  )
+}
+
+/**
+ * The route profile over the map, above Key and Profile, while it is open and the route has one.
+ *
+ * @param props Whether it shows, and the profile's waypoints, aircraft and altitude unit.
+ * @returns The element, or nothing.
+ */
+function ProfileOverlay(props: {
+  show: boolean
+  waypoints: Waypoint[]
+  aircraft: { lon: number; lat: number; altitudeFt: number } | null
+  altitudeUnit: AltitudeUnit | undefined
+}): React.JSX.Element | null {
+  if (!props.show) return null
+  return (
+    <div className="absolute right-4 bottom-[4.5rem] left-4 z-10">
+      <RouteProfile waypoints={props.waypoints} aircraft={props.aircraft} altitudeUnit={props.altitudeUnit} />
+    </div>
+  )
+}
+
+/**
+ * The column the cards float in: at the top left as wide as its widest card (wide), or across the top (760). It scrolls inside itself
+ * when the window is too short. BeyondATC's auto-tune warning opens it, on glass.
+ *
+ * @param props Its ref, whether the window is narrow, and the cards.
+ * @returns The element.
+ */
+function CardsColumn({
+  onElement,
+  narrow,
+  children
+}: {
+  onElement: (element: HTMLDivElement | null) => void
+  narrow: boolean
+  children: React.ReactNode
+}): React.JSX.Element {
+  return (
+    <div
+      ref={onElement}
+      data-testid="track-cards"
+      className={cn(
+        'absolute top-4 z-10 flex max-h-[calc(100%-6rem)] flex-col gap-2 overflow-y-auto',
+        narrow ? 'right-4 left-4' : 'left-4 w-fit max-w-[calc(100%-6.5rem)]'
+      )}
+    >
+      <div className="glass-panel overflow-hidden empty:hidden">
+        <AutoTuneOnlineWarning />
+      </div>
+      {children}
+    </div>
+  )
+}
 
 /**
  * The tracked flight, else the newest planned one, else the OFP Dispatch fetched last.
@@ -50,6 +210,19 @@ function previewAirports(
     altnIcao: flight.altnIcao,
     ofpJson: flightOfp && flightOfp.flightId === flight.id ? flightOfp.ofpJson : null
   }
+}
+
+/**
+ * The transition altitude and level of the plan shown, for the map readout's altitude (docs/plans/logbook-detail-improvements.md,
+ * Phase 3). A Flight and a DispatchOfp both carry ofpJson; keyed on the string itself, not the `airports` object, which is new every
+ * render.
+ *
+ * @param airports The airports and OFP shown, or null.
+ * @returns The transition altitudes, or null without a plan.
+ */
+function useTransitionAltitudes(airports: ProcedureAirports | null): TransitionAltitudes | null {
+  const ofpJson = airports?.ofpJson ?? null
+  return useMemo(() => parseTransitionAltitudes(ofpJson), [ofpJson])
 }
 
 /**
@@ -82,9 +255,16 @@ export function TrackView(props: {
   /** Wind unit for the Weather dialog's METARs (Settings). */
   windSpeedUnit?: WindSpeedUnit
   altitudeUnit?: AltitudeUnit
+  /** Opens Dispatch: the client's "No flight on the sim PC" card. */
+  onOpenDispatch?: () => void
 }): React.JSX.Element {
   const { t } = useTranslation()
-  const capabilities = useCapabilities()
+  const isClient = useCapabilities().runMode === 'client'
+  const hostLink = useHostLinkStatus(isClient)
+  const autoStart = useAutoStart()
+  const narrow = useNarrowWindow()
+  const { cardsRef, overlayTopPx } = useCardsInset(narrow)
+  const [profileOpen, setProfileOpen] = useState(uiMemory().routeProfileOpen)
   const tracked = useTrackedFlights(props.onFlightEnded)
   const { aircraft, flights, active, setActive, trackPoints, setTrackPoints, reload } = tracked
   const [starting, setStarting] = useState(false)
@@ -227,62 +407,33 @@ export function TrackView(props: {
   const route: [number, number][] = useMemo(() => liveWaypoints.map((w) => [w.lon, w.lat]), [liveWaypoints])
   const times = useTrackTimes({ active, activeFlight, route, trackPoints, telemetry: props.telemetry })
 
-  // For the map overlay's altitude display (docs/plans/logbook-detail-improvements.md,
-  // Phase 3) — a Flight and a DispatchOfp both carry ofpJson, same as ProcedureAirports
-  // above. Keyed on the string itself, not the whole `airports` object, which is recomputed
-  // fresh every render.
-  const airportsOfpJson = airports?.ofpJson ?? null
-  const telemetryTransition = useMemo(() => parseTransitionAltitudes(airportsOfpJson), [airportsOfpJson])
+  const telemetryTransition = useTransitionAltitudes(airports)
+
+  const toolbar =
+    airports || active ? (
+      <FlightToolbar
+        airports={airports}
+        selection={props.selection}
+        onSelectionChange={props.onSelectionChange}
+        windSpeedUnit={props.windSpeedUnit}
+      />
+    ) : null
+  const showProfile = isDrawableProfile(routeProfile(liveWaypoints))
+  const toggleProfile = (): void => {
+    uiMemory().routeProfileOpen = !profileOpen
+    setProfileOpen(!profileOpen)
+  }
 
   return (
-    // Nothing shrinks: when the cards and the map don't fit, the page scrolls rather than clipping a card or squeezing the map.
-    <div className="flex h-full flex-col gap-4 [&>*]:shrink-0">
+    <div className="relative h-full overflow-hidden">
       <h1 className="sr-only">{t('trackView.title')}</h1>
-      <AutoTuneOnlineWarning />
 
-      {active ? (
-        <ActiveFlightCard
-          active={active}
-          flight={activeFlight}
-          label={activeLabel}
-          aircraft={aircraft.find((a) => a.id === activeFlight?.aircraftId)}
-          times={times}
-          onCancel={handleCancelActive}
-          onFinish={handleFinish}
-          onAirportChanged={reload}
-        />
-      ) : (
-        <NotTrackingCards
-          banner={banner}
-          telemetry={props.telemetry}
-          plannedFlights={plannedFlights}
-          aircraft={aircraft}
-          starting={starting}
-          canStartFreeFlight={capabilities.runMode !== 'client'}
-          onOpenFreeFlight={handleOpenFreeFlight}
-          onStart={handleStart}
-          onCancelPlanned={handleCancelPlanned}
-        />
-      )}
-
-      {(airports || active) && (
-        <FlightToolbar
-          airports={airports}
-          selection={props.selection}
-          onSelectionChange={props.onSelectionChange}
-          windSpeedUnit={props.windSpeedUnit ?? 'kt'}
-          times={times}
-          tracking={Boolean(active)}
-        />
-      )}
-
-      {/* Fills the space left, and never gets shorter than 324 px. A box shorter than the map (whose own minimum is 256 px), once the
-       * cards above took the space at a small window, left the map spilling out of it and its overlays floating mid-map; and below
-       * 324 px the map's eight buttons (the ATC button made it eight, from 288 px for seven) reach the attribution in the bottom
-       * corner, which then covers Zoom out. */}
-      <div className="min-h-[324px] flex-1">
+      <div className="absolute inset-0">
         <FlightMap
           live
+          page
+          figuresOnly={narrow}
+          overlayTopPx={overlayTopPx}
           route={route}
           waypoints={liveWaypoints}
           procedureNames={procedureNames}
@@ -296,15 +447,52 @@ export function TrackView(props: {
           depIcao={realIcao(airports?.depIcao)}
           arrIcao={realIcao(airports?.arrIcao)}
           trackLoading={tracked.trackLoading}
+          mapActions={showProfile && <ProfileToggle open={profileOpen} onToggle={toggleProfile} />}
         />
       </div>
 
+      <CardsColumn onElement={cardsRef} narrow={narrow}>
+        {active ? (
+          <ActiveFlightCard
+            active={active}
+            flight={activeFlight}
+            label={activeLabel}
+            aircraft={aircraft.find((a) => a.id === activeFlight?.aircraftId)}
+            times={times}
+            toolbar={toolbar}
+            narrow={narrow}
+            onCancel={handleCancelActive}
+            onFinish={handleFinish}
+            onAirportChanged={reload}
+          />
+        ) : (
+          <NotTrackingCards
+            banner={banner}
+            telemetry={props.telemetry}
+            freeFlight={freeFlightOffer(isClient, hostLink)}
+            plannedFlights={plannedFlights}
+            aircraft={aircraft}
+            autoStart={autoStart}
+            starting={starting}
+            onOpenFreeFlight={handleOpenFreeFlight}
+            toolbar={toolbar}
+            onOpenDispatch={props.onOpenDispatch}
+            onStart={handleStart}
+            onCancelPlanned={handleCancelPlanned}
+          />
+        )}
+      </CardsColumn>
+
       {/* The plan's altitude along the route, with the aircraft on it once it is flying. */}
-      <RouteProfile waypoints={liveWaypoints} aircraft={profileAircraft} altitudeUnit={props.altitudeUnit} />
+      <ProfileOverlay
+        show={showProfile && profileOpen}
+        waypoints={liveWaypoints}
+        aircraft={profileAircraft}
+        altitudeUnit={props.altitudeUnit}
+      />
 
       {confirmDialog}
 
-      {/* Opened only from the free-flight card and banner, which a client does not show. */}
       <StartFreeFlightDialog
         open={freeFlightDialogOpen}
         onOpenChange={setFreeFlightDialogOpen}
