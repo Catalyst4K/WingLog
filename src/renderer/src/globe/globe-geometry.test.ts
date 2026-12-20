@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  greatCircleMidpoint,
   ARC_STEPS,
   DEFAULT_CENTRE,
   MAX_ZOOM,
@@ -186,5 +187,19 @@ describe('weightBand', () => {
   it('draws a route stronger the more often it has been flown, in six bands', () => {
     expect([1, 2, 3, 5, 7, 9, 11, 12, 40].map(weightBand)).toEqual([0, 0, 1, 2, 3, 4, 5, 5, 5])
     expect(weightBand(0)).toBe(0)
+  })
+})
+
+describe('greatCircleMidpoint', () => {
+  it('gives the point halfway along the great circle, north of the straight line on a map for a long east-west route', () => {
+    const [lon, lat] = greatCircleMidpoint([-0.4619, 51.4706], [-73.7789, 40.6398])
+    expect(lon).toBeCloseTo(-41.3, 0)
+    expect(lat).toBeGreaterThan(52)
+  })
+
+  it('gives the airport itself for a flight that lands where it left', () => {
+    const [lon, lat] = greatCircleMidpoint([113.915, 22.3089], [113.915, 22.3089])
+    expect(lon).toBeCloseTo(113.915, 3)
+    expect(lat).toBeCloseTo(22.3089, 3)
   })
 })

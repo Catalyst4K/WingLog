@@ -11,9 +11,10 @@ import { isRetired } from '@shared/aircraft'
 import type { Aircraft, AircraftLastParked, FleetStats, NewAircraft } from '@shared/ipc'
 import { Button } from '@/components/ui/button'
 import { AircraftForm } from './AircraftForm'
-import { FolderTabs, FolderTabsContent, FolderTabsList, FolderTabsTrigger } from './components/FolderTabs'
+import { PaddedPage } from './components/PaddedPage'
 import { AircraftDetail } from './fleet/AircraftDetail'
-import { ActiveFleetTable, RetiredFleetTable, type FleetSortKey } from './fleet/FleetTables'
+import { FleetList } from './fleet/FleetList'
+import type { FleetSortKey } from './fleet/FleetTables'
 import { airportAndStand } from './fleet/fleet-format'
 import { ReplaceAircraftDialog } from './fleet/ReplaceAircraftDialog'
 import { useConfirm } from './hooks/use-confirm'
@@ -220,10 +221,13 @@ export function FleetView(props: {
 
   if (view.kind === 'new') {
     return (
-      <div className="flex flex-col gap-6">
-        <h1 className="font-heading text-2xl font-semibold text-foreground">{t('fleetView.newAircraft')}</h1>
-        <AircraftForm onSubmit={handleCreate} onCancel={() => setView({ kind: 'list' })} />
-      </div>
+      <PaddedPage>
+        <AircraftForm
+          title={t('fleetView.newAircraft')}
+          onSubmit={handleCreate}
+          onCancel={() => setView({ kind: 'list' })}
+        />
+      </PaddedPage>
     )
   }
 
@@ -232,27 +236,25 @@ export function FleetView(props: {
     /* v8 ignore start -- defensive only: `view.id` is only ever set (via onEdit) to an id
      * that was just found in `aircraft` on the detail page a moment earlier, and nothing in
      * this component removes an aircraft out from under an open edit view. */
-    if (!existing) return <p className="text-sm text-muted-foreground">{t('fleetView.aircraftNotFound')}</p>
+    if (!existing) return <NotFound />
     /* v8 ignore stop */
     return (
-      <div className="flex flex-col gap-6">
-        <h1 className="font-heading text-2xl font-semibold text-foreground">
-          {t('fleetView.editAircraft', { registration: existing.registration })}
-        </h1>
+      <PaddedPage>
         <AircraftForm
+          title={t('fleetView.editAircraft', { registration: existing.registration })}
           initial={existing}
           onSubmit={(data) => handleUpdate(view.id, data)}
           onCancel={() => setView({ kind: 'detail', id: view.id })}
         />
-      </div>
+      </PaddedPage>
     )
   }
 
   if (view.kind === 'detail') {
     const existing = aircraft.find((a) => a.id === view.id)
-    if (!existing) return <p className="text-sm text-muted-foreground">{t('fleetView.aircraftNotFound')}</p>
+    if (!existing) return <NotFound />
     return (
-      <>
+      <PaddedPage>
         <AircraftDetail
           aircraft={existing}
           stats={stats.find((s) => s.aircraftId === existing.id)}
@@ -277,7 +279,7 @@ export function FleetView(props: {
             onConfirm={handleConfirmReplace}
           />
         )}
-      </>
+      </PaddedPage>
     )
   }
 
@@ -287,66 +289,43 @@ export function FleetView(props: {
     ) : (
       <ClientEmpty pairing={pairing} pairedMessage={t('clientEmpty.fleet')} onConnect={props.onConnect} />
     )
-  const activeList =
-    activeAircraft.length === 0 ? (
-      emptyList
-    ) : (
-      <ActiveFleetTable
-        rows={sortedActiveAircraft}
-        stats={stats}
-        lastParked={lastParked}
-        sortKey={activeSortKey}
-        sortDir={activeSortDir}
-        onSort={handleActiveSort}
-        onOpen={(id) => setView({ kind: 'detail', id })}
-      />
-    )
-
-  const retiredList = (
-    <RetiredFleetTable
-      rows={retiredAircraft}
-      fleet={aircraft}
-      onOpen={(id) => setView({ kind: 'detail', id })}
-    />
-  )
 
   // A client with no sim PC yet adds nothing of its own: the sim PC's aircraft would arrive beside it with another id.
   const newAircraftButton = (pairing === 'host' || pairing === 'paired') && (
-    // The filled button as on the canvas (r3-fleet-list), like Fly and Finish and save: the words, semibold, no icon.
+    // The filled button as on board 03, like Fly and Finish and save: the words, semibold, no icon.
     <Button type="button" className="font-semibold" onClick={() => setView({ kind: 'new' })}>
       {t('fleetView.newAircraft')}
     </Button>
   )
 
   return (
-    <div className="@container flex flex-col gap-6">
-      <h1 className="sr-only">{t('fleetView.title')}</h1>
-      {retiredAircraft.length === 0 ? (
-        <>
-          {newAircraftButton && <div className="flex justify-end">{newAircraftButton}</div>}
-          {activeList}
-        </>
-      ) : (
-        <FolderTabs defaultValue="active" className="gap-0">
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-            <FolderTabsList className="w-auto">
-              <FolderTabsTrigger value="active">
-                {t('fleetView.activeTab', { count: activeAircraft.length })}
-              </FolderTabsTrigger>
-              <FolderTabsTrigger value="retired">
-                {t('fleetView.retiredTab', { count: retiredAircraft.length })}
-              </FolderTabsTrigger>
-            </FolderTabsList>
-            {newAircraftButton}
-          </div>
-          <FolderTabsContent value="active" className="pt-4">
-            {activeList}
-          </FolderTabsContent>
-          <FolderTabsContent value="retired" className="pt-4">
-            {retiredList}
-          </FolderTabsContent>
-        </FolderTabs>
-      )}
-    </div>
+    <FleetList
+      fleet={aircraft}
+      active={sortedActiveAircraft}
+      retired={retiredAircraft}
+      stats={stats}
+      lastParked={lastParked}
+      airportOf={(a) => a.currentIcao ?? statsFor(a.id)?.lastArrIcao ?? null}
+      sortKey={activeSortKey}
+      sortDir={activeSortDir}
+      onSort={handleActiveSort}
+      empty={emptyList}
+      newAircraft={newAircraftButton || null}
+      onOpen={(id) => setView({ kind: 'detail', id })}
+    />
+  )
+}
+
+/**
+ * What the page says for an aircraft that is no longer in the fleet.
+ *
+ * @returns The element, in the padded frame.
+ */
+function NotFound(): React.JSX.Element {
+  const { t } = useTranslation()
+  return (
+    <PaddedPage>
+      <p className="text-sm text-muted-foreground">{t('fleetView.aircraftNotFound')}</p>
+    </PaddedPage>
   )
 }

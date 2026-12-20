@@ -28,9 +28,14 @@ export interface HomeGlobeInputs {
  *
  * @param map The route map: every airport pair flown, both directions as one.
  * @param current The current airport, or null when there is none.
+ * @param alsoLabelled More airports to label beside the most visited (the Logbook's rested-on flight's, docs glass-lists.md).
  * @returns The globe's inputs. An empty logbook has no routes, only the current airport, and opens on it (or on 0°E 30°N).
  */
-export function homeGlobeInputs(map: RouteMap, current: CurrentAirport | null): HomeGlobeInputs {
+export function homeGlobeInputs(
+  map: RouteMap,
+  current: CurrentAirport | null,
+  alsoLabelled: readonly string[] = []
+): HomeGlobeInputs {
   const visits = new Map<string, { position: LonLat; flights: number }>()
   for (const route of map.routes) {
     for (const end of [route.a, route.b]) {
@@ -52,6 +57,7 @@ export function homeGlobeInputs(map: RouteMap, current: CurrentAirport | null): 
       .map(([icao]) => icao)
   )
   if (current) labelled.add(current.icao)
+  for (const icao of alsoLabelled) labelled.add(icao)
 
   const airports: GlobeAirport[] = [...visits.entries()].map(([icao, entry]) => ({
     position: entry.position,

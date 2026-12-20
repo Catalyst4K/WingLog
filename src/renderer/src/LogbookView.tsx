@@ -1,9 +1,8 @@
-/** The Logbook tab: the flight list, each flight's detail, and the landings list. */
+/** The Logbook tab: the flight and landing lists over the globe (`LogbookList`), Stats, and each flight's detail. */
 
 import { winglogApi } from './data/winglog-api'
 import { useEffect, useState } from 'react'
 import { useDataChanged } from './app/use-data-changed'
-import { Button } from '@/components/ui/button'
 import { useTranslation } from 'react-i18next'
 import type {
   Aircraft,
@@ -13,18 +12,18 @@ import type {
   LandingListRow,
   LandingScoreSummary,
   LogbookStats,
+  RouteMap,
   WeightUnit
 } from '@shared/ipc'
-import { FolderTabs, FolderTabsContent, FolderTabsList, FolderTabsTrigger } from './components/FolderTabs'
 import { useResetSignal } from './hooks/use-reset-signal'
 import { useSortable } from './hooks/use-sortable'
 import { asyncHandler, runAsync } from './report-error'
 import { FlightDetailLoader } from './logbook/FlightDetail'
 import { SORT_KEYS, compareFlights, type SortKey } from './logbook/sorting'
-import { filterByOnline, hasOnlineFlights, ONLINE_FILTERS, type OnlineFilter } from './logbook/online-filter'
-import { FlightsTable, LogbookStatsStrip } from './logbook/FlightsTable'
-import { LandingsTable } from './logbook/LandingsTable'
-import { StatsView } from './logbook/StatsView'
+import { filterByOnline, type OnlineFilter } from './logbook/online-filter'
+import { FlightsTable } from './logbook/FlightsTable'
+import { LogbookList } from './logbook/LogbookList'
+import { PaddedPage } from './components/PaddedPage'
 import type { LogbookTab } from './logbook/logbook-tabs'
 
 type View = { kind: 'list' } | { kind: 'detail'; id: number }
@@ -73,6 +72,7 @@ export function LogbookView(props: {
   const [view, setView] = useState<View>(
     props.initialFlightId != null ? { kind: 'detail', id: props.initialFlightId } : { kind: 'list' }
   )
+  const [routeMap, setRouteMap] = useState<RouteMap | null>(null)
   const [loading, setLoading] = useState(true)
   const [tab, setTab] = useState<LogbookTab>(props.initialTab ?? 'flights')
   useResetSignal(props.resetSignal, () => setView({ kind: 'list' }))
@@ -92,6 +92,13 @@ export function LogbookView(props: {
   }, [])
 
   function reload(): Promise<void> {
+    // The globe's routes load on their own: if they can't be read, the list still shows, with no globe behind it.
+    runAsync(
+      'LogbookView route map',
+      Promise.resolve()
+        .then(() => winglogApi().logbookGetRouteMap())
+        .then(setRouteMap)
+    )
     return Promise.all([
       winglogApi().logbookListCompletedFlights(),
       winglogApi().aircraftList(),
@@ -167,104 +174,76 @@ export function LogbookView(props: {
 
   if (view.kind === 'detail') {
     const flight = flights.find((f) => f.id === view.id)
-    if (!flight) return <p className="text-sm text-muted-foreground">{t('logbookView.flightNotFound')}</p>
+    if (!flight)
+      return (
+        <PaddedPage>
+          <p className="text-sm text-muted-foreground">{t('logbookView.flightNotFound')}</p>
+        </PaddedPage>
+      )
     // Only the exact flight that was opened from Fleet sends "Back" there — navigating
     // to a different flight from Logbook's own list (even after arriving via Fleet)
     // falls back to the ordinary "back to list" behaviour.
     const cameFromFleet = flight.id === initialFlightId && initialFlightOriginAircraftId != null
     return (
-      <FlightDetailLoader
-        listRow={flight}
-        aircraft={aircraft.find((a) => a.id === flight.aircraftId)}
-        fleetAircraft={aircraft}
-        weightUnit={props.weightUnit}
-        landingDistanceUnit={props.landingDistanceUnit}
-        mapLanguage={props.mapLanguage}
-        backToAircraft={cameFromFleet}
-        onBack={
-          cameFromFleet
-            ? () => {
-                if (initialFlightOriginAircraftId != null)
-                  props.onBackToAircraft?.(initialFlightOriginAircraftId)
-              }
-            : () => setView({ kind: 'list' })
-        }
-        onDeleted={() => {
-          setView({ kind: 'list' })
-          runAsync('LogbookView reload', reload())
-        }}
-        onAircraftLinked={asyncHandler('LogbookView reload', () => reload())}
-      />
+      <PaddedPage>
+        <FlightDetailLoader
+          listRow={flight}
+          aircraft={aircraft.find((a) => a.id === flight.aircraftId)}
+          fleetAircraft={aircraft}
+          weightUnit={props.weightUnit}
+          landingDistanceUnit={props.landingDistanceUnit}
+          mapLanguage={props.mapLanguage}
+          backToAircraft={cameFromFleet}
+          onBack={
+            cameFromFleet
+              ? () => {
+                  if (initialFlightOriginAircraftId != null)
+                    props.onBackToAircraft?.(initialFlightOriginAircraftId)
+                }
+              : () => setView({ kind: 'list' })
+          }
+          onDeleted={() => {
+            setView({ kind: 'list' })
+            runAsync('LogbookView reload', reload())
+          }}
+          onAircraftLinked={asyncHandler('LogbookView reload', () => reload())}
+        />
+      </PaddedPage>
     )
   }
 
+  const openFlight = (id: number): void => setView({ kind: 'detail', id })
   return (
-    <div className="@container flex flex-col gap-6">
-      <h1 className="sr-only">{t('logbookView.title')}</h1>
-
-      <FolderTabs value={tab} onValueChange={(value) => setTab(value as LogbookTab)} className="gap-0">
-        {/* As on the canvas (r3-logbook): the tabs on the left, the totals quiet on the right of the same row. */}
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-          <FolderTabsList className="w-auto">
-            <FolderTabsTrigger value="flights">{t('logbookView.tabs.flights')}</FolderTabsTrigger>
-            <FolderTabsTrigger value="landings">{t('logbookView.tabs.landings')}</FolderTabsTrigger>
-            <FolderTabsTrigger value="stats">{t('logbookView.tabs.stats')}</FolderTabsTrigger>
-          </FolderTabsList>
-          {/* The Stats tab shows the totals itself. */}
-          {!loading && flights.length > 0 && tab !== 'stats' && (
-            <LogbookStatsStrip stats={stats} flightCount={flights.length} />
-          )}
-        </div>
-
-        <FolderTabsContent value="flights" className="pt-4">
-          {hasOnlineFlights(flights) && (
-            <div
-              role="group"
-              aria-label={t('logbookView.onlineFilter.label')}
-              className="mb-3 flex flex-wrap gap-1.5"
-            >
-              {ONLINE_FILTERS.map((choice) => (
-                <Button
-                  key={choice}
-                  type="button"
-                  size="sm"
-                  variant={onlineFilter === choice ? 'default' : 'outline'}
-                  aria-pressed={onlineFilter === choice}
-                  onClick={() => setOnlineFilter(choice)}
-                >
-                  {choice === 'vatsim'
-                    ? 'VATSIM'
-                    : choice === 'ivao'
-                      ? 'IVAO'
-                      : t(`logbookView.onlineFilter.${choice}`)}
-                </Button>
-              ))}
-            </div>
-          )}
-          <FlightsTable
-            loading={loading}
-            flights={shownFlights}
-            sortKey={sortKey}
-            sortDir={sortDir}
-            onSort={handleSort}
-            registrationFor={registrationFor}
-            operatorIataFor={operatorIataFor}
-            scoreFor={scoreFor}
-            landingCountFor={landingCountFor}
-            weightUnit={props.weightUnit}
-            onOpen={(id) => setView({ kind: 'detail', id })}
-            onConnect={props.onConnect}
-          />
-        </FolderTabsContent>
-
-        <FolderTabsContent value="landings" className="pt-4">
-          <LandingsTable landings={allLandings} onOpenFlight={(id) => setView({ kind: 'detail', id })} />
-        </FolderTabsContent>
-
-        <FolderTabsContent value="stats" className="pt-4">
-          <StatsView onOpenFlight={(id) => setView({ kind: 'detail', id })} />
-        </FolderTabsContent>
-      </FolderTabs>
-    </div>
+    <LogbookList
+      tab={tab}
+      onTabChange={setTab}
+      loading={loading}
+      flights={flights}
+      shownFlights={shownFlights}
+      stats={stats}
+      landings={allLandings}
+      routeMap={routeMap}
+      onlineFilter={onlineFilter}
+      onOnlineFilterChange={setOnlineFilter}
+      onOpenFlight={openFlight}
+      flightsTable={(focus) => (
+        <FlightsTable
+          loading={loading}
+          flights={shownFlights}
+          sortKey={sortKey}
+          sortDir={sortDir}
+          onSort={handleSort}
+          registrationFor={registrationFor}
+          operatorIataFor={operatorIataFor}
+          scoreFor={scoreFor}
+          landingCountFor={landingCountFor}
+          weightUnit={props.weightUnit}
+          onOpen={openFlight}
+          onConnect={props.onConnect}
+          rowFocus={focus.rowFocus}
+          pinnedId={focus.pinnedId}
+        />
+      )}
+    />
   )
 }

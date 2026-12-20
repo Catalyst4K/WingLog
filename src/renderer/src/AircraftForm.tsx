@@ -131,12 +131,13 @@ type SaveProps =
   | { initial?: undefined; onSubmit: (data: NewAircraft) => Promise<void> }
 
 /**
- * Adds or edits a Fleet aircraft. An edit sends only what the pilot changed.
+ * Adds or edits a Fleet aircraft, as one glass panel (docs glass-lists.md, board 06): the title under the 3 px rule that opens it, a
+ * failed save's error at the top, the fields, then Cancel and Save at the bottom right. An edit sends only what the pilot changed.
  *
  * @param props The aircraft being edited (or none for a new one), and the save and cancel handlers.
  * @returns The element.
  */
-export function AircraftForm(props: SaveProps & { onCancel: () => void }): React.JSX.Element {
+export function AircraftForm(props: SaveProps & { title: string; onCancel: () => void }): React.JSX.Element {
   const { t } = useTranslation()
   const [form, setForm] = useState<FormState>(props.initial ? toFormState(props.initial) : EMPTY_FORM)
   const [error, setError] = useState<string | null>(null)
@@ -377,9 +378,12 @@ export function AircraftForm(props: SaveProps & { onCancel: () => void }): React
   return (
     <form
       onSubmit={asyncHandler('AircraftForm handleSubmit', handleSubmit)}
-      className="flex max-w-md flex-col gap-5"
+      className="glass-panel mx-auto flex w-full max-w-[536px] flex-col gap-5 px-5 pt-1 pb-5"
     >
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      <div className="flex flex-col gap-2 border-t-[3px] border-foreground pt-3">
+        <h1 className="m-0 font-display text-xl leading-snug font-bold tracking-[-0.01em]">{props.title}</h1>
+        {error && <p className="m-0 text-sm font-semibold text-destructive">{error}</p>}
+      </div>
 
       <Label className="flex flex-col items-start gap-1.5">
         {t('aircraftForm.registration')}
@@ -421,7 +425,7 @@ export function AircraftForm(props: SaveProps & { onCancel: () => void }): React
           getOptionLabel={(r) => `${r.manufacturer} — ${r.model} (${r.icaoType})`}
           placeholder={t('aircraftForm.icaoTypePlaceholder')}
         />
-        <p className="text-xs text-muted-foreground">{t('aircraftForm.icaoTypeHint')}</p>
+        <p className="text-sm text-muted-foreground">{t('aircraftForm.icaoTypeHint')}</p>
       </div>
 
       <div className="flex flex-col gap-1.5">
@@ -465,12 +469,12 @@ export function AircraftForm(props: SaveProps & { onCancel: () => void }): React
         <AirportSearch value={form.currentIcao} onChange={(v) => set('currentIcao', v)} />
       </div>
 
-      <div className="flex gap-2">
-        <Button type="submit" disabled={submitting}>
-          {submitting ? t('aircraftForm.saving') : t('aircraftForm.save')}
-        </Button>
+      <div className="flex justify-end gap-2 border-t border-border pt-4">
         <Button type="button" variant="outline" onClick={props.onCancel} disabled={submitting}>
           {t('aircraftForm.cancel')}
+        </Button>
+        <Button type="submit" disabled={submitting}>
+          {submitting ? t('aircraftForm.saving') : t('aircraftForm.save')}
         </Button>
       </div>
     </form>

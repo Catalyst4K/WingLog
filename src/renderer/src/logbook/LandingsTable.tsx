@@ -12,7 +12,9 @@ import { LandingScoreBadge } from '../LandingScoreBadge'
 import { SortableHead } from '../SortableHead'
 import { msToFpm } from '../units'
 import { runAsync } from '../report-error'
-import { formatDate } from './logbook-format'
+import { LIST_ROW_CLASS, listRowProps } from '../components/list-row'
+import { formatDay } from '../format-day'
+import type { RowFocusHandlers } from '../globe/use-list-focus'
 import { LANDING_SORT_KEYS, landingSortColumns, compareLandingRows, type LandingSortKey } from './sorting'
 
 /**
@@ -41,7 +43,10 @@ export function LogbookRowsSkeleton(): React.JSX.Element {
  * Phase 3) — every touchdown across the whole fleet, one row per landing rather than one
  * row per flight. Exported for direct testing, same reasoning as LandingCard above.
  *
- * @param props The handler that opens a flight, and the landings (fetched when not given).
+ * Pointing at a row (or focusing it) turns the globe to the landing's airport after a rest (`rowFocus`); the whole row, or Enter on it,
+ * opens the flight.
+ *
+ * @param props The handler that opens a flight, the landings (fetched when not given), and the globe's row handlers and pinned row.
  * @returns The element.
  */
 export function LandingsTable(props: {
@@ -49,6 +54,10 @@ export function LandingsTable(props: {
   /** Already-fetched rows (LogbookView loads them with the flights, so switching to this tab
    *  is instant with no skeleton). Omit to have the table fetch its own. */
   landings?: LandingListRow[]
+  /** The row's handlers for the globe, or undefined where the globe has nowhere to turn for it. */
+  rowFocus?: (landing: LandingListRow) => RowFocusHandlers | undefined
+  /** The landing the globe was last turned to, marked; null for none. */
+  pinnedId?: number | null
 }): React.JSX.Element {
   const { t } = useTranslation()
   const [ownLandings, setOwnLandings] = useState<LandingListRow[] | undefined>(undefined)
@@ -96,7 +105,8 @@ export function LandingsTable(props: {
   }
 
   return (
-    <Table>
+    // As the flights: quiet headings under the 3 px rule, the figures in the mono face (board 12).
+    <Table className="[&_th]:text-[13px] [&_th]:font-normal [&_th]:text-muted-foreground [&_thead_tr]:border-t-[3px] [&_thead_tr]:border-foreground [&_tbody_tr]:h-12">
       <TableHeader>
         <TableRow>
           {landingSortColumns(t).map((col) => (
@@ -114,16 +124,24 @@ export function LandingsTable(props: {
       </TableHeader>
       <TableBody>
         {sortedLandings.map((l) => (
-          <TableRow key={l.id} onClick={() => props.onOpenFlight(l.flightId)} className="cursor-pointer">
-            <TableCell>{formatDate(l.touchdownTsUtc)}</TableCell>
+          <TableRow
+            key={l.id}
+            {...listRowProps({
+              onOpen: () => props.onOpenFlight(l.flightId),
+              focus: props.rowFocus?.(l),
+              pinned: props.pinnedId === l.id
+            })}
+            className={LIST_ROW_CLASS}
+          >
+            <TableCell className="font-mono text-sm">{formatDay(l.touchdownTsUtc)}</TableCell>
             <TableCell>{l.flightNumber ?? '—'}</TableCell>
             <TableCell>
               {l.icao ? displayIcao(l.icao) : '—'}
               {l.runwayIdent ? ` / ${l.runwayIdent}` : ''}
             </TableCell>
             <TableCell>{l.aircraftRegistration}</TableCell>
-            <TableCell>{Math.round(msToFpm(l.verticalSpeedMs))} fpm</TableCell>
-            <TableCell>{l.gForce.toFixed(2)}</TableCell>
+            <TableCell className="font-mono">{Math.round(msToFpm(l.verticalSpeedMs))} fpm</TableCell>
+            <TableCell className="font-mono">{l.gForce.toFixed(2)}</TableCell>
             <TableCell className="text-center">
               <LandingScoreBadge score={l.score} />
             </TableCell>

@@ -336,6 +336,7 @@ function createWinglog(overrides: Partial<WingLogApi> = {}): WingLogApi {
     aircraftTypeSearch: vi.fn().mockResolvedValue([]),
     airlineSearch: vi.fn().mockResolvedValue([]),
     airportSearch: vi.fn().mockResolvedValue([]),
+    airportPositions: vi.fn().mockResolvedValue([]),
     // DispatchView (lazy)
     dispatchGenerationAvailable: vi.fn().mockResolvedValue(true),
     flightList: vi.fn().mockResolvedValue([]),
