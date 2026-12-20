@@ -6,6 +6,8 @@ import type { Aircraft, AircraftLastParked, FleetStats } from '@shared/ipc'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { RowFigure } from '../RowFigure'
 import { SortableHead } from '../SortableHead'
+import { LIST_ROW_CLASS, listRowProps } from '../components/list-row'
+import type { RowFocusHandlers } from '../globe/use-list-focus'
 import { AirlineLabel } from './DetailCards'
 import { airportAndStand, formatDate } from './fleet-format'
 
@@ -13,20 +15,23 @@ export type FleetSortKey = 'registration' | 'type' | 'airline' | 'location' | 's
 
 function fleetSortColumns(t: TFunction): { key: FleetSortKey; label: string; className?: string }[] {
   return [
-    { key: 'registration', label: t('fleetView.sortColumns.registration'), className: 'w-[120px]' },
-    { key: 'type', label: t('fleetView.sortColumns.type'), className: 'w-[90px]' },
+    // Sized for the 724 px glass column (board 03): the operator takes what is left.
+    { key: 'registration', label: t('fleetView.sortColumns.registration'), className: 'w-[112px]' },
+    { key: 'type', label: t('fleetView.sortColumns.type'), className: 'w-[64px]' },
     { key: 'airline', label: t('fleetView.sortColumns.airline') },
-    { key: 'location', label: t('fleetView.sortColumns.location'), className: 'w-[220px]' },
-    { key: 'stand', label: t('fleetView.sortColumns.stand'), className: 'w-[110px]' },
-    { key: 'hours', label: t('fleetView.sortColumns.hours'), className: 'w-[90px] text-right' },
-    { key: 'flights', label: t('fleetView.sortColumns.flights'), className: 'w-[80px] text-right' }
+    { key: 'location', label: t('fleetView.sortColumns.location'), className: 'w-[72px]' },
+    { key: 'stand', label: t('fleetView.sortColumns.stand'), className: 'w-[72px]' },
+    { key: 'hours', label: t('fleetView.sortColumns.hours'), className: 'w-[76px] text-right' },
+    { key: 'flights', label: t('fleetView.sortColumns.flights'), className: 'w-[68px] text-right' }
   ]
 }
 
 /**
- * The active aircraft, one row each, with sortable columns.
+ * The active aircraft, one row each, with sortable columns. Pointing at a row (or focusing it) turns the globe to its airport after a
+ * rest (`rowFocus`); the whole row, or Enter on it, opens the aircraft.
  *
- * @param props The rows already sorted, their stats and stands, the sort state, and the handlers.
+ * @param props The rows already sorted, their stats and stands, the sort state, the globe's row handlers and pinned row, and the
+ *   handlers.
  * @returns The element.
  */
 export function ActiveFleetTable(props: {
@@ -37,11 +42,15 @@ export function ActiveFleetTable(props: {
   sortDir: 'asc' | 'desc'
   onSort: (key: FleetSortKey) => void
   onOpen: (id: number) => void
+  /** The row's handlers for the globe, or undefined where the globe has nowhere to turn for it. */
+  rowFocus?: (aircraft: Aircraft) => RowFocusHandlers | undefined
+  /** The aircraft the globe was last turned to, marked; null for none. */
+  pinnedId?: number | null
 }): React.JSX.Element {
   const { t } = useTranslation()
   return (
-    // As on the design canvas (r3-fleet-list): quiet headings, taller rows divided by hairlines with a hover, the figures in the mono face.
-    <div className="border-t-[3px] border-foreground @3xl:border-t-0 @3xl:[&_tbody_tr]:h-[52px] [&_tbody_tr:hover]:bg-card [&_th]:text-[13px] [&_th]:font-normal [&_th]:text-muted-foreground [&_thead]:hidden @3xl:[&_thead]:table-header-group @3xl:[&_thead_tr]:border-t-[3px] @3xl:[&_thead_tr]:border-foreground">
+    // As on board 03: quiet headings under the 3 px rule, rows divided by hairlines, the figures in the mono face.
+    <div className="border-t-[3px] border-foreground @3xl:border-t-0 @3xl:[&_tbody_tr]:h-[52px] [&_th]:text-[13px] [&_th]:font-normal [&_th]:text-muted-foreground [&_thead]:hidden @3xl:[&_thead]:table-header-group @3xl:[&_thead_tr]:border-t-[3px] @3xl:[&_thead_tr]:border-foreground">
       <Table>
         <TableHeader>
           <TableRow>
@@ -71,8 +80,12 @@ export function ActiveFleetTable(props: {
             return (
               <TableRow
                 key={a.id}
-                onClick={() => props.onOpen(a.id)}
-                className="cursor-pointer flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-2 py-2.5 after:order-4 after:h-0 after:basis-full after:content-[''] @3xl:table-row @3xl:p-0 @3xl:after:hidden"
+                {...listRowProps({
+                  onOpen: () => props.onOpen(a.id),
+                  focus: props.rowFocus?.(a),
+                  pinned: props.pinnedId === a.id
+                })}
+                className={`${LIST_ROW_CLASS} flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-2 py-2.5 after:order-4 after:h-0 after:basis-full after:content-[''] @3xl:table-row @3xl:p-0 @3xl:after:hidden`}
               >
                 <TableCell className="order-1 p-0 font-display font-bold tracking-[-0.01em] @3xl:order-none @3xl:p-2">
                   {a.registration}
@@ -189,8 +202,8 @@ export function RetiredFleetTable(props: {
           {props.rows.map((a) => (
             <TableRow
               key={a.id}
-              onClick={() => props.onOpen(a.id)}
-              className="cursor-pointer text-muted-foreground"
+              {...listRowProps({ onOpen: () => props.onOpen(a.id), focus: undefined, pinned: false })}
+              className={`${LIST_ROW_CLASS} text-muted-foreground`}
             >
               <TableCell className="font-medium">{a.registration}</TableCell>
               <TableCell>{a.icaoType}</TableCell>

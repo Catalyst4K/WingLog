@@ -451,6 +451,7 @@
     "whatsNewBody": "Inicio, tus propias aerolíneas y la Programación. La lista completa está en Ajustes → Acerca de y actualizaciones."
   },
   "fleetView": {
+    "globeLabel": "Dónde están tus aeronaves",
     "atStand": "puesto {{stand}}",
     "title": "Flota",
     "newAircraft": "Nueva aeronave",
@@ -539,7 +540,7 @@
       "unretired": "{{registration}} está activa de nuevo.",
       "replaced": "{{registration}} retirada, reemplazada por {{replacement}}."
     },
-    "standNote": "El puesto es donde la aeronave aparcó por última vez en ese aeropuerto, según el simulador; en blanco si no se registró o la aeronave se ha movido desde entonces.",
+    "standNote": "Puesto: donde aparcó por última vez en ese aeropuerto. En blanco si se ha movido desde entonces.",
     "listRow": {
       "hours": "{{hours}} h",
       "flights_one": "{{figure}} vuelo",

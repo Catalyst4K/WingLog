@@ -31,7 +31,7 @@ import type {
   BeyondAtcTranscriptEntry
 } from './types/beyondatc'
 import type { HostLinkStatus, LanDeviceKind, LanSettings, LanStatus } from './types/lan'
-import type { FlightSuggestions, HomeStats, RouteMap, StartPage } from './types/home'
+import type { FlightSuggestions, HomeStats, RouteMap, RouteMapAirport, StartPage } from './types/home'
 import type { DispatchOfp, DispatchOpenSimBriefParams } from './types/dispatch'
 import type {
   ActiveTracking,
@@ -493,6 +493,9 @@ export interface WingLogApi {
   /** Every airfield with a position (~43k, from the same vendored list) — for the Track
    *  map's VFR overlay. Loaded on demand, only when that overlay is first switched on. */
   airportListAirfields: () => Promise<Airfield[]>
+  /** Where each of these airports is (the same vendored list), for the lists' globe (docs glass-lists.md). An airport not in the list is
+   *  left out; only the first 500 codes are read. */
+  airportPositions: (icaos: string[]) => Promise<RouteMapAirport[]>
   /** Searches the vendored OpenFlights airline list. Empty for a query under 2 chars. */
   airlineSearch: (query: string) => Promise<AirlineOption[]>
   /** Exact ICAO-code lookup against the same vendored airline list — for resolving an

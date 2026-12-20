@@ -23,7 +23,7 @@ export interface DrawnRoute {
   band: number
 }
 
-/** An airport as drawn: a dot, labelled with its code when `label` is set, ringed when it is the current location. */
+/** An airport as drawn: a dot, labelled when `label` is set (each line of it under the last), ringed when it is the current location. */
 export interface DrawnAirport {
   position: LonLat
   label: string | null
@@ -36,6 +36,8 @@ export interface GlobeScene {
   land: GeoPermissibleObjects
   routes: readonly DrawnRoute[]
   planned: PreparedArc | null
+  /** One route drawn bold over the others: the row a list rests on (docs glass-lists.md, board 22); null for none. */
+  highlight?: PreparedArc | null
   airports: readonly DrawnAirport[]
 }
 
@@ -60,6 +62,7 @@ const ROUTE_OPACITY = 0.85
 const ROUTE_EDGE_OPACITY = 0.7
 const PLANNED_WIDTH_PX = 2.4
 const PLANNED_DASH_PX = [7, 5]
+const HIGHLIGHT_WIDTH_PX = 2.6
 /** An airport's dot, a labelled one's, and the ring round the current location, in pixels. */
 const AIRPORT_DOT_PX = 2.2
 const LABELLED_DOT_PX = 3.6
@@ -67,6 +70,8 @@ const CURRENT_RING_PX = 7
 const LABEL_FONT = "700 12.5px 'Fira Mono', monospace"
 const LABEL_HALO_PX = 3.5
 const LABEL_OFFSET: ScreenPoint = [8, -6]
+/** The step between a label's lines, in pixels. */
+const LABEL_LINE_PX = 13
 
 /**
  * Draws a frame. The canvas is expected to be scaled already for the device pixel ratio, so everything here is in CSS pixels.
@@ -144,7 +149,8 @@ function drawSphere(ctx: CanvasRenderingContext2D, scene: GlobeScene, palette: G
 }
 
 /**
- * The routes, band by band from the lightest, each band's edging under its lines; then the planned flight on top.
+ * The routes, band by band from the lightest, each band's edging under its lines; then the highlighted route and the planned flight on
+ * top.
  *
  * @param ctx The context.
  * @param scene The frame, the routes and the planned flight.
@@ -161,6 +167,11 @@ function drawRoutes(ctx: CanvasRenderingContext2D, scene: GlobeScene, palette: G
     const width = ROUTE_WIDTH_PX + band * ROUTE_WIDTH_PER_BAND_PX
     strokeParts(ctx, parts, palette.routeEdge, width + ROUTE_EDGE_EXTRA_PX, ROUTE_EDGE_OPACITY)
     strokeParts(ctx, parts, palette.ink, width, ROUTE_OPACITY)
+  }
+  if (scene.highlight) {
+    const parts = projectArc(scene.highlight, scene.frame)
+    strokeParts(ctx, parts, palette.routeEdge, HIGHLIGHT_WIDTH_PX + ROUTE_EDGE_EXTRA_PX, ROUTE_EDGE_OPACITY)
+    strokeParts(ctx, parts, palette.ink, HIGHLIGHT_WIDTH_PX, 1)
   }
   if (scene.planned) {
     ctx.setLineDash(PLANNED_DASH_PX)
@@ -198,12 +209,14 @@ function drawAirports(ctx: CanvasRenderingContext2D, scene: GlobeScene, palette:
     ctx.stroke()
     if (airport.label) {
       const lx = x + LABEL_OFFSET[0]
-      const ly = y + LABEL_OFFSET[1]
-      ctx.strokeStyle = palette.labelHalo
-      ctx.lineWidth = LABEL_HALO_PX
-      ctx.strokeText(airport.label, lx, ly)
-      ctx.fillStyle = palette.ink
-      ctx.fillText(airport.label, lx, ly)
+      airport.label.split('\n').forEach((line, index) => {
+        const ly = y + LABEL_OFFSET[1] + index * LABEL_LINE_PX
+        ctx.strokeStyle = palette.labelHalo
+        ctx.lineWidth = LABEL_HALO_PX
+        ctx.strokeText(line, lx, ly)
+        ctx.fillStyle = palette.ink
+        ctx.fillText(line, lx, ly)
+      })
     }
   }
 }

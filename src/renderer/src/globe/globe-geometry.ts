@@ -106,6 +106,17 @@ export function weightedMiddle(points: readonly { position: LonLat; weight: numb
 }
 
 /**
+ * The middle of a route along the great circle, where a list's globe turns to for a flight (docs glass-lists.md).
+ *
+ * @param a One end.
+ * @param b The other end.
+ * @returns The point halfway between them; `a` itself when they are the same airport.
+ */
+export function greatCircleMidpoint(a: LonLat, b: LonLat): LonLat {
+  return geoInterpolate(a, b)(0.5)
+}
+
+/**
  * Where the globe opens: the current location blended 35:65 with the middle of the logbook's airports, its latitude held between -35
  * and 35. With only one of them, that one; with neither, 0°E 30°N.
  *

@@ -134,6 +134,7 @@ export const IpcChannels = {
   simbriefCreateCustomAirframe: 'simbrief:create-custom-airframe',
   airportSearch: 'airport:search',
   airportListAirfields: 'airport:list-airfields',
+  airportPositions: 'airport:positions',
   airlineSearch: 'airline:search',
   airlineFindByIcao: 'airline:find-by-icao',
   weatherGetMetars: 'weather:get-metars',

@@ -29,6 +29,8 @@ import {
 import { lazyView } from './app/lazy-view'
 import { ErrorBoundary } from './ErrorBoundary'
 import { SkyGround } from './sky/SkyGround'
+import { cn } from '@/lib/utils'
+import { PADDED_PAGE_CLASS } from './components/PaddedPage'
 import { useDisplaySettings, type DisplaySettings } from './app/use-display-settings'
 
 // Home is the default/first tab, so it's the one view kept eager — every other tab is
@@ -57,17 +59,23 @@ const BeyondAtcView = beyondAtcView.View
 const LogbookView = logbookView.View
 const SettingsView = settingsView.View
 
+/** The pages whose globe fills the page to its edges, under their own glass (docs home-page.md, glass-lists.md). */
+const GLOBE_PAGES: ReadonlySet<AppPageId> = new Set<AppPageId>(['home', 'fleet', 'logbook'])
+
 /**
  * Suspense's fallback for a lazy view's first render (docs/plans/navigation-tab-
  * behaviour.md) — belt-and-braces alongside the idle prefetch below, not the primary fix:
  * prefetching makes the cold-click delay go away, this just means a slow one (prefetch
  * hadn't finished yet) shows the page frame rather than nothing at all.
  *
+ * @param props Whether it pads itself (on a globe page).
+ * @param props.padded True on a globe page.
  * @returns The element.
  */
-function PageSkeleton(): React.JSX.Element {
+function PageSkeleton(props: { padded: boolean }): React.JSX.Element {
   return (
-    <div className="flex flex-col gap-4">
+    // A globe page's frame is full-bleed, so the skeleton brings the padding the other pages' frame gives it.
+    <div className={cn('flex flex-col gap-4', props.padded && PADDED_PAGE_CLASS)}>
       <Skeleton className="h-8 w-40" />
       <Skeleton className="h-32 w-full" />
       <Skeleton className="h-32 w-full" />
@@ -162,7 +170,7 @@ function CurrentPage(props: {
           onConnect={nav.openConnect}
         />
       )}
-      <Suspense fallback={<PageSkeleton />}>
+      <Suspense fallback={<PageSkeleton padded={GLOBE_PAGES.has(page)} />}>
         {page === 'fleet' && (
           <FleetView
             onOpenFlightInLogbook={nav.openFlightInLogbook}
@@ -294,12 +302,13 @@ export default function App(): React.JSX.Element {
             the header above away with it) instead of just this div
             (flight-test-findings-2026-09-06.md #7 — confirmed live: the outer <main> was
             measurably taller than the viewport, not this div). */}
-        {/* Home's globe fills the page to its edges, under its own glass; every other page sits in the padded, scrolling frame. */}
+        {/* Home's, Fleet's and the Logbook's globe fills the page to its edges, under their own glass (they pad their other views
+            themselves); every other page sits in the padded, scrolling frame. */}
         <div
           className={
-            nav.effectivePage === 'home'
+            GLOBE_PAGES.has(nav.effectivePage)
               ? 'relative min-h-0 flex-1 overflow-hidden'
-              : 'min-h-0 flex-1 overflow-auto p-4 sm:p-8'
+              : `flex-1 ${PADDED_PAGE_CLASS}`
           }
         >
           <ErrorBoundary name={nav.effectivePage} resetKey={nav.effectivePage}>

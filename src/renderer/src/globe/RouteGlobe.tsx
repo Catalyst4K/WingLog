@@ -19,6 +19,7 @@ import {
 } from './globe-geometry'
 import { globePalette } from './globe-palette'
 import { LAND } from './globe-land'
+import { FADE_MS, startTurn, turnAt } from './globe-turn'
 
 /** A route on the globe: an airport pair, both directions as one, and how often it has been flown. */
 export interface GlobeRoute {
@@ -58,6 +59,8 @@ export function RouteGlobe(props: {
   routes: readonly GlobeRoute[]
   /** The flight planned or under way, drawn as a dashed magenta arc; null for none. */
   planned: { a: LonLat; b: LonLat } | null
+  /** One route drawn bold over the others (the flight a list rests on); null or absent for none. */
+  highlight?: { a: LonLat; b: LonLat } | null
   airports: readonly GlobeAirport[]
   /** Where the view looks at the start, and after a double-click. */
   openingCentre: LonLat
@@ -67,9 +70,16 @@ export function RouteGlobe(props: {
   label: string
   /** True where the wheel must scroll the page: then only Ctrl with the wheel (a trackpad pinch) zooms. */
   zoomNeedsCtrl?: boolean
+  /**
+   * A place to turn to (a list's row at rest, `glass-lists.md`): the globe turns to it, or fades to it for a person who asked for reduced
+   * motion. A new object turns again, even to the same place. Null or absent turns nothing.
+   */
+  turnTo?: { centre: LonLat } | null
   /** Called when a drag starts and when it ends. */
   onDragStart?: () => void
   onDragEnd?: () => void
+  /** Called when the pilot moves the view themselves (a drag, or the double-click back to the opening view); a zoom keeps the centre. */
+  onMovedByHand?: () => void
   className?: string
 }): React.JSX.Element {
   const boxRef = useRef<HTMLDivElement>(null)
@@ -90,12 +100,18 @@ export function RouteGlobe(props: {
     () => (props.planned ? prepareArc(props.planned.a, props.planned.b, PLANNED_LIFT) : null),
     [props.planned]
   )
+  const highlightA = props.highlight?.a
+  const highlightB = props.highlight?.b
+  const highlight = useMemo(
+    () => (highlightA && highlightB ? prepareArc(highlightA, highlightB) : null),
+    [highlightA, highlightB]
+  )
   const airports = props.airports as readonly DrawnAirport[]
 
   // Everything a frame reads, kept current for the drawing, which runs outside React's renders.
-  const latest = useRef({ routes, planned, airports, dark, layout: props.layout })
+  const latest = useRef({ routes, planned, highlight, airports, dark, layout: props.layout })
   useEffect(() => {
-    latest.current = { routes, planned, airports, dark, layout: props.layout }
+    latest.current = { routes, planned, highlight, airports, dark, layout: props.layout }
   })
 
   // One frame at a time: a request while one is waiting changes nothing, since the frame reads everything when it is drawn.
@@ -127,12 +143,51 @@ export function RouteGlobe(props: {
     view.current = { rotation: rotationFor([openingLon, openingLat]), zoom: 1 }
     requestDraw.current()
   }, [openingLon, openingLat])
-  useEffect(() => requestDraw.current(), [routes, planned, airports, dark, props.layout])
+  useEffect(() => requestDraw.current(), [routes, planned, highlight, airports, dark, props.layout])
+
+  // A turn to a place a page asked for: from the view as it is now (so a second turn mid-way bends from there), over 450 ms, easing out;
+  // with reduced motion, no turning, a 120 ms crossfade instead. A drag or a wheel turn takes over from it.
+  const cancelTurn = useRef(() => {})
+  useEffect(() => {
+    const target = props.turnTo
+    if (!target) return undefined
+    moved.current = true
+    if (prefersReducedMotion()) {
+      view.current = { ...view.current, rotation: rotationFor(target.centre) }
+      requestDraw.current()
+      const canvas = canvasRef.current
+      if (canvas && typeof canvas.animate === 'function')
+        canvas.animate([{ opacity: 0 }, { opacity: 1 }], FADE_MS)
+      return undefined
+    }
+    const turn = startTurn(view.current.rotation, target.centre, performance.now())
+    let id = 0
+    let stopped = false
+    const step = (): void => {
+      if (stopped) return
+      const { rotation, done } = turnAt(turn, performance.now())
+      view.current = { ...view.current, rotation }
+      requestDraw.current()
+      id = done ? 0 : requestAnimationFrame(step)
+    }
+    id = requestAnimationFrame(step)
+    const stop = (): void => {
+      stopped = true
+      if (id) cancelAnimationFrame(id)
+      id = 0
+    }
+    cancelTurn.current = stop
+    return () => {
+      stop()
+      cancelTurn.current = () => {}
+    }
+  }, [props.turnTo])
 
   useCanvasSize(boxRef, canvasRef, () => requestDraw.current())
   useWheelZoom(canvasRef, (event) => {
     if (props.zoomNeedsCtrl && !event.ctrlKey) return
     event.preventDefault()
+    cancelTurn.current()
     moved.current = true
     view.current = { ...view.current, zoom: wheelZoom(view.current.zoom, event.deltaY) }
     requestDraw.current()
@@ -141,7 +196,9 @@ export function RouteGlobe(props: {
     radius: () => currentRadius(boxRef.current, props.layout, view.current.zoom),
     rotation: () => view.current.rotation,
     onTurn: (rotation) => {
+      cancelTurn.current()
       moved.current = true
+      props.onMovedByHand?.()
       view.current = { ...view.current, rotation }
       requestDraw.current()
     },
@@ -156,15 +213,26 @@ export function RouteGlobe(props: {
         role="img"
         aria-label={props.label}
         data-testid="route-globe"
+        data-highlight={props.highlight ? 'true' : 'false'}
         className="block size-full cursor-grab touch-none active:cursor-grabbing"
         {...drag}
         onDoubleClick={() => {
+          props.onMovedByHand?.()
           moved.current = false
           view.current = { rotation: rotationFor([openingLon, openingLat]), zoom: 1 }
           requestDraw.current()
         }}
       />
     </div>
+  )
+}
+
+/**
+ * @returns Whether the person has asked their system for reduced motion.
+ */
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
   )
 }
 
@@ -177,6 +245,7 @@ export function RouteGlobe(props: {
  * @param latest The routes, the planned arc, the airports, the theme and the layout.
  * @param latest.routes The routes, prepared.
  * @param latest.planned The planned arc, prepared.
+ * @param latest.highlight The highlighted route, prepared.
  * @param latest.airports The airports.
  * @param latest.dark Whether the dark theme is on.
  * @param latest.layout Where the globe sits.
@@ -188,12 +257,15 @@ function paint(
   latest: {
     routes: readonly DrawnRoute[]
     planned: DrawnRoute['arc'] | null
+    highlight: DrawnRoute['arc'] | null
     airports: readonly DrawnAirport[]
     dark: boolean
     layout: (width: number, height: number) => GlobeLayout
   }
 ): void {
   if (!canvas || !box) return
+  // The view as drawn, for the end-to-end tests to watch a turn (a canvas shows nothing else they can read).
+  canvas.dataset.view = view.rotation.map((n) => n.toFixed(1)).join(' ')
   const width = box.clientWidth
   const height = box.clientHeight
   const ratio = window.devicePixelRatio || 1
@@ -213,6 +285,7 @@ function paint(
       land: LAND,
       routes: latest.routes,
       planned: latest.planned,
+      highlight: latest.highlight,
       airports: latest.airports
     },
     globePalette(latest.dark)

@@ -18,6 +18,7 @@ function setWinglog(overrides: Partial<WingLogApi> = {}): WingLogApi {
     logbookListFlightScores: vi.fn().mockResolvedValue([]),
     logbookListAllLandings: vi.fn().mockResolvedValue([]),
     logbookGetHomeStats: vi.fn().mockResolvedValue(HOME_STATS),
+    logbookGetRouteMap: vi.fn().mockResolvedValue({ routes: [], skippedRoutes: 0 }),
     ...overrides
   } as Partial<WingLogApi>
   window.winglog = api as WingLogApi

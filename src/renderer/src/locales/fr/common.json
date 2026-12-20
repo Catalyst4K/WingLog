@@ -451,6 +451,7 @@
     "whatsNewBody": "Accueil, vos propres compagnies aériennes et le Planning. La liste complète se trouve dans Paramètres → À propos et mises à jour."
   },
   "fleetView": {
+    "globeLabel": "Où se trouvent vos appareils",
     "atStand": "poste {{stand}}",
     "title": "Flotte",
     "newAircraft": "Nouvel appareil",
@@ -539,7 +540,7 @@
       "unretired": "{{registration}} est de nouveau actif.",
       "replaced": "{{registration}} retiré, remplacé par {{replacement}}."
     },
-    "standNote": "Le poste est l’endroit où l’appareil s’est garé en dernier sur cet aéroport, d’après le simulateur ; vide s’il n’a pas été enregistré ou si l’appareil a bougé depuis.",
+    "standNote": "Poste : là où l’appareil s’est garé en dernier sur cet aéroport. Vide s’il a bougé depuis.",
     "listRow": {
       "hours": "{{hours}} h",
       "flights_one": "{{figure}} vol",
