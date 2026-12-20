@@ -540,7 +540,7 @@
       "unretired": "{{registration}} è di nuovo attivo.",
       "replaced": "{{registration}} ritirato, sostituito da {{replacement}}."
     },
-    "standNote": "Piazzola: dove ha parcheggiato l’ultima volta in quell’aeroporto. Vuota se da allora si è spostato.",
+    "standNote": "Piazzola: dove ha parcheggiato l’ultima volta in quell’aeroporto. Vuoto se da allora si è spostato.",
     "listRow": {
       "hours": "{{hours}} h",
       "flights_one": "{{figure}} volo",

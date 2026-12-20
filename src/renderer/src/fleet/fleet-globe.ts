@@ -66,5 +66,6 @@ export function fleetGlobeInputs(
  * @returns Their airports' ICAO codes, sorted, so the same fleet always asks the same thing.
  */
 export function fleetAirportCodes(aircraft: readonly FleetGlobeAircraft[]): string[] {
-  return [...new Set(aircraft.flatMap((a) => (a.icao ? [a.icao] : [])))].sort()
+  // ZZZZ is where a flight ended with no listed airport in range: no place on the globe, and not an airport to count.
+  return [...new Set(aircraft.flatMap((a) => (a.icao && a.icao !== 'ZZZZ' ? [a.icao] : [])))].sort()
 }

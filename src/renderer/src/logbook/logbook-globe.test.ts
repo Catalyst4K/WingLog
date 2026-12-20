@@ -35,6 +35,14 @@ describe('logbookGlobeInputs', () => {
     expect(labels(inputs)).toContainEqual(['WSSS', true])
   })
 
+  it('keeps the opening view whatever the list rests on, so a rest only turns the globe and never snaps it first', () => {
+    const opening = logbookGlobeInputs(ROUTE_MAP, null).openingCentre
+    expect(logbookGlobeInputs(ROUTE_MAP, { kind: 'airport', icao: 'WSSS' }).openingCentre).toEqual(opening)
+    expect(logbookGlobeInputs(ROUTE_MAP, { kind: 'route', dep: 'EGLL', arr: 'WSSS' }).openingCentre).toEqual(
+      opening
+    )
+  })
+
   it('draws no highlight for a flight whose airport is not on the map', () => {
     expect(logbookGlobeInputs(ROUTE_MAP, { kind: 'route', dep: 'VHHH', arr: 'ZZZZ' }).highlight).toBeNull()
     expect(logbookGlobeInputs(EMPTY_ROUTE_MAP, null).routes).toEqual([])

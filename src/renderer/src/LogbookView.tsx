@@ -219,6 +219,7 @@ export function LogbookView(props: {
       onTabChange={setTab}
       loading={loading}
       flights={flights}
+      shownFlights={shownFlights}
       stats={stats}
       landings={allLandings}
       routeMap={routeMap}

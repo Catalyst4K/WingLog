@@ -51,12 +51,13 @@ export function FleetList(props: {
   const { turnTo, pinnedKey, rowHandlers } = useListFocus()
 
   const located = props.active.map((a) => ({ registration: a.registration, icao: props.airportOf(a) }))
-  const positions = useAirportPositions(fleetAirportCodes(located), 'FleetList')
+  const airportCodes = fleetAirportCodes(located)
+  const positions = useAirportPositions(airportCodes, 'FleetList')
   const pinned = props.active.find((a) => String(a.id) === pinnedKey) ?? null
   const globe = fleetGlobeInputs(located, positions, pinned ? props.airportOf(pinned) : null)
 
   const number = new Intl.NumberFormat(i18n.language)
-  const airportCount = new Set(located.flatMap((a) => (a.icao ? [a.icao] : []))).size
+  const airportCount = airportCodes.length
   const countCard = props.active.length > 0 && (
     <CountCard
       items={[

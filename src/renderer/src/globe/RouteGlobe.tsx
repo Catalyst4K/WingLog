@@ -210,6 +210,7 @@ export function RouteGlobe(props: {
         role="img"
         aria-label={props.label}
         data-testid="route-globe"
+        data-highlight={props.highlight ? 'true' : 'false'}
         className="block size-full cursor-grab touch-none active:cursor-grabbing"
         {...drag}
         onDoubleClick={() => {
@@ -259,6 +260,8 @@ function paint(
   }
 ): void {
   if (!canvas || !box) return
+  // The view as drawn, for the end-to-end tests to watch a turn (a canvas shows nothing else they can read).
+  canvas.dataset.view = view.rotation.map((n) => n.toFixed(1)).join(' ')
   const width = box.clientWidth
   const height = box.clientHeight
   const ratio = window.devicePixelRatio || 1

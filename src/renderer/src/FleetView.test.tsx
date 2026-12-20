@@ -1180,7 +1180,9 @@ describe('FleetView in glass over the globe (docs glass-lists.md, step 2)', () =
     render(<FleetView onOpenFlightInLogbook={vi.fn()} />)
     await screen.findByText('B-TWO')
     // The rows only follow the pointer once the airports' positions are in.
-    await waitFor(() => expect(screen.getByText('B-TWO').closest('tr')).toHaveAttribute('tabindex', '0'))
+    await waitFor(() =>
+      expect(screen.getByText('B-TWO').closest('tr')).toHaveAttribute('data-turns-globe', 'true')
+    )
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
     try {
       const row = screen.getByText('B-TWO').closest('tr') as HTMLElement

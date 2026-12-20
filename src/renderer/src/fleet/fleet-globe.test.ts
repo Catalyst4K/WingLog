@@ -47,6 +47,15 @@ describe('fleetGlobeInputs', () => {
 })
 
 describe('fleetAirportCodes', () => {
+  it('leaves out ZZZZ, the unknown airport, which has no place on the globe and is not an airport to count', () => {
+    expect(
+      fleetAirportCodes([
+        { registration: 'G-ONE', icao: 'ZZZZ' },
+        { registration: 'G-TWO', icao: 'EGLL' }
+      ])
+    ).toEqual(['EGLL'])
+  })
+
   it('gives each airport once, sorted, leaving out aircraft with none', () => {
     expect(
       fleetAirportCodes([

@@ -63,7 +63,9 @@ export function logbookGlobeInputs(map: RouteMap, focus: LogbookFocus): LogbookG
     const position = positions.get(focus.icao)
     // The landing's airport is ringed and labelled as Home rings the current airport.
     const current = position ? { icao: focus.icao, position: { lon: position[0], lat: position[1] } } : null
-    return { ...homeGlobeInputs(map, current), highlight: null }
+    // The opening view stays the unfocused one: Home leans it toward its current airport, which here would snap the globe before it turns.
+    const { openingCentre } = homeGlobeInputs(map, null)
+    return { ...homeGlobeInputs(map, current), openingCentre, highlight: null }
   }
   if (focus?.kind === 'route') {
     const a = positions.get(focus.dep)

@@ -530,7 +530,7 @@
       "unretired": "{{registration}} 已重新在役。",
       "replaced": "{{registration}} 已退役，由 {{replacement}} 替代。"
     },
-    "standNote": "机位：飞机上次在该机场停放的位置。此后已移动则留空。",
+    "standNote": "停机位：飞机上次在该机场停放的位置。此后已移动则留空。",
     "listRow": {
       "hours": "{{hours}} 小时",
       "flights_other": "{{figure}} 个航班"

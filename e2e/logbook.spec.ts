@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { launchApp } from './launch-app'
 import { electronBinary } from './electron-binary'
 
@@ -72,25 +72,61 @@ test('a narrow window’s list rows say what their figures are, since they have 
   }
 })
 
-// The glass lists (docs glass-lists.md, steps 2 and 3): resting on a row turns the globe behind the list to it and marks the row; the
-// row still opens its page. With reduced motion the globe cuts instead of turning, and the row is marked all the same.
+// The glass lists (docs glass-lists.md, steps 2 and 3; board 22): resting on a row turns the globe behind the list to it and marks the
+// row; the row still opens its page. The globe's canvas carries its view as drawn (`data-view`): a turn passes through many views on
+// its way, and with reduced motion the globe cuts straight to the new one (and crossfades).
+
+/** Starts recording each view the globe draws. */
+async function watchViews(window: Page): Promise<void> {
+  await window.getByTestId('route-globe').evaluate((canvas) => {
+    const seen = [canvas.getAttribute('data-view')]
+    ;(window as unknown as { views: (string | null)[] }).views = seen
+    new MutationObserver(() => seen.push(canvas.getAttribute('data-view'))).observe(canvas, {
+      attributes: true,
+      attributeFilter: ['data-view']
+    })
+  })
+}
+
+/** The distinct views drawn since `watchViews`, once the globe has settled. */
+async function viewsDrawn(window: Page): Promise<string[]> {
+  await window.waitForTimeout(800) // the 150 ms rest and the 450 ms turn, with room to spare
+  const views = await window.evaluate(() => (window as unknown as { views: (string | null)[] }).views)
+  return [...new Set(views)].filter((v): v is string => v !== null)
+}
+
 for (const motion of ['no-preference', 'reduce'] as const) {
   test(`resting on a Fleet row and a Logbook row turns the globe to it, and the row still opens (motion: ${motion})`, async () => {
     const { window, cleanup } = await launchApp({ userDataDir })
     try {
       await window.emulateMedia({ reducedMotion: motion })
+      const expectMoved = async (): Promise<void> => {
+        const views = await viewsDrawn(window)
+        if (motion === 'reduce')
+          expect(views).toHaveLength(2) // the view before and the new one: a cut, no turn
+        else expect(views.length).toBeGreaterThan(2) // the turn's frames between them
+      }
+
       await window.getByRole('tab', { name: 'Fleet' }).click()
-      await expect(window.getByTestId('route-globe')).toBeVisible()
+      await expect(window.getByTestId('route-globe')).toHaveAttribute('data-view', /./)
       const aircraft = window.getByRole('row', { name: /G-TEST/ })
+      await expect(aircraft).toHaveAttribute('data-turns-globe', 'true')
+      await watchViews(window)
       await aircraft.hover()
       await expect(aircraft).toHaveAttribute('data-pinned', 'true')
+      await expectMoved()
+      await aircraft.click()
+      await expect(window.getByRole('heading', { name: /G-TEST/ })).toBeVisible()
 
       await window.getByRole('tab', { name: 'Logbook' }).click()
       await expect(window.getByTestId('list-count-card')).toContainText('flights')
-      await expect(window.getByTestId('route-globe')).toBeVisible()
+      await expect(window.getByTestId('route-globe')).toHaveAttribute('data-view', /./)
       const flight = window.getByRole('row', { name: /EGLL.*EGCC/ })
+      await expect(flight).toHaveAttribute('data-turns-globe', 'true')
+      await watchViews(window)
       await flight.hover()
       await expect(flight).toHaveAttribute('data-pinned', 'true')
+      await expectMoved()
       await flight.click()
       await expect(window.getByText('EGLL → EGCC')).toBeVisible()
     } finally {

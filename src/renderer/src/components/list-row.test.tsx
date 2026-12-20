@@ -45,7 +45,13 @@ describe('listRowProps', () => {
     render(<Row onOpen={() => {}} pinned onPointerEnter={onPointerEnter} />)
     const row = screen.getByTestId('row')
     expect(row).toHaveAttribute('data-pinned', 'true')
+    expect(row).toHaveAttribute('data-turns-globe', 'true')
     fireEvent.pointerEnter(row)
     expect(onPointerEnter).toHaveBeenCalled()
+  })
+
+  it('says the row does not turn the globe until it has its handlers', () => {
+    render(<Row onOpen={() => {}} />)
+    expect(screen.getByTestId('row')).toHaveAttribute('data-turns-globe', 'false')
   })
 })

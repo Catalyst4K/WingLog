@@ -2,7 +2,7 @@
  * The glass column a list sits in, down the left from just below the header, over a globe (docs glass-lists.md, boards 03 and 12): 724 px
  * wide on the 1280 board, and the page's width less its margins when the window is narrower. It is as tall as its list, up to the page's
  * height, and the list scrolls inside it under a header that stays put (the tabs, the page's buttons, and the airline chips when
- * `virtual-airline.md` adds them). A count card can sit at the top right. Stats widens the column to the page and drops the card. The
+ * `virtual-airline.md` adds them). A count card can sit at the top right, from 960 px of page (narrower, it would cover the header). Stats widens the column to the page and drops the card. The
  * page puts this and a `ListGlobe` in one `relative` box. In a narrow window the column sits in the page's flow instead, the globe below
  * it, and the page scrolls (no count card there, as the 760 boards draw it).
  */
@@ -52,7 +52,11 @@ export function ListColumn(props: {
         </div>
       </section>
       {props.countCard && !props.wide && !props.narrow && (
-        <div data-testid="list-count-card" className="glass-panel absolute top-4 right-4 z-10 px-4 py-2.5">
+        // Only where it clears the column (16 + 724 px, then the card): between the narrow layout and 960 px it would cover the header.
+        <div
+          data-testid="list-count-card"
+          className="glass-panel absolute top-4 right-4 z-10 hidden px-4 py-2.5 @min-[60rem]:block"
+        >
           {props.countCard}
         </div>
       )}

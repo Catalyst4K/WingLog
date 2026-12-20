@@ -29,6 +29,7 @@ import {
 import { lazyView } from './app/lazy-view'
 import { ErrorBoundary } from './ErrorBoundary'
 import { SkyGround } from './sky/SkyGround'
+import { cn } from '@/lib/utils'
 import { PADDED_PAGE_CLASS } from './components/PaddedPage'
 import { useDisplaySettings, type DisplaySettings } from './app/use-display-settings'
 
@@ -67,11 +68,14 @@ const GLOBE_PAGES: ReadonlySet<AppPageId> = new Set<AppPageId>(['home', 'fleet',
  * prefetching makes the cold-click delay go away, this just means a slow one (prefetch
  * hadn't finished yet) shows the page frame rather than nothing at all.
  *
+ * @param props Whether it pads itself (on a globe page).
+ * @param props.padded True on a globe page.
  * @returns The element.
  */
-function PageSkeleton(): React.JSX.Element {
+function PageSkeleton(props: { padded: boolean }): React.JSX.Element {
   return (
-    <div className="flex flex-col gap-4">
+    // A globe page's frame is full-bleed, so the skeleton brings the padding the other pages' frame gives it.
+    <div className={cn('flex flex-col gap-4', props.padded && PADDED_PAGE_CLASS)}>
       <Skeleton className="h-8 w-40" />
       <Skeleton className="h-32 w-full" />
       <Skeleton className="h-32 w-full" />
@@ -166,7 +170,7 @@ function CurrentPage(props: {
           onConnect={nav.openConnect}
         />
       )}
-      <Suspense fallback={<PageSkeleton />}>
+      <Suspense fallback={<PageSkeleton padded={GLOBE_PAGES.has(page)} />}>
         {page === 'fleet' && (
           <FleetView
             onOpenFlightInLogbook={nav.openFlightInLogbook}

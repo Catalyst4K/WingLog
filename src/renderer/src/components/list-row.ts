@@ -33,6 +33,7 @@ export function listRowProps(options: {
   onClick: () => void
   onKeyDown: (event: React.KeyboardEvent) => void
   'data-pinned': boolean
+  'data-turns-globe': boolean
 } {
   return {
     ...options.focus,
@@ -44,6 +45,8 @@ export function listRowProps(options: {
       event.preventDefault()
       options.onOpen()
     },
-    'data-pinned': options.pinned
+    'data-pinned': options.pinned,
+    // Whether resting here turns the globe: false until the row's place on it is known.
+    'data-turns-globe': options.focus !== undefined
   }
 }

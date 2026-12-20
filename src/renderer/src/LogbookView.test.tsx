@@ -1808,7 +1808,7 @@ describe('LogbookView in glass over the globe (docs glass-lists.md, step 3)', ()
     await screen.findByText('TA200')
     // The rows only follow the pointer once the route map is in.
     await waitFor(() =>
-      expect(screen.getByText('TA200').closest('tr')).toHaveAttribute('data-pinned', 'false')
+      expect(screen.getByText('TA200').closest('tr')).toHaveAttribute('data-turns-globe', 'true')
     )
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
     try {
@@ -1822,6 +1822,32 @@ describe('LogbookView in glass over the globe (docs glass-lists.md, step 3)', ()
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('draws the pinned flight bold only while its row is on screen: not on another tab', async () => {
+    setWinglog({
+      logbookListCompletedFlights: vi.fn().mockResolvedValue(flights),
+      aircraftList: vi.fn().mockResolvedValue([makeAircraft()]),
+      logbookGetRouteMap: vi.fn().mockResolvedValue(routeMap)
+    })
+    const user = userEvent.setup()
+    render(<LogbookView weightUnit="kg" landingDistanceUnit="ft" />)
+    await screen.findByText('TA200')
+    await waitFor(() =>
+      expect(screen.getByText('TA200').closest('tr')).toHaveAttribute('data-turns-globe', 'true')
+    )
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+    try {
+      fireEvent.pointerEnter(screen.getByText('TA200').closest('tr') as HTMLElement)
+      act(() => vi.advanceTimersByTime(200))
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(screen.getByTestId('route-globe')).toHaveAttribute('data-highlight', 'true')
+    await user.click(screen.getByRole('tab', { name: 'Landings' }))
+    expect(screen.getByTestId('route-globe')).toHaveAttribute('data-highlight', 'false')
+    await user.click(screen.getByRole('tab', { name: 'Flights' }))
+    expect(screen.getByTestId('route-globe')).toHaveAttribute('data-highlight', 'true')
   })
 
   it('opens a flight from the whole row, by a click or by Enter', async () => {

@@ -537,7 +537,7 @@
       "unretired": "{{registration}} ist wieder aktiv.",
       "replaced": "{{registration}} ausgemustert, ersetzt durch {{replacement}}."
     },
-    "standNote": "Stand: wo das Flugzeug an diesem Flughafen zuletzt geparkt hat. Leer, wenn es seitdem weitergeflogen ist.",
+    "standNote": "Position: wo das Flugzeug an diesem Flughafen zuletzt geparkt hat. Leer, wenn es sich seitdem bewegt hat.",
     "listRow": {
       "hours": "{{hours}} Std.",
       "flights_one": "{{figure}} Flug",

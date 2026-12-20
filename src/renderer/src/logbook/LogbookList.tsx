@@ -37,6 +37,8 @@ export function LogbookList(props: {
   loading: boolean
   /** Every completed flight. */
   flights: LogbookFlight[]
+  /** The flights the network filter shows. */
+  shownFlights: LogbookFlight[]
   stats: LogbookStats | null
   landings: LandingListRow[] | undefined
   routeMap: RouteMap | null
@@ -53,8 +55,9 @@ export function LogbookList(props: {
   const narrow = useNarrowWindow()
   const { turnTo, globe, flightFocus, landingFocus, pinnedFlightId, pinnedLandingId } = useLogbookGlobe(
     props.routeMap,
-    props.flights,
-    props.landings
+    // Only a row on screen draws its route bold or rings its airport: not one on the other tab, or hidden by the network filter.
+    props.tab === 'flights' ? props.shownFlights : [],
+    props.tab === 'landings' ? props.landings : undefined
   )
 
   const hasFlights = !props.loading && props.flights.length > 0
@@ -140,8 +143,8 @@ export function LogbookList(props: {
  * The globe behind the Logbook's list: the routes, the pinned row's route or airport, and each row's handlers to turn the globe to it.
  *
  * @param routeMap Every route flown, or null until it is read.
- * @param flights Every completed flight.
- * @param landings Every landing, once read.
+ * @param flights The flights on screen.
+ * @param landings The landings on screen, once read.
  * @returns The globe's inputs and turn, each row's handlers, and the pinned flight and landing.
  */
 function useLogbookGlobe(
