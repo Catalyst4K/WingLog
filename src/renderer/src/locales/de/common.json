@@ -1051,6 +1051,7 @@
     "connecting": "Verbindung zu GSX wird hergestellt…",
     "disconnected": "Nicht mit GSX verbunden.",
     "menuHeaderClosed": "GSX-Menü",
+    "standDetails": "Positionsdetails",
     "tapToOpen": "Antippen zum Öffnen",
     "commands": "Befehle",
     "services": "Dienste",

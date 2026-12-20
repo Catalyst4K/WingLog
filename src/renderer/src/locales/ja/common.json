@@ -1040,6 +1040,7 @@
     "connecting": "GSXに接続中…",
     "disconnected": "GSXに接続されていません。",
     "menuHeaderClosed": "GSXメニュー",
+    "standDetails": "スポットの詳細",
     "tapToOpen": "タップして開く",
     "commands": "コマンド",
     "services": "サービス",
