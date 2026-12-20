@@ -6,7 +6,7 @@ import { nearestStand } from '@shared/stands'
 import { winglogApi } from '../data/winglog-api'
 import { useLiveClient, useLiveTopic } from '../live/LiveClient'
 import { serviceLight } from '../gsx-remote-format'
-import { StatusLight } from '../components/StatusLight'
+import { ServiceLight } from '../GsxServices'
 
 type Service = GsxRemoteServiceStatus
 const pins: Record<string, [number, number]> = {
@@ -15,7 +15,6 @@ const pins: Record<string, [number, number]> = {
   Catering: [1, -14],
   Refueling: [1, 2],
   Departure: [-1, 19],
-  OperateJetways: [-1, -22],
   GPU: [1, -21],
   OperateStairs: [-1, 10],
   Lavatory: [1, 15],
@@ -24,7 +23,36 @@ const pins: Record<string, [number, number]> = {
   DeIce: [-1, 2]
 }
 const aircraft =
-  'M0 -20 Q2 -19 2 -14 L2 -5 18 4 18 6 2 1 1 13 7 17 7 18 1 17 0 20 -1 17 -7 18 -7 17 -1 13 -2 1 -18 6 -18 4 -2 -5 -2 -14 Q-2 -19 0 -20Z'
+  'M0,-20 C1.6,-20 2.2,-17 2.2,-14 L2.2,-5 L19,3 L19,5.6 L2.2,1.6 L1.6,11 L7,14.6 L7,16.6 L0.8,15.4 L0,17.5 L-0.8,15.4 L-7,16.6 L-7,14.6 L-1.6,11 L-2.2,1.6 L-19,5.6 L-19,3 L-2.2,-5 L-2.2,-14 C-2.2,-17 -1.6,-20 0,-20 Z'
+
+/**
+ * A fixed bridge to the round pivot and a moving tube ending at the L1 cabin.
+ * @param props Terminal edge, stand offset and GSX docking state in the nose-up frame.
+ * @returns The two sections, pivot and door cabin.
+ */
+function Jetway(props: { edge: number; ahead: number; docked: boolean }): React.JSX.Element {
+  const pivot = props.edge + 4
+  const x = props.docked ? -2.8 : -21
+  const y = props.docked ? -16.6 - props.ahead : pivot + 5
+  return (
+    <g
+      data-jetway={props.docked ? 'docked' : 'folded'}
+      stroke="var(--stand-line)"
+      fill="var(--terminal)"
+      strokeWidth=".3"
+      strokeLinecap="round"
+    >
+      <path d={`M-13 ${props.edge}V${pivot}`} strokeWidth="2.2" />
+      <path d={`M-13 ${props.edge}V${pivot}`} stroke="var(--terminal)" strokeWidth="1.55" />
+      <path d={`M-13 ${pivot}L${x} ${y}`} strokeWidth="1.95" />
+      <path d={`M-13 ${pivot}L${x} ${y}`} stroke="var(--terminal)" strokeWidth="1.3" />
+      <circle cx="-13" cy={pivot} r="1.35" />
+      <circle cx="-13" cy={pivot} r=".43" fill="var(--stand-line)" stroke="none" />
+      <rect x={x - 1.15} y={y - 1.15} width="2.3" height="2.3" rx=".35" />
+      <path d={`M${x + 0.85} ${y - 0.78}v1.56`} stroke="currentColor" opacity=".55" />
+    </g>
+  )
+}
 
 /** A nose-up apron in metres. The service list provides the accessible text for the pins.
  * @param props Stand geometry, live services and occupied neighbours.
@@ -34,18 +62,17 @@ export function StandPicture(props: {
   geometry: Geometry
   services: Service[]
   occupied?: string[]
+  area?: string | null
 }): React.JSX.Element {
   const { geometry: g, services, occupied = [] } = props
   const edge = -(g.terminalAheadM ?? 28)
   const docked = services.some((s) => s.id === 'OperateJetways' && s.detail?.phase === 'docked')
   const cargo = services.flatMap((service) => service.detail?.cargo ?? [])
-  const active = services.filter(
-    (s) => Object.hasOwn(pins, s.id) && serviceLight(s) !== 'off' && !(g.remote && s.id === 'OperateJetways')
-  )
+  const active = services.filter((s) => Object.hasOwn(pins, s.id) && serviceLight(s) !== 'off')
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none relative isolate order-2 h-80 overflow-hidden rounded-xl bg-[#e4e0d5] text-[#15171a] dark:bg-[#242424] dark:text-[#f3f0e9] @3xl:absolute @3xl:inset-0 @3xl:h-auto"
+      className="pointer-events-none relative isolate order-2 h-80 overflow-hidden rounded-xl bg-[#e4e0d4] [--stand-line:#aea693] [--terminal:#d6d0c0] dark:[--stand-line:#68665e] dark:[--terminal:#383733] text-[#15171a] dark:bg-[#2a2a27] dark:text-[#f3f0e9] @3xl:absolute @3xl:inset-0 @3xl:h-auto"
     >
       <svg
         className="absolute inset-0 size-full"
@@ -53,38 +80,60 @@ export function StandPicture(props: {
         preserveAspectRatio="xMidYMid meet"
         overflow="visible"
       >
-        <path d="M-300 34H300" stroke="#d7a638" strokeWidth=".23" />
+        <rect x="-300" y="27.5" width="600" height="13" fill="currentColor" opacity=".045" />
+        <path d="M-300 34H300" stroke="#e5b611" strokeWidth=".3" />
+        <path d="M-300 21H300" stroke="var(--stand-line)" strokeWidth=".21" strokeDasharray="1.25 1" />
         {!g.remote && (
-          <rect x="-300" y={edge - 80} width="600" height="80" fill="currentColor" opacity=".11" />
+          <g>
+            <rect
+              x="-300"
+              y={edge - 80}
+              width="600"
+              height="80"
+              fill="var(--terminal)"
+              stroke="var(--stand-line)"
+              strokeWidth=".28"
+            />
+            {props.area && (
+              <text
+                y={edge - 6}
+                fontSize="2.1"
+                letterSpacing=".32"
+                textAnchor="middle"
+                fill="currentColor"
+                opacity=".72"
+              >
+                {props.area.toUpperCase()}
+              </text>
+            )}
+          </g>
         )}
         {[g.mine, ...g.row].map((s) => (
           <g key={s.name} transform={`translate(${s.rightM} 0)`}>
             <path
-              d={`M0 ${-s.aheadM - 21} V28 Q0 34 6 34 M0 28 Q0 34 -6 34`}
+              d={`M0 ${g.remote ? -s.aheadM - 20 : edge + 0.4} V27 Q0 34 ${s.rightM < 0 ? 7 : -7} 34`}
               fill="none"
-              stroke="#d7a638"
+              stroke="#e5b611"
               strokeWidth=".24"
             />
-            <text y={edge - 1.6} fontSize="3.3" fontWeight="600" textAnchor="middle" fill="currentColor">
+            <path d={`M-2 ${-s.aheadM - 20}h4`} stroke="var(--stand-line)" strokeWidth=".48" />
+            <text
+              y={g.remote ? -s.aheadM - 23 : edge - 1.6}
+              fontSize="3.3"
+              fontWeight="600"
+              textAnchor="middle"
+              fill="currentColor"
+            >
               {s.name}
             </text>
             {occupied.includes(s.name) && s !== g.mine && (
               <path d={aircraft} transform={`translate(0 ${-s.aheadM})`} fill="currentColor" opacity=".2" />
             )}
+            {!g.remote && s !== g.mine && <Jetway edge={edge} ahead={s.aheadM} docked={false} />}
           </g>
         ))}
-        {!g.remote && (
-          <path
-            data-jetway={docked ? 'docked' : 'folded'}
-            d={`M-14 ${edge} v5 l${docked ? '12 ' + (-19 - edge) : '-6 3'}`}
-            stroke="currentColor"
-            opacity=".26"
-            strokeWidth="2.5"
-            strokeLinejoin="round"
-            fill="none"
-          />
-        )}
         <path fill="currentColor" d={aircraft} />
+        {!g.remote && <Jetway edge={edge} ahead={0} docked={docked} />}
       </svg>
       {cargo.map((hold, index) => (
         <span
@@ -100,11 +149,14 @@ export function StandPicture(props: {
         return (
           <span
             key={s.id}
-            className="glass-panel absolute flex max-w-[42%] @3xl:max-w-[12%] -translate-y-1/2 items-center gap-1.5 px-2 py-1 text-xs"
+            className="glass-panel absolute flex rounded-full font-medium max-w-[42%] @3xl:max-w-[12%] -translate-y-1/2 items-center gap-1.5 px-2 py-1 text-xs"
             style={{ top: `${50 + (y * 100) / 90}%`, [side < 0 ? 'right' : 'left']: '54%' }}
           >
-            <StatusLight state={serviceLight(s)} />
-            <span className="truncate">{s.displayName}</span>
+            <ServiceLight state={serviceLight(s)} />
+            <span className="truncate">
+              {s.displayName}
+              {s.id === 'Boarding' || s.id === 'Deboarding' ? ' · L1' : s.id === 'Catering' ? ' · R1' : ''}
+            </span>
           </span>
         )
       })}
@@ -116,7 +168,11 @@ export function StandPicture(props: {
  * @param props Airport identifier and live services.
  * @returns The picture at a known stand, otherwise nothing.
  */
-export function LiveStand(props: { icao: string; services: Service[] }): React.JSX.Element | null {
+export function LiveStand(props: {
+  icao: string
+  services: Service[]
+  area: string | null
+}): React.JSX.Element | null {
   const { icao, services } = props
   const [stands, setStands] = useState<NavdataStand[]>([])
   const [mine, setMine] = useState<NavdataStand | null>(null)
@@ -150,5 +206,5 @@ export function LiveStand(props: { icao: string; services: Service[] }): React.J
   const occupied = traffic.aircraft.flatMap((a) =>
     a.onGround ? (nearestStand(stands, { lat: a.latitude, lon: a.longitude })?.name ?? []) : []
   )
-  return <StandPicture geometry={geometry} services={services} occupied={occupied} />
+  return <StandPicture geometry={geometry} area={props.area} services={services} occupied={occupied} />
 }

@@ -19,11 +19,18 @@ const jetway = {
 }
 it('shows a docked or folded jetway at a terminal and omits it on a remote apron', () => {
   const geometry = buildStandPicture(mine, [mine, next])
-  const { container, rerender } = render(<StandPicture geometry={geometry} services={[jetway]} />)
+  const { container, rerender } = render(
+    <StandPicture geometry={geometry} services={[jetway]} area="T1 North" />
+  )
   expect(container).toHaveTextContent('N7')
-  expect(container.querySelector('[data-jetway="docked"]')).toBeInTheDocument()
+  expect(container).toHaveTextContent('T1 NORTH')
+  const docked = container.querySelector('[data-jetway="docked"]')
+  expect(docked?.querySelector('circle')).toHaveAttribute('cx', '-13')
+  expect(docked?.querySelector('rect')).toHaveAttribute('rx', '.35')
+  expect(container.querySelectorAll('[data-jetway="folded"]')).toHaveLength(1)
   rerender(<StandPicture geometry={geometry} services={[]} />)
-  expect(container.querySelector('[data-jetway="folded"]')).toBeInTheDocument()
+  expect(container.querySelectorAll('[data-jetway="folded"]')).toHaveLength(2)
+  expect(container.querySelector('[data-jetway="docked"]')).toBeNull()
   rerender(<StandPicture geometry={buildStandPicture(mine, [mine])} services={[jetway]} />)
   expect(container.querySelector('[data-jetway]')).toBeNull()
   expect(container).toHaveTextContent('N6')

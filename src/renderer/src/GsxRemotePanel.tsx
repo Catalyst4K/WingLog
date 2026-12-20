@@ -503,7 +503,12 @@ export function GsxRemotePanel(props: { canEditRoutines?: boolean }): React.JSX.
         {gate?.airportIcao &&
           status.state === 'connected' &&
           typeof winglogApi().navdataGetStands === 'function' && (
-            <LiveStand key={gate.airportIcao} icao={gate.airportIcao} services={services} />
+            <LiveStand
+              area={parseGsxParking(gate.parking).area}
+              key={gate.airportIcao}
+              icao={gate.airportIcao}
+              services={services}
+            />
           )}
         <div className="contents @3xl:col-start-3 @3xl:flex @3xl:flex-col @3xl:gap-3">
           <div className="relative z-10 min-w-0 order-3 flex flex-col gap-3">

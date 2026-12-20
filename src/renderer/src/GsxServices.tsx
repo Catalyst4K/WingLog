@@ -88,7 +88,7 @@ function ServiceProgress(props: { service: GsxRemoteServiceStatus }): React.JSX.
  * @param props The light's state (amber is "under way").
  * @returns The element.
  */
-function ServiceLight(props: { state: LightState }): React.JSX.Element {
+export function ServiceLight(props: { state: LightState }): React.JSX.Element {
   const common = 'size-2.5 shrink-0 rounded-full'
   if (props.state === 'amber') {
     return (
