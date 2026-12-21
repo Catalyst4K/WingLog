@@ -486,6 +486,7 @@
     "cancel": "Cancel",
     "fleet": "Fleet",
     "hint": "Choose Personal or one of your airlines. The operator is used for SimBrief.",
+    "editHint": "Name, codes and colour for this airline.",
     "history": "Flights already flown stay with their original airline.",
     "name": "Name",
     "icao": "ICAO",
@@ -497,7 +498,7 @@
     "replace": "Replace picture…",
     "code": "Use IATA code",
     "used": "{{code}} is also a real airline’s code. You can still use it.",
-    "consequences": "Delete {{name}} and its scheduled flights? Its active aircraft ({{total}}) will retire into Personal. Past flights keep the airline name.",
+    "consequences": "Delete {{name}} and its scheduled flights? Its active aircraft ({{total}}) move to Personal and are retired. Past flights keep the airline name.",
     "keep": "Keep aircraft active in Personal"
   },
   "fleetView": {

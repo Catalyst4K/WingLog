@@ -218,7 +218,7 @@ function Editor(
                 })
               : mode === 'move'
                 ? t('ownFleet.history')
-                : t('ownFleet.hint')}
+                : t('ownFleet.editHint')}
           </DialogDescription>
         </DialogHeader>
         <form

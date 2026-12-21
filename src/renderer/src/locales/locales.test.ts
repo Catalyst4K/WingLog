@@ -91,3 +91,12 @@ it.each(Object.entries(EXPANSION_CATALOGUES))('%s preserves placeholders in ever
   const { pluralCategories } = new Intl.PluralRules(locale).resolvedOptions()
   expect(interpolationKeys(catalogue)).toEqual(interpolationKeys(en, pluralCategories))
 })
+
+describe('tab names', () => {
+  it.each(Object.entries({ en, ...CATALOGUES }))('gives every tab its own name in %s', (_, catalogue) => {
+    const names = Object.values((catalogue as { app: { tabs: Record<string, string> } }).app.tabs).map((name) =>
+      name.toLocaleLowerCase()
+    )
+    expect(names.filter((name, i) => names.indexOf(name) !== i)).toEqual([])
+  })
+})
