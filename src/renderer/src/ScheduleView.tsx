@@ -1,27 +1,25 @@
 /** The glass schedule and its routes. */
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
+import { Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { isRetired } from '@shared/aircraft'
-import type { Airline, Aircraft, FleetStats, ScheduledFlight, ScheduleDispatch } from '@shared/ipc'
+import type { Aircraft, Airline, DispatchOfp, ScheduledFlight, ScheduleDispatch } from '@shared/ipc'
 import { Button } from '@/components/ui/button'
-import { toast } from 'sonner'
 import { AirlineChips, type FleetPage } from './airlines/FleetAirlines'
 import { CountCard } from './components/CountCard'
 import { LIST_STACK_WIDTH, ListColumn } from './components/ListColumn'
 import { ListPageLayout, ListPreviewActions } from './components/ListPreviewActions'
 import { useGlobeTarget, useListPreview } from './components/use-list-preview'
 import { ListGlobe } from './globe/ListGlobe'
-import { useAirportPositions } from './globe/use-airport-positions'
 import { useListFocus, withGlobeReveal } from './globe/use-list-focus'
 import { useNarrowWindow } from './hooks/use-narrow-window'
 import { useConfirm } from './hooks/use-confirm'
-import { useDataChanged } from './app/use-data-changed'
-import { winglogApi } from './data/winglog-api'
-import { runAsync } from './report-error'
-import { logbookGlobeInputs, routeCentre, routeMapPositions } from './logbook/logbook-globe'
 import { ScheduleEditor } from './schedule/ScheduleEditor'
 import { ScheduleRows } from './schedule/ScheduleRows'
 import { expectedAirport } from './schedule/schedule-data'
+import { dateLanguage, formatWait } from './schedule/schedule-format'
+import { useScheduleGlobe } from './schedule/use-schedule-globe'
+import { useNow, useSchedule } from './schedule/use-schedule'
+import { useScheduleActions } from './schedule/use-schedule-actions'
 
 /**
  * @param props Navigation and the current Dispatch state.
@@ -32,20 +30,17 @@ export function ScheduleView(props: {
   onDispatch: () => void
   onTrack: () => void
   hasPlan: boolean
+  /** The SimBrief plan Dispatch holds and hasn't flown, if that is what it holds. */
+  dispatchPlan: DispatchOfp | null
 }): React.JSX.Element {
-  const { t, i18n } = useTranslation()
-  const [data, setData] = useState<{
-    rows: ScheduledFlight[]
-    aircraft: Aircraft[]
-    airlines: Airline[]
-    stats: FleetStats[]
-  }>({ rows: [], aircraft: [], airlines: [], stats: [] })
+  const { t } = useTranslation()
+  const { data, loadError, reload } = useSchedule()
+  const now = useNow()
   const [selected, setSelected] = useState<FleetPage>('all')
-  const page =
-    typeof selected === 'number' && !data.airlines.some((a) => a.id === selected) ? 'all' : selected
+  const page = shownPage(selected, data.airlines)
+  const airline = data.airlines.find((a) => a.id === page)
   const [editor, setEditor] = useState<ScheduledFlight | null | undefined>()
   const [confirm, dialog] = useConfirm()
-  const [loadError, setLoadError] = useState(false)
   const narrow = useNarrowWindow(LIST_STACK_WIDTH)
   const focus = useListFocus()
   const [expanded, setExpanded] = useState(false)
@@ -53,93 +48,32 @@ export function ScheduleView(props: {
   const { globeTarget, showGlobe } = useGlobeTarget()
   const savedScrollRef = useRef({ page: 0, table: 0 })
 
-  async function reload(): Promise<void> {
-    const api = winglogApi()
-    try {
-      const [rows, aircraft, airlines, stats] = await Promise.all([
-        api.scheduleList(),
-        api.aircraftList(),
-        api.fleetAirlines(),
-        api.logbookFleetStats()
-      ])
-      setData({ rows, aircraft: aircraft.filter((a) => !isRetired(a)), airlines, stats })
-      setLoadError(false)
-    } catch {
-      setLoadError(true)
-    }
-  }
-  useEffect(() => runAsync('Load schedule', Promise.resolve().then(reload)), [])
-  useDataChanged(() => runAsync('Refresh schedule', reload()))
   const planes = new Map(data.aircraft.map((a) => [a.id, a]))
   const matches = (a: Aircraft | undefined, id: FleetPage): boolean =>
     !!a && (id === 'all' || a.airlineId === id)
   const rows = data.rows.filter((row) => matches(planes.get(row.aircraftId), page))
-  const positions = useAirportPositions([...new Set(rows.flatMap((r) => [r.depIcao, r.arrIcao]))], 'Schedule')
-  const airports = new Map(positions.map((a) => [a.icao, a]))
-  const map = {
-    skippedRoutes: 0,
-    routes: rows.flatMap((row) => {
-      const a = airports.get(row.depIcao),
-        b = airports.get(row.arrIcao)
-      return a && b ? [{ a, b, flights: 1, lastFlownUtc: null }] : []
-    })
-  }
-  const at = routeMapPositions(map)
   // Only a row in the chosen fleet keeps its route drawn: another airline's row leaves with the filter.
   const pinned = rows.find((row) => row.uuid === focus.pinnedKey)
-  const globe = logbookGlobeInputs(
-    map,
-    pinned ? { kind: 'route', dep: pinned.depIcao, arr: pinned.arrIcao } : null
-  )
+  const { globe, centreOf, distanceNm } = useScheduleGlobe(rows, pinned)
   const aircraft = data.aircraft.filter((a) => matches(a, page))
   const expected = (a: Aircraft, out: string, id?: number): string | null =>
     expectedAirport(data.rows, a, data.stats, out, id)
 
-  async function fly(row: ScheduledFlight, plane: Aircraft): Promise<void> {
-    if (
-      props.hasPlan &&
-      !(await confirm({
-        title: t('schedule.replace'),
-        description: t('schedule.replaceHint'),
-        confirmLabel: t('schedule.fly')
-      }))
-    )
-      return
-    props.onFly({ flight: row, operatorIcao: plane.operatorIcao ?? '' })
-  }
-  async function remove(row: ScheduledFlight): Promise<void> {
-    if (
-      !(await confirm({
-        title: t('schedule.delete'),
-        description: t('schedule.deleteHint'),
-        confirmLabel: t('schedule.delete'),
-        destructive: true
-      }))
-    )
-      return
-    try {
-      await winglogApi().scheduleDelete(row.id)
-      await reload()
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : String(err))
-    }
-  }
+  const { fly, remove } = useScheduleActions({
+    hasPlan: props.hasPlan,
+    plan: props.dispatchPlan,
+    airlines: data.airlines,
+    confirm,
+    onFly: props.onFly,
+    reload
+  })
 
-  const count = rows.length > 0 && (
-    <CountCard
-      items={[
-        {
-          value: new Intl.NumberFormat(i18n.language).format(rows.length),
-          label: t('home.totals.flights', { count: rows.length })
-        }
-      ]}
-    />
-  )
+  const count = rows.length > 0 && <ScheduleCount rows={rows} now={now} />
   const column = (
     <ListColumn
       label={t('app.tabs.schedule')}
       narrow={narrow}
-      countCard={count}
+      countCard={!narrow && count}
       header={
         <div className="flex flex-wrap items-center justify-between gap-3">
           <AirlineChips
@@ -148,7 +82,8 @@ export function ScheduleView(props: {
             select={setSelected}
             count={(id) => data.rows.filter((row) => matches(planes.get(row.aircraftId), id)).length}
           />
-          <div className="ml-auto flex flex-wrap items-center gap-2">
+          <div className="ml-auto flex flex-wrap items-center gap-2 max-[1080px]:w-full max-[1080px]:justify-end">
+            {narrow && <div className="mr-auto">{count}</div>}
             {narrow && (
               <ListPreviewActions
                 count={rows.length}
@@ -164,6 +99,7 @@ export function ScheduleView(props: {
               disabled={!aircraft.length}
               onClick={() => setEditor(null)}
             >
+              <Plus aria-hidden="true" />
               {t('schedule.add')}
             </Button>
           </div>
@@ -172,15 +108,19 @@ export function ScheduleView(props: {
     >
       {loadError ? (
         <p role="alert">{t('schedule.loadError')}</p>
+      ) : rows.length === 0 ? (
+        <EmptySchedule airline={airline} />
       ) : (
         <ScheduleRows
+          now={now}
+          distanceNm={distanceNm}
           rows={rows.slice(0, rowLimit)}
           pinnedKey={pinned?.uuid ?? null}
           planes={planes}
           airlines={data.airlines}
           expected={expected}
           focus={(row) => {
-            const centre = routeCentre(at, row.depIcao, row.arrIcao)
+            const centre = centreOf(row)
             return centre
               ? withGlobeReveal(focus.rowHandlers(row.uuid, centre), narrow ? showGlobe : undefined)
               : undefined
@@ -199,6 +139,7 @@ export function ScheduleView(props: {
       routes={globe.routes.map((route) => ({ ...route, scheduled: true }))}
       planned={null}
       highlight={globe.highlight}
+      highlightScheduled
       quietRoutes
       routeCaption={globe.caption}
       airports={globe.airports}
@@ -224,6 +165,7 @@ export function ScheduleView(props: {
         <ScheduleEditor
           row={editor}
           aircraft={editor ? data.aircraft : aircraft}
+          airlines={data.airlines}
           onClose={() => setEditor(undefined)}
           expected={(id, out) => {
             const a = planes.get(id)
@@ -239,5 +181,45 @@ export function ScheduleView(props: {
       )}
       {dialog}
     </>
+  )
+}
+
+/**
+ * @param selected The page chosen.
+ * @param airlines The airlines there are.
+ * @returns That page, or All once its airline has gone.
+ */
+function shownPage(selected: FleetPage, airlines: Airline[]): FleetPage {
+  const gone = typeof selected === 'number' && !airlines.some((a) => a.id === selected)
+  return gone ? 'all' : selected
+}
+
+/**
+ * @param props The flights shown and the time now.
+ * @returns How many there are, and how long until the next one leaves.
+ */
+function ScheduleCount(props: { rows: ScheduledFlight[]; now: number }): React.JSX.Element {
+  const { t, i18n } = useTranslation()
+  const { rows, now } = props
+  const items = [
+    {
+      value: new Intl.NumberFormat(i18n.language).format(rows.length),
+      label: t('home.totals.flights', { count: rows.length })
+    }
+  ]
+  const next = rows.find((row) => row.state === 'fly-now' && Date.parse(row.scheduledOutUtc) >= now)
+  if (next) {
+    const wait = Date.parse(next.scheduledOutUtc) - now
+    items.push({ value: formatWait(wait, dateLanguage(i18n.language)), label: t('schedule.toNext') })
+  }
+  return <CountCard items={items} />
+}
+
+function EmptySchedule(props: { airline: Airline | undefined }): React.JSX.Element {
+  const { t } = useTranslation()
+  return (
+    <p className="m-0 border-t-[3px] border-foreground px-2 py-6 text-[15px] text-muted-foreground">
+      {props.airline ? t('schedule.emptyAirline', { name: props.airline.name }) : t('schedule.empty')}
+    </p>
   )
 }

@@ -1,11 +1,11 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
-import type { Aircraft, Airline, ScheduledFlight, WingLogApi } from '@shared/ipc'
+import type { Aircraft, Airline, DispatchOfp, ScheduledFlight, WingLogApi } from '@shared/ipc'
 import './i18n'
 import { ScheduleView } from './ScheduleView'
 
-const airline = { id: 7, name: 'Replay Atlantic', iata: 'R7', logo: null } as Airline
+const airline = { id: 7, name: 'Replay Atlantic', iata: 'R7', icao: 'RPA', logo: null } as Airline
 const plane = {
   id: 1,
   registration: 'G-SCH',
@@ -31,7 +31,22 @@ function row(id: number, state: ScheduledFlight['state'] = 'fly-now'): Scheduled
   }
 }
 
-function setup(rows: ScheduledFlight[], hasPlan = false) {
+type Editor = Pick<typeof screen, 'getByLabelText'>
+
+async function pickAircraft(user: ReturnType<typeof userEvent.setup>, editor: Editor, name: RegExp) {
+  await user.click(editor.getByLabelText('Aircraft'))
+  await user.click(await screen.findByRole('option', { name }))
+}
+
+function typeOut(editor: Editor, date: string, time: string): void {
+  fireEvent.change(editor.getByLabelText('Date'), { target: { value: date } })
+  fireEvent.change(editor.getByLabelText('Out (UTC)'), { target: { value: time } })
+}
+
+function setup(rows: ScheduledFlight[], hasPlan = false, dispatchPlan: DispatchOfp | null = null) {
+  // Radix's select asks for these, which jsdom lacks.
+  Element.prototype.hasPointerCapture = () => false
+  Element.prototype.scrollIntoView = () => {}
   const scheduleList = vi.fn().mockResolvedValue(rows)
   const scheduleSave = vi.fn().mockResolvedValue(row(1))
   const scheduleDelete = vi.fn().mockResolvedValue(undefined)
@@ -57,7 +72,7 @@ function setup(rows: ScheduledFlight[], hasPlan = false) {
   const onFly = vi.fn()
   const onDispatch = vi.fn()
   const onTrack = vi.fn()
-  render(<ScheduleView {...{ onFly, onDispatch, onTrack, hasPlan }} />)
+  render(<ScheduleView {...{ onFly, onDispatch, onTrack, hasPlan, dispatchPlan }} />)
   return {
     user: userEvent.setup(),
     scheduleList,
@@ -74,17 +89,18 @@ it('filters the schedule, warns about location, and asks before replacing Dispat
   const { user, onFly } = setup([row(1)], true)
   const fly = await screen.findByRole('button', { name: 'Fly now' })
   expect(screen.getByText('Overdue')).toBeVisible()
-  expect(screen.getByText(/Aircraft expected at EGKK/)).toBeVisible()
+  expect(screen.getByText('G-SCH expected at EGKK. Departure is EGLL.')).toBeVisible()
   await user.click(screen.getByRole('button', { name: /Personal/ }))
-  expect(screen.getByText('No scheduled flights for this fleet.')).toBeVisible()
+  expect(screen.getByText('Nothing scheduled. Add a flight to plan ahead.')).toBeVisible()
   await user.click(screen.getByRole('button', { name: /Replay Atlantic/ }))
   await user.click(screen.getByRole('button', { name: 'Fly now' }))
   const confirm = within(screen.getByRole('alertdialog'))
   expect(confirm.getByText('Replace the plan in Dispatch?')).toBeVisible()
+  expect(confirm.getByText('Fly now puts RPA1 there instead of the flight filled in now.')).toBeVisible()
   await user.click(confirm.getByRole('button', { name: 'Back' }))
   expect(onFly).not.toHaveBeenCalled()
   await user.click(screen.getByRole('button', { name: fly.textContent! }))
-  await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Fly now' }))
+  await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Replace plan' }))
   expect(onFly).toHaveBeenCalledWith({ flight: row(1), operatorIcao: 'BAW' })
 })
 
@@ -92,13 +108,14 @@ it('edits with the row menu, reports a failed save, and confirms deletion', asyn
   const { user, scheduleSave, scheduleDelete, scheduleList } = setup([row(1)])
   await user.click(await screen.findByRole('button', { name: /Replay Atlantic/ }))
   await user.click(screen.getByRole('button', { name: 'Scheduled flight actions' }))
-  await user.click(screen.getByRole('button', { name: 'Edit scheduled flight' }))
+  await user.click(screen.getByRole('button', { name: 'Edit…' }))
   const editor = within(screen.getByRole('dialog', { name: 'Edit scheduled flight' }))
-  expect(editor.getByLabelText('Out (UTC)')).toHaveValue('2020-04-05T07:30')
-  await user.clear(editor.getByLabelText('From (ICAO)'))
-  await user.type(editor.getByLabelText('From (ICAO)'), 'egkk')
-  await user.clear(editor.getByLabelText('To (ICAO)'))
-  await user.type(editor.getByLabelText('To (ICAO)'), 'egll')
+  expect(editor.getByLabelText('Date')).toHaveValue('2020-04-05')
+  expect(editor.getByLabelText('Out (UTC)')).toHaveValue('07:30')
+  await user.clear(editor.getByLabelText('From'))
+  await user.type(editor.getByLabelText('From'), 'egkk')
+  await user.clear(editor.getByLabelText('To'))
+  await user.type(editor.getByLabelText('To'), 'egll')
   await user.clear(editor.getByLabelText('Flight number'))
   await user.type(editor.getByLabelText('Flight number'), '72')
   scheduleSave.mockRejectedValueOnce(new Error('Save failed'))
@@ -116,15 +133,15 @@ it('edits with the row menu, reports a failed save, and confirms deletion', asyn
     1
   )
   await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Edit scheduled flight' })).toBeNull())
-  const menu = screen.queryByRole('button', { name: 'Delete scheduled flight' })
-  if (!menu) await user.click(screen.getByRole('button', { name: 'Scheduled flight actions' }))
-  await user.click(screen.getByRole('button', { name: 'Delete scheduled flight' }))
+  await user.click(screen.getByRole('button', { name: 'Scheduled flight actions' }))
+  await user.click(screen.getByRole('button', { name: 'Delete' }))
+  expect(screen.getByRole('alertdialog', { name: 'Delete RPA1?' })).toBeVisible()
   scheduleList.mockResolvedValue([])
-  await user.click(
-    within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete scheduled flight' })
-  )
+  await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }))
   expect(scheduleDelete).toHaveBeenCalledWith(1)
-  expect(await screen.findByText('No scheduled flights for this fleet.')).toBeVisible()
+  expect(
+    await screen.findByText('Nothing scheduled for Replay Atlantic. Add a flight to plan ahead.')
+  ).toBeVisible()
 })
 
 it('shows linked states and refreshes when the sim PC sends changes', async () => {
@@ -144,10 +161,10 @@ it('shows linked states and refreshes when the sim PC sends changes', async () =
   expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the schedule.')
   scheduleList.mockResolvedValue([])
   change()
-  expect(await screen.findByText('No scheduled flights for this fleet.')).toBeVisible()
+  expect(await screen.findByText('Nothing scheduled. Add a flight to plan ahead.')).toBeVisible()
   await user.click(screen.getByRole('button', { name: 'Add a flight' }))
   const editor = within(screen.getByRole('dialog', { name: 'Add a flight' }))
-  await user.selectOptions(editor.getByLabelText('Aircraft'), '2')
+  await pickAircraft(user, editor, /G-PER/)
   await user.click(editor.getByRole('button', { name: 'Cancel' }))
   expect(screen.queryByRole('dialog', { name: 'Add a flight' })).toBeNull()
 })
@@ -161,22 +178,27 @@ it('fills From with where the aircraft will be, until the pilot types their own'
   const { user } = setup([row(1)])
   await user.click(await screen.findByRole('button', { name: 'Add a flight' }))
   const editor = within(screen.getByRole('dialog', { name: 'Add a flight' }))
-  const from = editor.getByLabelText('From (ICAO)')
-  const out = editor.getByLabelText('Out (UTC)')
+  const from = editor.getByLabelText('From')
   // Now is after the scheduled arrival at EGCC; an earlier time falls back to the aircraft's current airport.
   expect(from).toHaveValue('EGCC')
-  fireEvent.change(out, { target: { value: '2020-04-05T07:30' } })
+  typeOut(editor, '2020-04-05', '07:30')
   expect(from).toHaveValue('EGCC')
-  fireEvent.change(out, { target: { value: '2020-04-04T07:30' } })
+  typeOut(editor, '2020-04-04', '07:30')
   expect(from).toHaveValue('EGKK')
-  fireEvent.change(out, { target: { value: '2020-04-06T07:30' } })
-  await user.selectOptions(editor.getByLabelText('Aircraft'), '2')
+  typeOut(editor, '2020-04-06', '07:30')
+  await pickAircraft(user, editor, /G-PER/)
   expect(from).toHaveValue('EGKK')
-  await user.selectOptions(editor.getByLabelText('Aircraft'), '1')
+  await pickAircraft(user, editor, /G-SCH/)
+  expect(from).toHaveValue('EGCC')
+  // A time on its way to 14:20 isn't 01:42, and a date being retyped isn't no date.
+  typeOut(editor, '2020-04-05', '14:20')
+  typeOut(editor, '2020-04-05', '142')
+  expect(from).toHaveValue('EGCC')
+  typeOut(editor, '', '14:20')
   expect(from).toHaveValue('EGCC')
   // Cleared on purpose: nothing fills it again.
   await user.clear(from)
-  await user.selectOptions(editor.getByLabelText('Aircraft'), '2')
+  await pickAircraft(user, editor, /G-PER/)
   expect(from).toHaveValue('')
 })
 
@@ -187,16 +209,16 @@ it('leaves From empty for an aircraft in an unknown place', async () => {
   await waitFor(() => expect(screen.queryByRole('button', { name: /Personal\s*0/ })).toBeInTheDocument())
   await user.click(screen.getByRole('button', { name: 'Add a flight' }))
   await waitFor(() => expect(screen.getByLabelText('Aircraft')).toHaveTextContent('G-SCH'))
-  expect(screen.getByLabelText('From (ICAO)')).toHaveValue('')
+  expect(screen.getByLabelText('From')).toHaveValue('')
 })
 
 it('keeps a saved origin when its flight is edited', async () => {
   const { user } = setup([row(1)])
   await user.click(await screen.findByRole('button', { name: 'Scheduled flight actions' }))
-  await user.click(screen.getByRole('button', { name: 'Edit scheduled flight' }))
+  await user.click(screen.getByRole('button', { name: 'Edit…' }))
   const editor = within(screen.getByRole('dialog', { name: 'Edit scheduled flight' }))
-  fireEvent.change(editor.getByLabelText('Out (UTC)'), { target: { value: '2031-01-01T00:00' } })
-  expect(editor.getByLabelText('From (ICAO)')).toHaveValue('EGLL')
+  typeOut(editor, '2031-01-01', '00:00')
+  expect(editor.getByLabelText('From')).toHaveValue('EGLL')
 })
 
 it('draws the row shown on the globe, and forgets it when the fleet filter hides it', async () => {
@@ -225,7 +247,7 @@ it.each([0, 1, 10, 11, 214])('previews and expands a stacked Schedule with %i fl
   const { user } = setup(Array.from({ length: count }, (_, index) => row(index + 1)))
   const shown = (): number => screen.queryAllByRole('button', { name: 'Fly now' }).length
   if (count) await screen.findAllByRole('button', { name: 'Fly now' })
-  else await screen.findByText('No scheduled flights for this fleet.')
+  else await screen.findByText('Nothing scheduled. Add a flight to plan ahead.')
   expect(shown()).toBe(Math.min(count, 7))
   const all = screen.queryByRole('button', { name: `Show all ${count}` })
   if (count <= 7) return expect(all).toBeNull()
@@ -233,4 +255,44 @@ it.each([0, 1, 10, 11, 214])('previews and expands a stacked Schedule with %i fl
   expect(shown()).toBe(count)
   await user.click(screen.getByRole('button', { name: 'Collapse' }))
   expect(shown()).toBe(7)
+})
+
+it('says what Dispatch holds before Fly now replaces a SimBrief plan', async () => {
+  const plan = { flightNumber: 'BAW32', depIcao: 'VHHH', arrIcao: 'EGLL' } as DispatchOfp
+  const { user, onFly } = setup([row(1)], true, plan)
+  await user.click(await screen.findByRole('button', { name: 'Fly now' }))
+  expect(screen.getByRole('alertdialog')).toHaveTextContent(
+    'Dispatch has BAW32 VHHH → EGLL ready to fly. Fly now puts RPA1 there instead; you can fetch BAW32 again from SimBrief.'
+  )
+  expect(onFly).not.toHaveBeenCalled()
+})
+
+it('shows each flight as a line of the board, and the wait for the next one', async () => {
+  const soon = new Date(Date.now() + 70.5 * 60_000).toISOString()
+  setup([row(1), { ...row(2), scheduledOutUtc: soon }, { ...row(3), flightNumber: null, arrIcao: 'ZZZZ' }])
+  expect(await screen.findByText('RPA2')).toBeVisible()
+  // EGLL to EGCC as the test places them, to the nearest mile; an airport nobody knows has no distance.
+  await waitFor(() => expect(screen.getAllByText('141')).toHaveLength(2))
+  expect(screen.getAllByText('—')).toHaveLength(2)
+  expect(screen.getByText('1 h 10').parentElement).toHaveTextContent('1 h 10 to the next')
+})
+
+it('adds a flight with a time typed without its colon, and keeps From while the time is half typed', async () => {
+  const { user, scheduleSave } = setup([])
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Add a flight' })).toBeEnabled())
+  await user.click(screen.getByRole('button', { name: 'Add a flight' }))
+  const editor = within(screen.getByRole('dialog', { name: 'Add a flight' }))
+  typeOut(editor, '2031-04-05', '14')
+  expect(editor.getByLabelText('From')).toHaveValue('EGKK')
+  await user.type(editor.getByLabelText('To'), 'egll')
+  await user.click(editor.getByRole('button', { name: 'Add to schedule' }))
+  expect(scheduleSave).not.toHaveBeenCalled()
+  await user.type(editor.getByLabelText('Out (UTC)'), '20')
+  await user.tab()
+  expect(editor.getByLabelText('Out (UTC)')).toHaveValue('14:20')
+  await user.click(editor.getByRole('button', { name: 'Add to schedule' }))
+  expect(scheduleSave).toHaveBeenCalledWith(
+    expect.objectContaining({ depIcao: 'EGKK', scheduledOutUtc: '2031-04-05T14:20:00.000Z' }),
+    undefined
+  )
 })

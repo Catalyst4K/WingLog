@@ -200,6 +200,7 @@ function CurrentPage(props: {
         {page === 'schedule' && (
           <ScheduleView
             hasPlan={plan.hasDraft}
+            dispatchPlan={plan.unflownOfp}
             onDispatch={() => nav.setPage('dispatch')}
             onTrack={() => nav.setPage('track')}
             onFly={(scheduled) => {

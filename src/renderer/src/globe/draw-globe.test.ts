@@ -145,6 +145,26 @@ describe('drawGlobe', () => {
     expect(widthsOf(null)).not.toContain(2.6)
   })
 
+  it('draws scheduled routes dashed in the plan colour, and the one a row rests on solid in it', () => {
+    const { ctx, log } = recordingContext()
+    const palette = globePalette(false)
+    const arc = prepareArc(EGLL, VHHH)!
+    drawGlobe(
+      ctx,
+      { width: 1280, height: 824 },
+      scene({
+        routes: [{ arc, band: 0, scheduled: true }],
+        airports: [],
+        highlight: prepareArc(VHHH, WSSS),
+        highlightScheduled: true
+      }),
+      palette
+    )
+    expect(callsOf(log, 'setLineDash')).toEqual([[[5, 4]], [[]]])
+    expect(setsOf(log, 'strokeStyle').filter((colour) => colour === palette.plan)).toHaveLength(2)
+    expect(setsOf(log, 'strokeStyle')).not.toContain(palette.ink)
+  })
+
   it('draws each line of a label under the last', () => {
     const { ctx, log } = recordingContext()
     drawGlobe(

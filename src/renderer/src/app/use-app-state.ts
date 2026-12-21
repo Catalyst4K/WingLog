@@ -41,6 +41,8 @@ type Draft = { scheduled: ScheduleDispatch } | { route: DraftRoute }
 export interface FlightPlan {
   /** True while Dispatch holds something of the pilot's a new draft would replace: a plan not yet flown, or a scheduled flight. */
   hasDraft: boolean
+  /** The SimBrief plan Dispatch holds and hasn't flown, when that is what it holds. */
+  unflownOfp: DispatchOfp | null
   /** Starts a plan from a scheduled flight or a route suggested on Home, replacing the draft. A flight in progress keeps its own plan. */
   startDraft: (draft: Draft) => void
   /** The suggested route Dispatch opens with. */
@@ -288,6 +290,7 @@ export function useFlightPlan(): FlightPlan {
   return {
     ...draft,
     hasDraft: unsaved || draft.scheduled !== null,
+    unflownOfp: unsaved ? dispatchOfp : null,
     startDraft,
     dispatchOfp,
     dispatchedOfpId,
