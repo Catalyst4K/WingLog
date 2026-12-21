@@ -385,6 +385,11 @@ function pushTelemetry(
   )
 }
 
+/** Opens the flight card's Details, which hold its facts, a free flight's airports, and Cancel and Finish. */
+async function openDetails(): Promise<void> {
+  await userEvent.click(await screen.findByRole('button', { name: 'Details' }))
+}
+
 describe('TrackView', () => {
   afterEach(async () => {
     await i18n.changeLanguage('en')
@@ -493,6 +498,7 @@ describe('TrackView', () => {
         trackingGetActive: vi.fn().mockResolvedValue({ flightId: 5, phase: 'taxi' })
       })
       renderTrack({ telemetry: makeTelemetry({ onGround: true, groundSpeedMs: 8 }) })
+      await openDetails()
 
       await screen.findByText('Destination')
       expect(screen.queryByRole('button', { name: /File on/ })).not.toBeInTheDocument()
@@ -550,6 +556,7 @@ describe('TrackView', () => {
       renderTrack({
         telemetry: makeTelemetry({ onGround: false, groundSpeedMs: 250, latitude: 42, longitude: 50 })
       })
+      await openDetails()
 
       await waitFor(() => expect(readout('To go')).not.toHaveTextContent('--:--'))
       expect(logbookGreatCircleRoute).toHaveBeenCalledWith('VHHH', 'EGLL')
@@ -615,6 +622,7 @@ describe('TrackView', () => {
       })
       const user = userEvent.setup()
       renderTrack()
+      await openDetails()
 
       await screen.findByText('Destination')
       expect(boxFor('Destination')).toHaveValue('')
@@ -637,6 +645,7 @@ describe('TrackView', () => {
       })
       const user = userEvent.setup()
       renderTrack()
+      await openDetails()
       await user.click(await screen.findByRole('button', { name: 'Clear destination' }))
       await waitFor(() => expect(trackingSetDestination).toHaveBeenCalledWith(null))
     })
@@ -651,6 +660,7 @@ describe('TrackView', () => {
       })
       const user = userEvent.setup()
       const view = renderTrack()
+      await openDetails()
       await screen.findByText('Destination')
       await user.type(boxFor('Destination'), 'EGLL')
       await user.click(screen.getByRole('button', { name: 'Set destination' }))
@@ -683,6 +693,7 @@ describe('TrackView', () => {
       })
       const user = userEvent.setup()
       renderTrack()
+      await openDetails()
 
       await screen.findByText('Departure')
       expect(boxFor('Departure')).toHaveValue('')
@@ -724,6 +735,7 @@ describe('TrackView', () => {
         trackingGetActive: vi.fn().mockResolvedValue({ flightId: 5, phase: 'cruise' })
       })
       renderTrack()
+      await openDetails()
       await screen.findByText('Destination')
       expect(screen.queryByRole('button', { name: 'Change procedures' })).not.toBeInTheDocument()
     })
@@ -1024,6 +1036,7 @@ describe('TrackView', () => {
       await user.click(screen.getByText('Start tracking'))
 
       expect(await screen.findByTestId('phase-lights')).toBeInTheDocument()
+      await openDetails()
       expect(screen.getByText('C172 · G-TEST')).toBeInTheDocument()
     })
   })
@@ -1154,6 +1167,7 @@ describe('TrackView', () => {
       trackingGetActive: vi.fn().mockResolvedValue({ flightId: 1, phase: 'cruise' })
     })
     renderTrack()
+    await openDetails()
     expect(await screen.findByText('Cruise')).toBeInTheDocument()
     expect(screen.getByText('Cancel flight')).toBeInTheDocument()
     expect(screen.getByText('Finish & save')).toBeInTheDocument()
@@ -1179,6 +1193,7 @@ describe('TrackView', () => {
     const onFlightEnded = vi.fn()
     const user = userEvent.setup()
     renderTrack({ onFlightEnded })
+    await openDetails()
     await screen.findByText('Cancel flight')
     await user.click(screen.getByText('Cancel flight'))
     expect(await screen.findByText('Cancel BAW31?')).toBeInTheDocument()
@@ -1201,6 +1216,7 @@ describe('TrackView', () => {
     })
     const user = userEvent.setup()
     renderTrack()
+    await openDetails()
     await screen.findByText('Cancel flight')
     await user.click(screen.getByText('Cancel flight'))
     await user.click(screen.getAllByText('Cancel flight').slice(-1)[0])
@@ -1217,6 +1233,7 @@ describe('TrackView', () => {
     })
     const user = userEvent.setup()
     renderTrack()
+    await openDetails()
     await screen.findByText('Cancel flight')
     await user.click(screen.getByText('Cancel flight'))
     await user.click(screen.getAllByText('Cancel flight').slice(-1)[0])
@@ -1232,6 +1249,7 @@ describe('TrackView', () => {
     const onFlightEnded = vi.fn()
     const user = userEvent.setup()
     renderTrack({ onFlightEnded })
+    await openDetails()
     await screen.findByText('Finish & save')
     await user.click(screen.getByText('Finish & save'))
     expect(await screen.findByText('Finish BAW31 now?')).toBeInTheDocument()
@@ -1250,6 +1268,7 @@ describe('TrackView', () => {
     })
     const user = userEvent.setup()
     renderTrack()
+    await openDetails()
     await screen.findByText('Finish & save')
     await user.click(screen.getByText('Finish & save'))
     await user.click(screen.getAllByText('Finish & save').slice(-1)[0])
@@ -1266,6 +1285,7 @@ describe('TrackView', () => {
     })
     const user = userEvent.setup()
     renderTrack()
+    await openDetails()
     await screen.findByText('Finish & save')
     await user.click(screen.getByText('Finish & save'))
     await user.click(screen.getAllByText('Finish & save').slice(-1)[0])
@@ -1332,6 +1352,7 @@ describe('TrackView', () => {
     })
     const user = userEvent.setup()
     renderTrack()
+    await openDetails()
     await screen.findByText('Finish & save')
     await user.click(screen.getByText('Finish & save'))
     await screen.findByText('Finish BAW31 now?')
@@ -1725,7 +1746,7 @@ describe('Track as a map page (glass-map-pages.md step 1, board 09)', () => {
     expect(screen.getByRole('button', { name: 'Finish & save' })).toBeInTheDocument()
   })
 
-  it('shows a free flight whole: its tag, its airports and its buttons, with no Details', async () => {
+  it('keeps a free flight short too: its tag, phase and Weather, with its airports and buttons in Details', async () => {
     setWinglog({
       flightList: vi.fn().mockResolvedValue([makeFlight({ id: 7, status: 'active', ofpJson: null })]),
       trackingGetActive: vi.fn().mockResolvedValue({ flightId: 7, phase: 'cruise' })
@@ -1733,9 +1754,16 @@ describe('Track as a map page (glass-map-pages.md step 1, board 09)', () => {
     renderTrack({ telemetry: makeTelemetry() })
     const card = await screen.findByRole('region', { name: 'Flight in progress' })
     expect(within(card).getByText('Free flight')).toBeInTheDocument()
+    expect(within(card).getByTestId('phase-lights')).toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'Weather…' })).toBeInTheDocument()
+    expect(within(card).queryByText('Departure')).not.toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: 'Finish & save' })).not.toBeInTheDocument()
+
+    await openDetails()
     expect(within(card).getByText('Departure')).toBeInTheDocument()
+    expect(within(card).getByText('Destination')).toBeInTheDocument()
     expect(within(card).getByRole('button', { name: 'Finish & save' })).toBeInTheDocument()
-    expect(within(card).queryByRole('button', { name: 'Details' })).not.toBeInTheDocument()
+    expect(within(card).getByRole('button', { name: 'Cancel flight' })).toBeInTheDocument()
   })
 
   it('says a planned flight starts by itself only while automatic start is on', async () => {

@@ -78,6 +78,7 @@ test('starts a free flight from Track and finds it, completed, in the Logbook', 
     // The start dialog has its own Destination field — wait for it to be gone before looking
     // for the card's.
     await expect(window.getByText('Start a free flight')).toBeHidden()
+    await window.getByRole('button', { name: 'Details' }).click()
     const destinationBox = window.getByText('Destination', { exact: true }).locator('..').getByRole('textbox')
     await expect(destinationBox).toHaveValue('')
     await destinationBox.fill('VHHH')

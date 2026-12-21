@@ -157,8 +157,8 @@ function DetailsToggle(props: { open: boolean; onToggle: () => void }): React.JS
 
 /**
  * The flight being tracked, as board 09 draws it: the flight, its phase, the ETA and Details; then the procedures row (`toolbar`). Details
- * opens the plan's time, the aircraft, Flown, To go, and Cancel flight set apart from File and Finish & save; whether it is open is
- * remembered (ui-memory.ts). A free flight has no Details: its facts, its airports and its buttons always show.
+ * opens the plan's time, the aircraft, Flown, To go, a free flight's airports, and Cancel flight set apart from File and Finish & save;
+ * whether it is open is remembered (ui-memory.ts).
  *
  * @param props The tracking state, the flight and its aircraft, the times, the procedures row, whether the window is narrow, and the
  *   handlers.
@@ -184,7 +184,6 @@ export function ActiveFlightCard(props: {
     uiMemory().trackDetailsOpen = !detailsOpen
     setDetailsOpen(!detailsOpen)
   }
-  const showAll = isFreeFlight || detailsOpen
   const identity = (
     <FlightIdentity
       flightNumber={props.label}
@@ -194,8 +193,8 @@ export function ActiveFlightCard(props: {
     />
   )
   const phase = <PhaseLights phase={props.active.phase} pastLanding={flight?.actualOnUtc != null} />
-  const eta = <EtaReadout times={props.times} withPlan={showAll} />
-  const toggle = isFreeFlight ? null : <DetailsToggle open={detailsOpen} onToggle={toggleDetails} />
+  const eta = <EtaReadout times={props.times} withPlan={detailsOpen} />
+  const toggle = <DetailsToggle open={detailsOpen} onToggle={toggleDetails} />
   return (
     <section className="glass-panel flex flex-col gap-3 p-4" aria-label={t('trackView.flightInProgress')}>
       {props.narrow ? (
@@ -220,9 +219,9 @@ export function ActiveFlightCard(props: {
           </span>
         </div>
       )}
-      {showAll && <FlightFacts aircraft={aircraftText(props.aircraft, flight)} times={props.times} />}
-      {isFreeFlight && flight && (
-        <div className="flex flex-wrap gap-x-6 gap-y-2 border-t border-border pt-3">
+      {detailsOpen && <FlightFacts aircraft={aircraftText(props.aircraft, flight)} times={props.times} />}
+      {detailsOpen && isFreeFlight && (
+        <div className="flex flex-wrap items-start gap-x-6 gap-y-2 border-t border-border pt-3">
           <FreeFlightAirport
             key={`dep-${flight.depIcao}`}
             kind="departure"
@@ -238,7 +237,7 @@ export function ActiveFlightCard(props: {
         </div>
       )}
       <div className="border-t border-border pt-3">{props.toolbar}</div>
-      {showAll && (
+      {detailsOpen && (
         // Cancel flight can't be undone, so it sits apart, at the left (glass-shell.md step 4).
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
           <Button
