@@ -437,6 +437,12 @@
     "whatsNewTitle": "Nieuw in WingLog 2.0",
     "whatsNewBody": "Home, je eigen luchtvaartmaatschappijen en het Schema. De volledige lijst staat onder Instellingen → Over en updates."
   },
+  "lists": {
+    "collapse": "Inklappen",
+    "showAll": "Alle {{count}} tonen",
+    "viewGlobe": "Globe bekijken",
+    "showOnGlobe": "Tonen op de globe"
+  },
   "fleetView": {
     "globeLabel": "Waar je toestellen staan",
     "atStand": "standplaats {{stand}}",

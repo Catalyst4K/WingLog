@@ -440,6 +440,12 @@
     "whatsNewTitle": "Nouveau dans WingLog 2.0",
     "whatsNewBody": "Accueil, vos propres compagnies aériennes et le Planning. La liste complète se trouve dans Paramètres → À propos et mises à jour."
   },
+  "lists": {
+    "collapse": "Réduire",
+    "showAll": "Tout afficher ({{count}})",
+    "viewGlobe": "Voir le globe",
+    "showOnGlobe": "Afficher sur le globe"
+  },
   "fleetView": {
     "globeLabel": "Où se trouvent vos appareils",
     "atStand": "poste {{stand}}",

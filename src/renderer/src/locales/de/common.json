@@ -437,6 +437,12 @@
     "whatsNewTitle": "Neu in WingLog 2.0",
     "whatsNewBody": "Startseite, eigene Airlines und geplante Flüge. Die vollständige Liste findest du unter Einstellungen → Info und Updates."
   },
+  "lists": {
+    "collapse": "Einklappen",
+    "showAll": "Alle {{count}} anzeigen",
+    "viewGlobe": "Globus ansehen",
+    "showOnGlobe": "Auf dem Globus anzeigen"
+  },
   "fleetView": {
     "globeLabel": "Wo deine Flugzeuge stehen",
     "atStand": "Position {{stand}}",

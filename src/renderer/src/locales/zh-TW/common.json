@@ -431,6 +431,12 @@
     "whatsNewTitle": "WingLog 2.0 新功能",
     "whatsNewBody": "首頁、自建航空公司和時刻表。完整清單請見「設定 → 關於和更新」。"
   },
+  "lists": {
+    "collapse": "收合",
+    "showAll": "顯示全部（{{count}} 項）",
+    "viewGlobe": "檢視地球儀",
+    "showOnGlobe": "在地球儀上顯示"
+  },
   "fleetView": {
     "globeLabel": "你的飛機所在位置",
     "atStand": "機位 {{stand}}",

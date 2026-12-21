@@ -440,6 +440,12 @@
     "whatsNewTitle": "Novedades de WingLog 2.0",
     "whatsNewBody": "Inicio, tus propias aerolíneas y la Programación. La lista completa está en Ajustes → Acerca de y actualizaciones."
   },
+  "lists": {
+    "collapse": "Contraer",
+    "showAll": "Mostrar todos ({{count}})",
+    "viewGlobe": "Ver globo",
+    "showOnGlobe": "Mostrar en el globo"
+  },
   "fleetView": {
     "globeLabel": "Dónde están tus aeronaves",
     "atStand": "puesto {{stand}}",

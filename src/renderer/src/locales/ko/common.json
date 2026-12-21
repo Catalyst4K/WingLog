@@ -430,6 +430,12 @@
     "whatsNewTitle": "WingLog 2.0의 새로운 기능",
     "whatsNewBody": "홈, 나만의 항공사, 스케줄. 전체 목록은 설정 → 정보 및 업데이트에서 확인할 수 있습니다."
   },
+  "lists": {
+    "collapse": "접기",
+    "showAll": "모두 표시({{count}}개)",
+    "viewGlobe": "지구본 보기",
+    "showOnGlobe": "지구본에 표시"
+  },
   "fleetView": {
     "globeLabel": "보유 항공기의 위치",
     "atStand": "주기장 {{stand}}",

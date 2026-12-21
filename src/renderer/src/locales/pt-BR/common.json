@@ -444,6 +444,12 @@
     "whatsNewTitle": "Novidades do WingLog 2.0",
     "whatsNewBody": "Início, suas próprias companhias aéreas e a Agenda. A lista completa está em Configurações → Sobre e atualizações."
   },
+  "lists": {
+    "collapse": "Recolher",
+    "showAll": "Mostrar tudo ({{count}})",
+    "viewGlobe": "Ver globo",
+    "showOnGlobe": "Mostrar no globo"
+  },
   "fleetView": {
     "globeLabel": "Onde estão suas aeronaves",
     "atStand": "posição {{stand}}",

@@ -440,6 +440,12 @@
     "whatsNewTitle": "Novità di WingLog 2.0",
     "whatsNewBody": "Home, le tue compagnie aeree e il Programma voli. L’elenco completo è in Impostazioni → Informazioni e aggiornamenti."
   },
+  "lists": {
+    "collapse": "Comprimi",
+    "showAll": "Mostra tutti ({{count}})",
+    "viewGlobe": "Visualizza il globo",
+    "showOnGlobe": "Mostra sul globo"
+  },
   "fleetView": {
     "globeLabel": "Dove si trovano i tuoi aeromobili",
     "atStand": "piazzola {{stand}}",

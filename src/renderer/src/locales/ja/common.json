@@ -430,6 +430,12 @@
     "whatsNewTitle": "WingLog 2.0 の新機能",
     "whatsNewBody": "ホーム、オリジナルの航空会社、スケジュール。すべての変更点は「設定 → 情報と更新」で確認できます。"
   },
+  "lists": {
+    "collapse": "折りたたむ",
+    "showAll": "すべて表示（{{count}}件）",
+    "viewGlobe": "地球儀を見る",
+    "showOnGlobe": "地球儀に表示"
+  },
   "fleetView": {
     "globeLabel": "機材の現在地",
     "atStand": "スポット {{stand}}",
