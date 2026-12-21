@@ -163,7 +163,7 @@ export function CustomAirframeField(props: {
         <Input type="text" value={props.value} onChange={(e) => props.onChange(e.target.value)} />
       </Label>
       {trimmed !== '' && !/^\d+_\d+$/.test(trimmed) && (
-        <p className="text-sm text-amber-600 dark:text-amber-500">{t('aircraftForm.airframeIdWarning')}</p>
+        <p className="text-sm text-amber-800 dark:text-amber-500">{t('aircraftForm.airframeIdWarning')}</p>
       )}
       <Button
         type="button"

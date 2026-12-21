@@ -64,7 +64,7 @@ export function NavdataCard(): React.JSX.Element {
             </span>
           )}
           {status.state === 'behind' && (
-            <span className="text-amber-600 dark:text-amber-500">
+            <span className="text-amber-800 dark:text-amber-500">
               {t('navdataCycle.behind', { cycle: status.cycle, current: status.calendarCycle })}
             </span>
           )}

@@ -168,7 +168,7 @@ test('a flight’s badges stay inside their own columns at every list width', as
     )
     await page.getByRole('tab', { name: 'Logbook' }).click()
     await expect(page.getByText('VATSIM').last()).toBeVisible()
-    for (const width of [960, 1080, 1280, 1281, 1479, 1480, 1920]) {
+    for (const width of [800, 860, 880, 960, 1079, 1080, 1280, 1281, 1479, 1480, 1920]) {
       await app.evaluate(
         ({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0]!.setContentSize(width, 822),
         width

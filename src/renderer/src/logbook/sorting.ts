@@ -22,7 +22,7 @@ export function sortColumns(t: TFunction): { key: SortKey; label: string; classN
     {
       key: 'flight',
       label: t('logbookView.sortColumns.flight'),
-      className: 'w-[216px] min-[1080px]:max-[1480px]:w-[172px]'
+      className: 'w-[172px] min-[880px]:max-[1080px]:w-[216px] min-[1480px]:w-[216px]'
     },
     { key: 'route', label: t('logbookView.sortColumns.route') },
     { key: 'aircraft', label: t('logbookView.sortColumns.aircraft'), className: 'w-[72px]' },
@@ -32,7 +32,8 @@ export function sortColumns(t: TFunction): { key: SortKey; label: string; classN
       key: 'score',
       label: t('logbookView.sortColumns.landingScore'),
       // Room for the score and its landings badge; tighter beside the globe, where the badge drops to a second line.
-      className: 'w-[96px] min-[1080px]:max-[1480px]:w-[72px] text-right whitespace-normal leading-tight'
+      className:
+        'w-[72px] min-[880px]:max-[1080px]:w-[96px] min-[1480px]:w-[96px] text-right whitespace-normal leading-tight'
     }
   ]
 }
