@@ -186,7 +186,10 @@ it('keeps an airline deleted when the other computer renamed it offline, whichev
     expect(listAirlines(pc).map((a) => a.uuid)).not.toContain(original.uuid)
 
     // The Mac pulls the older delete: it still applies.
-    expect(applyAirline(mac, tombstone, JSON.parse(tombstone.data))).toMatchObject({ ok: true, applied: true })
+    expect(applyAirline(mac, tombstone, JSON.parse(tombstone.data))).toMatchObject({
+      ok: true,
+      applied: true
+    })
     expect(listAirlines(mac).map((a) => a.uuid)).not.toContain(original.uuid)
   } finally {
     pcSql.close()

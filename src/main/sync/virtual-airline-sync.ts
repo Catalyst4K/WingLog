@@ -104,7 +104,10 @@ export function applyAirline(db: WingLogDb, row: SyncRow, data: Record<string, u
   const applied = newer || remoteDelete
   db.transaction((tx) => {
     if (!newer && remoteDelete) {
-      tx.update(airline).set({ deletedAt: data.deletedAt as string }).where(eq(airline.uuid, row.uuid)).run()
+      tx.update(airline)
+        .set({ deletedAt: data.deletedAt as string })
+        .where(eq(airline.uuid, row.uuid))
+        .run()
     } else if (applied) {
       const values = {
         icao: null,

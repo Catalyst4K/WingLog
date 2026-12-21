@@ -530,7 +530,9 @@ describe('tracking and flight IPC handlers', () => {
     expect(() => invoke(IpcChannels.flightCreate, { ...plan, depIcao: 'EGKK' })).toThrow(refused)
     expect(() => invoke(IpcChannels.flightCreate, { ...plan, arrIcao: 'EGPH' })).toThrow(refused)
     expect(() => invoke(IpcChannels.flightCreate, { ...plan, scheduledFlightUuid: 42 })).toThrow(refused)
-    expect(() => invoke(IpcChannels.flightCreate, { ...plan, scheduledFlightUuid: 'missing' })).toThrow(refused)
+    expect(() => invoke(IpcChannels.flightCreate, { ...plan, scheduledFlightUuid: 'missing' })).toThrow(
+      refused
+    )
     expect(getInProgressFlight(db)).toBeUndefined()
 
     invoke(IpcChannels.flightCreate, plan)
