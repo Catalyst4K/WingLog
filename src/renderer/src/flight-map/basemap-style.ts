@@ -62,8 +62,7 @@ export function recolourBasemap(map: MapLibreMap, dark: boolean): BasemapClock |
   const waterway = layers.find((layer) => layer.type === 'line' && layer.id === 'waterway')
   const waterPaint = water?.type === 'fill' ? water.paint : undefined
   let previous = basemapTones(dark, null)
-  return (minute) => {
-    const next = basemapTones(dark, minute)
+  const repaint = (next: ReturnType<typeof basemapTones>): void => {
     if (next.land.toLowerCase() !== previous.land.toLowerCase()) {
       for (const layer of ground) map.setPaintProperty(layer.id, 'background-color', next.land)
     }
@@ -78,6 +77,14 @@ export function recolourBasemap(map: MapLibreMap, dark: boolean): BasemapClock |
         map.setPaintProperty(water.id, 'fill-antialias', next.coast !== undefined)
       }
     }
-    previous = next
+  }
+  return (minute) => {
+    const next = basemapTones(dark, minute)
+    try {
+      repaint(next)
+      previous = next
+    } catch {
+      // MapLibre refuses while it rebuilds a style (the graphics card was reset). The next minute, or the style loading, paints it.
+    }
   }
 }

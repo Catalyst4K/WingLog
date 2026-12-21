@@ -264,7 +264,7 @@
     },
     "background": {
       "label": "Arrière-plan",
-      "note": "Le ciel suit l’heure de la journée, selon l’horloge de cet ordinateur.",
+      "note": "Le ciel et les cartes suivent l’heure de la journée, selon l’horloge de cet ordinateur.",
       "timeOfDay": "Heure du jour",
       "plain": "Fixe"
     },

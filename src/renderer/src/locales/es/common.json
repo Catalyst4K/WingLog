@@ -264,7 +264,7 @@
     },
     "background": {
       "label": "Fondo",
-      "note": "El cielo sigue la hora del día según el reloj de este ordenador.",
+      "note": "El cielo y los mapas siguen la hora del día según el reloj de este ordenador.",
       "timeOfDay": "Hora del día",
       "plain": "Fijo"
     },

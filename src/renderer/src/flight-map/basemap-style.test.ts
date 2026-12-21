@@ -94,6 +94,24 @@ describe('recolourBasemap', () => {
     ])
   })
 
+  it('keeps the map when MapLibre refuses a colour while it rebuilds its style, and paints it the next minute', () => {
+    const map = fakeMap()
+    const update = recolourBasemap(map as unknown as MapLibreMap, false)
+    map.setPaintProperty.mockClear()
+    map.setPaintProperty.mockImplementationOnce(() => {
+      throw new Error('Style is not done loading.')
+    })
+    expect(() => update?.(13 * 60)).not.toThrow()
+    map.setPaintProperty.mockClear()
+    update?.(13 * 60)
+    expect(map.setPaintProperty.mock.calls).toEqual([
+      ['background', 'background-color', '#F3F2EC'],
+      ['water', 'fill-color', '#A6CDE9'],
+      ['waterway', 'line-color', '#A6CDE9'],
+      ['water', 'fill-outline-color', '#86A8BF']
+    ])
+  })
+
   it('leaves the ice layers alone', () => {
     const map = fakeMap()
     recolourBasemap(map as unknown as MapLibreMap, false)

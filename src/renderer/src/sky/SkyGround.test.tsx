@@ -1,5 +1,7 @@
+import { useContext, useEffect } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
+import { BackgroundMinute } from './background-minute'
 import { SkyGround } from './SkyGround'
 
 /** The sky's top colour as the browser holds it, rgb(), for a #RRGGBB. */
@@ -50,6 +52,24 @@ describe('SkyGround', () => {
     expect(background()).toContain(rgb('#BBD6EC'))
     rerender(<SkyGround background="plain" dark />)
     expect(background()).toContain(rgb('#070C16'))
+  })
+
+  it('starts from now when Time of day is chosen hours after WingLog opened, with no old colour drawn first', () => {
+    const seen: (number | null)[] = []
+    const Probe = (): null => {
+      const minute = useContext(BackgroundMinute)
+      useEffect(() => void seen.push(minute), [minute])
+      return null
+    }
+    const frame = (mode: 'plain' | 'timeOfDay'): React.JSX.Element => (
+      <SkyGround background={mode} dark={false}>
+        <Probe />
+      </SkyGround>
+    )
+    const { rerender } = render(frame('plain'))
+    vi.setSystemTime(new Date(2026, 11, 19, 19, 0))
+    rerender(frame('timeOfDay'))
+    expect(seen).toEqual([null, 19 * 60])
   })
 
   it('stops its timer when Plain is chosen and when it unmounts', () => {

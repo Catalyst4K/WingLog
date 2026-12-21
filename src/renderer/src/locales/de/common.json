@@ -261,7 +261,7 @@
     },
     "background": {
       "label": "Hintergrund",
-      "note": "Der Himmel folgt der Tageszeit laut der Uhr dieses Computers.",
+      "note": "Himmel und Karten folgen der Tageszeit laut der Uhr dieses Computers.",
       "timeOfDay": "Tageszeit",
       "plain": "Schlicht"
     },

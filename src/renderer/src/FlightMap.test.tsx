@@ -2056,6 +2056,16 @@ describe('FlightMap: the theme switches while it is open', () => {
 })
 
 describe('FlightMap: background through the day', () => {
+  it('keeps the original colours where there is no clock, as on the phone', async () => {
+    const { FlightMap, instances } = await loadFlightMap()
+    render(<FlightMap route={[]} trackPoints={[]} live={false} />)
+    await waitFor(() => expect(instances).toHaveLength(1))
+    const map = instances[0]!
+    map.styleLayers = [{ id: 'water', type: 'fill' }]
+    await act(async () => map.fireStyleLoad())
+    expect(map.setPaintProperty.mock.calls).toEqual([['water', 'fill-color', '#b4d1e6']])
+  })
+
   it('updates the loaded basemap once its rounded colours change and restores Plain in place', async () => {
     const { FlightMap, instances } = await loadFlightMap()
     const { SkyGround } = await import('./sky/SkyGround')

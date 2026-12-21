@@ -39,11 +39,15 @@ export function SkyGround(props: {
 }): React.JSX.Element {
   const followsTime = props.background === 'timeOfDay'
   const [minute, setMinute] = useState(() => localMinute(new Date()))
+  // Choosing Time of day starts from now, not from the minute WingLog opened, so the first sky drawn is already right.
+  const [wasFollowing, setWasFollowing] = useState(followsTime)
+  if (wasFollowing !== followsTime) {
+    setWasFollowing(followsTime)
+    setMinute(localMinute(new Date()))
+  }
   useEffect(() => {
     if (!followsTime) return
-    const update = (): void => setMinute(localMinute(new Date()))
-    update()
-    const timer = setInterval(update, REFRESH_MS)
+    const timer = setInterval(() => setMinute(localMinute(new Date())), REFRESH_MS)
     return () => clearInterval(timer)
   }, [followsTime])
 
