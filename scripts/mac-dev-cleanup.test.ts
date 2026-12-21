@@ -91,6 +91,12 @@ it('still checks an app that is running, and keeps it', () => {
   expect(existsSync(app)).toBe(true)
 })
 
+it('removes an app that macOS stamped while it was being checked', () => {
+  // Starting an app makes macOS add its own attributes to the folder: the change time moves, the contents do not.
+  run({ check: '(app) => fs.chmodSync(app, 0o700)' })
+  expect(existsSync(app)).toBe(false)
+})
+
 it('keeps an app that was replaced after its check', () => {
   const swap = `fs.renameSync(${JSON.stringify(app)}, 'old.app'); fs.mkdirSync(${JSON.stringify(app)})`
   run({ between: swap })
