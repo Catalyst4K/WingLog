@@ -101,7 +101,7 @@ test('the online demo', async () => {
       .filter({ hasText: 'BeyondATC' })
       .filter({ has: page.getByLabel('Host') })
     await card.getByLabel('Host').fill('127.0.0.1')
-    await card.getByRole('button', { name: 'On', exact: true }).click()
+    await card.getByRole('switch').click()
     await beyondAtc.waitForConnection()
     await page.evaluate(
       (member) =>

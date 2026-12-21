@@ -387,7 +387,7 @@ describe('SettingsView', () => {
           )
         ).toBeInTheDocument()
         // No switch to press and no "what off means" note: the Mac cannot change either.
-        expect(screen.queryByRole('group', { name: 'Start tracking automatically' })).not.toBeInTheDocument()
+        expect(screen.queryByRole('switch', { name: 'Start tracking automatically' })).not.toBeInTheDocument()
         expect(screen.queryByText(/press Start tracking on Track yourself/)).not.toBeInTheDocument()
         expect(winglog.settingsSetTracking).not.toHaveBeenCalled()
       })
@@ -766,10 +766,8 @@ describe('SettingsView', () => {
       const user = userEvent.setup()
       renderSettings()
 
-      const finishRow = await screen.findByRole('group', { name: 'Finish flights automatically' })
-      await waitFor(() =>
-        expect(within(finishRow).getByRole('button', { name: 'Off' })).toHaveAttribute('aria-pressed', 'true')
-      )
+      const finishRow = await screen.findByRole('switch', { name: 'Finish flights automatically' })
+      await waitFor(() => expect(finishRow).toHaveAttribute('aria-checked', 'false'))
       expect(
         screen.getByText(
           'Off: the flight stays open after you park and shut down, until you press Finish & save.'
@@ -779,8 +777,8 @@ describe('SettingsView', () => {
         screen.getByText('Off: after Fly in Dispatch, press Start tracking on Track yourself.')
       ).toBeInTheDocument()
 
-      const startRow = screen.getByRole('group', { name: 'Start tracking automatically' })
-      await user.click(within(startRow).getByRole('button', { name: 'Off' }))
+      const startRow = screen.getByRole('switch', { name: 'Start tracking automatically' })
+      await user.click(startRow)
       expect(winglog.settingsSetTracking).toHaveBeenCalledWith({ autoStart: false, autoFinish: false })
     })
 
@@ -962,18 +960,14 @@ describe('SettingsView', () => {
       const card = within(
         (await screen.findByText('GSX ground services')).closest('[data-slot="card"]') as HTMLElement
       )
-      const toggle = await card.findByRole('button', { name: 'On' })
+      const toggle = await card.findByRole('switch')
 
       await user.click(toggle)
-      await waitFor(() =>
-        expect(card.getByRole('button', { name: 'On' })).toHaveAttribute('aria-pressed', 'true')
-      )
+      await waitFor(() => expect(card.getByRole('switch')).toHaveAttribute('aria-checked', 'true'))
       expect(winglog.settingsSetGsx).toHaveBeenCalledWith(expect.objectContaining({ enabled: true }))
 
-      await user.click(card.getByRole('button', { name: 'Off' }))
-      await waitFor(() =>
-        expect(card.getByRole('button', { name: 'Off' })).toHaveAttribute('aria-pressed', 'true')
-      )
+      await user.click(card.getByRole('switch'))
+      await waitFor(() => expect(card.getByRole('switch')).toHaveAttribute('aria-checked', 'false'))
       expect(winglog.settingsSetGsx).toHaveBeenLastCalledWith(expect.objectContaining({ enabled: false }))
     })
 
@@ -1032,18 +1026,14 @@ describe('SettingsView', () => {
       renderSettings()
       await user.click(screen.getByRole('tab', { name: 'GSX' }))
       const card = within(await findCard())
-      const toggle = await card.findByRole('button', { name: 'On' })
+      const toggle = await card.findByRole('switch')
 
       await user.click(toggle)
-      await waitFor(() =>
-        expect(card.getByRole('button', { name: 'On' })).toHaveAttribute('aria-pressed', 'true')
-      )
+      await waitFor(() => expect(card.getByRole('switch')).toHaveAttribute('aria-checked', 'true'))
       expect(winglog.settingsSetGsxRemote).toHaveBeenCalledWith(expect.objectContaining({ enabled: true }))
 
-      await user.click(card.getByRole('button', { name: 'Off' }))
-      await waitFor(() =>
-        expect(card.getByRole('button', { name: 'Off' })).toHaveAttribute('aria-pressed', 'true')
-      )
+      await user.click(card.getByRole('switch'))
+      await waitFor(() => expect(card.getByRole('switch')).toHaveAttribute('aria-checked', 'false'))
       expect(winglog.settingsSetGsxRemote).toHaveBeenLastCalledWith(
         expect.objectContaining({ enabled: false })
       )

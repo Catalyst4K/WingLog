@@ -1843,9 +1843,7 @@ describe('A flight as a map page (glass-map-pages.md step 2, board 14)', () => {
     await userEvent.click(await screen.findByText('TA100'))
     const controls = await screen.findByTestId('map-controls')
     await userEvent.click(within(controls).getByRole('button', { name: 'Layers' }))
-    await userEvent.click(
-      within(screen.getByRole('group', { name: 'Taxi chart' })).getByRole('button', { name: 'On' })
-    )
+    await userEvent.click(screen.getByRole('switch', { name: 'Taxi chart' }))
     // No live taxi line on a past flight: the window here has no onTaxiRoute, and nothing asks for it.
     const pill = await screen.findByLabelText(/^Loading taxi chart for EG(LL|KK)/)
     expect(window.winglog.navdataHasTaxiNetwork).toHaveBeenCalledWith('EGLL')

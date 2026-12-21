@@ -3,6 +3,7 @@
  * docs/plans/first-launch-setup.md), so the two can never drift apart.
  */
 
+import { FeatureSwitch } from './components/FeatureSwitch'
 import { winglogApi } from './data/winglog-api'
 import { useEffect, useState } from 'react'
 import { Info } from 'lucide-react'
@@ -65,6 +66,23 @@ export function SegmentedRow<T extends string>(props: {
           </SegmentButton>
         ))}
       </SegmentedGroup>
+    </SettingRow>
+  )
+}
+
+/**
+ * @param props A binary setting's label, state, optional help and setter.
+ * @returns The setting row with its switch.
+ */
+export function SwitchRow(
+  props: React.ComponentProps<typeof FeatureSwitch> & {
+    note?: string
+  }
+): React.JSX.Element {
+  const { note, ...control } = props
+  return (
+    <SettingRow label={props.label} note={note}>
+      <FeatureSwitch {...control} />
     </SettingRow>
   )
 }
@@ -294,16 +312,12 @@ export function TrackingFields(): React.JSX.Element {
   return (
     <>
       {(['autoStart', 'autoFinish'] as const).map((key) => (
-        <SegmentedRow
+        <SwitchRow
           key={key}
           label={t(`settingsView.tracking.${key}`)}
-          value={current[key] ? 'on' : 'off'}
-          options={[
-            { value: 'on', label: t('settingsView.tracking.on') },
-            { value: 'off', label: t('settingsView.tracking.off') }
-          ]}
-          onChange={(value) =>
-            runAsync('settings: change tracking', handleTrackingChange({ ...current, [key]: value === 'on' }))
+          enabled={current[key]}
+          onChange={(enabled) =>
+            runAsync('settings: change tracking', handleTrackingChange({ ...current, [key]: enabled }))
           }
           note={t(`settingsView.tracking.${key}Off`, labels)}
         />

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetLazyValues } from '@shared/lazy'
 import { resetUiMemory } from './ui-memory'
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { SimTelemetry, TrackPoint } from '@shared/ipc'
 import type { TaxiRoute } from '@shared/live'
@@ -17,31 +17,19 @@ import { lineToDraw } from './use-taxi-route-highlight'
  * @returns The row.
  */
 async function layerRow(name: string): Promise<HTMLElement> {
-  const open = screen.queryByRole('group', { name })
+  const open = screen.queryByRole('switch', { name })
   if (open) return open
   await userEvent.click(screen.getByRole('button', { name: 'Layers' }))
-  return screen.findByRole('group', { name })
+  return screen.findByRole('switch', { name })
 }
 
 /**
- * Switches the named layer to its other side, as its old toggle button did.
+ * Switches the named layer to its other state.
  *
  * @param name The layer's name.
  */
 async function toggleLayer(name: string): Promise<void> {
-  const row = await layerRow(name)
-  const on = within(row).getByRole('button', { name: 'On' })
-  await userEvent.click(
-    on.getAttribute('aria-pressed') === 'true' ? within(row).getByRole('button', { name: 'Off' }) : on
-  )
-}
-
-/**
- * @param name The layer's name.
- * @returns The layer's On button: pressed while the layer is on.
- */
-async function layerOnButton(name: string): Promise<HTMLElement> {
-  return within(await layerRow(name)).getByRole('button', { name: 'On' })
+  await userEvent.click(await layerRow(name))
 }
 
 /** The mocked maplibre-gl Map's real shape — deliberately not the real library's own `Map`
@@ -922,7 +910,7 @@ describe('FlightMap', () => {
       const list = stubWinglog()
       const { map } = await renderReady({ route: [], trackPoints: [], live: true })
 
-      expect(await layerOnButton(layer)).toHaveAttribute('aria-pressed', 'false')
+      expect(await layerRow(layer)).toHaveAttribute('aria-checked', 'false')
       expect(list).not.toHaveBeenCalled()
       expect(map.layers['vfr-airfields-major']).toBeUndefined()
       expect(map.controls).toEqual([])
@@ -932,8 +920,8 @@ describe('FlightMap', () => {
       stubWinglog()
       await renderReady({ route: [], trackPoints: [], live: false })
       await userEvent.click(screen.getByRole('button', { name: 'Layers' }))
-      expect(await screen.findByRole('group', { name: 'Taxi chart' })).toBeInTheDocument()
-      expect(screen.queryByRole('group', { name: 'VFR overlay' })).not.toBeInTheDocument()
+      expect(await screen.findByRole('switch', { name: 'Taxi chart' })).toBeInTheDocument()
+      expect(screen.queryByRole('switch', { name: 'VFR overlay' })).not.toBeInTheDocument()
     })
 
     it('switching it on loads the airfields once and adds every layer, under the route, with a nautical scale bar', async () => {
@@ -956,7 +944,7 @@ describe('FlightMap', () => {
       expect(airfieldData.features).toHaveLength(3)
       expect(map.addControl).toHaveBeenCalledTimes(1)
       expect(map.controls[0]?.opts).toEqual({ unit: 'nautical' })
-      expect(await layerOnButton(layer)).toHaveAttribute('aria-pressed', 'true')
+      expect(await layerRow(layer)).toHaveAttribute('aria-checked', 'true')
     })
 
     it('only shows small strips and heliports at closer zooms than airports', async () => {
@@ -1086,7 +1074,7 @@ describe('FlightMap', () => {
         instances[0].fireStyleLoad()
       })
 
-      expect(await layerOnButton(layer)).toHaveAttribute('aria-pressed', 'true')
+      expect(await layerRow(layer)).toHaveAttribute('aria-checked', 'true')
       await waitFor(() => expect(instances[0].layers['vfr-range-rings-line']).toBeDefined())
       // The list is cached in the renderer — no second trip over IPC.
       expect(list).toHaveBeenCalledTimes(1)
@@ -1152,7 +1140,7 @@ describe('FlightMap', () => {
       const { hasTaxiNetwork } = stubWinglog()
       const { map } = await renderReady({ route: [], trackPoints: [], live: true, depIcao: 'EGKB' })
 
-      expect(await layerOnButton(layer)).toHaveAttribute('aria-pressed', 'false')
+      expect(await layerRow(layer)).toHaveAttribute('aria-checked', 'false')
       expect(hasTaxiNetwork).not.toHaveBeenCalled()
       expect(map.layers['taxi-chart-line']).toBeUndefined()
     })
@@ -1177,7 +1165,7 @@ describe('FlightMap', () => {
           { features: unknown[] } | undefined
         expect(data?.features).toHaveLength(1)
       })
-      expect(await layerOnButton(layer)).toHaveAttribute('aria-pressed', 'true')
+      expect(await layerRow(layer)).toHaveAttribute('aria-checked', 'true')
     })
 
     it('does not refresh an already-cached airport', async () => {
@@ -1289,7 +1277,7 @@ describe('FlightMap', () => {
 
       await waitFor(() => expect(refreshTaxiNetwork).toHaveBeenCalledWith('EGKB'))
       await waitFor(() => expect(screen.queryByText(/EGKB/)).not.toBeInTheDocument())
-      expect(await layerOnButton(layer)).toHaveAttribute('aria-pressed', 'true')
+      expect(await layerRow(layer)).toHaveAttribute('aria-checked', 'true')
     })
   })
 

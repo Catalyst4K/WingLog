@@ -77,7 +77,7 @@ async function openLayers(
 
 /** The names of the panel's rows, in order. */
 const rowNames = (): string[] =>
-  screen.getAllByRole('group').map((group) => group.getAttribute('aria-label') ?? '')
+  screen.getAllByRole('switch').map((group) => group.getAttribute('aria-label') ?? '')
 
 describe('the PC map’s Layers panel (board 09)', () => {
   it('keeps follow and zoom in the glass column and every layer behind one Layers button', () => {
@@ -103,7 +103,7 @@ describe('the PC map’s Layers panel (board 09)', () => {
     ).toEqual(['Stop centering on aircraft', 'Layers', 'Zoom in', 'Zoom out'])
   })
 
-  it('lists every layer with the network chosen, each with Off and On', async () => {
+  it('lists every layer with the network chosen, each with one switch', async () => {
     await openLayers({
       layers: { ...LAYERS_OFF, networkOn: true, drawNetwork: true },
       traffic: { network: 'vatsim', state: 'shown', aircraft: [] },
@@ -119,8 +119,8 @@ describe('the PC map’s Layers panel (board 09)', () => {
     ])
     expect(screen.getByText('Airfields, range rings, scale, recent track')).toBeInTheDocument()
     expect(screen.getByText('Off: only traffic near you')).toBeInTheDocument()
-    const traffic = screen.getByRole('group', { name: 'VATSIM traffic' })
-    expect(within(traffic).getByRole('button', { name: 'On' })).toHaveAttribute('aria-pressed', 'true')
+    const traffic = screen.getByRole('switch', { name: 'VATSIM traffic' })
+    expect(traffic).toHaveAttribute('aria-checked', 'true')
   })
 
   it('leaves out the network’s rows with no network, the area while its traffic is not drawn, and sim traffic when not offered', async () => {
@@ -133,24 +133,16 @@ describe('the PC map’s Layers panel (board 09)', () => {
     expect(rowNames()).toEqual(['Taxi chart'])
   })
 
-  it('sends a layer’s switch when the other side is chosen, and nothing when the chosen side is pressed again', async () => {
+  it('routes each layer switch to its own toggle', async () => {
     const spies = await openLayers({ traffic: { network: 'vatsim', state: 'off', aircraft: [] } })
-    const traffic = screen.getByRole('group', { name: 'VATSIM traffic' })
-    await userEvent.click(within(traffic).getByRole('button', { name: 'Off' }))
-    expect(spies.onToggle).not.toHaveBeenCalled()
-    await userEvent.click(within(traffic).getByRole('button', { name: 'On' }))
+    const traffic = screen.getByRole('switch', { name: 'VATSIM traffic' })
+    await userEvent.click(traffic)
     expect(spies.onToggle).toHaveBeenCalledOnce()
-    await userEvent.click(
-      within(screen.getByRole('group', { name: 'Sim traffic' })).getByRole('button', { name: 'On' })
-    )
+    await userEvent.click(screen.getByRole('switch', { name: 'Sim traffic' }))
     expect(spies.onToggleSim).toHaveBeenCalledOnce()
-    await userEvent.click(
-      within(screen.getByRole('group', { name: 'VFR overlay' })).getByRole('button', { name: 'On' })
-    )
+    await userEvent.click(screen.getByRole('switch', { name: 'VFR overlay' }))
     expect(spies.onToggleVfr).toHaveBeenCalledOnce()
-    await userEvent.click(
-      within(screen.getByRole('group', { name: 'Taxi chart' })).getByRole('button', { name: 'On' })
-    )
+    await userEvent.click(screen.getByRole('switch', { name: 'Taxi chart' }))
     expect(spies.onToggleTaxiChart).toHaveBeenCalledOnce()
   })
 
@@ -161,9 +153,9 @@ describe('the PC map’s Layers panel (board 09)', () => {
       atc: { network: 'ivao', state: 'needsVid', areas: [], airports: [] }
     })
     for (const name of ['IVAO traffic', 'IVAO ATC']) {
-      const row = screen.getByRole('group', { name })
-      expect(within(row).getByRole('button', { name: 'On' })).toBeDisabled()
-      expect(within(row).getByRole('button', { name: 'Off' })).toHaveAttribute('aria-pressed', 'true')
+      const row = screen.getByRole('switch', { name })
+      expect(row).toBeDisabled()
+      expect(row).toHaveAttribute('aria-checked', 'false')
     }
     expect(screen.getByText('Enter your IVAO VID in Settings to see IVAO traffic')).toBeInTheDocument()
     expect(screen.getByText('Enter your IVAO VID in Settings to see IVAO ATC')).toBeInTheDocument()
@@ -175,9 +167,9 @@ describe('the PC map’s Layers panel (board 09)', () => {
       traffic: { network: 'vatsim', state: 'shown', aircraft: [] },
       whole: true
     })
-    const whole = screen.getByRole('group', { name: 'Whole network' })
-    expect(within(whole).getByRole('button', { name: 'On' })).toHaveAttribute('aria-pressed', 'true')
-    await userEvent.click(within(whole).getByRole('button', { name: 'Off' }))
+    const whole = screen.getByRole('switch', { name: 'Whole network' })
+    expect(whole).toHaveAttribute('aria-checked', 'true')
+    await userEvent.click(whole)
     expect(spies.onToggleWhole).toHaveBeenCalledOnce()
   })
 })

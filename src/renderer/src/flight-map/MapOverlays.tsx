@@ -303,7 +303,7 @@ function LayersMenu(props: LayerControlProps): React.JSX.Element {
 
 /**
  * The column of buttons at the map's top right: follow, the layers, and zoom. On the PC a glass column with the layers behind one Layers
- * button that opens a panel of Off and On rows (board 09); on the phone (folded layers) the finger-sized buttons, the layers behind one
+ * button that opens a panel of layer switches (board 09); on the phone (folded layers) the finger-sized buttons, the layers behind one
  * button that opens a row of them.
  *
  * @param props Whether live; each toggle's state and handler; the zoom handlers; and how far down the map the column starts.

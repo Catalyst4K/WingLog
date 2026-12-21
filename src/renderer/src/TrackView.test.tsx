@@ -1773,15 +1773,14 @@ describe('Track as a map page (glass-map-pages.md step 1, board 09)', () => {
     expect(screen.queryByRole('button', { name: 'Profile' })).not.toBeInTheDocument()
   })
 
-  it('opens the layers as a panel of Off and On rows from one Layers button', async () => {
+  it('opens the layer switches from one Layers button', async () => {
     setWinglog()
     renderTrack({ telemetry: makeTelemetry() })
     await userEvent.click(await screen.findByRole('button', { name: 'Layers' }))
-    const vfr = await screen.findByRole('group', { name: 'VFR overlay' })
-    expect(within(vfr).getByRole('button', { name: 'Off' })).toHaveAttribute('aria-pressed', 'true')
-    const taxi = screen.getByRole('group', { name: 'Taxi chart' })
-    await userEvent.click(within(taxi).getByRole('button', { name: 'On' }))
-    expect(within(taxi).getByRole('button', { name: 'On' })).toHaveAttribute('aria-pressed', 'true')
-    expect(within(taxi).getByRole('button', { name: 'Off' })).toHaveAttribute('aria-pressed', 'false')
+    const vfr = await screen.findByRole('switch', { name: 'VFR overlay' })
+    expect(vfr).not.toBeChecked()
+    const taxi = screen.getByRole('switch', { name: 'Taxi chart' })
+    await userEvent.click(taxi)
+    expect(taxi).toBeChecked()
   })
 })

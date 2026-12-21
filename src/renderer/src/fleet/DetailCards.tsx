@@ -70,14 +70,14 @@ export function SimBriefProfileCard(props: { aircraft: Aircraft }): React.JSX.El
   }
 
   return (
-    <section className="mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2 text-sm">
+    <section className="mt-1 flex flex-col gap-1.5 py-2 text-sm">
       <h3 className="m-0 text-sm font-normal text-muted-foreground">
         {t('fleetView.simbriefProfile.cardTitle')}
       </h3>
-      <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
         {a.simbriefAirframeId ? (
           <>
-            <p className="m-0 text-foreground">
+            <p className="m-0 min-w-[min(100%,13rem)] flex-1 break-words text-foreground">
               {t('fleetView.simbriefProfile.custom')}{' '}
               {a.simbriefAirframeRegistration ? (
                 <>
@@ -88,7 +88,13 @@ export function SimBriefProfileCard(props: { aircraft: Aircraft }): React.JSX.El
                 <span className="font-mono">{a.simbriefAirframeId}</span>
               )}
             </p>
-            <Button type="button" variant="outline" onClick={openAirframes}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="max-w-full whitespace-normal any-pointer-coarse:min-h-11"
+              onClick={openAirframes}
+            >
               {t('fleetView.simbriefProfile.openInSimBrief')}
             </Button>
           </>

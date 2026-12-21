@@ -298,7 +298,12 @@ export function FleetView(props: {
   // A client with no sim PC yet adds nothing of its own: the sim PC's aircraft would arrive beside it with another id.
   const newAircraftButton = (pairing === 'host' || pairing === 'paired') && (
     // The filled button as on board 03, like Fly and Finish and save: the words, semibold, no icon.
-    <Button type="button" className="font-semibold" onClick={() => setView({ kind: 'new' })}>
+    <Button
+      type="button"
+      size="sm"
+      className="font-semibold any-pointer-coarse:min-h-11"
+      onClick={() => setView({ kind: 'new' })}
+    >
       {t('fleetView.newAircraft')}
     </Button>
   )

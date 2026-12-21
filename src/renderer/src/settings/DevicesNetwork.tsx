@@ -3,6 +3,7 @@
  * address devices reach this PC on, and why they cannot when they cannot (winglog-backend's docs/plans/devices-page.md, step 3).
  */
 
+import { FeatureSwitch } from '@/components/FeatureSwitch'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { LanSettings, LanStatus } from '@shared/ipc'
@@ -10,7 +11,7 @@ import { Input } from '@/components/ui/input'
 import { winglogApi } from '../data/winglog-api'
 import { runAsync } from '../report-error'
 import { LAN_PROBLEM_KEY } from './lan-problem'
-import { OnOffControl, SettingRow, SettingsCard } from './ui/SettingsCard'
+import { SettingRow, SettingsCard } from './ui/SettingsCard'
 
 /** The lowest and highest port the server may use: above the privileged ones (the main process checks the same). */
 const MIN_PORT = 1024
@@ -96,21 +97,17 @@ export function DevicesNetwork(props: {
           label={t('settingsView.devices.computers')}
           note={t('settingsView.devices.computersHint')}
         >
-          <OnOffControl
+          <FeatureSwitch
             label={t('settingsView.devices.computers')}
             enabled={settings.twinEnabled}
-            onText={t('lan.settings.on')}
-            offText={t('lan.settings.off')}
             onChange={(twinEnabled) => save({ twinEnabled })}
           />
         </SettingRow>
       )}
       <SettingRow label={t('settingsView.devices.phones')} note={t('settingsView.devices.phonesHint')}>
-        <OnOffControl
+        <FeatureSwitch
           label={t('settingsView.devices.phones')}
           enabled={settings.enabled}
-          onText={t('lan.settings.on')}
-          offText={t('lan.settings.off')}
           onChange={(enabled) => save({ enabled })}
         />
       </SettingRow>

@@ -84,14 +84,14 @@ describe('BeyondAtcPanel on a phone (compact)', () => {
     expect(await screen.findByRole('textbox', { name: 'COM1 frequency' })).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Radios…' })).not.toBeInTheDocument()
     // The three switches sit behind one Automation row, which says how they are set.
-    expect(screen.queryByRole('group', { name: 'Auto-tune' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('switch', { name: 'Auto-tune' })).not.toBeInTheDocument()
     const automation = screen.getByRole('button', { name: /Automation/ })
     expect(automation).toHaveAttribute('aria-expanded', 'false')
     expect(automation).toHaveTextContent('Auto-tune on · Auto-respond off · Auto step climb off')
     await userEvent.click(automation)
-    expect(screen.getByRole('group', { name: 'Auto-tune' })).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: 'Auto-respond' })).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: 'Auto step climb' })).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: 'Auto-tune' })).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: 'Auto-respond' })).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: 'Auto step climb' })).toBeInTheDocument()
   })
 
   it('keeps everything else in one column that scrolls with the page: instruction, actions and the transcript', async () => {
@@ -659,9 +659,7 @@ describe('BeyondAtcPanel', () => {
     const user = userEvent.setup()
     render(<BeyondAtcPanel />)
 
-    await user.click(
-      within(await screen.findByRole('group', { name: 'Auto-tune' })).getByRole('button', { name: 'Off' })
-    )
+    await user.click(await screen.findByRole('switch', { name: 'Auto-tune' }))
 
     expect(beyondAtcSetAutoTune).toHaveBeenCalledWith(false)
   })

@@ -21,7 +21,7 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
-import { SegmentedRow, TrackingFields, UnitsFields, type UnitsFieldsProps } from './SettingsFields'
+import { SwitchRow, TrackingFields, UnitsFields, type UnitsFieldsProps } from './SettingsFields'
 import { asyncHandler, runAsync } from './report-error'
 import { itemAt } from '@shared/item-at'
 import { useCapabilities } from './app/capabilities-context'
@@ -284,21 +284,12 @@ function OnOffRow(props: {
   onChange: (value: boolean) => void
   detail: string
 }): React.JSX.Element {
-  const { t } = useTranslation()
   return (
     <div className="flex flex-col gap-1">
       {props.value === null ? (
         <span className="text-sm text-muted-foreground">{props.label}</span>
       ) : (
-        <SegmentedRow
-          label={props.label}
-          value={props.value ? 'on' : 'off'}
-          options={[
-            { value: 'on', label: t('setup.on') },
-            { value: 'off', label: t('setup.off') }
-          ]}
-          onChange={(value) => props.onChange(value === 'on')}
-        />
+        <SwitchRow label={props.label} enabled={props.value} onChange={props.onChange} />
       )}
       <p className="text-xs text-muted-foreground">{props.detail}</p>
     </div>

@@ -206,36 +206,6 @@ export function SegmentButton(props: {
 }
 
 /**
- * The on/off control: a pair of buttons, the pressed one filled. The one way to switch a feature on or off.
- *
- * @param props What it switches, whether it is on, the two button texts and the change handler.
- * @returns The element.
- */
-export function OnOffControl(props: {
-  label: string
-  enabled: boolean
-  disabled?: boolean
-  onText: string
-  offText: string
-  onChange: (enabled: boolean) => void
-}): React.JSX.Element {
-  return (
-    <SegmentedGroup label={props.label}>
-      {[true, false].map((value) => (
-        <SegmentButton
-          key={String(value)}
-          pressed={props.enabled === value}
-          disabled={props.disabled}
-          onClick={() => props.onChange(value)}
-        >
-          {value ? props.onText : props.offText}
-        </SegmentButton>
-      ))}
-    </SegmentedGroup>
-  )
-}
-
-/**
  * A connection's state, shown the same way in every section's heading: a light and the word. Green connected, amber while it is
  * connecting or not connected, red for an error.
  *

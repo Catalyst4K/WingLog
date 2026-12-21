@@ -54,12 +54,9 @@ test('changes units, theme, SimBrief username, and GSX settings, all persisted',
       .locator('[data-slot="card"]')
       .filter({ has: page.getByText('GSX ground services', { exact: true }) })
     const initiallyEnabled = (await page.evaluate(() => window.winglog.settingsGetGsx())).enabled
-    const flipTo = initiallyEnabled ? 'Off' : 'On'
-    await gsxCard.getByRole('button', { name: flipTo, exact: true }).click()
-    await expect(gsxCard.getByRole('button', { name: flipTo, exact: true })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    )
+    const gsxSwitch = gsxCard.getByRole('switch')
+    await gsxSwitch.click()
+    await expect(gsxSwitch).toHaveAttribute('aria-checked', String(!initiallyEnabled))
     expect((await page.evaluate(() => window.winglog.settingsGetGsx())).enabled).toBe(!initiallyEnabled)
   } finally {
     await cleanup()
@@ -73,16 +70,10 @@ test('automatic tracking start and finish can each be switched off, and stay off
     const first = await launchApp({ userDataDir })
     try {
       await first.window.getByRole('tab', { name: 'Settings' }).click()
-      const finishRow = first.window.getByRole('group', { name: 'Finish flights automatically' })
-      await expect(finishRow.getByRole('button', { name: 'On', exact: true })).toHaveAttribute(
-        'aria-pressed',
-        'true'
-      )
-      await finishRow.getByRole('button', { name: 'Off', exact: true }).click()
-      await expect(finishRow.getByRole('button', { name: 'Off', exact: true })).toHaveAttribute(
-        'aria-pressed',
-        'true'
-      )
+      const finishRow = first.window.getByRole('switch', { name: 'Finish flights automatically' })
+      await expect(finishRow).toHaveAttribute('aria-checked', 'true')
+      await finishRow.click()
+      await expect(finishRow).toHaveAttribute('aria-checked', 'false')
     } finally {
       await first.cleanup()
     }
@@ -94,11 +85,8 @@ test('automatic tracking start and finish can each be switched off, and stay off
         autoFinish: false
       })
       await second.window.getByRole('tab', { name: 'Settings' }).click()
-      const finishRow = second.window.getByRole('group', { name: 'Finish flights automatically' })
-      await expect(finishRow.getByRole('button', { name: 'Off', exact: true })).toHaveAttribute(
-        'aria-pressed',
-        'true'
-      )
+      const finishRow = second.window.getByRole('switch', { name: 'Finish flights automatically' })
+      await expect(finishRow).toHaveAttribute('aria-checked', 'false')
     } finally {
       await second.cleanup()
     }

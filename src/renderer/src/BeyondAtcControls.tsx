@@ -16,7 +16,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { formatAltitude } from './units'
-import { SegmentButton, SegmentedGroup } from './settings/ui/SettingsCard'
+import { FeatureSwitch } from './components/FeatureSwitch'
 import { AutoTuneOnlineWarning } from './online/AutoTuneOnlineWarning'
 import { BeyondAtcHiddenNote } from './online/BeyondAtcHiddenNote'
 import { useBeyondAtcHidden } from './live/use-online-status'
@@ -267,18 +267,11 @@ function AutoToggle(props: {
   const { t } = useTranslation()
   return (
     <div className="flex items-center justify-between gap-3 py-2">
-      <span>{props.label}</span>
+      <span className="min-w-0">{props.label}</span>
       {props.value === null ? (
         <span className="text-sm text-muted-foreground">{t('beyondAtcPanel.settings.unknown')}</span>
       ) : (
-        <SegmentedGroup label={props.label}>
-          <SegmentButton small pressed={!props.value} onClick={() => props.onSet(false)}>
-            {t('beyondAtcPanel.settings.off')}
-          </SegmentButton>
-          <SegmentButton small pressed={props.value} onClick={() => props.onSet(true)}>
-            {t('beyondAtcPanel.settings.on')}
-          </SegmentButton>
-        </SegmentedGroup>
+        <FeatureSwitch label={props.label} enabled={props.value} compact onChange={props.onSet} />
       )}
     </div>
   )

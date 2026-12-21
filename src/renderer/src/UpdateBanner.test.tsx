@@ -177,15 +177,21 @@ describe('UpdatesCard (Settings → About)', () => {
     const { api } = withWinglog(IDLE)
     const user = userEvent.setup()
     render(<UpdatesCard />)
-    const group = await screen.findByRole('group', { name: 'Check for updates automatically' })
+    const control = await screen.findByRole('switch', { name: 'Check for updates automatically' })
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'On' })).toHaveAttribute('aria-pressed', 'true')
+      expect(screen.getByRole('switch', { name: 'Check for updates automatically' })).toHaveAttribute(
+        'aria-checked',
+        'true'
+      )
     )
-    expect(group).toBeInTheDocument()
+    expect(control).toBeChecked()
 
-    await user.click(screen.getByRole('button', { name: 'Off' }))
+    await user.click(screen.getByRole('switch', { name: 'Check for updates automatically' }))
     expect(api.settingsSetUpdates).toHaveBeenCalledWith({ checkEnabled: false })
-    expect(screen.getByRole('button', { name: 'Off' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('switch', { name: 'Check for updates automatically' })).toHaveAttribute(
+      'aria-checked',
+      'false'
+    )
   })
 
   it('"Check now" asks main, and shows each result', async () => {
