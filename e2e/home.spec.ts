@@ -13,10 +13,24 @@ import { electronBinary } from './electron-binary'
  * on Track instead.
  */
 test('a fresh install opens on Home at zero, and its totals open the Stats tab', async () => {
-  const { window, cleanup } = await launchApp()
+  const { app, window, cleanup } = await launchApp()
   try {
     await expect(window.getByRole('tab', { name: 'Home' })).toHaveAttribute('aria-selected', 'true')
     const totals = window.getByRole('button', { name: /flights/ })
+    await expect(totals.getByText('WingLog', { exact: true })).toBeVisible()
+    const headerMark = window.locator('header [data-slot="winglog-mark"]')
+    for (const width of [760, 1280]) {
+      await app.evaluate(
+        ({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0]!.setContentSize(w, 740),
+        width
+      )
+      await expect.poll(() => window.evaluate(() => innerWidth)).toBe(width)
+      if (width === 760) await expect(headerMark).toBeHidden()
+      else await expect(headerMark).toBeInViewport({ ratio: 1 })
+      const tabs = window.locator('header [role="tab"]')
+      const tabTops = await tabs.evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().top))
+      expect(new Set(tabTops).size).toBe(1)
+    }
     await expect(totals).toContainText('Your records start with your first flight')
     await expect(window.getByRole('img', { name: '0 routes on the globe' })).toBeVisible()
     await expect(

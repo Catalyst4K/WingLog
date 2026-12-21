@@ -1,5 +1,6 @@
 /** The app's header: the tab strip, the online badge and the sim connection badge. */
 
+import { WingLogMark } from '../components/WingLogMark'
 import { ChevronDown } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
@@ -203,6 +204,7 @@ export function AppHeader(props: {
     // less-used ones fold behind a "More" menu (D9), and anything still too wide wraps.
     <header className="glass-bar relative z-10 flex flex-wrap items-center justify-between gap-2 px-2 py-1 sm:min-h-14 sm:flex-nowrap sm:gap-3 sm:py-0 min-[1024px]:px-4">
       <div className="flex min-w-0 items-center max-sm:w-full">
+        <WingLogMark className="mr-2 hidden min-[1280px]:inline-block" />
         <TabsList
           variant="line"
           className="min-w-0 flex-wrap justify-start gap-0 p-0 group-data-horizontal/tabs:h-auto max-sm:w-full max-sm:justify-between max-[480px]:grid max-[480px]:grid-cols-2 min-[1024px]:gap-0.5"

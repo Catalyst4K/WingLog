@@ -166,7 +166,7 @@ function FlightNowSection(props: {
   const details = (
     <>
       <FlightName flight={flight} aircraft={aircraft} size="lg" />
-      <span className="block font-mono text-[15px]">
+      <span className="block font-mono text-[15px] font-semibold">
         {displayIcao(flight.depIcao)} → {displayIcao(flight.arrIcao)}
       </span>
       <span className="block text-sm text-muted-foreground">{aircraftLine(flight, aircraft)}</span>
@@ -288,7 +288,7 @@ function FromHereSection(props: {
   return (
     <section className="min-w-0">
       <SectionHeading
-        title={title}
+        title={from ? <span className="text-lg">{title}</span> : title}
         aside={suggestions.length > 0 ? t('home.fromHere.mostFlownFirst') : undefined}
       />
       {suggestions.length === 0 ? (
