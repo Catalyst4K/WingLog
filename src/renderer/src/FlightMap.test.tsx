@@ -832,6 +832,7 @@ describe('FlightMap', () => {
       expect(textFieldCalls(map)[0]?.[2]).toEqual([
         'coalesce',
         ['get', 'name:zh-Hans'],
+        ['get', 'name:zh'],
         ['get', 'name'],
         ['get', 'name:latin']
       ])
@@ -842,6 +843,7 @@ describe('FlightMap', () => {
       expect(textFieldCalls(map).at(-1)?.[2]).toEqual([
         'coalesce',
         ['get', 'name:zh-Hant'],
+        ['get', 'name:zh'],
         ['get', 'name'],
         ['get', 'name:latin']
       ])

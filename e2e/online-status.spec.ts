@@ -257,6 +257,8 @@ test("warns while BeyondATC's auto-tune is on and the pilot is online, and leave
 
     await window.getByRole('tab', { name: 'BeyondATC' }).click()
     await expect(warning).toBeVisible()
+    // Folded behind their one row in a window this short.
+    await window.getByRole('button', { name: /Automation/ }).click()
     await expect(window.getByRole('switch', { name: 'Auto-tune', exact: true })).toHaveAttribute(
       'aria-checked',
       'true'
