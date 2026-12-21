@@ -265,16 +265,6 @@
       "timeOfDay": "Tijd van de dag",
       "plain": "Vast"
     },
-    "pageLede": {
-      "general": "Eenheden, taal, weergave en het volgen van vluchten.",
-      "accounts": "Je SimBrief-naam en Navigraph voor procedures.",
-      "gsx": "Grondafhandeling vanuit WingLog en GSX-bonnetjes bij je vluchten.",
-      "beyondAtc": "Instructies van BeyondATC in WingLog.",
-      "online": "Vlieg op VATSIM of IVAO, bekijk wie er in de buurt online is en dien je plan in.",
-      "navdata": "Navigatiegegevens die WingLog uit de simulator leest voor procedures.",
-      "data": "Importeer of exporteer je vloot en logboek.",
-      "about": "Versie, handleiding en updates."
-    },
     "status": {
       "updateReady": "Update gereed",
       "connected_one": "{{count}} verbonden",

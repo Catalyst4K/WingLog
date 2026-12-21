@@ -300,9 +300,10 @@ describe('SettingsView', () => {
       expect(await screen.findByText('Units')).toBeInTheDocument()
       expect(screen.getByRole('heading', { name: 'Appearance' })).toBeInTheDocument()
       expect(screen.getByRole('heading', { name: 'Window' })).toBeInTheDocument()
-      // The page names itself and says what it is for.
       expect(screen.getByRole('heading', { name: 'General' })).toBeInTheDocument()
-      expect(screen.getByText('Units, language, how WingLog looks, and how it tracks.')).toBeInTheDocument()
+      expect(
+        screen.queryByText('Units, language, how WingLog looks, and how it tracks.')
+      ).not.toBeInTheDocument()
       expect(screen.queryByText('Credentials')).not.toBeInTheDocument()
       expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
         'General',
@@ -740,6 +741,17 @@ describe('SettingsView', () => {
       expect(onAltitudeUnitChange).toHaveBeenCalledWith('hybrid')
     })
 
+    it('shows the Hybrid explanation only while Hybrid is selected', async () => {
+      const { rerender } = renderSettings({ altitudeUnit: 'ft' })
+      expect(screen.queryByText(/shows each step climb/)).not.toBeInTheDocument()
+
+      rerender(settingsElement({ altitudeUnit: 'hybrid' }))
+      expect(await screen.findByText(/shows each step climb/)).toBeInTheDocument()
+
+      rerender(settingsElement({ altitudeUnit: 'm' }))
+      expect(screen.queryByText(/shows each step climb/)).not.toBeInTheDocument()
+    })
+
     it('calls onWindSpeedUnitChange with the clicked option', async () => {
       const user = userEvent.setup()
       const onWindSpeedUnitChange = vi.fn()
@@ -836,14 +848,6 @@ describe('SettingsView', () => {
 
       await user.click(screen.getByRole('button', { name: 'More info about App language' }))
       expect(await screen.findByText(/System follows Windows/)).toBeInTheDocument()
-    })
-
-    it("keeps the OFP altitudes row's Hybrid explanation always visible, not behind a popover", async () => {
-      // "Hybrid" isn't self-explanatory the way Feet/Meters are — hiding what it means
-      // behind a click was a real regression, not a decluttering win (Callum).
-      renderSettings()
-      expect(await screen.findByText(/in the unit it was planned in/)).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'More info about OFP altitudes' })).not.toBeInTheDocument()
     })
   })
 

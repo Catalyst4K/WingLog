@@ -102,9 +102,12 @@ export function SettingsNav(props: {
   const groups = settingsGroups(t, props.status, props.mode)
   return (
     <>
-      <div className="w-full pb-4 @3xl:hidden">
+      <div className="sticky top-0 z-10 mb-4 w-full max-w-[808px] @3xl:hidden">
         <Select value={props.category} onValueChange={(value) => props.onChange(value as SettingsCategory)}>
-          <SelectTrigger className="w-full" aria-label={t('settingsView.pagePicker')}>
+          <SelectTrigger
+            className="glass-panel w-full bg-(--glass-panel) font-medium dark:hover:bg-(--glass-panel)"
+            aria-label={t('settingsView.pagePicker')}
+          >
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -127,8 +130,12 @@ export function SettingsNav(props: {
       </div>
       {/* A glass panel of its own beside the page (board 15), only as tall as its list. The list itself is the line variant, whose
           transparent fill and square corners would override the glass, so the panel is a wrapper. */}
-      <div className="glass-panel hidden w-[248px] shrink-0 self-start p-2 @3xl:block">
+      <div
+        data-slot="settings-category-rail"
+        className="glass-panel sticky top-0 hidden max-h-[100cqh] w-[248px] shrink-0 self-start overflow-y-auto overscroll-y-contain p-2 @3xl:block"
+      >
         <TabsList
+          aria-label={t('settingsView.pagePicker')}
           variant="line"
           className="w-full gap-0 group-data-vertical/tabs:h-auto group-data-vertical/tabs:items-stretch"
         >
@@ -144,7 +151,7 @@ export function SettingsNav(props: {
                 <TabsTrigger
                   key={value}
                   value={value}
-                  className="h-11 justify-between rounded-md px-2.5 text-[15px] font-normal text-muted-foreground after:hidden data-active:bg-foreground/[0.06]! data-active:font-semibold data-active:text-foreground"
+                  className="h-11 justify-between rounded-md px-2.5 text-[15px] font-normal text-muted-foreground after:hidden focus-visible:underline focus-visible:underline-offset-4 data-active:bg-foreground/[0.06]! data-active:font-semibold data-active:text-foreground"
                 >
                   {label}
                   {(light || status) && (

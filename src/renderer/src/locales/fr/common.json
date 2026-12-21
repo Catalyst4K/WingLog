@@ -268,16 +268,6 @@
       "timeOfDay": "Heure du jour",
       "plain": "Fixe"
     },
-    "pageLede": {
-      "general": "Unités, langue, apparence de WingLog et suivi des vols.",
-      "accounts": "Votre nom SimBrief, et Navigraph pour les procédures.",
-      "gsx": "Services au sol depuis WingLog, et reçus GSX sur vos vols.",
-      "beyondAtc": "Les instructions de BeyondATC, lues dans WingLog.",
-      "online": "Voler sur VATSIM ou IVAO : qui est en ligne autour de vous, et le dépôt du plan.",
-      "navdata": "Les données de navigation du simulateur que WingLog lit pour les procédures.",
-      "data": "Importez ou exportez votre flotte et votre carnet de vol.",
-      "about": "Version, manuel et mises à jour."
-    },
     "status": {
       "updateReady": "Mise à jour prête",
       "connected_one": "{{count}} connecté",

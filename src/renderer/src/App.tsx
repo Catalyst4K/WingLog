@@ -59,8 +59,14 @@ const BeyondAtcView = beyondAtcView.View
 const LogbookView = logbookView.View
 const SettingsView = settingsView.View
 
-/** The pages whose globe or map fills the page to its edges, under their own glass (docs home-page.md, glass-lists.md, glass-map-pages.md). */
-const FULL_BLEED_PAGES: ReadonlySet<AppPageId> = new Set<AppPageId>(['home', 'fleet', 'track', 'logbook'])
+/** Pages that provide their own framing or scroll area. */
+const SELF_FRAMED_PAGES: ReadonlySet<AppPageId> = new Set<AppPageId>([
+  'home',
+  'fleet',
+  'track',
+  'logbook',
+  'settings'
+])
 
 /**
  * Suspense's fallback for a lazy view's first render (docs/plans/navigation-tab-
@@ -170,7 +176,7 @@ function CurrentPage(props: {
           onConnect={nav.openConnect}
         />
       )}
-      <Suspense fallback={<PageSkeleton padded={FULL_BLEED_PAGES.has(page)} />}>
+      <Suspense fallback={<PageSkeleton padded={SELF_FRAMED_PAGES.has(page)} />}>
         {page === 'fleet' && (
           <FleetView
             onOpenFlightInLogbook={nav.openFlightInLogbook}
@@ -303,11 +309,10 @@ export default function App(): React.JSX.Element {
             the header above away with it) instead of just this div
             (flight-test-findings-2026-09-06.md #7 — confirmed live: the outer <main> was
             measurably taller than the viewport, not this div). */}
-        {/* Home's, Fleet's and the Logbook's globe and Track's map fill the page to its edges, under their own glass (they pad their
-            other views themselves); every other page sits in the padded, scrolling frame. */}
+        {/* Map views can fill this frame. Settings provides its own padded scroll area so it can reset it on category changes. */}
         <div
           className={
-            FULL_BLEED_PAGES.has(nav.effectivePage)
+            SELF_FRAMED_PAGES.has(nav.effectivePage)
               ? 'relative min-h-0 flex-1 overflow-hidden'
               : `flex-1 ${PADDED_PAGE_CLASS}`
           }

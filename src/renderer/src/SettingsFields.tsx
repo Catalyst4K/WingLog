@@ -171,7 +171,7 @@ export interface UnitsFieldsProps {
 export function UnitsFields(props: UnitsFieldsProps): React.JSX.Element {
   return (
     <>
-      <UnitRows {...props} />
+      <UnitRows {...props} showHybridHelp />
       <LanguageRows {...props} />
     </>
   )
@@ -180,10 +180,17 @@ export function UnitsFields(props: UnitsFieldsProps): React.JSX.Element {
 /**
  * The unit rows: weights, OFP altitudes, wind, landing distances.
  *
- * @param props Each unit setting and its change handler.
+ * @param props Unit settings, change handlers, and whether setup should explain Hybrid before selection.
  * @returns The element.
  */
-export function UnitRows(props: UnitsFieldsProps): React.JSX.Element {
+export function UnitRows(
+  props: Omit<
+    UnitsFieldsProps,
+    'appLanguage' | 'onAppLanguageChange' | 'mapLanguage' | 'onMapLanguageChange'
+  > & {
+    showHybridHelp?: boolean
+  }
+): React.JSX.Element {
   const { t } = useTranslation()
   return (
     <>
@@ -196,10 +203,6 @@ export function UnitRows(props: UnitsFieldsProps): React.JSX.Element {
         ]}
         onChange={props.onWeightUnitChange}
       />
-      {/* A note, not a popover, unlike the rows below — "Hybrid" isn't a self-explanatory
-       *  option the way Feet/Meters are, so its explanation is what the option
-       *  *means*, not a supplementary caveat. Hiding it behind a click was a
-       *  regression, not a decluttering win. */}
       <SegmentedRow
         label={t('settingsView.units.ofpAltitudes')}
         value={props.altitudeUnit}
@@ -209,7 +212,11 @@ export function UnitRows(props: UnitsFieldsProps): React.JSX.Element {
           { value: 'hybrid', label: t('settingsView.units.hybrid') }
         ]}
         onChange={props.onAltitudeUnitChange}
-        note={t('settingsView.units.hybridHint')}
+        note={
+          props.showHybridHelp || props.altitudeUnit === 'hybrid'
+            ? t('settingsView.units.hybridHint')
+            : undefined
+        }
       />
       <SegmentedRow
         label={t('settingsView.units.metarWindSpeed')}

@@ -4,7 +4,7 @@
  */
 
 import { winglogApi } from './data/winglog-api'
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import type {
@@ -25,6 +25,7 @@ import { WindowCard } from './settings/WindowCard'
 import { SettingsCard, SettingsPageHeader } from './settings/ui/SettingsCard'
 import type { LightState } from '@/components/StatusLight'
 import { Button } from '@/components/ui/button'
+import { PADDED_PAGE_CLASS } from './components/PaddedPage'
 import { Tabs, TabsContent } from '@/components/ui/tabs'
 import { SettingsNav, type SettingsCategory } from './settings/SettingsNav'
 import { DevicesPage } from './settings/DevicesPage'
@@ -109,10 +110,6 @@ function InterfacePanel(props: AppWideSettings): React.JSX.Element {
           onWindSpeedUnitChange={props.onWindSpeedUnitChange}
           landingDistanceUnit={props.landingDistanceUnit}
           onLandingDistanceUnitChange={props.onLandingDistanceUnitChange}
-          mapLanguage={props.mapLanguage}
-          onMapLanguageChange={props.onMapLanguageChange}
-          appLanguage={props.appLanguage}
-          onAppLanguageChange={props.onAppLanguageChange}
         />
       </SettingsCard>
 
@@ -165,7 +162,7 @@ function InterfacePanel(props: AppWideSettings): React.JSX.Element {
 }
 
 /**
- * A page of the Settings list: its name large, one line of what it is for, then its sections (the canvas's r3-settings).
+ * A category title followed by its settings sections.
  *
  * @param props The page and its sections.
  * @returns The element.
@@ -177,10 +174,7 @@ function SettingsPage(props: {
   const { t } = useTranslation()
   return (
     <div className={PANEL}>
-      <SettingsPageHeader
-        title={t(`settingsView.categories.${props.category}`)}
-        lede={t(`settingsView.pageLede.${props.category}`)}
-      />
+      <SettingsPageHeader title={t(`settingsView.categories.${props.category}`)} />
       <div className={`${PANEL} mt-[26px]`}>{props.children}</div>
     </div>
   )
@@ -299,13 +293,22 @@ export function SettingsView(
     if (openConnect) onOpenConnectConsumed?.()
   }, [openConnect, onOpenConnectConsumed])
   useResetSignal(props.resetSignal, () => setCategory(DEFAULT_SETTINGS_CATEGORY))
+  const scrollArea = useRef<HTMLDivElement>(null)
+
+  useLayoutEffect(() => {
+    if (scrollArea.current) scrollArea.current.scrollTop = 0
+  }, [category])
 
   useEffect(() => {
     runAsync('SettingsView appGetVersion', winglogApi().appGetVersion().then(setAppVersion))
   }, [])
 
   return (
-    <div className="@container flex flex-col gap-6">
+    <div
+      ref={scrollArea}
+      data-slot="settings-scroll"
+      className={`@container-size h-full scroll-pt-24 ${PADDED_PAGE_CLASS}`}
+    >
       <h1 className="sr-only">{t('settingsView.title')}</h1>
 
       <Tabs

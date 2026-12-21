@@ -259,16 +259,6 @@
       "timeOfDay": "時間帯",
       "plain": "固定"
     },
-    "pageLede": {
-      "general": "単位、言語、外観、記録方法を設定します。",
-      "accounts": "SimBriefの名前と飛行方式用のNavigraph設定です。",
-      "gsx": "地上支援の操作とGSX領収書の添付を設定します。",
-      "beyondAtc": "BeyondATCから管制指示を読み込みます。",
-      "online": "VATSIMやIVAOで周辺機を確認し、プランを提出します。",
-      "navdata": "飛行方式の取得に使うシミュレーターの航法データです。",
-      "data": "機材とログブックをインポートまたはエクスポートします。",
-      "about": "バージョン、マニュアル、更新。"
-    },
     "status": {
       "updateReady": "更新の準備完了",
       "connected_other": "{{count}} 台接続中"

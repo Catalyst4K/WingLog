@@ -259,16 +259,6 @@
       "timeOfDay": "시간대",
       "plain": "고정"
     },
-    "pageLede": {
-      "general": "단위, 언어, 화면 모드와 기록 방식을 설정합니다.",
-      "accounts": "SimBrief 이름 및 비행 절차용 Navigraph 설정입니다.",
-      "gsx": "WingLog의 지상 조업과 비행별 GSX 영수증을 설정합니다.",
-      "beyondAtc": "BeyondATC 관제 지시를 WingLog로 가져옵니다.",
-      "online": "VATSIM 또는 IVAO에서 주변 접속자를 확인하고 계획을 제출합니다.",
-      "navdata": "WingLog가 비행 절차를 읽는 데 사용하는 시뮬레이터 항법 데이터입니다.",
-      "data": "보유 항공기와 로그북을 가져오거나 내보냅니다.",
-      "about": "버전, 설명서 및 업데이트입니다."
-    },
     "status": {
       "updateReady": "업데이트 준비 완료",
       "connected_other": "{{count}}대 연결됨"

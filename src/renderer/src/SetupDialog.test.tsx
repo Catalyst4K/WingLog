@@ -99,6 +99,7 @@ describe('SetupDialog (first-launch-setup.md)', () => {
 
     // 3. Language and units: App's own handlers, so the whole app follows.
     expect(screen.getByRole('dialog', { name: 'Language and units' })).toBeInTheDocument()
+    expect(screen.getByText(/in the unit it was planned in/)).toBeInTheDocument()
     await user.click(
       within(screen.getByRole('group', { name: 'Weights' })).getByRole('button', { name: 'lb' })
     )

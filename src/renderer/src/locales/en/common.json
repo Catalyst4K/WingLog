@@ -265,16 +265,6 @@
       "timeOfDay": "Time of day",
       "plain": "Plain"
     },
-    "pageLede": {
-      "general": "Units, language, how WingLog looks, and how it tracks.",
-      "accounts": "Your SimBrief name, and Navigraph for procedures.",
-      "gsx": "Ground services from WingLog, and GSX receipts on your flights.",
-      "beyondAtc": "BeyondATC’s instructions, read into WingLog.",
-      "online": "Fly on VATSIM or IVAO: who is online around you, and filing your plan.",
-      "navdata": "The sim’s navigation data that WingLog reads for procedures.",
-      "data": "Import or export your fleet and logbook.",
-      "about": "Version, the manual, and updates."
-    },
     "status": {
       "updateReady": "Update ready",
       "connected_one": "{{count}} connected",
