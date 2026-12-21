@@ -102,7 +102,14 @@ export function ScheduleEditor(props: {
           <div className="grid grid-cols-[1.4fr_1fr] items-end gap-3">
             <Field label={t('logbookView.fields.date')}>
               {(id) => (
-                <Input id={id} type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
+                <Input
+                  id={id}
+                  type="date"
+                  className="dark:[color-scheme:dark]"
+                  required
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                />
               )}
             </Field>
             <Field label={t('schedule.out')}>
