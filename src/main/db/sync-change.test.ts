@@ -82,7 +82,7 @@ describe('the sync change counter', () => {
   } as const
 
   describe('the guard', () => {
-    it('has an insert, an update and a delete trigger on each of the five synced tables', () => {
+    it('has an insert, an update and a delete trigger on each of the seven synced tables', () => {
       const names = (
         sqlite
           .prepare(
@@ -92,9 +92,15 @@ describe('the sync change counter', () => {
           name: string
         }[]
       ).map((row) => row.name)
-      const expected = ['aircraft', 'flight', 'landing', 'flight_invoice', 'gsx_routine'].flatMap((table) =>
-        ['insert', 'update', 'delete'].map((kind) => `sync_change_${table}_${kind}`)
-      )
+      const expected = [
+        'aircraft',
+        'flight',
+        'landing',
+        'flight_invoice',
+        'gsx_routine',
+        'airline',
+        'scheduled_flight'
+      ].flatMap((table) => ['insert', 'update', 'delete'].map((kind) => `sync_change_${table}_${kind}`))
       expect(names).toEqual(expected.sort())
     })
 

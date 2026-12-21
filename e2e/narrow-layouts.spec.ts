@@ -77,9 +77,9 @@ for (const [width, height] of [
       await page.reload()
       await setWidth(app, width, height)
 
-      // Below 800 px Home, Fleet, Dispatch, Track and Logbook stay in the bar and the rest (Ground services, BeyondATC, Settings) are behind
+      // Below 800 px Home, Fleet, Schedule, Dispatch, Track and Logbook stay in the bar and the rest (Ground services, BeyondATC, Settings) are behind
       // More: the whole bar fits, with nothing scrolled.
-      await expect(page.getByRole('tab')).toHaveCount(5)
+      await expect(page.getByRole('tab')).toHaveCount(6)
       await expect(page.locator('header button[aria-haspopup="dialog"]')).toBeInViewport({ ratio: 1 })
       await expectNoHorizontalScroll(page)
 
@@ -138,7 +138,7 @@ test('at the default window width every tab label sits on one line, under its un
     const heights = await page
       .getByRole('tab')
       .evaluateAll((tabs) => tabs.map((tab) => tab.getBoundingClientRect().height))
-    expect(heights.length).toBe(8)
+    expect(heights.length).toBe(9)
     expect(new Set(heights).size).toBe(1)
     // The tab's own text (v2: no icon and no inner span) stays on one line.
     const tab = page.getByRole('tab', { name: 'Ground services' })

@@ -9,7 +9,8 @@ import { onQuit, onQuitRequested } from './logging/on-quit'
 import { backfillAircraftPhotos } from './aircraft-lookup/photo-backfill'
 import { planespottersUserAgent } from './aircraft-lookup/planespotters-client'
 import { join } from 'node:path'
-import { canHostSim, canShowTray, currentPlatform, quitsWhenAllWindowsClose } from './platform/platform'
+import { canHostApp } from './e2e-replay-host'
+import { canShowTray, currentPlatform, quitsWhenAllWindowsClose } from './platform/platform'
 import { appCapabilities, type AppCapabilities } from '@shared/run-mode'
 import { registerInertHandlers, trackHandledChannels } from './client-mode'
 import { registerRunModeHandlers } from './ipc/run-mode-handlers'
@@ -351,7 +352,7 @@ function startApp(cloudSession: StoredSession | null): void {
   const { db, sqlite, dbPath, backedUp } = openDatabase(app.getPath('userData'))
   // A client (multi-device builds only) is not the sim's host: it starts none of the host's services, and the channels they would have
   // owned are answered with nothing at the end of startup (client-mode.ts). Release builds are always the host they have always been.
-  const capabilities = appCapabilities(getRunMode(db), __WINGLOG_MULTI_DEVICE__, canHostSim())
+  const capabilities = appCapabilities(getRunMode(db), __WINGLOG_MULTI_DEVICE__, canHostApp())
   const [isClient, handledChannels] = [capabilities.runMode === 'client', trackHandledChannels(ipcMain)]
 
   // Main-process strings (native dialog titles, thrown validation messages that reach

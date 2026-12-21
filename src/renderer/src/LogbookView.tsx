@@ -1,5 +1,8 @@
 /** The Logbook tab: the flight and landing lists over the globe (`LogbookList`), Stats, and each flight's detail. */
 
+import { AirlineChips, AirlineMark } from './airlines/FleetAirlines'
+import { useClientPairing } from './app/use-host-link'
+import { useAirlineLogbook } from './logbook/use-airline-logbook'
 import { winglogApi } from './data/winglog-api'
 import { useEffect, useRef, useState } from 'react'
 import { useListFocus } from './globe/use-list-focus'
@@ -71,6 +74,7 @@ export function LogbookView(props: {
   onInitialTabConsumed?: () => void
 }): React.JSX.Element {
   const { t } = useTranslation()
+  const airline = useAirlineLogbook()
   const [flights, setFlights] = useState<LogbookFlight[]>([])
   const [aircraft, setAircraft] = useState<Aircraft[]>([])
   const [stats, setStats] = useState<LogbookStats | null>(null)
@@ -163,6 +167,8 @@ export function LogbookView(props: {
     return scores.find((s) => s.flightId === flightId)?.landingCount ?? 0
   }
 
+  const pageFlights =
+    airline.page === 'all' ? flights : flights.filter((flight) => flight.airlineId === airline.page)
   const comparators = Object.fromEntries(
     SORT_KEYS.map((key) => [
       key,
@@ -174,19 +180,21 @@ export function LogbookView(props: {
     sortDir,
     sortedRows: sortedFlights,
     handleSort
-  } = useSortable<LogbookFlight, SortKey>(flights, comparators, 'date', 'desc')
+  } = useSortable<LogbookFlight, SortKey>(pageFlights, comparators, 'date', 'desc')
 
   const focus = useListFocus()
   const savedScrollRef = useRef({ page: 0, table: 0 })
+  const summaries = logbookSummaries(airline, stats, allLandings, routeMap, pageFlights)
   const landingSort = useSortable<LandingListRow, LandingSortKey>(
-    allLandings ?? [],
+    summaries.landings ?? [],
     landingComparators(),
     'date',
     'desc'
   )
   const [expanded, setExpanded] = useState(false)
   const [onlineFilter, setOnlineFilter] = useState<OnlineFilter>('all')
-  const shownFlights = filterByOnline(sortedFlights, onlineFilter)
+  const networkFilter = pageFlights.some((flight) => flight.onlineNetwork) ? onlineFilter : 'all'
+  const shownFlights = filterByOnline(sortedFlights, networkFilter)
 
   if (view.kind === 'detail') {
     const flight = flights.find((f) => f.id === view.id)
@@ -235,15 +243,14 @@ export function LogbookView(props: {
       tab={tab}
       onTabChange={setTab}
       loading={loading}
-      flights={flights}
+      filters={<LogbookAirlineFilters airline={airline} flights={flights} />}
+      {...summaries}
+      flights={pageFlights}
       shownFlights={shownFlights}
       expanded={expanded}
       onExpandedChange={setExpanded}
-      stats={stats}
-      landings={allLandings}
-      landingSort={allLandings ? landingSort : undefined}
-      routeMap={routeMap}
-      onlineFilter={onlineFilter}
+      landingSort={summaries.landings ? landingSort : undefined}
+      onlineFilter={networkFilter}
       onOnlineFilterChange={setOnlineFilter}
       onOpenFlight={openFlight}
       flightsTable={(focus) => (
@@ -255,6 +262,7 @@ export function LogbookView(props: {
           onSort={handleSort}
           registrationFor={registrationFor}
           operatorIataFor={operatorIataFor}
+          airlineFor={(flight) => airline.airlines.find((a) => a.id === flight.airlineId)}
           scoreFor={scoreFor}
           landingCountFor={landingCountFor}
           weightUnit={props.weightUnit}
@@ -266,4 +274,62 @@ export function LogbookView(props: {
       )}
     />
   )
+}
+
+function LogbookAirlineFilters({
+  airline,
+  flights
+}: {
+  airline: ReturnType<typeof useAirlineLogbook>
+  flights: LogbookFlight[]
+}): React.JSX.Element | null {
+  const { t, i18n } = useTranslation()
+  if (useClientPairing() === 'unpaired') return null
+  const current = airline.current
+  const date =
+    current &&
+    new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeZone: 'UTC' }).format(
+      new Date(current.createdAt)
+    )
+  return (
+    <>
+      <AirlineChips
+        airlines={airline.live}
+        page={airline.page}
+        select={airline.select}
+        count={(id) =>
+          id === 'all' ? flights.length : flights.filter((flight) => flight.airlineId === id).length
+        }
+      />
+      {current && (
+        <p className="flex items-center gap-2 text-sm">
+          <AirlineMark airline={current} />
+          <strong>{current.name}</strong>
+          {t('ownFleet.since', { date })}
+        </p>
+      )}
+    </>
+  )
+}
+
+function logbookSummaries(
+  airline: ReturnType<typeof useAirlineLogbook>,
+  stats: LogbookStats | null,
+  landings: LandingListRow[] | undefined,
+  routeMap: RouteMap | null,
+  flights: LogbookFlight[]
+): {
+  airlineId?: number | null
+  stats: LogbookStats | null
+  landings: LandingListRow[] | undefined
+  routeMap: RouteMap | null
+} {
+  if (airline.page === 'all') return { stats, landings, routeMap }
+  const ids = new Set(flights.map((flight) => flight.id))
+  return {
+    airlineId: airline.page,
+    stats: airline.summaries?.stats ?? null,
+    landings: landings?.filter((row) => ids.has(row.flightId)),
+    routeMap: airline.summaries?.map ?? null
+  }
 }

@@ -4,6 +4,7 @@
  * glass. An empty logbook is the same page at zero; a client not paired yet sees one card, the way to pair.
  */
 
+import { useNextScheduledFlight } from '../schedule/use-next-scheduled-flight'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
@@ -44,6 +45,7 @@ export function HomeView(
   // One fact per visit: picked once, when Home opens.
   const [random] = useState(() => Math.random())
   const unpaired = pairing === 'unpaired'
+  const next = useNextScheduledFlight(!unpaired)
 
   const globe = useMemo(() => {
     if (!data || unpaired) return homeGlobeInputs({ routes: [], skippedRoutes: 0 }, null)
@@ -76,7 +78,8 @@ export function HomeView(
   )
   let pane: React.ReactNode = null
   if (unpaired) pane = <PairCard onConnect={props.onConnect} />
-  else if (data) pane = <HomePane data={data} layout={narrow ? 'sheet' : 'column'} {...props} />
+  else if (data)
+    pane = <HomePane nextScheduled={next} data={data} layout={narrow ? 'sheet' : 'column'} {...props} />
   else if (failed) pane = <LoadFailedCard onRetry={reload} />
 
   if (narrow) {

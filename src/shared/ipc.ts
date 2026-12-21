@@ -7,6 +7,7 @@
  * `@shared/ipc` stays the one import for all of it.
  */
 
+import type { Airline, NewAirline, ScheduledFlight, NewScheduledFlight } from './types/airline'
 import type { AppCapabilities, RunMode } from './run-mode'
 import type {
   Aircraft,
@@ -125,6 +126,7 @@ export interface AppVersion {
 }
 
 export type * from './types/aircraft'
+export type * from './types/airline'
 export type * from './types/airports'
 export type * from './types/sim'
 export type * from './types/flight'
@@ -156,6 +158,15 @@ export type RendererInfoTag = (typeof RENDERER_INFO_TAGS)[number]
 export type UseAnotherPcSimResult = 'restarting' | 'flight-active'
 
 export interface WingLogApi {
+  fleetAirlines: (includeDeleted?: boolean) => Promise<Airline[]>
+  fleetMoveAircraft: (aircraftIds: number[], airlineId: number) => Promise<void>
+  fleetAirlineSave: (input: NewAirline, id?: number) => Promise<Airline>
+  fleetAirlineDelete: (id: number, keep: boolean) => Promise<void>
+  fleetAirlineLogo: () => Promise<string | null>
+  fleetAirlineCodes: (icao: string, iata: string) => Promise<string[]>
+  scheduleList: () => Promise<ScheduledFlight[]>
+  scheduleSave: (input: NewScheduledFlight, id?: number) => Promise<ScheduledFlight>
+  scheduleDelete: (id: number) => Promise<void>
   aircraftList: () => Promise<Aircraft[]>
   aircraftCreate: (aircraft: NewAircraft) => Promise<Aircraft>
   aircraftUpdate: (aircraft: AircraftUpdate) => Promise<Aircraft>
@@ -397,15 +408,15 @@ export interface WingLogApi {
   trackEstimateFill: (flightId: number) => Promise<TrackEstimateResult>
   /** Removes the flight's estimated stretches. */
   trackEstimateClear: (flightId: number) => Promise<void>
-  logbookListCompletedFlights: () => Promise<LogbookFlight[]>
+  logbookListCompletedFlights: (airlineId?: number | null) => Promise<LogbookFlight[]>
   /** One flight in full, OFP included — the detail view's own fetch, so the list doesn't
    *  have to carry every flight's OFP. Null for an unknown or deleted id. */
   logbookGetFlight: (id: number) => Promise<Flight | null>
-  logbookGetStats: () => Promise<LogbookStats>
+  logbookGetStats: (airlineId?: number | null) => Promise<LogbookStats>
   /** One line for each airport pair in the completed flights, for Home's globe. */
-  logbookGetRouteMap: () => Promise<RouteMap>
+  logbookGetRouteMap: (airlineId?: number | null) => Promise<RouteMap>
   /** Home's totals box and the Stats view. */
-  logbookGetHomeStats: () => Promise<HomeStats>
+  logbookGetHomeStats: (airlineId?: number | null) => Promise<HomeStats>
   /** Where the pilot is and where they usually fly from there, for Home's pane. */
   logbookGetSuggestions: () => Promise<FlightSuggestions>
   /** The page to open on: Home, or Track when a flight is planned or in progress. */

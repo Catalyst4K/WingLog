@@ -192,6 +192,7 @@ function makeAircraft(overrides: Partial<Aircraft> = {}): Aircraft {
     planespottersPhotoUrl: null,
     planespottersPhotographer: null,
     planespottersPageUrl: null,
+    airlineId: null,
     ...overrides
   }
 }
@@ -242,6 +243,7 @@ function makeFlight(overrides: Partial<Flight> = {}): Flight {
     onlineNetwork: null,
     onlineCallsign: null,
     goAroundsJson: null,
+    airlineId: null,
     ...overrides
   }
 }
@@ -448,6 +450,54 @@ describe('LogbookView list', () => {
     expect(airportPositions).toHaveBeenCalledWith(['EGCC'])
     expect(row).toHaveAttribute('data-pinned', 'true')
     expect(screen.getByRole('heading', { name: 'Logbook' })).toBeInTheDocument()
+  })
+
+  it('filters the flight list and summaries by its original airline', async () => {
+    const user = userEvent.setup()
+    const airline = { id: 9, name: 'Kestrel Atlantic', iata: 'K3', createdAt: '2026-01-02T00:00:00.000Z' }
+    const api = setWinglog({
+      fleetAirlines: vi.fn().mockResolvedValue([airline]),
+      logbookListCompletedFlights: vi
+        .fn()
+        .mockResolvedValue([
+          makeFlight({ id: 1, airlineId: 9, flightNumber: 'K301' }),
+          makeFlight({ id: 2, flightNumber: 'WL123' })
+        ])
+    })
+    render(<LogbookView weightUnit="kg" landingDistanceUnit="ft" />)
+    expect(await screen.findByText('WL123')).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: /Kestrel Atlantic/ }))
+    expect(screen.getByText(/Since Jan 2, 2026/)).toBeInTheDocument()
+    expect(screen.getByText('K301')).toBeInTheDocument()
+    expect(screen.queryByText('WL123')).not.toBeInTheDocument()
+    expect(api.logbookGetStats).toHaveBeenCalledWith(9)
+    await user.click(screen.getByRole('button', { name: /^Personal/ }))
+    expect(screen.getByText('WL123')).toBeInTheDocument()
+    expect(screen.queryByText('K301')).not.toBeInTheDocument()
+  })
+  it('sorts only the chosen airline’s landings on the Landings tab', async () => {
+    const user = userEvent.setup()
+    setWinglog({
+      fleetAirlines: vi
+        .fn()
+        .mockResolvedValue([
+          { id: 9, name: 'Kestrel Atlantic', iata: 'K3', createdAt: '2026-01-02T00:00:00.000Z' }
+        ]),
+      logbookListCompletedFlights: vi
+        .fn()
+        .mockResolvedValue([makeFlight({ id: 1, airlineId: 9 }), makeFlight({ id: 2 })]),
+      logbookListAllLandings: vi
+        .fn()
+        .mockResolvedValue([
+          makeLandingListRow({ id: 1, flightId: 1, flightNumber: 'K301' }),
+          makeLandingListRow({ id: 2, flightId: 2, flightNumber: 'WL123' })
+        ])
+    })
+    render(<LogbookView weightUnit="kg" landingDistanceUnit="ft" />)
+    await user.click(await screen.findByRole('button', { name: /Kestrel Atlantic/ }))
+    await user.click(screen.getByRole('tab', { name: 'Landings' }))
+    expect(await screen.findByText('K301')).toBeInTheDocument()
+    expect(screen.queryByText('WL123')).not.toBeInTheDocument()
   })
 
   it('shows a Score column instead of Air, with the value from logbookListFlightScores', async () => {

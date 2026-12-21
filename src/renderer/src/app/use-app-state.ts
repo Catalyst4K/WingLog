@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import type {
   AppPage,
+  ScheduleDispatch,
   DispatchOfp,
   Flight,
   ProcedureSelection,
@@ -29,6 +30,8 @@ import { ATC_CLEARANCE_POPUP_MS, useAtcClearancePrompt, useImportantGsxMenu } fr
 
 /** The dispatched OFP and procedure selection Dispatch and Track share, and their handlers. */
 export interface FlightPlan {
+  scheduled: ScheduleDispatch | null
+  setScheduled: (value: ScheduleDispatch | null) => void
   dispatchOfp: DispatchOfp | null
   /** The ofpId of the OFP that's already been turned into a flight. */
   dispatchedOfpId: string | null
@@ -109,6 +112,7 @@ export function useFlightPlan(): FlightPlan {
   // needs to preview a fetched-but-not-yet-saved OFP, and Dispatch itself needs the OFP
   // to survive switching away to Track and back — Dispatch doubles as a weights/info
   // reference for whatever's currently dispatched, not just a one-shot planning form.
+  const [scheduled, setScheduled] = useState<ScheduleDispatch | null>(null)
   const [dispatchOfp, setDispatchOfp] = useState<DispatchOfp | null>(null)
   // ofpId of the OFP that's already been turned into a flight — lets Dispatch tell "still
   // planning this" from "already flying this, showing it for reference" apart, and that
@@ -226,6 +230,7 @@ export function useFlightPlan(): FlightPlan {
   const selectionRead = useHeldChoice(follow)
 
   function onDiscardPlan(): void {
+    setScheduled(null)
     onDispatchOfpChange(null)
     // Forget which flight's plan this window has shown, so that the read below brings it back. The refs are set here too, since the
     // read can answer before the window has rendered again, and it leaves a plan not yet flown alone.
@@ -238,6 +243,8 @@ export function useFlightPlan(): FlightPlan {
   }
 
   return {
+    scheduled,
+    setScheduled,
     dispatchOfp,
     dispatchedOfpId,
     setDispatchedOfpId,

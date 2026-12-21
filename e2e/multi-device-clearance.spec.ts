@@ -4,8 +4,7 @@ import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { FakeBeyondAtcServer } from './beyondatc-server'
 import { freePort, openPhone } from './lan-device'
-import { launchApp } from './launch-app'
-import { skipWithoutMultiDevice } from './multi-device-build'
+import { launchMultiDeviceApp as launchApp, skipWithoutMultiDevice } from './multi-device-build'
 
 // Step 4 of flight-456-notes.md (the WingLog plans): "Update procedure from ATC clearance?" is shown by every screen, and
 // answering it on one closes it on the others. Three screens on loopback: the sim PC's window, a phone's page and a twin, with a fake

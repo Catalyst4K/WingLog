@@ -6,7 +6,7 @@
 
 import { and, eq, isNull, like } from 'drizzle-orm'
 import type { WingLogDb } from './client'
-import { aircraft, appSetting, flight } from './schema'
+import { aircraft, appSetting, flight, scheduledFlight } from './schema'
 import { setSetting } from './settings-repo'
 
 /**
@@ -59,6 +59,8 @@ export function mergeEmptyAircraft(
   db.transaction((tx) => {
     // Deleted flights still point at the copy; they move too, or the delete would break their reference.
     tx.update(flight).set({ aircraftId: intoId }).where(eq(flight.aircraftId, fromId)).run()
+    // Scheduled flights too, deleted ones included: the delete below would fail on a row that still points at the copy, and the pull stops there.
+    tx.update(scheduledFlight).set({ aircraftId: intoId }).where(eq(scheduledFlight.aircraftId, fromId)).run()
     // Anything that already stood for the copy now stands for the aircraft it was folded into.
     tx.update(appSetting)
       .set({ value: intoUuid })

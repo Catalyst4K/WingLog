@@ -26,6 +26,7 @@ function makeAircraft(overrides: Partial<Aircraft> = {}): Aircraft {
     planespottersPhotoUrl: null,
     planespottersPhotographer: null,
     planespottersPageUrl: null,
+    airlineId: null,
     ...overrides
   }
 }

@@ -8,6 +8,7 @@ import { dialog, type BrowserWindow } from 'electron'
 import type { DataFormat, LogbookImportSummary } from '@shared/ipc'
 import { t } from '../i18n'
 import { createAircraft, getAircraftByRegistration, listAircraft } from './aircraft-repo'
+import { airlinesById, findAirlineByReference } from './airline-repo'
 import type { WingLogDb } from './client'
 import { createHistoricalFlight, listFlights } from './flight-repo'
 import { readImportFile as readCappedFile } from './import-limits'
@@ -29,6 +30,9 @@ export interface ImportableFlight {
   fuelOutKg?: number | null
   fuelInKg?: number | null
   fuelBurnKg?: number | null
+  /** The airline the file says it was flown for; an airline here is matched by these, never made. */
+  airlineName?: string | null
+  airlineIcao?: string | null
 }
 
 export type ImportRow = { label: string; data: ImportableFlight } | { label: string; error: string }
@@ -89,7 +93,11 @@ export function importFlightRows(db: WingLogDb, rows: ImportRow[]): LogbookImpor
       airMinutes: row.data.airMinutes,
       fuelOutKg: row.data.fuelOutKg,
       fuelInKg: row.data.fuelInKg,
-      fuelBurnKg: row.data.fuelBurnKg
+      fuelBurnKg: row.data.fuelBurnKg,
+      airlineId: findAirlineByReference(db, {
+        name: row.data.airlineName ?? null,
+        icao: row.data.airlineIcao ?? null
+      })
     })
     existing.push(created)
     summary.imported++
@@ -192,7 +200,9 @@ function toImportRows(parsed: ReturnType<typeof parseLogbook>): ImportRow[] {
             airMinutes: row.record.airMinutes,
             fuelOutKg: row.record.fuelOutKg,
             fuelInKg: row.record.fuelInKg,
-            fuelBurnKg: row.record.fuelBurnKg
+            fuelBurnKg: row.record.fuelBurnKg,
+            airlineName: row.record.airlineName,
+            airlineIcao: row.record.airlineIcao
           }
         }
   )
@@ -207,11 +217,13 @@ function toImportRows(parsed: ReturnType<typeof parseLogbook>): ImportRow[] {
  */
 export function buildLogbookExport(db: WingLogDb, format: DataFormat): string {
   const aircraftById = new Map(listAircraft(db).map((a) => [a.id, a]))
+  const airlines = airlinesById(db)
   const records = listFlights(db).flatMap((f) => {
     const record = toLogbookRecord(
       f,
       f.aircraftId === null ? undefined : aircraftById.get(f.aircraftId),
-      getLandingByFlight(db, f.id)
+      getLandingByFlight(db, f.id),
+      f.airlineId === null ? undefined : airlines.get(f.airlineId)
     )
     return record ? [record] : []
   })

@@ -81,6 +81,8 @@ function record(overrides: Partial<LogbookRecord> = {}): LogbookRecord {
     fuelOutKg: 52000,
     fuelInKg: 8000,
     fuelBurnKg: 44000,
+    airlineName: null,
+    airlineIcao: null,
     landing: { touchdownFpm: -295, gForce: 1.23, crosswindKt: 5.8, runway: '04R' },
     ...overrides
   }
@@ -125,10 +127,10 @@ describe('serializeLogbook', () => {
     const csv = serializeLogbook([record()], 'csv')
     const [header, row] = csv.trimEnd().split('\r\n')
     expect(header).toBe(
-      'registration,aircraft_type,flight_number,dep_icao,arr_icao,out_utc,in_utc,block_minutes,air_minutes,fuel_out_kg,fuel_in_kg,fuel_burn_kg,touchdown_fpm,touchdown_g,crosswind_kt,landing_runway'
+      'registration,aircraft_type,flight_number,dep_icao,arr_icao,out_utc,in_utc,block_minutes,air_minutes,fuel_out_kg,fuel_in_kg,fuel_burn_kg,touchdown_fpm,touchdown_g,crosswind_kt,landing_runway,airline_name,airline_icao'
     )
     expect(row).toBe(
-      'G-XWBA,A35K,BAW117,EGLL,KJFK,2026-09-01T10:00:00.000Z,2026-09-01T17:30:00.000Z,450,430,52000,8000,44000,-295,1.23,5.8,04R'
+      'G-XWBA,A35K,BAW117,EGLL,KJFK,2026-09-01T10:00:00.000Z,2026-09-01T17:30:00.000Z,450,430,52000,8000,44000,-295,1.23,5.8,04R,,'
     )
   })
 
@@ -136,7 +138,7 @@ describe('serializeLogbook', () => {
     const row = serializeLogbook([record({ landing: null })], 'csv')
       .trimEnd()
       .split('\r\n')[1]!
-    expect(row.endsWith(',44000,,,,')).toBe(true)
+    expect(row.endsWith(',44000,,,,,,')).toBe(true)
   })
 
   it('writes JSON with the landing nested', () => {

@@ -3,8 +3,20 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { clickThatQuits } from './click-that-quits'
-import { launchApp } from './launch-app'
-import { skipWithoutMultiDevice } from './multi-device-build'
+import { launchMultiDeviceApp as launchApp, skipWithoutMultiDevice } from './multi-device-build'
+
+test('a Mac test build without a replay fixture still starts as a client', async () => {
+  test.skip(process.platform !== 'darwin', 'macOS host gating')
+  const app = await launchApp({ env: { WINGLOG_E2E_FIXTURE: '' } })
+  try {
+    const capabilities = await app.window.evaluate(() => window.winglog.appGetCapabilities())
+    skipWithoutMultiDevice(capabilities.multiDevice)
+    expect(capabilities).toMatchObject({ runMode: 'client', canHostSim: false })
+    expect(await app.window.evaluate(() => window.winglog.lanGetStatus())).toBeUndefined()
+  } finally {
+    await app.cleanup()
+  }
+})
 
 // Part 1 of winglog-backend's docs/plans/multi-device.md: a client starts none of the host's services. Needs a build with the multi-device
 // flag (`npm run test:e2e:multi`); in a release-style build the run mode cannot be chosen and the test skips itself.
@@ -118,7 +130,12 @@ test('a new PC that says it connects to the sim PC restarts as a client and ends
       // Left for later: the empty Fleet and Logbook say where their rows come from, add nothing of their own, and lead back here.
       await page.keyboard.press('Escape')
       await expect(connect).toHaveCount(0)
-      await expect(page.getByRole('tab', { name: 'Home' })).toHaveAttribute('aria-selected', 'true')
+      await expect(page.getByRole('tab', { name: 'Settings', exact: true })).toHaveAttribute(
+        'aria-selected',
+        'true'
+      )
+      await page.getByRole('tab', { name: 'Home', exact: true }).click()
+      await expect(page.getByText('Pair with your sim PC')).toBeVisible()
       const arrives = 'Your fleet and logbook arrive from the sim PC once this computer is paired with it.'
       for (const tab of ['Logbook', 'Fleet']) {
         await page.getByRole('tab', { name: tab }).click()

@@ -27,6 +27,7 @@ export interface GlobeRoute {
   a: LonLat
   b: LonLat
   flights: number
+  scheduled?: boolean
 }
 
 /** An airport on the globe: a dot, with its code beside it when `label` is set, ringed when it is the current location. */
@@ -105,7 +106,7 @@ export function RouteGlobe(props: {
     () =>
       props.routes.flatMap((route) => {
         const arc = prepareArc(route.a, route.b)
-        return arc ? [{ arc, band: weightBand(route.flights) }] : []
+        return arc ? [{ arc, band: weightBand(route.flights), scheduled: route.scheduled }] : []
       }),
     [props.routes]
   )

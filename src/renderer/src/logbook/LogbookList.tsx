@@ -38,6 +38,8 @@ export function LogbookList({
   savedScrollRef,
   ...props
 }: {
+  filters: React.ReactNode
+  airlineId?: number | null
   tab: LogbookTab
   onTabChange: (tab: LogbookTab) => void
   loading: boolean
@@ -89,6 +91,7 @@ export function LogbookList({
 
   const header = (
     <LogbookListHeader
+      filters={props.filters}
       preview={narrow}
       count={currentCount}
       previewRows={previewRows}
@@ -123,7 +126,11 @@ export function LogbookList({
         />
       </FolderTabsContent>
       <FolderTabsContent value="stats">
-        <StatsView onOpenFlight={props.onOpenFlight} />
+        <StatsView
+          key={String(props.airlineId)}
+          airlineId={props.airlineId}
+          onOpenFlight={props.onOpenFlight}
+        />
       </FolderTabsContent>
     </ListColumn>
   )
@@ -171,6 +178,7 @@ export function LogbookList({
 function LogbookListHeader(
   props: React.ComponentProps<typeof ListPreviewActions> & {
     preview: boolean
+    filters: React.ReactNode
     tab: LogbookTab
     flights: LogbookFlight[]
     onlineFilter: OnlineFilter
@@ -180,6 +188,7 @@ function LogbookListHeader(
   const { t } = useTranslation()
   return (
     <div className="flex flex-col gap-2">
+      {props.filters}
       <FolderTabsList className="w-auto">
         <FolderTabsTrigger value="flights">{t('logbookView.tabs.flights')}</FolderTabsTrigger>
         <FolderTabsTrigger value="landings">{t('logbookView.tabs.landings')}</FolderTabsTrigger>

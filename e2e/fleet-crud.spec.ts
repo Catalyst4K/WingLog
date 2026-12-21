@@ -89,3 +89,27 @@ test('retire an aircraft, find it under Retired, then un-retire it', async () =>
     await cleanup()
   }
 })
+
+test('move an aircraft from Personal into a new airline', async () => {
+  const { window, cleanup } = await launchApp()
+  try {
+    await window.getByRole('tab', { name: 'Fleet' }).click()
+    await window.getByRole('button', { name: 'New aircraft' }).click()
+    await expect(window.getByRole('heading', { name: 'New aircraft' })).toBeVisible()
+    await window.getByRole('textbox').first().fill('G-CRUD')
+    await window.getByPlaceholder('e.g. A350, Boeing, B77W, or type an ICAO code').fill('A320')
+    await window.getByRole('button', { name: 'Save' }).click()
+
+    await window.getByRole('button', { name: /New airline/ }).click()
+    const sheet = window.getByRole('dialog')
+    await sheet.getByLabel('Name', { exact: true }).fill('Kestrel Atlantic')
+    await sheet.getByRole('button', { name: 'Save' }).click()
+    await window.getByRole('button', { name: /Move aircraft here/ }).click()
+    await sheet.getByRole('button', { name: /Move aircraft here/ }).click()
+    await expect(window.getByRole('row', { name: /G-CRUD/ })).toBeVisible()
+    await window.getByRole('button', { name: /Personal/ }).click()
+    await expect(window.getByRole('row', { name: /G-CRUD/ })).toHaveCount(0)
+  } finally {
+    await cleanup()
+  }
+})

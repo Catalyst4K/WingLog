@@ -185,6 +185,8 @@ export interface Flight {
   onlineNetwork: 'vatsim' | 'ivao' | null
   /** The callsign used on that network, or null when flown offline. */
   onlineCallsign: string | null
+  /** The airline it was flown for, copied from the aircraft when the flight was made; null is the personal fleet. */
+  airlineId: number | null
   /** The go-arounds flown, as the JSON array `shared/go-arounds.ts` reads (`parseGoArounds`); null for none. */
   goAroundsJson: string | null
 }
@@ -254,6 +256,7 @@ export interface LogbookImportSummary {
 }
 
 export interface NewFlight {
+  scheduledFlightUuid?: string
   aircraftId: number
   status?: FlightStatus
   flightNumber?: string | null

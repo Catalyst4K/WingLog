@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Aircraft, NewAircraft } from '@shared/ipc'
+import type { Aircraft, Airline, NewAircraft } from '@shared/ipc'
 import { parseAircraftInput } from './aircraft-validation'
 import { parseAircraftRecords, serializeAircraft, toAircraftExportRecord } from './aircraft-portable'
 
@@ -29,7 +29,17 @@ const FLEET: NewAircraft[] = [
 describe('toAircraftExportRecord', () => {
   it('carries the identity fields only — no id, createdAt or photo', () => {
     const aircraft = { id: 9, createdAt: 'x', photoThumbnailUrl: 'u', ...FLEET[0] } as unknown as Aircraft
-    expect(toAircraftExportRecord(aircraft)).toEqual(FLEET[0])
+    expect(toAircraftExportRecord(aircraft)).toEqual({ ...FLEET[0], airlineName: null, airlineIcao: null })
+  })
+
+  it('carries the airline by name and ICAO, never by id', () => {
+    const aircraft = { id: 9, airlineId: 4, ...FLEET[0] } as unknown as Aircraft
+    const airline = { id: 4, uuid: 'u-4', name: 'Lantau Air', icao: 'LTX' } as Airline
+
+    const record = toAircraftExportRecord(aircraft, airline)
+
+    expect(record).toMatchObject({ airlineName: 'Lantau Air', airlineIcao: 'LTX' })
+    expect(record).not.toHaveProperty('airlineId')
   })
 })
 
@@ -37,10 +47,10 @@ describe('serializeAircraft / parseAircraftRecords', () => {
   it('writes a CSV with one column per exported field, quoting where needed', () => {
     const lines = serializeAircraft(FLEET, 'csv').trimEnd().split('\r\n')
     expect(lines[0]).toBe(
-      'registration,icaoType,operator,operatorIata,operatorIcao,simbriefAirframeId,simbriefType,currentIcao'
+      'registration,icaoType,operator,operatorIata,operatorIcao,simbriefAirframeId,simbriefType,currentIcao,airlineName,airlineIcao'
     )
-    expect(lines[1]).toBe('G-XWBA,A35K,British Airways,BA,BAW,,,EGLL')
-    expect(lines[2]).toBe('N172SP,C172,"Smith, ""Bob"" & Sons",,,,,')
+    expect(lines[1]).toBe('G-XWBA,A35K,British Airways,BA,BAW,,,EGLL,,')
+    expect(lines[2]).toBe('N172SP,C172,"Smith, ""Bob"" & Sons",,,,,,,')
   })
 
   it('round-trips through the shared validator in both formats, blank cells becoming cleared fields', () => {

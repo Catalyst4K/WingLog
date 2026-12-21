@@ -118,5 +118,22 @@ export function parseAircraftChanges(raw: unknown): { data: Partial<NewAircraft>
   const problem = photoError(fields)
   if (problem) return { error: problem }
 
-  return { data: { ...required, ...fields } }
+  const airline = parseAirlineId(input.airlineId)
+  if ('error' in airline) return airline
+
+  return { data: { ...required, ...fields, ...airline.data } }
+}
+
+/**
+ * The form's Fleet field: which page the aircraft is on. Whether that airline exists is checked where the aircraft is written, which can
+ * look in the database.
+ *
+ * @param raw The field as it came.
+ * @returns Nothing to change when it is absent, null for the personal fleet, or the airline's id; an error for anything else.
+ */
+function parseAirlineId(raw: unknown): { data: { airlineId?: number | null } } | { error: string } {
+  if (raw === undefined) return { data: {} }
+  if (raw === null) return { data: { airlineId: null } }
+  if (typeof raw === 'number' && Number.isSafeInteger(raw) && raw > 0) return { data: { airlineId: raw } }
+  return { error: t('errors.missingOrMalformedField') }
 }

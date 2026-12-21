@@ -37,6 +37,9 @@ import { useDisplaySettings, type DisplaySettings } from './app/use-display-sett
 // lazy so its JS (and, for Track/Logbook, the maplibre-gl and recharts they pull in —
 // together the two heaviest dependencies in the app) doesn't get parsed and evaluated
 // until the user actually visits it. docs/decisions.md, memory-usage entry.
+const loadScheduleView = () => import('./ScheduleView').then((m) => ({ default: m.ScheduleView }))
+const scheduleView = lazyView(loadScheduleView)
+const ScheduleView = scheduleView.View
 const loadFleetView = () => import('./FleetView').then((m) => ({ default: m.FleetView }))
 const loadDispatchView = () => import('./DispatchView').then((m) => ({ default: m.DispatchView }))
 const loadTrackView = () => import('./TrackView').then((m) => ({ default: m.TrackView }))
@@ -63,6 +66,7 @@ const SettingsView = settingsView.View
 const SELF_FRAMED_PAGES: ReadonlySet<AppPageId> = new Set<AppPageId>([
   'home',
   'fleet',
+  'schedule',
   'track',
   'logbook',
   'settings'
@@ -106,6 +110,7 @@ function usePrefetchViews(): void {
     const cancelIdle: (handle: number) => void =
       typeof window.cancelIdleCallback === 'function' ? window.cancelIdleCallback : window.clearTimeout
     const handle = idle(() => {
+      runAsync('preload Schedule view', scheduleView.preload())
       runAsync('preload Fleet view', fleetView.preload())
       runAsync('preload Dispatch view', dispatchView.preload())
       runAsync('preload Track view', trackView.preload())
@@ -169,6 +174,7 @@ function CurrentPage(props: {
     <>
       {page === 'home' && (
         <HomeView
+          onOpenSchedule={() => nav.setPage('schedule')}
           onOpenTrack={() => nav.setPage('track')}
           onOpenDispatch={() => nav.setPage('dispatch')}
           onOpenFlight={(flightId) => nav.openFlightInLogbook(flightId, null)}
@@ -186,8 +192,22 @@ function CurrentPage(props: {
             onConnect={nav.openConnect}
           />
         )}
+        {page === 'schedule' && (
+          <ScheduleView
+            hasPlan={!!plan.dispatchOfp || !!plan.scheduled}
+            onDispatch={() => nav.setPage('dispatch')}
+            onTrack={() => nav.setPage('track')}
+            onFly={(fill) => {
+              plan.onDispatchOfpChange(null)
+              plan.setScheduled(fill)
+              nav.setPage('dispatch')
+            }}
+          />
+        )}
         {page === 'dispatch' && (
           <DispatchView
+            scheduled={plan.scheduled}
+            clearScheduled={() => plan.setScheduled(null)}
             weightUnit={settings.weightUnit}
             altitudeUnit={settings.altitudeUnit}
             windSpeedUnit={settings.windSpeedUnit}
