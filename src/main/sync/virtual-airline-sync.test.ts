@@ -21,6 +21,7 @@ import {
 import { twinSyncDeviceQueries } from '../lan/twin-sync'
 import { runCursorSync, type PagedSyncClient, type PulledPage } from './cursor-sync'
 import { applyPulledRow, serializeChange } from './sync-engine'
+import { applyAirline } from './virtual-airline-sync'
 
 function memoryDb() {
   const opened = createDb(':memory:')
@@ -154,4 +155,41 @@ it('reads flight aliases and withholds Fly now while the linked flight is missin
 
 it('keeps the two new tables off the deployed cloud protocol', () => {
   expect(CLOUD_SYNC_TABLES).toEqual(['aircraft', 'flight', 'landing', 'flightInvoice', 'gsxRoutine'])
+})
+
+it('keeps an airline deleted when the other computer renamed it offline, whichever change is newer', () => {
+  const { db: pc, sqlite: pcSql } = memoryDb()
+  const { db: mac, sqlite: macSql } = memoryDb()
+  try {
+    const original = createAirline(pc, { name: 'Crosswind', icao: 'CSW' })
+    const createdAt = original.createdAt
+    const live = (name: string, updatedAt: string) => ({
+      uuid: original.uuid,
+      updatedAt,
+      data: JSON.stringify({ name, icao: 'CSW', createdAt, deletedAt: null })
+    })
+    applyAirline(mac, live('Crosswind', '2031-04-05T07:00:00.000Z'), JSON.parse(live('Crosswind', '').data))
+
+    // The PC deletes at 08:00; the Mac, offline, renames at 09:00.
+    deleteAirline(pc, original.id, { keepAircraftActive: false })
+    const deletedAt = '2031-04-05T08:00:00.000Z'
+    const tombstone = {
+      uuid: original.uuid,
+      updatedAt: deletedAt,
+      data: JSON.stringify({ name: 'Crosswind', icao: 'CSW', createdAt, deletedAt })
+    }
+    const rename = live('Crosswind Express', '2031-04-05T09:00:00.000Z')
+    applyAirline(mac, live('Crosswind Express', '2031-04-05T09:00:00.000Z'), JSON.parse(rename.data))
+
+    // The PC pulls the newer rename: its delete stands.
+    expect(applyAirline(pc, rename, JSON.parse(rename.data))).toMatchObject({ ok: true })
+    expect(listAirlines(pc).map((a) => a.uuid)).not.toContain(original.uuid)
+
+    // The Mac pulls the older delete: it still applies.
+    expect(applyAirline(mac, tombstone, JSON.parse(tombstone.data))).toMatchObject({ ok: true, applied: true })
+    expect(listAirlines(mac).map((a) => a.uuid)).not.toContain(original.uuid)
+  } finally {
+    pcSql.close()
+    macSql.close()
+  }
 })

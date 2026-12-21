@@ -96,9 +96,16 @@ export function applyAirline(db: WingLogDb, row: SyncRow, data: Record<string, u
   const checked = validateSyncFields(airline, data)
   if (!checked.ok) return checked
   const existing = db.select().from(airline).where(eq(airline.uuid, row.uuid)).get()
-  const applied = shouldApplyPulledRow(existing, row.updatedAt)
+  // A delete wins over an edit from either side, whichever is newer: an airline brought back by an offline rename would
+  // come back without the aircraft and schedule its delete already moved away.
+  const keepLocalDelete = existing?.deletedAt != null && data.deletedAt == null
+  const remoteDelete = existing != null && existing.deletedAt == null && typeof data.deletedAt === 'string'
+  const newer = shouldApplyPulledRow(existing, row.updatedAt)
+  const applied = newer || remoteDelete
   db.transaction((tx) => {
-    if (applied) {
+    if (!newer && remoteDelete) {
+      tx.update(airline).set({ deletedAt: data.deletedAt as string }).where(eq(airline.uuid, row.uuid)).run()
+    } else if (applied) {
       const values = {
         icao: null,
         iata: null,
@@ -110,7 +117,8 @@ export function applyAirline(db: WingLogDb, row: SyncRow, data: Record<string, u
         ...checked.fields,
         name: data.name as string,
         createdAt: data.createdAt as string,
-        updatedAt: row.updatedAt
+        updatedAt: row.updatedAt,
+        ...(keepLocalDelete ? { deletedAt: existing?.deletedAt } : {})
       }
       if (existing) tx.update(airline).set(values).where(eq(airline.uuid, row.uuid)).run()
       else
