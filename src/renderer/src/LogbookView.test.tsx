@@ -485,18 +485,42 @@ describe('LogbookView list', () => {
         ]),
       logbookListCompletedFlights: vi
         .fn()
-        .mockResolvedValue([makeFlight({ id: 1, airlineId: 9 }), makeFlight({ id: 2 })]),
-      logbookListAllLandings: vi
-        .fn()
         .mockResolvedValue([
-          makeLandingListRow({ id: 1, flightId: 1, flightNumber: 'K301' }),
-          makeLandingListRow({ id: 2, flightId: 2, flightNumber: 'WL123' })
-        ])
+          makeFlight({ id: 1, airlineId: 9 }),
+          makeFlight({ id: 2 }),
+          makeFlight({ id: 3, airlineId: 9 })
+        ]),
+      logbookListAllLandings: vi.fn().mockResolvedValue([
+        makeLandingListRow({
+          id: 1,
+          flightId: 1,
+          flightNumber: 'K301',
+          touchdownTsUtc: '2026-03-01T10:00:00.000Z'
+        }),
+        makeLandingListRow({
+          id: 2,
+          flightId: 2,
+          flightNumber: 'WL123',
+          touchdownTsUtc: '2026-03-02T10:00:00.000Z'
+        }),
+        makeLandingListRow({
+          id: 3,
+          flightId: 3,
+          flightNumber: 'K302',
+          touchdownTsUtc: '2026-03-03T10:00:00.000Z'
+        })
+      ])
     })
     render(<LogbookView weightUnit="kg" landingDistanceUnit="ft" />)
     await user.click(await screen.findByRole('button', { name: /Kestrel Atlantic/ }))
     await user.click(screen.getByRole('tab', { name: 'Landings' }))
     expect(await screen.findByText('K301')).toBeInTheDocument()
+    expect(screen.queryByText('WL123')).not.toBeInTheDocument()
+    const numbers = (): string[] => screen.getAllByText(/^K30\d$/).map((cell) => cell.textContent)
+    const before = numbers()
+    expect(before).toHaveLength(2)
+    await user.click(screen.getByRole('columnheader', { name: /Date/ }))
+    expect(numbers()).toEqual([...before].reverse())
     expect(screen.queryByText('WL123')).not.toBeInTheDocument()
   })
 

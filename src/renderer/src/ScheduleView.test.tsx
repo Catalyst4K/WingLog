@@ -5,14 +5,6 @@ import type { Aircraft, Airline, ScheduledFlight, WingLogApi } from '@shared/ipc
 import './i18n'
 import { ScheduleView } from './ScheduleView'
 
-const globe = vi.hoisted(() => ({ props: {} as Record<string, unknown> }))
-vi.mock('./globe/ListGlobe', () => ({
-  ListGlobe: (props: Record<string, unknown>) => {
-    globe.props = props
-    return null
-  }
-}))
-
 const airline = { id: 7, name: 'Replay Atlantic', iata: 'R7', logo: null } as Airline
 const plane = {
   id: 1,
@@ -210,12 +202,15 @@ it('keeps a saved origin when its flight is edited', async () => {
 it('draws the row shown on the globe, and forgets it when the fleet filter hides it', async () => {
   const { user } = setup([row(1)])
   await waitFor(() => expect(screen.getByRole('button', { name: 'Show on globe' })).toBeInTheDocument())
-  expect(globe.props.highlight).toBeNull()
+  const canvas = screen.getByTestId('route-globe')
+  const opening = canvas.dataset.view
+  expect(canvas).toHaveAttribute('data-highlight', 'false')
   await user.click(screen.getByRole('button', { name: 'Show on globe' }))
-  expect(globe.props).toMatchObject({ routeCaption: 'EGLL → EGCC', highlight: { a: [0, 51], b: [-2, 53] } })
-  expect(globe.props.turnTo).not.toBeNull()
+  expect(canvas).toHaveAttribute('data-highlight', 'true')
+  expect(canvas.parentElement).toHaveTextContent('EGLL → EGCC')
+  await waitFor(() => expect(canvas.dataset.view).not.toBe(opening))
   await user.click(screen.getByRole('button', { name: /Personal/ }))
-  expect(globe.props).toMatchObject({ highlight: null, turnTo: null })
+  expect(canvas).toHaveAttribute('data-highlight', 'false')
 })
 
 it.each([0, 1, 10, 11, 214])('previews and expands a stacked Schedule with %i flights', async (count) => {

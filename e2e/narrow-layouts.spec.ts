@@ -272,3 +272,35 @@ test('Track is a map page: the map fills the window under the header, and its ca
     await cleanup()
   }
 })
+
+test('all nine tabs keep to one line at every width, in the longest languages too', async () => {
+  test.setTimeout(60_000)
+  const { app, window: page, cleanup } = await launchApp()
+  try {
+    await page.evaluate(async () => {
+      const api = (globalThis as unknown as Window).winglog
+      await api.settingsSetGsxRemote({ enabled: true, host: '127.0.0.1', port: 9 })
+      await api.settingsSetBeyondAtc({ enabled: true, host: '127.0.0.1' })
+    })
+    for (const language of ['en', 'de', 'fr', 'ru'] as const) {
+      await page.evaluate(
+        (value) => (globalThis as unknown as Window).winglog.settingsSetAppLanguage(value),
+        language
+      )
+      await page.reload()
+      for (const width of [760, 800, 852, 960, 1024, 1100, 1280, 852]) {
+        await setWidth(app, width, 740)
+        await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width)
+        await expect
+          .poll(
+            () => page.locator('header').evaluate((node) => Math.round(node.getBoundingClientRect().height)),
+            { message: `${language} at ${width} px` }
+          )
+          .toBeLessThan(60)
+        await expectNoHorizontalScroll(page)
+      }
+    }
+  } finally {
+    await cleanup()
+  }
+})

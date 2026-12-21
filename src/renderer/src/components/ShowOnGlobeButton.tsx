@@ -15,7 +15,7 @@ export function ShowOnGlobeButton(props: { onShow?: () => void }): React.JSX.Ele
       type="button"
       aria-label={t('lists.showOnGlobe')}
       title={t('lists.showOnGlobe')}
-      className="pointer-events-none absolute ml-1 inline-flex size-8 shrink-0 items-center justify-center rounded opacity-0 focus:pointer-events-auto focus:relative focus:opacity-100 focus-visible:ring-2 max-[1079px]:pointer-events-auto max-[1079px]:relative max-[1079px]:opacity-100 any-pointer-coarse:pointer-events-auto any-pointer-coarse:relative any-pointer-coarse:opacity-100"
+      className="pointer-events-none absolute ml-1 inline-flex size-8 shrink-0 items-center justify-center rounded opacity-0 focus:pointer-events-auto focus:relative focus:opacity-100 focus-visible:ring-2 max-[1080px]:pointer-events-auto max-[1080px]:relative max-[1080px]:opacity-100 any-pointer-coarse:pointer-events-auto any-pointer-coarse:relative any-pointer-coarse:opacity-100"
       onClick={(event) => {
         event.stopPropagation()
         props.onShow?.()

@@ -171,7 +171,11 @@ function Editor(
       <Content>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2.5">
-            {(mode === 'new' || mode === 'edit') && <AirlineMark airline={form} />}
+            {(mode === 'new' || mode === 'edit') && (
+              <span aria-hidden="true" className="contents">
+                <AirlineMark airline={form} />
+              </span>
+            )}
             {t(`ownFleet.${mode}`)}
           </DialogTitle>
           <DialogDescription>

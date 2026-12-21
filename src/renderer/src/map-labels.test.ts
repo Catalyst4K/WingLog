@@ -113,6 +113,25 @@ describe('labelExpression', () => {
     ])
   })
 
+  it.each(['nl', 'pt'] as const)('falls back to a Latin name before a local script for %s', (language) => {
+    expect(labelExpression(language)).toEqual([
+      'coalesce',
+      ['get', `name:${language}`],
+      ['get', 'name:latin'],
+      ['get', 'name']
+    ])
+  })
+
+  it.each(['zh-Hans', 'zh-Hant'] as const)('tries the plain Chinese name after %s', (language) => {
+    expect(labelExpression(language)).toEqual([
+      'coalesce',
+      ['get', `name:${language}`],
+      ['get', 'name:zh'],
+      ['get', 'name'],
+      ['get', 'name:latin']
+    ])
+  })
+
   it('prefers the native (often Cyrillic) name for Russian, and the native name for "local"', () => {
     expect(labelExpression('ru')).toEqual([
       'coalesce',

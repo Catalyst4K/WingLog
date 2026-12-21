@@ -336,6 +336,22 @@ describe('useFlightPlan: a sync or twin command while a flight is already shown'
     expect(result.current.dispatchedOfpId).toBe('OFP-PC')
   })
 
+  it('brings the flight’s plan and procedures back when a new draft replaces a plan drafted over it', async () => {
+    withFlightShown()
+    const { result } = renderHook(() => useFlightPlan())
+    await act(async () => undefined)
+    act(() => result.current.onDispatchOfpChange({ ofpId: 'DRAFT', ofpJson: '{}' } as DispatchOfp))
+    vi.mocked(window.winglog.trackingGetProcedureSelection).mockResolvedValue(CHOSEN)
+    const route = { depIcao: 'EGLL', arrIcao: 'EGCC' }
+
+    await act(async () => result.current.startDraft({ route }))
+
+    expect(result.current.dispatchOfp?.ofpId).toBe('OFP-PC')
+    expect(result.current.dispatchedOfpId).toBe('OFP-PC')
+    expect(result.current.procedureSelection).toEqual(CHOSEN)
+    expect(result.current.draftRoute).toEqual(route)
+  })
+
   it('shows the choice held for the flight after a discard, over the older one on its row', async () => {
     withFlightShown()
     const { result } = renderHook(() => useFlightPlan())

@@ -23,6 +23,17 @@ import { fleetAirportCodes, fleetGlobeInputs } from './fleet-globe'
 export type FleetTab = 'active' | 'retired'
 
 /**
+ * With nothing retired there are no tabs, so the active list is the one shown whichever tab was left open.
+ *
+ * @param tab The tab left open.
+ * @param hasRetired Whether there are retired aircraft to show.
+ * @returns The list shown.
+ */
+function shownTab(tab: FleetTab, hasRetired: boolean): FleetTab {
+  return hasRetired ? tab : 'active'
+}
+
+/**
  * The Fleet list page.
  *
  * @param props The fleet, its sorted active aircraft and their stats and stands, where each aircraft is, the sort state, the empty
@@ -61,7 +72,9 @@ export function FleetList({
   const { t, i18n } = useTranslation()
   const narrow = useNarrowWindow(LIST_STACK_WIDTH)
   const { previewRows, rowLimit } = useListPreview(narrow, props.expanded)
-  const { tab, onTabChange } = props
+  const { onTabChange } = props
+  const hasRetired = props.retired.length > 0
+  const tab = shownTab(props.tab, hasRetired)
   const { turnTo, pinnedKey, rowHandlers, onGlobeMoved } = props.focus
 
   const located = props.active.map((a) => ({ registration: a.registration, icao: props.airportOf(a) }))
@@ -123,7 +136,6 @@ export function FleetList({
         pinnedId={pinned?.id ?? null}
       />
     )
-  const hasRetired = props.retired.length > 0
 
   const currentCount = tab === 'active' ? props.active.length : props.retired.length
   const header = (

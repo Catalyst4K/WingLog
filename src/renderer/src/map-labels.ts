@@ -37,7 +37,19 @@ export function labelExpression(language: MapLabelLanguage): unknown[] {
     case 'es':
     case 'fr':
     case 'it':
+    case 'nl':
+    case 'pt':
       return ['coalesce', ['get', `name:${language}`], ['get', 'name:latin'], ['get', 'name']]
+    case 'zh-Hans':
+    case 'zh-Hant':
+      // Outside East Asia most places carry only the plain Chinese name, in neither script's own field.
+      return [
+        'coalesce',
+        ['get', `name:${language}`],
+        ['get', 'name:zh'],
+        ['get', 'name'],
+        ['get', 'name:latin']
+      ]
     default:
       return ['coalesce', ['get', `name:${language}`], ['get', 'name'], ['get', 'name:latin']]
   }

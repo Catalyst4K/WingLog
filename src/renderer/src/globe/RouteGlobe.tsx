@@ -168,6 +168,8 @@ export function RouteGlobe(props: {
   // A new opening view (the data arriving) starts from it, unless the user has already turned or zoomed the globe: a sync that moves
   // the logbook's middle mustn't take the view from them. Anything else that changes is just drawn again.
   const moved = useRef(false)
+  // The zoom the pilot chose: a long route may be fitted smaller, and the next row starts from this again.
+  const chosenZoom = useRef(1)
   useEffect(() => {
     if (moved.current) return
     view.current = { rotation: rotationFor([openingLon, openingLat]), zoom: 1 }
@@ -193,13 +195,13 @@ export function RouteGlobe(props: {
     const target = (): GlobeView => {
       const box = boxRef.current
       if (!fitSelection || !box?.clientWidth || !box.clientHeight) {
-        return { rotation: rotationFor(selected.centre), zoom: start.zoom }
+        return { rotation: rotationFor(selected.centre), zoom: chosenZoom.current }
       }
       const layout = latest.current.layout(box.clientWidth, box.clientHeight)
       const from: LonLat =
         fromLon !== undefined && fromLat !== undefined ? [fromLon, fromLat] : selected.centre
       const to: LonLat | undefined = toLon !== undefined && toLat !== undefined ? [toLon, toLat] : undefined
-      const fitted = fitGlobe(clearGlobeBounds(box), layout.r, start.zoom, from, to)
+      const fitted = fitGlobe(clearGlobeBounds(box), layout.r, chosenZoom.current, from, to)
       return fittedView(fitted, layout)
     }
     const finish = (): void => {
@@ -225,7 +227,8 @@ export function RouteGlobe(props: {
     refit.current = null
     props.onMovedByHand?.()
     moved.current = true
-    view.current = { ...view.current, zoom: wheelZoom(view.current.zoom, event.deltaY) }
+    chosenZoom.current = wheelZoom(view.current.zoom, event.deltaY)
+    view.current = { ...view.current, zoom: chosenZoom.current, destinationOnly: false }
     requestDraw.current()
   })
   const drag = useGlobeDrag({
@@ -236,7 +239,7 @@ export function RouteGlobe(props: {
       refit.current = null
       moved.current = true
       props.onMovedByHand?.()
-      view.current = { ...view.current, rotation }
+      view.current = { ...view.current, rotation, destinationOnly: false }
       requestDraw.current()
     },
     onDragStart: props.onDragStart,
@@ -258,6 +261,7 @@ export function RouteGlobe(props: {
           cancelTurn.current()
           refit.current = null
           moved.current = false
+          chosenZoom.current = 1
           view.current = { rotation: rotationFor([openingLon, openingLat]), zoom: 1 }
           requestDraw.current()
         }}
@@ -393,6 +397,7 @@ function paint(
   // The view as drawn, for the end-to-end tests to watch a turn (a canvas shows nothing else they can read).
   canvas.dataset.destinationOnly = String(view.destinationOnly ?? false)
   canvas.dataset.view = view.rotation.map((n) => n.toFixed(1)).join(' ')
+  canvas.dataset.zoom = view.zoom.toFixed(2)
   const width = box.clientWidth
   const height = box.clientHeight
   const ratio = window.devicePixelRatio || 1
