@@ -85,6 +85,8 @@ export function useDispatchLists(): DispatchLists {
   return { aircraft, setAircraft, lastParked, fleetStats, pastFlights, generationAvailable }
 }
 
+import type { ScheduleDispatch } from '@shared/ipc'
+
 /** The "Plan a flight" form. */
 export interface PlanForm {
   planAircraftId: number | null
@@ -109,21 +111,24 @@ export interface PlanForm {
 /**
  * The "Plan a flight" form's fields.
  *
+ * @param scheduled An optional scheduled flight to prefill.
  * @returns The fields, their setters, and the prefill and reset actions.
  */
-export function usePlanForm(): PlanForm {
-  const [planAircraftId, setPlanAircraftId] = useState<number | null>(null)
-  const [depIcao, setDepIcao] = useState('')
-  const [destIcao, setDestIcao] = useState('')
+export function usePlanForm(scheduled?: ScheduleDispatch | null): PlanForm {
+  const [planAircraftId, setPlanAircraftId] = useState<number | null>(scheduled?.flight.aircraftId ?? null)
+  const [depIcao, setDepIcao] = useState(scheduled?.flight.depIcao ?? '')
+  const [destIcao, setDestIcao] = useState(scheduled?.flight.arrIcao ?? '')
   // Airline ICAO prefills from the selected aircraft's operatorIcao but stays editable —
   // an aircraft with a free-typed operator (no code resolved) leaves this blank rather
   // than blocking the flight-number field entirely.
-  const [airlineIcao, setAirlineIcao] = useState('')
-  const [flightNumber, setFlightNumber] = useState('')
+  const [airlineIcao, setAirlineIcao] = useState(scheduled?.operatorIcao ?? '')
+  const [flightNumber, setFlightNumber] = useState(scheduled?.flight.flightNumber ?? '')
   // Defaulted once, on aircraft selection, per dispatch-time.ts's own doc comment — not
   // re-derived on every render, or the value would silently drift under the user while
   // they fill in the rest of the form.
-  const [departureUtc, setDepartureUtc] = useState<Date | null>(null)
+  const [departureUtc, setDepartureUtc] = useState<Date | null>(
+    scheduled ? new Date(scheduled.flight.scheduledOutUtc) : null
+  )
   const [dispatchOptions, setDispatchOptions] = useState<DispatchOptions>(defaultDispatchOptions())
 
   function chooseAircraft(id: number, aircraft: Aircraft[], fleetStats: FleetStats[]): void {

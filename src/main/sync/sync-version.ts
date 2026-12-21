@@ -9,9 +9,9 @@ import type { WingLogDb } from '../db/client'
 
 /**
  * Changes whenever what travels between two computers changes shape: version 2 was the counted cursors and the compressed OFP; version 3 is
- * the clean-up before v2.0 (the sync's counters and epochs always sent, the twin's token in the upgrade request, a refusal answered as one); version 4 sends a time per field with a row, which is merged field by field.
+ * the clean-up before v2.0 (the sync's counters and epochs always sent, the twin's token in the upgrade request, a refusal answered as one); version 4 sends a time per field with a row, which is merged field by field. Version 5 adds airlines and scheduled flights.
  */
-export const SYNC_PROTOCOL_VERSION = 4
+export const SYNC_PROTOCOL_VERSION = 5
 
 /** What one computer reports of itself. */
 export interface SyncVersion {

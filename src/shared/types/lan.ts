@@ -81,6 +81,8 @@ export interface LanFlight {
   icaoType: string | null
   /** The IATA code of the aircraft's airline, for the logo beside the flight number. */
   operatorIata: string | null
+  /** The flight’s recorded WingLog airline, when it has one. */
+  airlineMark?: { name: string; iata: string | null; colour: string | null; logo: string | null }
   ofpJson: string | null
   /** The SID, STAR and approach chosen so far: the window's own choice if it has made one, else the flight's saved one. */
   selection: ProcedureSelection

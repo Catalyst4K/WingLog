@@ -351,7 +351,9 @@ export async function runCursorSync(
     flight: nothing(),
     landing: nothing(),
     flightInvoice: nothing(),
-    gsxRoutine: nothing()
+    gsxRoutine: nothing(),
+    airline: nothing(),
+    scheduledFlight: nothing()
   }
   // When the peer's counter is found to have gone back, the peer is reset and the whole run starts again from the first table, once: a
   // table already done this run used the old cursors (review of M8). Found again in the same run, the sync fails and is tried next time.

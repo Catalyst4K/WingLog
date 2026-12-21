@@ -4,6 +4,7 @@
  * every section, each saying what fills it. "Next on the schedule" joins it with the Schedule (`virtual-airline.md`).
  */
 
+import type { ScheduledFlight } from '@shared/ipc'
 import { ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { Aircraft, Flight, LogbookFlight } from '@shared/ipc'
@@ -23,6 +24,7 @@ const MS_PER_MINUTE = 60_000
 
 /** Where the pane's sections lead. */
 export interface PaneActions {
+  onOpenSchedule?: () => void
   onOpenTrack: () => void
   onOpenDispatch: () => void
   onOpenFlight: (flightId: number) => void
@@ -35,7 +37,7 @@ export interface PaneActions {
  * @returns The element.
  */
 export function HomePane(
-  props: { data: HomeData; layout: 'column' | 'sheet' } & PaneActions
+  props: { data: HomeData; layout: 'column' | 'sheet'; nextScheduled?: ScheduledFlight | null } & PaneActions
 ): React.JSX.Element {
   const { data } = props
   const empty = data.stats.totals.flights === 0
@@ -49,10 +51,14 @@ export function HomePane(
     />
   )
   const from = <FromHereSection data={data} empty={empty} onOpenDispatch={props.onOpenDispatch} />
+  const next = props.nextScheduled && (
+    <NextScheduled row={props.nextScheduled} onOpen={props.onOpenSchedule} />
+  )
   if (props.layout === 'sheet') {
     return (
       <div className="flex flex-col gap-3.5">
         {data.flightNow && <FlightNowSection now={data.flightNow} sheet onOpenTrack={props.onOpenTrack} />}
+        {next}
         <div className="grid grid-cols-2 gap-5">
           {last}
           {from}
@@ -63,6 +69,7 @@ export function HomePane(
   return (
     <div className="flex flex-col gap-3.5">
       {data.flightNow && <FlightNowSection now={data.flightNow} onOpenTrack={props.onOpenTrack} />}
+      {next}
       {last}
       {from}
     </div>
@@ -318,6 +325,31 @@ function FromHereSection(props: {
           ))}
         </ul>
       )}
+    </section>
+  )
+}
+
+function NextScheduled(props: { row: ScheduledFlight; onOpen?: () => void }): React.JSX.Element {
+  const { t, i18n } = useTranslation()
+  const row = props.row
+  const date = new Intl.DateTimeFormat(i18n.language, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'UTC'
+  }).format(new Date(row.scheduledOutUtc))
+  return (
+    <section>
+      <SectionHeading title={t('schedule.next')} />
+      <Button
+        variant="ghost"
+        className="h-auto w-full justify-between gap-2 whitespace-normal text-left"
+        onClick={props.onOpen}
+      >
+        <span>
+          {row.depIcao} → {row.arrIcao}
+        </span>
+        <span className="font-mono text-xs">{date} UTC</span>
+      </Button>
     </section>
   )
 }

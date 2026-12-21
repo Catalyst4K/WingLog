@@ -5,6 +5,7 @@
  * page's flow with the globe below it. With no active aircraft there is no globe, only the column with its empty state.
  */
 
+import type { Airline } from '@shared/ipc'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Aircraft, AircraftLastParked, FleetStats } from '@shared/ipc'
@@ -28,6 +29,8 @@ type FleetTab = 'active' | 'retired'
  * @returns The element.
  */
 export function FleetList(props: {
+  airlines: Airline[]
+  pages: React.ReactNode
   fleet: Aircraft[]
   /** The active aircraft, sorted. */
   active: Aircraft[]
@@ -58,6 +61,11 @@ export function FleetList(props: {
 
   const number = new Intl.NumberFormat(i18n.language)
   const airportCount = airportCodes.length
+  const activeIds = new Set(props.active.map((plane) => plane.id))
+  const hours = props.stats.reduce(
+    (sum, row) => (activeIds.has(row.aircraftId) ? sum + row.totalHours : sum),
+    0
+  )
   const countCard = props.active.length > 0 && (
     <CountCard
       items={[
@@ -65,7 +73,11 @@ export function FleetList(props: {
           value: number.format(props.active.length),
           label: t('home.totals.aircraft', { count: props.active.length })
         },
-        { value: number.format(airportCount), label: t('home.totals.airports', { count: airportCount }) }
+        { value: number.format(airportCount), label: t('home.totals.airports', { count: airportCount }) },
+        {
+          value: number.format(Math.floor(hours)),
+          label: t('home.totals.blockHours', { count: Math.floor(hours) })
+        }
       ]}
     />
   )
@@ -80,6 +92,7 @@ export function FleetList(props: {
       props.empty
     ) : (
       <ActiveFleetTable
+        airlines={props.airlines}
         rows={props.active}
         stats={props.stats}
         lastParked={props.lastParked}
@@ -95,6 +108,7 @@ export function FleetList(props: {
 
   const header = (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      {props.pages}
       {hasRetired ? (
         <FolderTabsList className="w-auto border-b-0">
           <FolderTabsTrigger value="active">
@@ -116,7 +130,12 @@ export function FleetList(props: {
         <>
           <FolderTabsContent value="active">{activeList}</FolderTabsContent>
           <FolderTabsContent value="retired">
-            <RetiredFleetTable rows={props.retired} fleet={props.fleet} onOpen={props.onOpen} />
+            <RetiredFleetTable
+              airlines={props.airlines}
+              rows={props.retired}
+              fleet={props.fleet}
+              onOpen={props.onOpen}
+            />
           </FolderTabsContent>
         </>
       ) : (

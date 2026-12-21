@@ -22,3 +22,6 @@ declare const __WINGLOG_BUILD_LABEL__: string | null
 
 /** The short commit a numbered dev build was built from; null with no number. */
 declare const __WINGLOG_BUILD_COMMIT__: string | null
+
+/** Test build opt-in for an unpackaged Mac to host an isolated replay. */
+declare const __WINGLOG_E2E_REPLAY_HOST__: boolean

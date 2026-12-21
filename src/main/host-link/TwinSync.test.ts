@@ -1,3 +1,4 @@
+import { SYNC_TABLES } from '../backend/sync-client'
 import { copyFileSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -449,7 +450,7 @@ describe('TwinSync', () => {
     // Whoever asked during the sync hears how the next one went.
     expect(await Promise.all(during)).toEqual([true, true])
     // Five tables pulled in the first run, five again in the one asked for while it ran, however many times it was asked.
-    expect(ask.mock.calls.filter(([name]) => name === 'sync.pull')).toHaveLength(10)
+    expect(ask.mock.calls.filter(([name]) => name === 'sync.pull')).toHaveLength(2 * SYNC_TABLES.length)
     expect(states).toEqual(['syncing', 'idle', 'syncing', 'idle'])
     cleanup()
   })
@@ -491,7 +492,7 @@ describe('TwinSync', () => {
     // Forgotten before the next sync starts: that sync is not affected.
     twin.forgetCursors()
     await expect(twin.run()).resolves.toBe(true)
-    expect(ask.mock.calls.filter(([name]) => name === 'sync.pull')).toHaveLength(5)
+    expect(ask.mock.calls.filter(([name]) => name === 'sync.pull')).toHaveLength(SYNC_TABLES.length)
     cleanup()
   })
 

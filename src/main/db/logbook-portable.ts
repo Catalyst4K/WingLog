@@ -5,10 +5,13 @@
  * points (backup.ts is the whole-database path). Import restores the flights themselves;
  * the landing columns are export-only (a re-imported flight has no landing record).
  *
+ * The airline a flight was flown for travels as its name and ICAO code, never its id (which means nothing on another install); an import
+ * joins the flight to an airline here that matches, else the personal fleet.
+ *
  * Units are explicit in the column names (`_kg`, `_fpm`, `_kt`) — the SI-internal rule stops
  * at the file boundary, and a spreadsheet user shouldn't have to guess.
  */
-import type { Aircraft, DataFormat, Flight, Landing } from '@shared/ipc'
+import type { Aircraft, Airline, DataFormat, Flight, Landing } from '@shared/ipc'
 import { t } from '../i18n'
 import { columnIndex, parseCsvRows, toCsv } from './csv'
 
@@ -25,8 +28,14 @@ export interface LogbookRecord {
   fuelOutKg: number | null
   fuelInKg: number | null
   fuelBurnKg: number | null
+  /** The airline it was flown for, by name and ICAO; both null for the personal fleet. */
+  airlineName: string | null
+  airlineIcao: string | null
   landing: LogbookLandingSummary | null
 }
+
+/** The longest airline name or code read from a file; anything longer is not a real reference and is dropped. */
+const MAX_AIRLINE_REFERENCE_CHARS = 100
 
 export interface LogbookLandingSummary {
   touchdownFpm: number
@@ -52,7 +61,9 @@ export const LOGBOOK_CSV_COLUMNS = [
   'touchdown_fpm',
   'touchdown_g',
   'crosswind_kt',
-  'landing_runway'
+  'landing_runway',
+  'airline_name',
+  'airline_icao'
 ] as const
 
 const FPM_PER_MS = 196.850394
@@ -71,12 +82,14 @@ const round = (value: number, places: number): number => {
  * @param f The flight.
  * @param aircraft Its fleet aircraft, if any.
  * @param landing Its last landing, if any.
+ * @param airline The airline it was flown for, if any (a deleted airline too).
  * @returns The record, or null.
  */
 export function toLogbookRecord(
   f: Flight,
   aircraft: Aircraft | undefined,
-  landing: Landing | undefined
+  landing: Landing | undefined,
+  airline?: Airline
 ): LogbookRecord | null {
   if (f.status !== 'completed' || !f.actualOutUtc || !f.actualInUtc) return null
   const registration = aircraft?.registration ?? f.simRegistration
@@ -95,14 +108,22 @@ export function toLogbookRecord(
     fuelOutKg: f.fuelOutKg,
     fuelInKg: f.fuelInKg,
     fuelBurnKg: f.fuelBurnKg,
-    landing: landing
-      ? {
-          touchdownFpm: Math.round(landing.verticalSpeedMs * FPM_PER_MS),
-          gForce: round(landing.gForce, 2),
-          crosswindKt: landing.crosswindMs === null ? null : round(landing.crosswindMs * KT_PER_MS, 1),
-          runway: landing.runwayIdent
-        }
-      : null
+    airlineName: airline?.name ?? null,
+    airlineIcao: airline?.icao ?? null,
+    landing: landing ? landingSummary(landing) : null
+  }
+}
+
+/**
+ * @param landing A landing.
+ * @returns Its rate, G-force, crosswind and runway, in the units the file names.
+ */
+function landingSummary(landing: Landing): LogbookLandingSummary {
+  return {
+    touchdownFpm: Math.round(landing.verticalSpeedMs * FPM_PER_MS),
+    gForce: round(landing.gForce, 2),
+    crosswindKt: landing.crosswindMs === null ? null : round(landing.crosswindMs * KT_PER_MS, 1),
+    runway: landing.runwayIdent
   }
 }
 
@@ -133,7 +154,9 @@ export function serializeLogbook(records: LogbookRecord[], format: DataFormat): 
       r.landing?.touchdownFpm ?? null,
       r.landing?.gForce ?? null,
       r.landing?.crosswindKt ?? null,
-      r.landing?.runway ?? null
+      r.landing?.runway ?? null,
+      r.airlineName,
+      r.airlineIcao
     ])
   ])
 }
@@ -142,6 +165,15 @@ export type ParsedLogbookRow = { record: LogbookRecord; label: string } | { erro
 
 const text = (value: unknown): string | null =>
   typeof value === 'string' && value.trim() !== '' ? value.trim() : null
+
+/**
+ * @param value An airline's name or code as a file gives it.
+ * @returns The text, or null when it is empty or too long to be a real reference.
+ */
+const airlineText = (value: unknown): string | null => {
+  const s = text(value)
+  return s !== null && s.length <= MAX_AIRLINE_REFERENCE_CHARS ? s : null
+}
 
 /**
  * Finite number, or null — accepts a JSON number or a CSV string, never NaN/Infinity.
@@ -241,6 +273,8 @@ function toRecord(raw: unknown, csv: boolean): ParsedLogbookRow {
       fuelOutKg: num(get('fuelOutKg', 'fuel_out_kg')),
       fuelInKg: num(get('fuelInKg', 'fuel_in_kg')),
       fuelBurnKg: num(get('fuelBurnKg', 'fuel_burn_kg')),
+      airlineName: airlineText(get('airlineName', 'airline_name')),
+      airlineIcao: airlineText(get('airlineIcao', 'airline_icao')),
       landing: toLandingSummary(o, csv)
     }
   }

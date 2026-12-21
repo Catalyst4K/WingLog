@@ -138,7 +138,8 @@ const AIRCRAFT: Aircraft = {
   customPhoto: null,
   planespottersPhotoUrl: null,
   planespottersPhotographer: null,
-  planespottersPageUrl: null
+  planespottersPageUrl: null,
+  airlineId: null
 }
 
 function fullFlight(overrides: Partial<Flight> = {}): Flight {
@@ -187,6 +188,7 @@ function fullFlight(overrides: Partial<Flight> = {}): Flight {
     onlineNetwork: null,
     onlineCallsign: null,
     goAroundsJson: null,
+    airlineId: null,
     ...overrides
   }
 }

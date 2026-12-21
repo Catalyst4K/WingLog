@@ -42,7 +42,8 @@ const AIRCRAFT: Aircraft = {
   customPhoto: null,
   planespottersPhotoUrl: null,
   planespottersPhotographer: null,
-  planespottersPageUrl: null
+  planespottersPageUrl: null,
+  airlineId: null
 }
 
 const RETIRED_AIRCRAFT: Aircraft = { ...AIRCRAFT, id: 2, registration: 'G-OLD', replacedByAircraftId: 1 }

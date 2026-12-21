@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { sql } from 'drizzle-orm'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { createDb } from '../db/client'
+import { createAirline, deleteAirline } from '../db/airline-repo'
 import { createAircraft } from '../db/aircraft-repo'
 import { createFlight, getFlightUuidById, recordOn } from '../db/flight-repo'
 import { flightForDevice, lanFlightKey, lanFlightSnapshot } from './lan-flight'
@@ -54,6 +55,34 @@ describe('lanFlightSnapshot', () => {
     expect(lanFlightKey(db, 999)).toBe('none')
   })
 
+  it('sends the recorded airline mark, including a deleted airline, with a bounded PNG', () => {
+    const db = freshDb()
+    const logo =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aevsAAAAASUVORK5CYII='
+    const own = createAirline(db, { name: 'Twin Air', iata: 'T3', colour: '#31568a', logo })
+    const plane = createAircraft(db, { registration: 'G-TWIN', icaoType: 'A320', airlineId: own.id })
+    const trip = createFlight(db, { aircraftId: plane.id, depIcao: 'EGLL', arrIcao: 'EGCC' })
+    deleteAirline(db, own.id, { keepAircraftActive: true })
+    expect(lanFlightSnapshot(db, undefined)?.flight.airlineMark).toEqual({
+      name: 'Twin Air',
+      iata: 'T3',
+      colour: '#31568a',
+      logo
+    })
+    for (const bad of [
+      'data:image/svg+xml;base64,PHN2Zy8+',
+      'data:image/png;base64,AAAA',
+      'data:image/png;base64,' + 'A'.repeat(110_000)
+    ]) {
+      db.run(sql`UPDATE airline SET logo=${bad}, iata='!!', colour='red' WHERE id=${own.id}`)
+      expect(lanFlightSnapshot(db, trip.id)?.flight.airlineMark).toEqual({
+        name: 'Twin Air',
+        iata: null,
+        colour: null,
+        logo: null
+      })
+    }
+  })
   it('has no registration or type for a free flight with no fleet aircraft', () => {
     const db = freshDb()
     const aircraftId = createAircraft(db, { registration: 'G-FREE', icaoType: 'C172' }).id

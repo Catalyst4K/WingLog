@@ -21,6 +21,7 @@ import type { GlobePalette } from './globe-palette'
 export interface DrawnRoute {
   arc: PreparedArc
   band: number
+  scheduled?: boolean
 }
 
 /** An airport as drawn: a dot, labelled when `label` is set (each line of it under the last), ringed when it is the current location. */
@@ -161,13 +162,17 @@ function drawRoutes(ctx: CanvasRenderingContext2D, scene: GlobeScene, palette: G
   ctx.lineJoin = 'round'
   for (let band = 0; band < WEIGHT_BANDS; band++) {
     const parts = scene.routes
-      .filter((route) => route.band === band)
+      .filter((route) => route.band === band && !route.scheduled)
       .flatMap((route) => projectArc(route.arc, scene.frame))
     if (parts.length === 0) continue
     const width = ROUTE_WIDTH_PX + band * ROUTE_WIDTH_PER_BAND_PX
     strokeParts(ctx, parts, palette.routeEdge, width + ROUTE_EDGE_EXTRA_PX, ROUTE_EDGE_OPACITY)
     strokeParts(ctx, parts, palette.ink, width, ROUTE_OPACITY)
   }
+  const scheduled = scene.routes
+    .filter((route) => route.scheduled)
+    .flatMap((route) => projectArc(route.arc, scene.frame))
+  if (scheduled.length) strokeParts(ctx, scheduled, palette.plan, ROUTE_WIDTH_PX, 1)
   if (scene.highlight) {
     const parts = projectArc(scene.highlight, scene.frame)
     strokeParts(ctx, parts, palette.routeEdge, HIGHLIGHT_WIDTH_PX + ROUTE_EDGE_EXTRA_PX, ROUTE_EDGE_OPACITY)

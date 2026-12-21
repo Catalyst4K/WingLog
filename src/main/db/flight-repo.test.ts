@@ -18,14 +18,12 @@ import {
   deleteFlight,
   getDeleteLocationImpact,
   finalizeFuelOut,
-  getFleetStats,
   getFlight,
   getFlightUuidById,
   getLiveFlight,
   getLiveFlightIdByUuid,
   getInProgressFlight,
   isFlightInProgress,
-  getLogbookStats,
   linkAircraftToFlight,
   listCompletedFlights,
   listFlights,
@@ -39,6 +37,7 @@ import {
   setSelectedProcedures,
   startFlight
 } from './flight-repo'
+import { getFleetStats, getLogbookStats } from './flight-stats-repo'
 
 function newLandingFixture(flightId: number): NewLanding {
   return {

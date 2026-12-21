@@ -1,5 +1,6 @@
 /** The preload: exposes the typed IPC API to the renderer as `window.winglog`. No logic here. */
 
+import { airlineApi } from './airlines'
 import { contextBridge, ipcRenderer } from 'electron'
 import {
   IpcChannels,
@@ -38,7 +39,6 @@ import {
   type LandingDistanceUnit,
   type MapLanguage,
   type NavdataProcedureKind,
-  type NewAircraft,
   type NewFlight,
   type ProcedureSelection,
   type SimConnectionStatus,
@@ -63,8 +63,7 @@ import {
 import type { PlannedRoute, TaxiRoute } from '@shared/live'
 
 const api: WingLogApi = {
-  aircraftList: () => ipcRenderer.invoke(IpcChannels.aircraftList),
-  aircraftCreate: (aircraft: NewAircraft) => ipcRenderer.invoke(IpcChannels.aircraftCreate, aircraft),
+  ...airlineApi,
   aircraftUpdate: (aircraft: AircraftUpdate) => ipcRenderer.invoke(IpcChannels.aircraftUpdate, aircraft),
   aircraftDelete: (id: number) => ipcRenderer.invoke(IpcChannels.aircraftDelete, id),
   aircraftReplace: (retiredId: number, replacementId: number) =>
@@ -227,11 +226,11 @@ const api: WingLogApi = {
   trafficSetNetworkOn: (on: boolean) => ipcRenderer.invoke(IpcChannels.trafficSetNetworkOn, on),
   trafficSetSimOn: (on: boolean) => ipcRenderer.invoke(IpcChannels.trafficSetSimOn, on),
   trafficSetAtcOn: (on: boolean) => ipcRenderer.invoke(IpcChannels.trafficSetAtcOn, on),
-  logbookListCompletedFlights: () => ipcRenderer.invoke(IpcChannels.logbookListCompletedFlights),
+  logbookListCompletedFlights: (id) => ipcRenderer.invoke(IpcChannels.logbookListCompletedFlights, id),
   logbookGetFlight: (id: number) => ipcRenderer.invoke(IpcChannels.logbookGetFlight, id),
-  logbookGetStats: () => ipcRenderer.invoke(IpcChannels.logbookGetStats),
-  logbookGetRouteMap: () => ipcRenderer.invoke(IpcChannels.logbookGetRouteMap),
-  logbookGetHomeStats: () => ipcRenderer.invoke(IpcChannels.logbookGetHomeStats),
+  logbookGetStats: (id) => ipcRenderer.invoke(IpcChannels.logbookGetStats, id),
+  logbookGetRouteMap: (id) => ipcRenderer.invoke(IpcChannels.logbookGetRouteMap, id),
+  logbookGetHomeStats: (id) => ipcRenderer.invoke(IpcChannels.logbookGetHomeStats, id),
   logbookGetSuggestions: () => ipcRenderer.invoke(IpcChannels.logbookGetSuggestions),
   appGetStartPage: () => ipcRenderer.invoke(IpcChannels.appGetStartPage),
   logbookFleetStats: () => ipcRenderer.invoke(IpcChannels.logbookFleetStats),

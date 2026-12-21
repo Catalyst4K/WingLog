@@ -25,24 +25,28 @@ const MINUTES_PER_HOUR = 60
  * @param props What opens a flight a record names.
  * @returns The element.
  */
-export function StatsView(props: { onOpenFlight: (flightId: number) => void }): React.JSX.Element {
+export function StatsView(props: {
+  airlineId?: number | null
+  onOpenFlight: (flightId: number) => void
+}): React.JSX.Element {
   const [stats, setStats] = useState<HomeStats | null>(null)
   const [failed, setFailed] = useState(false)
   const reload = (): void => {
-    winglogApi()
-      .logbookGetHomeStats()
-      .then(
-        (next) => {
-          setStats(next)
-          setFailed(false)
-        },
-        (error: unknown) => {
-          reportError('StatsView logbookGetHomeStats', error)
-          setFailed(true)
-        }
-      )
+    const api = winglogApi()
+    const request =
+      props.airlineId === undefined ? api.logbookGetHomeStats() : api.logbookGetHomeStats(props.airlineId)
+    request.then(
+      (next) => {
+        setStats(next)
+        setFailed(false)
+      },
+      (error: unknown) => {
+        reportError('StatsView logbookGetHomeStats', error)
+        setFailed(true)
+      }
+    )
   }
-  useEffect(reload, [])
+  useEffect(reload, [props.airlineId])
   useDataChanged(reload)
   if (!stats) return failed ? <LoadFailedCard onRetry={reload} /> : <Skeleton className="h-40 w-full" />
   return <Stats stats={stats} onOpenFlight={props.onOpenFlight} />

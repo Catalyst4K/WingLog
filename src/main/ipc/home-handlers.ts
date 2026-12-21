@@ -4,6 +4,7 @@
  */
 import type { IpcMain } from 'electron'
 import { IpcChannels, type StartPage } from '@shared/ipc'
+import { checkedAirlineFilter } from './airline-handlers'
 import type { WingLogDb } from '../db/client'
 import { getAirportCoords, getAirportCountry } from '../airports/airport-search'
 import { aircraftIdentities, listAircraft } from '../db/aircraft-repo'
@@ -32,11 +33,13 @@ export function startPageFor(db: WingLogDb): StartPage {
 export function registerHomeHandlers(ipcMain: IpcMain, { db }: { db: WingLogDb }): void {
   const airports = { coords: getAirportCoords, country: getAirportCountry }
 
-  ipcMain.handle(IpcChannels.logbookGetRouteMap, () => buildRouteMap(listCompletedFlights(db), airports))
+  ipcMain.handle(IpcChannels.logbookGetRouteMap, (_, id: unknown) =>
+    buildRouteMap(listCompletedFlights(db, checkedAirlineFilter(db, id)), airports)
+  )
 
-  ipcMain.handle(IpcChannels.logbookGetHomeStats, () =>
+  ipcMain.handle(IpcChannels.logbookGetHomeStats, (_, id: unknown) =>
     buildHomeStats({
-      flights: listCompletedFlights(db),
+      flights: listCompletedFlights(db, checkedAirlineFilter(db, id)),
       aircraft: aircraftIdentities(db),
       landings: listCompletedFlightLandingSpeeds(db),
       airports,
