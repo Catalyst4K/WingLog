@@ -158,7 +158,9 @@ test('a scheduled flight shows its airline on the twin and phone and leaves the 
             if (await window.winglog.trackingGetActive()) await window.winglog.trackingFinish()
           })
           await expect(client.window.getByRole('button', { name: 'Open Track' })).toHaveCount(0)
-          await expect(client.window.getByText('No scheduled flights for this fleet.')).toBeVisible()
+          await expect(
+            client.window.getByText('Nothing scheduled for Replay Atlantic. Add a flight to plan ahead.')
+          ).toBeVisible()
           await client.window.getByRole('tab', { name: 'Logbook' }).click()
           await client.window.getByRole('button', { name: /Replay Atlantic/ }).click()
           await expect(client.window.getByRole('row', { name: /RPL72/ })).toBeVisible()

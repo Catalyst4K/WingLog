@@ -466,7 +466,7 @@
     "deleteTitle": "{{flight}} を削除しますか？",
     "replaceFilledHint": "「今すぐ飛ぶ」を選ぶと、入力済みのフライトが {{flight}} に置き換わります。",
     "emptyAirline": "{{name}} の運航予定はありません。フライトを追加して先の予定を立てましょう。",
-    "toNext": "次の出発まで"
+    "toNext": "後に次の出発"
   },
   "ownFleet": {
     "since": "{{date}}から",

@@ -441,7 +441,7 @@
   "schedule": {
     "add": "新增航班",
     "edit": "編輯計畫航班",
-    "deleteHint": "此航班將從航班計畫中移除。已飛行的航班仍保留在飛行日誌中。",
+    "deleteHint": "此航班將從航班計畫中移除。已完成的航班仍保留在飛行日誌中。",
     "aircraft": "飛機",
     "to": "目的機場",
     "number": "航班號",
@@ -456,7 +456,7 @@
     "openTrack": "開啟追蹤",
     "syncing": "正在等待航班同步",
     "replace": "取代簽派中的計畫？",
-    "replaceHint": "簽派中的 {{planAndRoute}} 已準備好飛行。「立即飛行」會將其取代為 {{flight}}；你可以從 SimBrief 重新取得 {{plan}}。",
+    "replaceHint": "簽派中的 {{planAndRoute}} 已準備好飛行。「立即飛行」會以 {{flight}} 取代它；你可以從 SimBrief 重新取得 {{plan}}。",
     "empty": "目前沒有計畫航班。新增航班以提前規劃。",
     "actions": "計畫航班操作",
     "loadError": "無法載入航班計畫。",

@@ -456,7 +456,7 @@
     "number": "Número de vuelo",
     "out": "Salida (UTC)",
     "utc": "Introduce la fecha y hora de salida en UTC.",
-    "expected": "{{registration}} previsto en {{icao}}. La salida es {{dep}}.",
+    "expected": "{{registration}} prevista en {{icao}}. Salida desde {{dep}}.",
     "overdue": "Atrasado",
     "fly": "Volar ahora",
     "inDispatch": "En Despacho",

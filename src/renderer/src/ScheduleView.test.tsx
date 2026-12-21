@@ -190,6 +190,12 @@ it('fills From with where the aircraft will be, until the pilot types their own'
   expect(from).toHaveValue('EGKK')
   await pickAircraft(user, editor, /G-SCH/)
   expect(from).toHaveValue('EGCC')
+  // A time on its way to 14:20 isn't 01:42, and a date being retyped isn't no date.
+  typeOut(editor, '2020-04-05', '14:20')
+  typeOut(editor, '2020-04-05', '142')
+  expect(from).toHaveValue('EGCC')
+  typeOut(editor, '', '14:20')
+  expect(from).toHaveValue('EGCC')
   // Cleared on purpose: nothing fills it again.
   await user.clear(from)
   await pickAircraft(user, editor, /G-PER/)

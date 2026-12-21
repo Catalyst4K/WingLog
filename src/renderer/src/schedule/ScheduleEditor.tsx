@@ -30,17 +30,16 @@ export function ScheduleEditor(props: {
   const { aircraftId, date, setDate, time, setTime, arr, setArr, number, setNumber } = fields
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  // The last whole time typed: a time being retyped doesn't empty From on the way.
-  const out = date && `${date}T${fields.clock}`
   const plane = props.aircraft.find((a) => a.id === aircraftId)
   const airline = props.airlines.find((a) => a.id === plane?.airlineId)
-  const at = props.expected(aircraftId ?? 0, out)
+  const at = props.expected(aircraftId ?? 0, `${fields.lastDate}T${fields.lastTime}`)
   // Follows the aircraft and the time until the pilot types an origin, clearing it included. A saved flight keeps its own.
   const dep = fields.typedDep ?? at ?? ''
 
   async function save(event: React.FormEvent): Promise<void> {
     event.preventDefault()
-    if (!aircraftId || !out || !parseTime(time)) return
+    const clock = parseTime(time)
+    if (!aircraftId || !date || !clock) return
     setBusy(true)
     setError('')
     try {
@@ -50,7 +49,7 @@ export function ScheduleEditor(props: {
           depIcao: dep,
           arrIcao: arr,
           flightNumber: number,
-          scheduledOutUtc: new Date(out + ':00Z').toISOString()
+          scheduledOutUtc: new Date(`${date}T${clock}:00Z`).toISOString()
         },
         row?.id
       )
@@ -123,7 +122,7 @@ export function ScheduleEditor(props: {
                   pattern="([01]?[0-9]|2[0-3]):?[0-5][0-9]"
                   value={time}
                   onChange={(e) => setTime(e.target.value)}
-                  onBlur={() => parseTime(time) && setTime(fields.clock)}
+                  onBlur={() => setTime(parseTime(time) ?? time)}
                 />
               )}
             </Field>
@@ -209,18 +208,27 @@ function AircraftField(props: {
 function useEditorFields(row: ScheduledFlight | null, first?: Aircraft) {
   const [opened] = useState(() => row?.scheduledOutUtc ?? new Date().toISOString())
   const [aircraftId, setAircraft] = useState(row?.aircraftId ?? first?.id)
-  const [date, setDate] = useState(opened.slice(0, 10))
+  const [date, setTypedDate] = useState(opened.slice(0, 10))
   const [time, setTypedTime] = useState(opened.slice(11, 16))
-  const [clock, setClock] = useState(time)
+  // The last whole date and time: From follows them, so it doesn't empty or jump while one is being retyped.
+  const [lastDate, setLastDate] = useState(date)
+  const [lastTime, setLastTime] = useState(time)
   const [typedDep, setDep] = useState(row?.depIcao ?? null)
   const [arr, setArr] = useState(row?.arrIcao ?? '')
   const [number, setNumber] = useState(row?.flightNumber ?? '')
   function setTime(text: string): void {
     setTypedTime(text)
-    setClock((last) => parseTime(text) ?? last)
+    // Three digits may be 1420 on its way ("142"): leaving the field settles it.
+    const whole = /^\d{3}$/.test(text.trim()) ? null : parseTime(text)
+    if (whole) setLastTime(whole)
+  }
+  function setDate(text: string): void {
+    setTypedDate(text)
+    if (text) setLastDate(text)
   }
   return {
-    clock,
+    lastDate,
+    lastTime,
     aircraftId,
     setAircraft,
     date,

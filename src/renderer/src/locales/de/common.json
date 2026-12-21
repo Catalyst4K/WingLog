@@ -453,7 +453,7 @@
     "number": "Flugnummer",
     "out": "Abflug (UTC)",
     "utc": "Abflugdatum und -zeit in UTC eingeben.",
-    "expected": "{{registration}} voraussichtlich in {{icao}}. Abflug ist {{dep}}.",
+    "expected": "{{registration}} voraussichtlich in {{icao}}. Abflug ab {{dep}}.",
     "overdue": "Überfällig",
     "fly": "Jetzt fliegen",
     "inDispatch": "In der Flugplanung",

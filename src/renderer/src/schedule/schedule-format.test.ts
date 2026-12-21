@@ -14,8 +14,8 @@ it('names today and tomorrow in UTC, and other days by weekday', () => {
 })
 
 it("uses the computer's form of the app's language for dates", () => {
-  expect(dateLanguage('en', ['en-US', 'en-GB', 'ko-GB'])).toBe('en-GB')
-  expect(dateLanguage('en', ['en-US', 'de-DE'])).toBe('en-US')
+  expect(dateLanguage('en', ['en-GB', 'en-US'])).toBe('en-GB')
+  expect(dateLanguage('en', ['ko-GB', 'en-GB'])).toBe('en-GB')
   expect(dateLanguage('fr', ['en-GB'])).toBe('fr')
   expect(dateLanguage('zh-HK', ['zh-CN'])).toBe('zh-HK')
 })
@@ -26,6 +26,8 @@ it('says a wait in minutes, then hours, then days', () => {
   expect(formatWait(70 * MINUTE, 'en')).toBe('1 h 10')
   expect(formatWait(125 * MINUTE, 'en')).toBe('2 h 05')
   expect(formatWait(24 * 60 * MINUTE, 'en')).toBe('1 day')
+  expect(formatWait(45 * MINUTE, 'ru')).toBe('45 мин')
+  expect(formatWait(70 * MINUTE, 'ru')).toBe('1 ч 10 мин')
   expect(formatWait(80 * 60 * MINUTE, 'de')).toBe('3 Tage')
 })
 

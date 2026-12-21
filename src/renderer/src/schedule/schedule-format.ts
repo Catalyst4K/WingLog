@@ -12,12 +12,11 @@ const NEAR_DAYS = 180
  * English gives "Fri, Dec 18"), else the app's language.
  *
  * @param language The app's language.
- * @param preferred The window's languages. The first is the one Electron runs in (US English on a UK computer), so a later one counts first.
+ * @param preferred The computer's languages, the most wanted first.
  * @returns A language tag for `Intl`.
  */
 export function dateLanguage(language: string, preferred: readonly string[] = navigator.languages): string {
-  const speaks = (tag: string): boolean => tag.split('-')[0] === language
-  return preferred.slice(1).find(speaks) ?? preferred.find(speaks) ?? language
+  return preferred.find((tag) => tag.split('-')[0] === language) ?? language
 }
 
 function capitalised(text: string, language: string): string {
@@ -49,19 +48,24 @@ export function dayHeading(day: string, nowMs: number, language: string): { name
   }
 }
 
+function inUnits(count: number, unit: 'minute' | 'hour' | 'day', language: string): string {
+  const unitDisplay = unit === 'day' ? 'long' : 'short'
+  return new Intl.NumberFormat(language, { style: 'unit', unit, unitDisplay }).format(count)
+}
+
 /**
  * @param ms How long until the flight leaves.
- * @param language The language for a wait of days.
- * @returns "45 min", "1 h 10", or "3 days" once it is a day or more away.
+ * @param language The language to say it in.
+ * @returns "45 min", "1 h 10" ("1 Std. 10 Min." outside English), or "3 days" once it is a day or more away.
  */
 export function formatWait(ms: number, language: string): string {
   const minutes = Math.floor(ms / MINUTE_MS)
-  if (minutes < HOUR_MIN) return `${minutes} min`
-  if (minutes < DAY_MIN) {
-    return `${Math.floor(minutes / HOUR_MIN)} h ${String(minutes % HOUR_MIN).padStart(2, '0')}`
-  }
-  const days = Math.floor(minutes / DAY_MIN)
-  return new Intl.NumberFormat(language, { style: 'unit', unit: 'day', unitDisplay: 'long' }).format(days)
+  if (minutes < HOUR_MIN) return inUnits(minutes, 'minute', language)
+  if (minutes >= DAY_MIN) return inUnits(Math.floor(minutes / DAY_MIN), 'day', language)
+  const hours = Math.floor(minutes / HOUR_MIN)
+  const rest = minutes % HOUR_MIN
+  if (language.split('-')[0] === 'en') return `${hours} h ${String(rest).padStart(2, '0')}`
+  return `${inUnits(hours, 'hour', language)} ${inUnits(rest, 'minute', language)}`
 }
 
 /**

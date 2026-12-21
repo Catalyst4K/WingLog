@@ -119,7 +119,7 @@ function ScheduleRow(props: {
       data-pinned={props.pinned}
       className={cn(
         LINE_CLASS,
-        'group/row flex flex-wrap items-center gap-x-3 rounded-[4px] border-t border-border px-2 py-2 hover:bg-[var(--glass-solid)] focus-within:bg-[var(--glass-solid)] has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-inset data-[pinned=true]:shadow-[inset_3px_0_0_var(--foreground)] @3xl:min-h-[50px] @3xl:py-1'
+        'group/row flex flex-wrap items-center gap-x-3 rounded-[4px] border-t border-border px-2 py-2 hover:bg-[var(--glass-solid)] focus-within:bg-[var(--glass-solid)] has-focus-visible:ring-2 has-focus-visible:ring-ring has-focus-visible:ring-inset has-aria-expanded:bg-[var(--glass-solid)] has-aria-expanded:ring-2 has-aria-expanded:ring-ring has-aria-expanded:ring-inset data-[pinned=true]:shadow-[inset_3px_0_0_var(--foreground)] @3xl:min-h-[50px] @3xl:py-1'
       )}
     >
       <time className="font-mono text-base" dateTime={row.scheduledOutUtc}>
@@ -129,7 +129,8 @@ function ScheduleRow(props: {
         <AirlineMark airline={airline} />
         {flightCode(airline?.icao ?? plane.operatorIcao, row.flightNumber) ?? '—'}
       </span>
-      <span className="flex items-center font-mono text-[15px] whitespace-nowrap">
+      {/* In a wide window the globe button shows only on focus: its room is kept, so the columns don't move under the keyboard. */}
+      <span className="flex items-center font-mono text-[15px] whitespace-nowrap min-[1081px]:not-any-pointer-coarse:pr-9 min-[1081px]:not-any-pointer-coarse:[&_button]:absolute!">
         {row.depIcao} → {row.arrIcao}
         <ShowOnGlobeButton onShow={onShowOnGlobe} />
       </span>
