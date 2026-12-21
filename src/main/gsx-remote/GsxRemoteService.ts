@@ -266,12 +266,12 @@ export class GsxRemoteService extends EventEmitter<GsxRemoteServiceEvents> {
   reconfigure(host: string, port: number): void {
     this.host = host
     this.port = port
-    this.state = {}
     if (!this.stopped) {
       this.ws?.close()
       this.connect()
     }
     this.forgetQuestion()
+    this.state = {}
   }
 
   /** Picks the menu entry at this index — the only interaction GSX's own menu model
@@ -393,6 +393,7 @@ export class GsxRemoteService extends EventEmitter<GsxRemoteServiceEvents> {
     })
 
     socket.addEventListener('message', (event: { data: unknown }) => {
+      if (this.ws !== socket) return // still arriving while a socket we closed finishes closing
       const raw = typeof event.data === 'string' ? event.data : String(event.data)
       this.emit('raw', { direction: 'in', text: raw })
       let message: GsxMessage
@@ -461,7 +462,10 @@ export class GsxRemoteService extends EventEmitter<GsxRemoteServiceEvents> {
    * connection before it sees the menu close.
    */
   private forgetQuestion(): void {
-    for (const key of ['menu', 'menuShown', 'search', 'prompt']) delete this.state[key]
+    const keys = ['menu', 'menuShown', 'search', 'prompt'].filter((key) => key in this.state)
+    // Each failed attempt to reconnect comes here too, with nothing left to forget.
+    if (keys.length === 0) return
+    for (const key of keys) delete this.state[key]
     this.emit('menu', this.getMenu())
     this.emit('prompt', this.getPrompt())
   }

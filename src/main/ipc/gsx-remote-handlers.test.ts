@@ -361,6 +361,29 @@ describe('GSX routines IPC', () => {
       stop()
     })
 
+    it.each([
+      ['switched off', { enabled: false, host: 'localhost', port: 8744 }],
+      ['given a new port', { enabled: true, host: 'localhost', port: 8091 }]
+    ])('takes GSX’s question off every screen when Remote Control is %s', (_, settings) => {
+      const { invoke, stop } = connected()
+      const question = { title: 'Select pushback direction', entries: ['Left', 'Right'] }
+      sockets[0].receive({
+        type: 'snapshot',
+        menu: question,
+        menuShown: true,
+        prompt: { kind: 'text', gen: 1 }
+      })
+      expect(publish).toHaveBeenCalledWith('gsxRemoteMenu', expect.objectContaining({ menuShown: true }))
+      publish.mockClear()
+      invoke(IpcChannels.settingsSetGsxRemote, settings)
+      expect(publish).toHaveBeenCalledWith(
+        'gsxRemoteMenu',
+        expect.objectContaining({ menuShown: false, entries: [] })
+      )
+      expect(publish).toHaveBeenCalledWith('gsxRemotePrompt', null)
+      stop()
+    })
+
     it('stops the routine when the app quits', () => {
       const { invoke, stop } = connected()
       invoke(IpcChannels.gsxRoutineStart, 'builtin-fenix-departure')

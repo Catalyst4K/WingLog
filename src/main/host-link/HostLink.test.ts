@@ -559,6 +559,33 @@ describe('HostLink', () => {
     expect(sockets).toHaveLength(1)
   })
 
+  it('takes GSX’s question off this computer when the link drops, and shows it again if the host still has it', () => {
+    vi.useFakeTimers()
+    const link = make(memoryStore())
+    link.pair('192.168.1.20:5051', '123456')
+    sockets[0]?.open()
+    pins[0]?.onCertificate(PIN)
+    sockets[0]?.hear({ t: 'paired', token: 't' })
+    const asking = {
+      ...SNAPSHOT,
+      topics: {
+        gsxRemoteMenu: { menuShown: true, title: 'Select pushback direction', entries: ['Left', 'Right'] },
+        gsxRemotePrompt: { kind: 'text', gen: 1 }
+      }
+    }
+    sockets[0]?.hear(asking)
+    expect(hub.snapshot().gsxRemoteMenu).toMatchObject({ menuShown: true })
+    sockets[0]?.drop()
+    expect(hub.snapshot().gsxRemoteMenu).toMatchObject({ menuShown: false, entries: [] })
+    expect(hub.snapshot().gsxRemotePrompt).toBeNull()
+
+    vi.advanceTimersByTime(60_000)
+    sockets.at(-1)?.open()
+    sockets.at(-1)?.hear(asking)
+    expect(hub.snapshot().gsxRemoteMenu).toMatchObject({ menuShown: true })
+    link.stop()
+  })
+
   it('marks the host sim disconnected when the link drops, so stale telemetry is not shown as live', () => {
     vi.useFakeTimers()
     const link = make(memoryStore())

@@ -470,27 +470,37 @@ describe('GsxRemoteService', () => {
       expect(service.getMenu().searchActive).toBe(false)
       expect(service.getGateInfo()?.parking).toBe(PARKING)
 
+      // A failed attempt has nothing more to say.
       vi.advanceTimersByTime(250)
-      instances[1].simulateOpen()
-      instances[1].simulateMessage(asking)
+      instances[1].close()
+      expect(seen).toHaveLength(2)
+
+      vi.advanceTimersByTime(600)
+      instances[2].simulateOpen()
+      instances[2].simulateMessage(asking)
       expect(service.getMenu()).toMatchObject({ menuShown: true, entries: RAW_MENU.entries })
       expect(service.getPrompt()).toEqual(PROMPT)
       service.stop()
     })
 
     it('when GSX Remote Control is switched off', () => {
-      const { service, seen } = start()
+      const { service, instances, seen } = start()
       service.stop()
       expect(service.getMenu()).toMatchObject({ menuShown: false, entries: [] })
       expect(service.getPrompt()).toBeNull()
       expect(seen).toContainEqual([expect.anything(), 'menu', false, []])
+      // GSX was still sending when the socket was closed.
+      instances[0].simulateMessage(asking)
+      expect(service.getMenu().menuShown).toBe(false)
     })
 
     it('when the host or port changes', () => {
-      const { service, seen } = start()
+      const { service, instances, seen } = start()
       service.reconfigure('192.168.1.50', 8091)
-      expect(seen).toContainEqual(['connecting', 'menu', false, []])
-      expect(seen).toContainEqual(['connecting', 'prompt', null])
+      expect(seen).toContainEqual([expect.anything(), 'menu', false, []])
+      expect(seen).toContainEqual([expect.anything(), 'prompt', null])
+      instances[0].simulateMessage(asking)
+      expect(service.getMenu().menuShown).toBe(false)
       service.stop()
     })
   })
