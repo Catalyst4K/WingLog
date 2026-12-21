@@ -117,6 +117,13 @@ test.describe('GSX Remote Control', () => {
 
       await expect(page.getByRole('dialog').getByText('GSX needs your input')).toBeVisible()
       await expect(page.getByText('Select pushback direction')).toBeVisible()
+
+      // GSX goes away: nothing can answer it, so the question goes too. It comes back when GSX does and still asks.
+      server.dropConnections()
+      await expect(page.getByRole('dialog')).not.toBeVisible()
+      await server.waitForConnection()
+      server.sendSnapshot({ ...VHHH_BOOT_SNAPSHOT, menu: PUSHBACK_DIRECTION_MENU, menuShown: true })
+      await expect(page.getByRole('dialog').getByText('GSX needs your input')).toBeVisible()
       await page.getByRole('button', { name: 'RED - Facing South onto B9' }).click()
 
       await expect
