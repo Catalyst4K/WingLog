@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from 'node:child_process'
-import { chmodSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -132,6 +132,73 @@ describe('numberHead', { timeout: 60_000 }, () => {
     const { status, output } = runScript(cwd, 0, ['-c.mac.target=dmg', '--arm64'])
     expect(output).toContain('run package:it -- -c.mac.target=dmg --arm64 2.0.0.d1')
     expect(status).toBe(0)
+  })
+
+  // Stand-ins for the packaging, hdiutil, codesign and the app itself, so nothing is built, signed or launched for real.
+  describe.skipIf(process.platform !== 'darwin')('a Mac dev build', () => {
+    /** Runs a numbered Mac build whose installer check exits with `hdiutil`, and whose app writes its database unless told not to. */
+    function macBuild(options: { hdiutil?: number; startsUp?: boolean; ci?: boolean } = {}) {
+      const { cwd } = computer()
+      commit(cwd, 'package.json', '{ "version": "2.0.0" }')
+      git(cwd, 'push', '--quiet', 'origin', 'main')
+      const tools = temporary()
+      const executable = (file: string, body: string): void =>
+        writeFileSync(file, `#!/bin/sh\n${body}\n`, { mode: 0o755 })
+      executable(join(tools, 'hdiutil'), `exit ${options.hdiutil ?? 0}`)
+      executable(join(tools, 'codesign'), 'exit 0')
+      const app = `release/mac${process.arch === 'arm64' ? '-arm64' : ''}/WingLog.app`
+      const start =
+        options.startsUp === false
+          ? 'exit 0'
+          : '[ -z "$ELECTRON_RUN_AS_NODE" ] && touch "${1#--user-data-dir=}/winglog.db"'
+      const npm = join(tools, 'npm-stand-in.cjs')
+      writeFileSync(
+        npm,
+        `const fs = require('node:fs');
+        fs.mkdirSync('${app}/Contents/MacOS', { recursive: true });
+        fs.writeFileSync('${app}/Contents/MacOS/WingLog', ${JSON.stringify(`#!/bin/sh\n${start}\n`)}, { mode: 0o755 });
+        fs.writeFileSync('release/WingLog-Dev-2.0.0.d1-mac-${process.arch}.dmg', '')`
+      )
+      const env: NodeJS.ProcessEnv = {
+        ...process.env,
+        npm_execpath: npm,
+        PATH: `${tools}:${process.env.PATH}`,
+        ELECTRON_RUN_AS_NODE: '1'
+      }
+      delete env.CI
+      if (options.ci) env.CI = 'true'
+      const script = resolve('scripts/dev-build-number.mjs')
+      const ran = spawnSync(process.execPath, [script, 'package:mac:dev:numbered'], {
+        cwd,
+        encoding: 'utf8',
+        env
+      })
+      return {
+        status: ran.status,
+        output: ran.stdout + ran.stderr,
+        tags: git(cwd, 'tag'),
+        appKept: existsSync(join(cwd, app))
+      }
+    }
+
+    it('checks the installer and the app, numbers the build, then removes the unpacked app', () => {
+      const result = macBuild()
+      expect(result.output).toContain('git push origin v2.0.0.d1')
+      expect(result).toMatchObject({ status: 0, tags: 'v2.0.0.d1', appKept: false })
+    })
+
+    it.each([
+      ['the installer is damaged', { hdiutil: 1 }],
+      ['the app does not start properly', { startsUp: false }]
+    ])('gives no number and keeps the app when %s', (_, options) => {
+      const result = macBuild(options)
+      expect(result.output).toContain('Dev build 2.0.0.d1 failed its checks, so it is not numbered')
+      expect(result).toMatchObject({ status: 1, tags: '', appKept: true })
+    })
+
+    it('leaves the app alone in CI', () => {
+      expect(macBuild({ ci: true })).toMatchObject({ status: 0, tags: 'v2.0.0.d1', appKept: true })
+    })
   })
 
   it('fails, running nothing, on a commit that is not on origin', () => {

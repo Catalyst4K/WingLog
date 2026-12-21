@@ -7,11 +7,12 @@ import { spawnSync } from 'node:child_process'
 import console from 'node:console'
 import { readFileSync } from 'node:fs'
 import process from 'node:process'
-import { cleanMacDevApps } from './mac-dev-cleanup.mjs'
+import { removeMacDevApps, verifyMacDevApps } from './mac-dev-cleanup.mjs'
 import { numberHead, tagBuild } from './dev-build-number-lib.mjs'
 
 /**
- * Numbers the build, runs the npm script that packages it, then tags the commit and says how to push the tag.
+ * Numbers the build, runs the npm script that packages it, then tags the commit and says how to push the tag. A Mac dev build made on a
+ * computer (not in CI) is checked before it is tagged, and its unpacked app removed after.
  *
  * @returns {number} The exit code.
  */
@@ -34,14 +35,25 @@ function main() {
   const started = Date.now()
   const status =
     spawnSync(process.execPath, [npm, 'run', script, '--', ...flags], { stdio: 'inherit', env }).status ?? 1
-  if (status === 0) {
-    if (script === 'package:mac:dev:numbered' && process.platform === 'darwin' && !process.env.CI) {
-      cleanMacDevApps(build.label, started)
-    }
-    tagBuild(process.cwd(), build)
-    console.log(`\nDev build ${build.label} is built. Push its number:\n  git push origin ${build.tag}`)
+  if (status !== 0) return status
+  const checksMacApps =
+    script === 'package:mac:dev:numbered' && process.platform === 'darwin' && !process.env.CI
+  let verified = []
+  try {
+    if (checksMacApps) verified = verifyMacDevApps(build.label, started)
+  } catch (error) {
+    console.error(`\nDev build ${build.label} failed its checks, so it is not numbered: ${error.message}`)
+    console.error('What it built is still in release/.')
+    return 1
   }
-  return status
+  tagBuild(process.cwd(), build)
+  try {
+    removeMacDevApps(verified)
+  } catch (error) {
+    console.warn(`The build is good, but its unpacked app could not be removed: ${error.message}`)
+  }
+  console.log(`\nDev build ${build.label} is built. Push its number:\n  git push origin ${build.tag}`)
+  return 0
 }
 
 process.exit(main())
