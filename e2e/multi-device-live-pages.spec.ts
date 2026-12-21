@@ -104,6 +104,8 @@ test('a scheduled flight shows its airline on the twin and phone and leaves the 
     try {
       const seed = await host.window.evaluate(async (lanPort) => {
         const api = window.winglog
+        // This test starts the flight itself; under load the automatic start could get there first.
+        await api.settingsSetTracking({ autoStart: false, autoFinish: true })
         await api.lanSetSettings({ enabled: true, twinEnabled: true, port: lanPort })
         const phone = (await api.lanStartPairing()).pairing?.code ?? ''
         const twin = (await api.lanStartPairing('twin')).twinPairing?.code ?? ''

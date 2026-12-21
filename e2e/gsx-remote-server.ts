@@ -48,7 +48,7 @@ export class FakeGsxRemoteServer {
   }
 
   static async start(): Promise<FakeGsxRemoteServer> {
-    const wss = new WebSocketServer({ port: 0 })
+    const wss = new WebSocketServer({ host: '127.0.0.1', port: 0 })
     await new Promise<void>((resolve) => wss.once('listening', resolve))
     return new FakeGsxRemoteServer(wss)
   }

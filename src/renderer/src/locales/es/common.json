@@ -937,7 +937,7 @@
     },
     "flightInProgress": "Vuelo en curso",
     "change": "Cambiar",
-    "details": "Detalles",
+    "more": "Más",
     "less": "Menos",
     "plannedTitle": "Planificado",
     "startsByItself": "El seguimiento empieza automáticamente cuando la aeronave se mueve",

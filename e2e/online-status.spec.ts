@@ -137,6 +137,10 @@ test('a flight flown while online is recorded with its network and callsign, and
 
     // Finish it (once it has landed) and find it in the Logbook with its network and callsign.
     await flightLanded(window)
+    await window
+      .getByRole('region', { name: 'Flight in progress' })
+      .getByRole('button', { name: 'More' })
+      .click()
     await window.getByRole('button', { name: 'Finish & save' }).click()
     const confirmDialog = window.getByRole('alertdialog')
     await confirmDialog.getByRole('button', { name: 'Finish & save' }).click()
@@ -240,10 +244,14 @@ test("warns while BeyondATC's auto-tune is on and the pilot is online, and leave
     beyondAtc.sendLines('AutoTune: true')
     await expect(warning).toBeVisible()
 
-    // Track at its fullest (the BeyondATC note and the warning above the flight card), in the window size WingLog first opens at:
+    // Track at its fullest (the warning above the flight card, with More open), in the window size WingLog first opens at:
     // nothing is squeezed, the page scrolls instead. The flight card shows its airport row in full, the map's Zoom out can be pressed, and the
     // map's speed line sits at its bottom edge. Once, the map's box shrank under the map: its overlays floated mid-map and the
     // attribution covered Zoom out; and a card squeezed instead cut off the airports.
+    await window
+      .getByRole('region', { name: 'Flight in progress' })
+      .getByRole('button', { name: 'More' })
+      .click()
     const clearDeparture = window.getByRole('button', { name: 'Clear departure' })
     const flightCard = await window.locator('section').filter({ has: clearDeparture }).boundingBox()
     const airportRow = await clearDeparture.boundingBox()

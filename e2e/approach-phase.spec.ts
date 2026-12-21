@@ -77,6 +77,10 @@ test('a go-around from the approach is tracked as Approach and shown on the Logb
     })
     expect(phases).toContain('approach')
 
+    await window
+      .getByRole('region', { name: 'Flight in progress' })
+      .getByRole('button', { name: 'More' })
+      .click()
     await window.getByRole('button', { name: 'Finish & save' }).click()
     const confirmDialog = window.getByRole('alertdialog')
     await confirmDialog.getByRole('button', { name: 'Finish & save' }).click()

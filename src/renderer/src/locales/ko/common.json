@@ -924,7 +924,7 @@
     },
     "flightInProgress": "비행 중",
     "change": "변경",
-    "details": "자세히",
+    "more": "더보기",
     "less": "접기",
     "plannedTitle": "예정 비행",
     "startsByItself": "항공기가 움직이면 자동으로 시작됩니다",

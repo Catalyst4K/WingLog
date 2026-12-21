@@ -49,15 +49,22 @@ export function FreeFlightAirport(props: {
   }
 
   return (
-    <div className="flex items-center gap-2">
-      <span className="text-sm text-muted-foreground">{noun}</span>
-      <div className="w-56">
-        <AirportSearch value={value} onChange={setValue} placeholder={t('freeFlightAirport.notSet')} />
+    <div className="grid grid-cols-[auto_auto] items-start gap-x-2 gap-y-1">
+      <span className="col-span-full text-sm text-muted-foreground">{noun}</span>
+      {/* The box is as wide as a code (board 09); the list of airports found is wider. */}
+      <div className="w-[130px] [&_ul]:w-72">
+        <AirportSearch
+          value={value}
+          onChange={setValue}
+          placeholder={t('freeFlightAirport.notSet')}
+          inputClassName="font-mono"
+        />
       </div>
       {canSet && (
         <Button
           type="button"
           size="sm"
+          className="mt-0.5"
           variant="outline"
           aria-label={
             props.kind === 'departure'
@@ -74,7 +81,8 @@ export function FreeFlightAirport(props: {
         <Button
           type="button"
           size="sm"
-          variant="ghost"
+          className="mt-0.5"
+          variant="outline"
           aria-label={
             props.kind === 'departure'
               ? t('freeFlightAirport.clearDeparture')

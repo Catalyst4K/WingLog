@@ -53,6 +53,7 @@
     "licenses:generate": "tsx scripts/generate-third-party-licenses.ts",
     "data:atc-areas": "tsx --tsconfig tsconfig.node.json scripts/update-atc-areas.ts",
     "package": "electron-vite build && npm run build:lan && electron-builder --publish=never",
+    "sim:pc": "tsx --tsconfig e2e/tsconfig.json e2e/sim-pc.ts",
     "sim:second-screen": "electron-vite build && npm run build:lan && playwright test -c config/playwright.screenshots.config.ts e2e/second-screen-flight.shots.ts",
     "sim:online-traffic": "electron-vite build && playwright test -c config/playwright.screenshots.config.ts e2e/online-traffic.shots.ts",
     "sim:online-atc": "electron-vite build && playwright test -c config/playwright.screenshots.config.ts e2e/online-atc.shots.ts",

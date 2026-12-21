@@ -22,6 +22,7 @@
   },
   "include": [
     "**/*",
+    "../scripts/sim-pc-recording.ts",
     "../src/preload/index.d.ts",
     "../src/shared/ipc.ts",
     "../src/shared/ipc-channels.ts",

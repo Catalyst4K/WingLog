@@ -32,8 +32,10 @@ const SERVICE_FOR_LABEL: Record<string, string> = {
   'Request Catering service': 'Catering',
   'Request Refueling': 'Refueling',
   'Request Boarding': 'Boarding',
+  'Prepare for Push-back and Departure': 'Departure',
   'Operate Jetway': 'OperateJetways',
   'Request GPU': 'GPU',
+  'Request DeIce': 'DeIce',
   'Request Lavatory service': 'Lavatory',
   'Request Water service': 'Water',
   'Request Cleaning service': 'Cleaning'
@@ -59,20 +61,24 @@ const SIMBRIEF_LOADED = { status: 'loaded', error: '', gen: 0 }
 export class ScriptedGsx {
   /** The labels the app picked, in order. */
   readonly picks: string[] = []
+  /** Called with each service the app asks for, once it is `requested` (e2e/sim-pc.ts carries it out). */
+  onRequested: (id: string) => void = () => {}
   private states = new Map<string, string>(SERVICE_IDS.map((id) => [id, 'available']))
   private level: 'closed' | 'main' | 'additional' = 'closed'
 
   constructor(
     private readonly server: FakeGsxRemoteServer,
-    private readonly airport = 'VHHH/Hong Kong Intl'
+    private readonly airport = 'VHHH/Hong Kong Intl',
+    private readonly country = 'Hong Kong'
   ) {
     server.onCommand((command) => this.answer(command))
   }
 
   /** Sends GSX's state as it is right after the app connects: a gate, every service available, the menu closed. */
   sendBootSnapshot(): void {
+    const [icao, name] = this.airport.split('/')
     this.server.sendSnapshot({
-      airport: { icao: 'VHHH', name: 'Hong Kong Intl', country: 'Hong Kong' },
+      airport: { icao, name, country: this.country },
       parking: '(N) T1 North|Gate N6',
       gateProperties: ['jetway'],
       services: this.services(),
@@ -145,6 +151,8 @@ export class ScriptedGsx {
     const id = SERVICE_FOR_LABEL[label]
     // GSX closes the menu after a pick, and the service goes to requested.
     this.show('closed')
-    if (id) this.setState(id, 'requested')
+    if (!id) return
+    this.setState(id, 'requested')
+    this.onRequested(id)
   }
 }

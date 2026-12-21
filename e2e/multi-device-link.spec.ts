@@ -451,7 +451,7 @@ test('a client pairs with the host by address and code, follows its sim and keep
             { timeout: 15_000 }
           )
           .toBe('BPK7F')
-        // The host's Track page is open and shows no flight (its card, not Finish & save, which a planned flight keeps under Details); it is not left or reopened while the client starts one (F13).
+        // The host's Track page is open and shows no flight (its card, not Finish & save, which a planned flight keeps behind More); it is not left or reopened while the client starts one (F13).
         await host.window.getByRole('tab', { name: 'Track' }).click()
         await expect(host.window.getByRole('region', { name: 'Flight in progress' })).toHaveCount(0)
         await client.window.evaluate((id) => window.winglog.trackingStart(id), planned.id)
