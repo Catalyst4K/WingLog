@@ -13,7 +13,7 @@ export function FleetEditorSheet(props: ComponentProps<typeof DialogContent>): R
     <DialogContent
       {...rest}
       className={cn(
-        'inset-y-0 right-0 left-auto flex h-dvh max-w-none translate-x-0 translate-y-0 flex-col overflow-y-auto rounded-none p-5 sm:max-w-md',
+        'inset-y-0 right-0 left-auto flex h-dvh max-w-none translate-x-0 translate-y-0 flex-col overflow-y-auto rounded-none p-5 sm:max-w-none min-[50rem]:max-w-md',
         className
       )}
     />

@@ -86,6 +86,21 @@ describe('MetarPanel', () => {
     expect(await screen.findByText('No current METAR for EGLL.', {}, { timeout: 2000 })).toBeInTheDocument()
   })
 
+  it('recovers from a failed fetch on refresh and keeps the full report', async () => {
+    const rawText = 'METAR EGLL 012320Z 25008KT 9999 FEW020 ' + 'TEMPO 4000 SHRA SCT012 '.repeat(10)
+    const weatherGetMetars = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Weather unavailable'))
+      .mockResolvedValueOnce([report({ icao: 'EGLL', rawText })])
+    withWinglog({ weatherGetMetars })
+    render(<MetarPanel depIcao="EGLL" arrIcao={null} altnIcao={null} windSpeedUnit="kt" />)
+
+    await waitFor(() => expect(weatherGetMetars).toHaveBeenCalledTimes(1))
+    expect(await screen.findByText('No current METAR for EGLL.')).toBeVisible()
+    await userEvent.click(screen.getByTitle('Refresh METAR'))
+    expect(await screen.findByText(rawText.trim())).toBeVisible()
+  })
+
   it('renders the flight category tag and the parsed wind line when both are present', async () => {
     withWinglog({
       weatherGetMetars: vi.fn().mockResolvedValue([

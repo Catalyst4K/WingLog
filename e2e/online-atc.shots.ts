@@ -128,13 +128,11 @@ test('the ATC layer over London, zoomed out and in, light and dark, with and wit
     // The map follows the aircraft, which would pull every zoom back to the airport: stop it, then step out from Heathrow.
     await page.getByRole('button', { name: 'Stop centering on aircraft' }).click()
     await page.getByRole('button', { name: 'Layers', exact: true }).click()
-    await page
-      .getByRole('group', { name: 'VATSIM ATC' })
-      .getByRole('button', { name: 'On', exact: true })
-      .click()
-    await expect(
-      page.getByRole('group', { name: 'VATSIM ATC' }).getByRole('button', { name: 'On', exact: true })
-    ).toHaveAttribute('aria-pressed', 'true')
+    await page.getByRole('switch', { name: 'VATSIM ATC', exact: true }).click()
+    await expect(page.getByRole('switch', { name: 'VATSIM ATC', exact: true })).toHaveAttribute(
+      'aria-checked',
+      'true'
+    )
     await page.keyboard.press('Escape')
     await expect
       .poll(
@@ -183,16 +181,15 @@ test('the ATC layer over London, zoomed out and in, light and dark, with and wit
     })
 
     await page.getByRole('button', { name: 'Layers', exact: true }).click()
-    await page
-      .getByRole('group', { name: 'VATSIM traffic' })
-      .getByRole('button', { name: 'On', exact: true })
-      .click()
-    await expect(
-      page.getByRole('group', { name: 'VATSIM traffic' }).getByRole('button', { name: 'On', exact: true })
-    ).toHaveAttribute('aria-pressed', 'true')
-    await expect(
-      page.getByRole('group', { name: 'VATSIM ATC' }).getByRole('button', { name: 'On', exact: true })
-    ).toHaveAttribute('aria-pressed', 'true')
+    await page.getByRole('switch', { name: 'VATSIM traffic', exact: true }).click()
+    await expect(page.getByRole('switch', { name: 'VATSIM traffic', exact: true })).toHaveAttribute(
+      'aria-checked',
+      'true'
+    )
+    await expect(page.getByRole('switch', { name: 'VATSIM ATC', exact: true })).toHaveAttribute(
+      'aria-checked',
+      'true'
+    )
     await page.keyboard.press('Escape')
     await zoomIn(4)
     await snap(page, {

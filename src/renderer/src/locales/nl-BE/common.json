@@ -265,16 +265,6 @@
       "timeOfDay": "Tijd van de dag",
       "plain": "Vast"
     },
-    "pageLede": {
-      "general": "Eenheden, taal, weergave en het volgen van vluchten.",
-      "accounts": "Je SimBrief-naam en Navigraph voor procedures.",
-      "gsx": "Grondafhandeling vanuit WingLog en GSX-bonnetjes bij je vluchten.",
-      "beyondAtc": "Instructies van BeyondATC in WingLog.",
-      "online": "Vlieg op VATSIM of IVAO, bekijk wie er in de buurt online is en dien je plan in.",
-      "navdata": "Navigatiegegevens die WingLog uit de simulator leest voor procedures.",
-      "data": "Importeer of exporteer je vloot en logboek.",
-      "about": "Versie, handleiding en updates."
-    },
     "status": {
       "updateReady": "Update gereed",
       "connected_one": "{{count}} verbonden",
@@ -446,7 +436,13 @@
       "dismiss": "Negeren"
     },
     "whatsNewTitle": "Nieuw in WingLog 2.0",
-    "whatsNewBody": "Home, je eigen luchtvaartmaatschappijen en het Schema. De volledige lijst staat onder Instellingen → Over en updates."
+    "whatsNewBody": "Home, je eigen luchtvaartmaatschappijen en het Vluchtschema. De volledige lijst staat onder Instellingen → Over en updates."
+  },
+  "lists": {
+    "collapse": "Inklappen",
+    "showAll": "Alle {{count}} tonen",
+    "viewGlobe": "Wereldbol bekijken",
+    "showOnGlobe": "Op de wereldbol tonen"
   },
   "schedule": {
     "add": "Vlucht toevoegen",
@@ -486,7 +482,7 @@
     "cancel": "Annuleren",
     "fleet": "Vloot",
     "hint": "Kies Persoonlijk of een van je maatschappijen. SimBrief gebruikt de exploitant.",
-    "editHint": "Naam, codes en kleur van deze maatschappij.",
+    "editHint": "Het logo van de maatschappij staat in Vloot, Vluchtschema en Logboek.",
     "history": "Uitgevoerde vluchten blijven bij hun oorspronkelijke maatschappij.",
     "name": "Naam",
     "icao": "ICAO",
@@ -499,7 +495,18 @@
     "code": "IATA-code gebruiken",
     "used": "Een echte maatschappij gebruikt ook {{code}}. Je kunt deze code toch gebruiken.",
     "consequences": "{{name}} en de geplande vluchten verwijderen? De actieve toestellen ({{total}}) gaan naar Persoonlijk en worden buiten dienst gesteld. Eerdere vluchten behouden de naam van de maatschappij.",
-    "keep": "Toestellen actief houden onder Persoonlijk"
+    "keep": "Toestellen actief houden onder Persoonlijk",
+    "colours": {
+      "teal": "Blauwgroen",
+      "navy": "Marineblauw",
+      "brick": "Steenrood",
+      "green": "Groen",
+      "purple": "Paars",
+      "orange": "Oranje",
+      "charcoal": "Antraciet",
+      "crimson": "Karmozijnrood",
+      "custom": "Eigen kleur"
+    }
   },
   "fleetView": {
     "globeLabel": "Waar je toestellen staan",
@@ -849,7 +856,6 @@
     "starting": "Starten…",
     "fly": "Vliegen",
     "discardPlan": "Plan verwijderen",
-    "planOrFetchPrompt": "Plan een vlucht of haal er een op om hier de details te zien.",
     "usedDefaultAirframe": "Dit plan gebruikt het standaardprofiel van SimBrief in plaats van het opgeslagen profiel voor {{registration}} ({{airframeId}}). Mogelijk klopt de opgeslagen ID niet.",
     "planGenerated": "Plan gegenereerd.",
     "savedAirframeTo": "Profiel opgeslagen voor {{registration}}.",
@@ -1099,6 +1105,7 @@
     "title": "Grondafhandeling"
   },
   "gsxRemotePanel": {
+    "noStandPicture": "Op deze positie is geen standplaatsschema beschikbaar.",
     "atcStand": "Standplaats {{stand}} (van ATC)",
     "loading": "Laden…",
     "notConfigured": "GSX Remote Control staat uit. Schakel het in en stel een poort in via Instellingen → GSX.",
@@ -1599,7 +1606,9 @@
       "mostFlownFirst": "meest gevlogen eerst",
       "empty": "Je routes vanaf hier verschijnen na je eerste vlucht.",
       "none": "Nog geen vluchten vanaf hier.",
-      "openDispatch": "Planning openen"
+      "openDispatch": "Planning openen",
+      "replaceHint": "De vlucht naar {{icao}} vervangt het plan in Planning.",
+      "replace": "Plan vervangen"
     },
     "pair": {
       "title": "Koppelen met je sim-pc"

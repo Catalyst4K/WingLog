@@ -443,14 +443,7 @@ describe('GsxRoutines', () => {
       render(<GsxRoutines canEdit />)
       await editRoutine('A320 turnaround')
       const dialog = await screen.findByRole('dialog')
-      await userEvent.click(
-        within(within(dialog).getByRole('group', { name: "Answer GSX's own default for me" })).getByRole(
-          'button',
-          {
-            name: 'Yes'
-          }
-        )
-      )
+      await userEvent.click(within(dialog).getByRole('switch', { name: "Answer GSX's own default for me" }))
       await userEvent.click(within(dialog).getByRole('button', { name: 'SimBrief block fuel' }))
       await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
       await waitFor(() => expect(api.gsxRoutinesSave).toHaveBeenCalled())

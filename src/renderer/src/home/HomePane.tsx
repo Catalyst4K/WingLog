@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next'
 import type { Aircraft, Flight, LogbookFlight } from '@shared/ipc'
 import { flightDate } from '@shared/flight-date'
 import { Button } from '@/components/ui/button'
+import type { DraftRoute } from '../app/use-app-state'
 import { SectionHeading } from '@/components/SectionHeading'
 import { cn } from '@/lib/utils'
 import { AirlineLogo } from '../AirlineLogo'
@@ -27,6 +28,8 @@ export interface PaneActions {
   onOpenSchedule?: () => void
   onOpenTrack: () => void
   onOpenDispatch: () => void
+  /** Opens Dispatch with a suggested flight's two airports filled in. */
+  onPlanRoute: (route: DraftRoute) => void
   onOpenFlight: (flightId: number) => void
 }
 
@@ -50,7 +53,7 @@ export function HomePane(
       onOpenFlight={props.onOpenFlight}
     />
   )
-  const from = <FromHereSection data={data} empty={empty} onOpenDispatch={props.onOpenDispatch} />
+  const from = <FromHereSection data={data} empty={empty} onPlanRoute={props.onPlanRoute} />
   const next = props.nextScheduled && (
     <NextScheduled row={props.nextScheduled} onOpen={props.onOpenSchedule} />
   )
@@ -173,7 +176,7 @@ function FlightNowSection(props: {
   const details = (
     <>
       <FlightName flight={flight} aircraft={aircraft} size="lg" />
-      <span className="block font-mono text-[15px]">
+      <span className="block font-mono text-[15px] font-semibold">
         {displayIcao(flight.depIcao)} → {displayIcao(flight.arrIcao)}
       </span>
       <span className="block text-sm text-muted-foreground">{aircraftLine(flight, aircraft)}</span>
@@ -274,15 +277,16 @@ function LastFlightSection(props: {
 }
 
 /**
- * Where to fly from the current airport: the places flown to from there before, most flown first, each opening Dispatch.
+ * Where to fly from the current airport: the places flown to from there before, most flown first, each opening Dispatch
+ * with the route filled in.
  *
- * @param props Home's data, whether the logbook is empty, and what opens Dispatch.
+ * @param props Home's data, whether the logbook is empty, and what plans a route.
  * @returns The element.
  */
 function FromHereSection(props: {
   data: HomeData
   empty: boolean
-  onOpenDispatch: () => void
+  onPlanRoute: (route: DraftRoute) => void
 }): React.JSX.Element {
   const { t } = useTranslation()
   const { from, suggestions } = props.data.suggestions
@@ -295,7 +299,7 @@ function FromHereSection(props: {
   return (
     <section className="min-w-0">
       <SectionHeading
-        title={title}
+        title={from ? <span className="text-lg">{title}</span> : title}
         aside={suggestions.length > 0 ? t('home.fromHere.mostFlownFirst') : undefined}
       />
       {suggestions.length === 0 ? (
@@ -309,7 +313,7 @@ function FromHereSection(props: {
               <button
                 type="button"
                 title={t('home.fromHere.openDispatch')}
-                onClick={props.onOpenDispatch}
+                onClick={() => from && props.onPlanRoute({ depIcao: from, arrIcao: suggestion.icao })}
                 className="flex min-h-[42px] w-full items-center gap-2 rounded-md text-left outline-none hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <b className="font-mono">{suggestion.icao}</b>

@@ -15,12 +15,13 @@ describe('logbookGlobeInputs', () => {
     const inputs = logbookGlobeInputs(ROUTE_MAP, null)
     expect(inputs.routes).toHaveLength(2)
     expect(inputs.highlight).toBeNull()
-    expect(inputs.airports.every((airport) => !airport.isCurrent)).toBe(true)
+    expect(inputs.airports.every((airport) => !airport.isCurrent && !airport.label)).toBe(true)
   })
 
   it('draws the rested-on flight bold and labels both its airports, ringing neither', () => {
     const inputs = logbookGlobeInputs(ROUTE_MAP, { kind: 'route', dep: 'WSSS', arr: 'VHHH' })
     expect(inputs.highlight).toEqual({ a: WSSS, b: VHHH })
+    expect(inputs.airports.filter(({ label }) => label)).toHaveLength(2)
     expect(labels(inputs)).toEqual(
       expect.arrayContaining([
         ['WSSS', false],
@@ -33,6 +34,13 @@ describe('logbookGlobeInputs', () => {
     const inputs = logbookGlobeInputs(ROUTE_MAP, { kind: 'airport', icao: 'WSSS' })
     expect(inputs.highlight).toBeNull()
     expect(labels(inputs)).toContainEqual(['WSSS', true])
+  })
+
+  it('rings a resolved diversion landing that is outside the filed route map', () => {
+    const positions = routeMapPositions(ROUTE_MAP)
+    positions.set('EGCC', [-2.27, 53.35])
+    const globe = logbookGlobeInputs(ROUTE_MAP, { kind: 'airport', icao: 'EGCC' }, positions)
+    expect(globe.airports).toContainEqual({ position: [-2.27, 53.35], label: 'EGCC', isCurrent: true })
   })
 
   it('keeps the opening view whatever the list rests on, so a rest only turns the globe and never snaps it first', () => {

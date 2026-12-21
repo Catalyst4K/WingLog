@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { Aircraft, AircraftLanding, Flight, FleetStats, LogbookFlight, WingLogApi } from '@shared/ipc'
 import i18n from './i18n'
@@ -229,6 +229,52 @@ describe('FleetView', () => {
       undefined
     )
   })
+  it('picks a named colour from the keyboard, previews the mark, and saves it', async () => {
+    const user = userEvent.setup()
+    const api = setWinglog({
+      fleetAirlineCodes: vi.fn().mockResolvedValue([]),
+      fleetAirlineSave: vi.fn().mockResolvedValue(airline)
+    })
+    render(<FleetView onOpenFlightInLogbook={vi.fn()} />)
+    await user.click(await screen.findByRole('button', { name: /New airline/ }))
+    // The mark beside the title is decoration: the sheet's name stays the same while the pilot types.
+    const sheet = within(screen.getByRole('dialog', { name: 'New airline' }))
+    expect(sheet.getAllByRole('radio')).toHaveLength(8)
+    expect(sheet.getByRole('radio', { name: 'Teal' })).toBeChecked()
+    await user.type(sheet.getByLabelText('Name'), 'Atlantic')
+    await user.type(sheet.getByLabelText('IATA'), 'k3')
+    await user.click(sheet.getByRole('radio', { name: 'Teal' }))
+    await user.keyboard('{ArrowRight}')
+    expect(sheet.getByRole('radio', { name: 'Navy' })).toBeChecked()
+    for (const mark of sheet.getAllByTitle('Atlantic')) {
+      expect(mark).toHaveTextContent('K3')
+      expect(mark).toHaveStyle({ backgroundColor: '#1a3a6d', color: 'rgb(255, 255, 255)' })
+    }
+    await user.click(sheet.getByRole('button', { name: 'Save' }))
+    expect(api.fleetAirlineSave).toHaveBeenCalledWith(
+      expect.objectContaining({ iata: 'K3', colour: '#1a3a6d' }),
+      undefined
+    )
+  })
+
+  it('keeps a saved colour outside the eight, and drops a cancelled change', async () => {
+    const user = userEvent.setup()
+    setWinglog({
+      fleetAirlines: vi.fn().mockResolvedValue([{ ...airline, colour: '#F0E68C', logo: null }]),
+      fleetAirlineCodes: vi.fn().mockResolvedValue([])
+    })
+    render(<FleetView onOpenFlightInLogbook={vi.fn()} />)
+    await user.click(await screen.findByRole('button', { name: /Atlantic/ }))
+    await user.click(screen.getByText('Edit airline'))
+    expect(screen.getByLabelText('Custom colour')).toHaveValue('#f0e68c')
+    for (const radio of screen.getAllByRole('radio')) expect(radio).not.toBeChecked()
+    await user.click(screen.getByRole('radio', { name: 'Crimson' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await user.click(screen.getByText('Edit airline'))
+    expect(screen.getByLabelText('Custom colour')).toHaveValue('#f0e68c')
+    expect(screen.getByRole('radio', { name: 'Crimson' })).not.toBeChecked()
+  })
+
   it.each([false, true])('filters the aircraft and confirms deletion with keep active = %s', async (keep) => {
     const user = userEvent.setup()
     const api = setWinglog({
@@ -639,6 +685,41 @@ describe('FleetView', () => {
       await user.click(await screen.findByRole('button', { name: 'Un-retire' }))
       await waitFor(() => expect(winglog.aircraftUnretire).toHaveBeenCalledWith(2))
       expect(await screen.findByRole('button', { name: 'Retire' })).toBeInTheDocument()
+    })
+
+    it('still offers Show all when the filter leaves no retired aircraft while the Retired tab was open', async () => {
+      const matchMedia = window.matchMedia
+      window.matchMedia = (query) =>
+        Object.assign(new EventTarget(), {
+          media: query,
+          matches: query.includes('1079px'),
+          onchange: null,
+          addListener: vi.fn(),
+          removeListener: vi.fn()
+        })
+      try {
+        setWinglog({
+          fleetAirlines: vi.fn().mockResolvedValue([airline]),
+          aircraftList: vi
+            .fn()
+            .mockResolvedValue([
+              makeAircraft({ id: 99, registration: 'G-OLD', retiredAt: '2026-09-18T12:00:00.000Z' }),
+              ...Array.from({ length: 16 }, (_, index) =>
+                makeAircraft({ id: index + 1, registration: `G-K${index + 10}`, airlineId: airline.id })
+              )
+            ])
+        })
+        const user = userEvent.setup()
+        render(<FleetView onOpenFlightInLogbook={vi.fn()} />)
+        await user.click(await screen.findByRole('tab', { name: 'Retired (1)' }))
+        await user.click(screen.getByRole('button', { name: new RegExp(`${airline.name}.*16`) }))
+        expect(screen.getAllByText(/^G-K\d+$/)).toHaveLength(7)
+        await user.click(screen.getByRole('button', { name: 'Show all 16' }))
+        expect(screen.getAllByText(/^G-K\d+$/)).toHaveLength(16)
+      } finally {
+        cleanup()
+        window.matchMedia = matchMedia
+      }
     })
 
     it('offers no Un-retire on a replaced aircraft, and shows a toast if un-retiring fails', async () => {

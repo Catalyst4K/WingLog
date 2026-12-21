@@ -11,8 +11,10 @@ import {
   DialogDescription,
   DialogFooter
 } from '@/components/ui/dialog'
+import { airlineForm } from './airline-form'
+import { AirlineFields } from './AirlineFields'
+import { AirlineMark } from './AirlineMark'
 import { FleetEditorSheet } from '../components/FleetEditorSheet'
-import { Input } from '@/components/ui/input'
 import { winglogApi } from '../data/winglog-api'
 import { asyncHandler, runAsync } from '../report-error'
 
@@ -26,33 +28,6 @@ type Props = {
   editable: boolean
 }
 type Mode = 'new' | 'edit' | 'delete' | 'move'
-
-/** The saved picture or the airline's code on its own colour.
- * @param props Airline to identify, absent on Personal.
- * @returns The mark or nothing.
- */
-export function AirlineMark({
-  airline: a
-}: {
-  airline?: Pick<Airline, 'name' | 'colour' | 'logo' | 'iata'>
-}): React.JSX.Element | null {
-  if (!a) return null
-  const rgb = a.colour?.match(/[a-f0-9]{2}/gi)?.map((hex) => parseInt(hex, 16))
-  const light = rgb && rgb[0] * 299 + rgb[1] * 587 + rgb[2] * 114 > 140000
-  return (
-    <span
-      title={a.name}
-      className="inline-flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-md bg-primary align-middle text-xs font-semibold text-primary-foreground"
-      style={{ backgroundColor: a.colour ?? undefined, color: rgb ? (light ? 'black' : 'white') : undefined }}
-    >
-      {a.logo ? (
-        <img className="size-full" src={a.logo} alt="" />
-      ) : (
-        a.iata || a.name.slice(0, 2).toUpperCase()
-      )}
-    </span>
-  )
-}
 
 /** The fleet pages and the selected airline's identity strip.
  * @param p Fleet data and selection controls.
@@ -114,20 +89,6 @@ export function FleetAirlines(p: Props): React.JSX.Element {
   )
 }
 
-function initialForm(
-  a?: Airline
-): Pick<Airline, 'logo'> & Record<'name' | 'icao' | 'iata' | 'callsign' | 'hubIcao' | 'colour', string> {
-  return {
-    name: a?.name ?? '',
-    icao: a?.icao ?? '',
-    iata: a?.iata ?? '',
-    callsign: a?.callsign ?? '',
-    hubIcao: a?.hubIcao ?? '',
-    colour: a?.colour ?? '#31568a',
-    logo: a?.logo ?? null
-  }
-}
-
 async function moveAircraft(ids: number[], airlineId: number): Promise<void> {
   if (ids.length === 1) await winglogApi().aircraftUpdate({ id: ids[0], airlineId })
   else await winglogApi().fleetMoveAircraft(ids, airlineId)
@@ -154,7 +115,7 @@ function Editor(
   const currentId = p.page
   const [keep, setKeep] = useState(false)
   const [ids, setIds] = useState(() => p.candidates.slice(0, 1).map((plane) => plane.id))
-  const [form, setForm] = useState(() => initialForm(a))
+  const [form, setForm] = useState(() => airlineForm(a))
   const [used, setUsed] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -209,7 +170,14 @@ function Editor(
     >
       <Content>
         <DialogHeader>
-          <DialogTitle>{t(`ownFleet.${mode}`)}</DialogTitle>
+          <DialogTitle className="flex items-center gap-2.5">
+            {(mode === 'new' || mode === 'edit') && (
+              <span aria-hidden="true" className="contents">
+                <AirlineMark airline={form} />
+              </span>
+            )}
+            {t(`ownFleet.${mode}`)}
+          </DialogTitle>
           <DialogDescription>
             {mode === 'delete'
               ? t('ownFleet.consequences', {
@@ -250,64 +218,18 @@ function Editor(
               ))}
             </div>
           ) : (
-            <>
-              <div className="grid grid-cols-2 gap-3">
-                {(['name', 'icao', 'iata', 'callsign', 'hubIcao', 'colour'] as const).map((key) => (
-                  <label key={key} className="grid gap-1 text-sm">
-                    {t(`ownFleet.${key}`)}
-                    <Input
-                      required={key === 'name'}
-                      type={key === 'colour' ? 'color' : 'text'}
-                      value={form[key]}
-                      maxLength={{ name: 80, icao: 3, iata: 2, callsign: 40, hubIcao: 4, colour: 7 }[key]}
-                      pattern={
-                        key === 'icao'
-                          ? '[A-Z]{3}'
-                          : key === 'iata'
-                            ? '[A-Z0-9]{2}'
-                            : key === 'hubIcao'
-                              ? '[A-Z0-9]{4}'
-                              : undefined
-                      }
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          [key]: ['icao', 'iata', 'hubIcao'].includes(key)
-                            ? e.target.value.toUpperCase()
-                            : e.target.value
-                        })
-                      }
-                    />
-                  </label>
-                ))}
-              </div>
-              {used.map((code) => (
-                <p key={code} className="text-sm text-muted-foreground">
-                  {t('ownFleet.used', { code })}
-                </p>
-              ))}
-              <div className="flex flex-wrap items-center gap-2">
-                <AirlineMark airline={form} />
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={busy}
-                  onClick={asyncHandler('Choose logo', () =>
-                    perform(async () => {
-                      const logo = await winglogApi().fleetAirlineLogo()
-                      if (logo) setForm((f) => ({ ...f, logo }))
-                    })
-                  )}
-                >
-                  {t(form.logo ? 'ownFleet.replace' : 'ownFleet.choose')}
-                </Button>
-                {form.logo && (
-                  <Button type="button" variant="ghost" onClick={() => setForm({ ...form, logo: null })}>
-                    {t('ownFleet.code')}
-                  </Button>
-                )}
-              </div>
-            </>
+            <AirlineFields
+              form={form}
+              onChange={setForm}
+              used={used}
+              busy={busy}
+              onChooseLogo={() =>
+                perform(async () => {
+                  const logo = await winglogApi().fleetAirlineLogo()
+                  if (logo) setForm((f) => ({ ...f, logo }))
+                })
+              }
+            />
           )}
           {error && (
             <p role="alert" className="text-destructive">
@@ -316,7 +238,13 @@ function Editor(
           )}
           <DialogFooter className="mt-auto">
             {mode === 'edit' && (
-              <Button type="button" variant="destructive" disabled={busy} onClick={() => setMode('delete')}>
+              <Button
+                type="button"
+                variant="destructive"
+                className="sm:mr-auto"
+                disabled={busy}
+                onClick={() => setMode('delete')}
+              >
                 {t('ownFleet.delete')}
               </Button>
             )}

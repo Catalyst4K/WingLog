@@ -6,7 +6,8 @@ import { winglogApi } from './data/winglog-api'
 import { useDataChanged } from './app/use-data-changed'
 import { useClientPairing } from './app/use-host-link'
 import { ClientEmpty } from './ClientEmpty'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useListFocus } from './globe/use-list-focus'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import { isRetired } from '@shared/aircraft'
@@ -15,7 +16,7 @@ import { Button } from '@/components/ui/button'
 import { AircraftForm } from './AircraftForm'
 import { PaddedPage } from './components/PaddedPage'
 import { AircraftDetail } from './fleet/AircraftDetail'
-import { FleetList } from './fleet/FleetList'
+import { FleetList, type FleetTab } from './fleet/FleetList'
 import type { FleetSortKey } from './fleet/FleetTables'
 import { airportAndStand } from './fleet/fleet-format'
 import { ReplaceAircraftDialog } from './fleet/ReplaceAircraftDialog'
@@ -58,6 +59,10 @@ export function FleetView(props: {
   const [view, setView] = useState<View>(
     props.initialAircraftId != null ? { kind: 'detail', id: props.initialAircraftId } : { kind: 'list' }
   )
+  const [fleetTab, setFleetTab] = useState<FleetTab>('active')
+  const focus = useListFocus()
+  const savedScrollRef = useRef({ page: 0, table: 0 })
+  const [expanded, setExpanded] = useState(false)
   const [replaceTarget, setReplaceTarget] = useState<Aircraft | null>(null)
   const [confirm, confirmDialog] = useConfirm()
 
@@ -309,13 +314,24 @@ export function FleetView(props: {
   // A client with no sim PC yet adds nothing of its own: the sim PC's aircraft would arrive beside it with another id.
   const newAircraftButton = (pairing === 'host' || pairing === 'paired') && (
     // The filled button as on board 03, like Fly and Finish and save: the words, semibold, no icon.
-    <Button type="button" className="font-semibold" onClick={() => setView({ kind: 'new' })}>
+    <Button
+      type="button"
+      size="sm"
+      className="font-semibold any-pointer-coarse:min-h-11"
+      onClick={() => setView({ kind: 'new' })}
+    >
       {t('fleetView.newAircraft')}
     </Button>
   )
 
   return (
     <FleetList
+      tab={fleetTab}
+      onTabChange={setFleetTab}
+      focus={focus}
+      savedScrollRef={savedScrollRef}
+      expanded={expanded}
+      onExpandedChange={setExpanded}
       airlines={airlines}
       pages={
         <FleetAirlines

@@ -28,8 +28,24 @@ import { reportError, runAsync } from '../report-error'
 import { useDataChanged } from './use-data-changed'
 import { ATC_CLEARANCE_POPUP_MS, useAtcClearancePrompt, useImportantGsxMenu } from './use-prompts'
 
+/** The two airports of a suggested flight. */
+export interface DraftRoute {
+  depIcao: string
+  arrIcao: string
+}
+
+/** What a plan can start from: a flight on the Schedule, or a route suggested on Home. */
+type Draft = { scheduled: ScheduleDispatch } | { route: DraftRoute }
+
 /** The dispatched OFP and procedure selection Dispatch and Track share, and their handlers. */
 export interface FlightPlan {
+  /** True while Dispatch holds something of the pilot's a new draft would replace: a plan not yet flown, or a scheduled flight. */
+  hasDraft: boolean
+  /** Starts a plan from a scheduled flight or a route suggested on Home, replacing the draft. A flight in progress keeps its own plan. */
+  startDraft: (draft: Draft) => void
+  /** The suggested route Dispatch opens with. */
+  draftRoute: DraftRoute | null
+  clearDraftRoute: () => void
   scheduled: ScheduleDispatch | null
   setScheduled: (value: ScheduleDispatch | null) => void
   dispatchOfp: DispatchOfp | null
@@ -101,6 +117,28 @@ function useHeldChoice(follow: (held: ProcedureSelection | null) => void): boole
 }
 
 /**
+ * What Dispatch's form opens with: one of the two at most.
+ *
+ * @returns The scheduled flight or the suggested route, and what sets and clears them.
+ */
+function useDraft(): Pick<FlightPlan, 'scheduled' | 'setScheduled' | 'draftRoute' | 'clearDraftRoute'> & {
+  openDraft: (draft: Draft) => void
+} {
+  const [scheduled, setScheduled] = useState<ScheduleDispatch | null>(null)
+  const [draftRoute, setDraftRoute] = useState<DraftRoute | null>(null)
+  return {
+    scheduled,
+    setScheduled,
+    draftRoute,
+    clearDraftRoute: () => setDraftRoute(null),
+    openDraft: (draft) => {
+      setScheduled('scheduled' in draft ? draft.scheduled : null)
+      setDraftRoute('route' in draft ? draft.route : null)
+    }
+  }
+}
+
+/**
  * The flight plan lifted out of Dispatch and Track: the fetched OFP, which one has been flown,
  * and the live procedure selection. Restored after a restart from the flight in progress, and
  * cleared when tracking auto-completes on whatever tab the user is on.
@@ -112,7 +150,7 @@ export function useFlightPlan(): FlightPlan {
   // needs to preview a fetched-but-not-yet-saved OFP, and Dispatch itself needs the OFP
   // to survive switching away to Track and back — Dispatch doubles as a weights/info
   // reference for whatever's currently dispatched, not just a one-shot planning form.
-  const [scheduled, setScheduled] = useState<ScheduleDispatch | null>(null)
+  const { openDraft, ...draft } = useDraft()
   const [dispatchOfp, setDispatchOfp] = useState<DispatchOfp | null>(null)
   // ofpId of the OFP that's already been turned into a flight — lets Dispatch tell "still
   // planning this" from "already flying this, showing it for reference" apart, and that
@@ -230,7 +268,7 @@ export function useFlightPlan(): FlightPlan {
   const selectionRead = useHeldChoice(follow)
 
   function onDiscardPlan(): void {
-    setScheduled(null)
+    draft.setScheduled(null)
     onDispatchOfpChange(null)
     // Forget which flight's plan this window has shown, so that the read below brings it back. The refs are set here too, since the
     // read can answer before the window has rendered again, and it leaves a plan not yet flown alone.
@@ -242,9 +280,15 @@ export function useFlightPlan(): FlightPlan {
     runAsync('App trackingGetProcedureSelection', winglogApi().trackingGetProcedureSelection().then(follow))
   }
 
+  function startDraft(next: Draft): void {
+    if (unsaved) onDiscardPlan()
+    openDraft(next)
+  }
+
   return {
-    scheduled,
-    setScheduled,
+    ...draft,
+    hasDraft: unsaved || draft.scheduled !== null,
+    startDraft,
     dispatchOfp,
     dispatchedOfpId,
     setDispatchedOfpId,

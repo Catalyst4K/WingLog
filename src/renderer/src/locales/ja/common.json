@@ -259,16 +259,6 @@
       "timeOfDay": "時間帯",
       "plain": "固定"
     },
-    "pageLede": {
-      "general": "単位、言語、外観、記録方法を設定します。",
-      "accounts": "SimBriefの名前と飛行方式用のNavigraph設定です。",
-      "gsx": "地上支援の操作とGSX領収書の添付を設定します。",
-      "beyondAtc": "BeyondATCから管制指示を読み込みます。",
-      "online": "VATSIMやIVAOで周辺機を確認し、プランを提出します。",
-      "navdata": "飛行方式の取得に使うシミュレーターの航法データです。",
-      "data": "機材とログブックをインポートまたはエクスポートします。",
-      "about": "バージョン、マニュアル、更新。"
-    },
     "status": {
       "updateReady": "更新の準備完了",
       "connected_other": "{{count}} 台接続中"
@@ -441,6 +431,12 @@
     "whatsNewTitle": "WingLog 2.0 の新機能",
     "whatsNewBody": "ホーム、オリジナルの航空会社、スケジュール。すべての変更点は「設定 → 情報と更新」で確認できます。"
   },
+  "lists": {
+    "collapse": "折りたたむ",
+    "showAll": "すべて表示（{{count}}件）",
+    "viewGlobe": "地球儀を見る",
+    "showOnGlobe": "地球儀に表示"
+  },
   "schedule": {
     "add": "フライトを追加",
     "edit": "運航予定を編集",
@@ -479,7 +475,7 @@
     "cancel": "キャンセル",
     "fleet": "機材",
     "hint": "個人用または自分の航空会社を選択します。SimBrief には運航会社が使われます。",
-    "editHint": "この航空会社の名前、コード、色。",
+    "editHint": "航空会社のマークは「機材」「スケジュール」「ログブック」に表示されます。",
     "history": "過去のフライトは元の航空会社に残ります。",
     "name": "名称",
     "icao": "ICAO",
@@ -492,7 +488,18 @@
     "code": "IATA コードを使用",
     "used": "{{code}} は実在する航空会社のコードですが、そのまま使用できます。",
     "consequences": "{{name}} とその運航予定を削除しますか？現役の機体（{{total}} 機）は個人用に移動し、退役扱いになります。過去のフライトには航空会社名が残ります。",
-    "keep": "個人用に移動後も現役のままにする"
+    "keep": "個人用に移動後も現役のままにする",
+    "colours": {
+      "teal": "青緑",
+      "navy": "紺",
+      "brick": "れんが色",
+      "green": "緑",
+      "purple": "紫",
+      "orange": "オレンジ",
+      "charcoal": "チャコール",
+      "crimson": "深紅",
+      "custom": "カスタムカラー"
+    }
   },
   "fleetView": {
     "globeLabel": "機材の現在地",
@@ -839,7 +846,6 @@
     "starting": "開始中…",
     "fly": "飛行する",
     "discardPlan": "プランを破棄",
-    "planOrFetchPrompt": "フライトを計画または取得すると詳細が表示されます。",
     "usedDefaultAirframe": "{{registration}} の保存済みプロファイル（{{airframeId}}）ではなくSimBrief標準機体が使われました。保存したIDを確認してください。",
     "planGenerated": "プランを作成しました。",
     "savedAirframeTo": "{{registration}} に機体設定を保存しました。",
@@ -1088,6 +1094,7 @@
     "title": "地上支援"
   },
   "gsxRemotePanel": {
+    "noStandPicture": "このスポットの図は表示できません。",
     "atcStand": "スポット {{stand}}（ATC指定）",
     "loading": "読み込み中…",
     "notConfigured": "GSX Remote Controlがオフです。「設定 → GSX」で有効にし、ポートを指定してください。",
@@ -1577,7 +1584,9 @@
       "mostFlownFirst": "飛行回数の多い順",
       "empty": "ここからのルートは、最初のフライトの後に表示されます。",
       "none": "ここからのフライトはまだありません。",
-      "openDispatch": "運航計画を開く"
+      "openDispatch": "運航計画を開く",
+      "replaceHint": "運航計画に表示中のプランを{{icao}}行きのフライトで置き換えます。",
+      "replace": "プランを置き換える"
     },
     "pair": {
       "title": "シムPCとペアリング"

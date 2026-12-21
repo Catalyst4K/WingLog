@@ -259,16 +259,6 @@
       "timeOfDay": "시간대",
       "plain": "고정"
     },
-    "pageLede": {
-      "general": "단위, 언어, 화면 모드와 기록 방식을 설정합니다.",
-      "accounts": "SimBrief 이름 및 비행 절차용 Navigraph 설정입니다.",
-      "gsx": "WingLog의 지상 조업과 비행별 GSX 영수증을 설정합니다.",
-      "beyondAtc": "BeyondATC 관제 지시를 WingLog로 가져옵니다.",
-      "online": "VATSIM 또는 IVAO에서 주변 접속자를 확인하고 계획을 제출합니다.",
-      "navdata": "WingLog가 비행 절차를 읽는 데 사용하는 시뮬레이터 항법 데이터입니다.",
-      "data": "보유 항공기와 로그북을 가져오거나 내보냅니다.",
-      "about": "버전, 설명서 및 업데이트입니다."
-    },
     "status": {
       "updateReady": "업데이트 준비 완료",
       "connected_other": "{{count}}대 연결됨"
@@ -439,7 +429,13 @@
       "dismiss": "닫기"
     },
     "whatsNewTitle": "WingLog 2.0의 새로운 기능",
-    "whatsNewBody": "홈, 나만의 항공사, 스케줄. 전체 목록은 설정 → 정보 및 업데이트에서 확인할 수 있습니다."
+    "whatsNewBody": "홈, 나만의 항공사, 운항 일정. 전체 목록은 설정 → 정보 및 업데이트에서 확인할 수 있습니다."
+  },
+  "lists": {
+    "collapse": "접기",
+    "showAll": "모두 표시({{count}}개)",
+    "viewGlobe": "지구본 보기",
+    "showOnGlobe": "지구본에 표시"
   },
   "schedule": {
     "add": "비행 추가",
@@ -460,7 +456,7 @@
     "openTrack": "비행 기록 열기",
     "syncing": "비행 동기화 대기 중",
     "replace": "운항 계획의 비행 계획을 바꿀까요?",
-    "replaceHint": "예정된 비행이 운항 계획에 표시된 비행 계획을 바꿉니다.",
+    "replaceHint": "운항 계획에 표시된 비행 계획을 예정된 비행으로 바꿉니다.",
     "empty": "이 기단에는 예정된 비행이 없습니다.",
     "actions": "예정된 비행 작업",
     "loadError": "운항 일정을 불러오지 못했습니다.",
@@ -479,7 +475,7 @@
     "cancel": "취소",
     "fleet": "기단",
     "hint": "개인 또는 내 항공사를 선택하세요. SimBrief에는 운항사가 사용됩니다.",
-    "editHint": "이 항공사의 이름, 코드, 색상.",
+    "editHint": "항공사 로고는 보유 항공기, 운항 일정, 로그북 탭에 표시됩니다.",
     "history": "지난 비행은 원래 항공사에 남습니다.",
     "name": "이름",
     "icao": "ICAO",
@@ -492,7 +488,18 @@
     "code": "IATA 코드 사용",
     "used": "실제 항공사도 {{code}} 코드를 사용합니다. 그대로 사용해도 됩니다.",
     "consequences": "{{name}} 및 예정된 비행을 삭제할까요? 운항 중인 항공기 {{total}}대는 개인 기단으로 이동하고 퇴역 처리됩니다. 지난 비행에는 항공사 이름이 남습니다.",
-    "keep": "개인 기단에서 계속 운항"
+    "keep": "개인 기단에서 계속 운항",
+    "colours": {
+      "teal": "청록색",
+      "navy": "남색",
+      "brick": "벽돌색",
+      "green": "녹색",
+      "purple": "보라색",
+      "orange": "주황색",
+      "charcoal": "차콜색",
+      "crimson": "진홍색",
+      "custom": "사용자 지정 색상"
+    }
   },
   "fleetView": {
     "globeLabel": "보유 항공기의 위치",
@@ -839,7 +846,6 @@
     "starting": "시작 중…",
     "fly": "비행 시작",
     "discardPlan": "계획 삭제",
-    "planOrFetchPrompt": "비행을 계획하거나 가져오면 여기에 세부 정보가 표시됩니다.",
     "usedDefaultAirframe": "{{registration}}의 저장된 프로필({{airframeId}}) 대신 SimBrief 기본 기체가 사용되었습니다. 저장된 ID가 잘못되었을 수 있습니다.",
     "planGenerated": "계획을 생성했습니다.",
     "savedAirframeTo": "{{registration}}에 기체 설정을 저장했습니다.",
@@ -1088,6 +1094,7 @@
     "title": "지상 조업"
   },
   "gsxRemotePanel": {
+    "noStandPicture": "이 위치의 주기장 그림을 표시할 수 없습니다.",
     "atcStand": "주기장 {{stand}}(ATC 지정)",
     "loading": "불러오는 중…",
     "notConfigured": "GSX Remote Control이 꺼져 있습니다. 설정 → GSX에서 켜고 포트를 지정하세요.",
@@ -1577,7 +1584,9 @@
       "mostFlownFirst": "많이 비행한 순",
       "empty": "여기서 출발하는 경로는 첫 비행 후에 표시됩니다.",
       "none": "여기서 출발한 비행이 아직 없습니다.",
-      "openDispatch": "운항 계획 열기"
+      "openDispatch": "운항 계획 열기",
+      "replaceHint": "운항 계획에 표시된 비행 계획을 {{icao}}행 비행으로 바꿉니다.",
+      "replace": "계획 바꾸기"
     },
     "pair": {
       "title": "시뮬레이터 PC와 페어링"

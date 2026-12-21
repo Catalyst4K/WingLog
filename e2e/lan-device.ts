@@ -96,10 +96,8 @@ export async function openPhone(app: ElectronApplication, url: string): Promise<
 export async function switchPhonesOn(page: Page, port: number, host = '127.0.0.1'): Promise<void> {
   await page.getByRole('tab', { name: 'Settings' }).click()
   await page.getByRole('tab', { name: /^Devices/ }).click()
-  await page
-    .getByRole('group', { name: 'Phones and tablets' })
-    .getByRole('button', { name: 'On', exact: true })
-    .click()
+  const phones = page.getByRole('switch', { name: 'Phones and tablets', exact: true })
+  if ((await phones.getAttribute('aria-checked')) === 'false') await phones.click()
   const portBox = page.getByRole('textbox', { name: 'Port' })
   await portBox.fill(String(port))
   await portBox.blur()

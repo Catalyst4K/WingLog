@@ -33,7 +33,7 @@ import {
 } from './gsx-routine-edit'
 import { routineName, serviceLabel } from './gsx-routine-text'
 import { asyncHandler } from './report-error'
-import { SegmentedRow } from './SettingsFields'
+import { SegmentedRow, SwitchRow } from './SettingsFields'
 
 const SELECT_CLASS =
   'h-8 rounded-md border border-input bg-background px-2 text-xs text-foreground shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
@@ -185,14 +185,10 @@ function OptionRows(props: {
   const { routine } = props
   return (
     <div className="flex flex-col gap-2">
-      <SegmentedRow
+      <SwitchRow
         label={t('gsxRoutines.editor.answerGsxChoice')}
-        value={routine.answerGsxChoice ? 'on' : 'off'}
-        options={[
-          { value: 'off', label: t('gsxRoutines.editor.no') },
-          { value: 'on', label: t('gsxRoutines.editor.yes') }
-        ]}
-        onChange={(value) => props.onChange({ ...routine, answerGsxChoice: value === 'on' })}
+        enabled={routine.answerGsxChoice}
+        onChange={(answerGsxChoice) => props.onChange({ ...routine, answerGsxChoice })}
         note={t('gsxRoutines.editor.answerGsxChoiceNote')}
       />
       <SegmentedRow

@@ -115,10 +115,15 @@ function GateHeader(props: { gate: GsxRemoteGateInfo | null; connected: boolean 
         )}
       </div>
       {props.connected && (
-        <span className="inline-flex items-center gap-2 pt-1.5 text-sm text-muted-foreground">
-          <StatusLight state="green" />
-          {t('gsxRemotePanel.connected')}
-        </span>
+        <>
+          <span className="inline-flex items-center gap-2 pt-1.5 text-sm text-muted-foreground">
+            <StatusLight state="green" />
+            {t('gsxRemotePanel.connected')}
+          </span>
+          <p className="basis-full text-sm text-muted-foreground group-has-[[data-slot=gsx-stand]]/apron:hidden">
+            {t('gsxRemotePanel.noStandPicture')}
+          </p>
+        </>
       )}
     </header>
   )
@@ -470,7 +475,7 @@ export function GsxRemotePanel(props: { canEditRoutines?: boolean; fullPage?: bo
       )}
       {/* On desktop only the controls scroll. The apron stays anchored to the available page. */}
       <div
-        className={`relative isolate grid grid-cols-1 items-start gap-3 @3xl:grid-cols-[clamp(16rem,33%,27rem)_1fr_clamp(16rem,33%,27rem)] ${props.fullPage ? 'p-4 @3xl:min-h-0 @3xl:flex-1 @3xl:grid-rows-[minmax(0,1fr)]' : ''}`}
+        className={`group/apron relative isolate grid grid-cols-1 items-start gap-3 @3xl:grid-cols-2 @3xl:has-[[data-slot=gsx-stand]]:grid-cols-[clamp(16rem,33%,27rem)_1fr_clamp(16rem,33%,27rem)] ${props.fullPage ? 'p-4 @3xl:min-h-0 @3xl:flex-1 @3xl:grid-rows-[minmax(0,1fr)]' : ''}`}
       >
         <div className="contents @3xl:flex @3xl:flex-col @3xl:gap-3 @3xl:max-h-full @3xl:overflow-y-auto @3xl:[&>*]:shrink-0 @3xl:-mx-3 @3xl:px-3 @3xl:pb-3">
           {(gate || status.state === 'connected') && (
@@ -512,7 +517,7 @@ export function GsxRemotePanel(props: { canEditRoutines?: boolean; fullPage?: bo
               services={services}
             />
           )}
-        <div className="contents @3xl:col-start-3 @3xl:flex @3xl:flex-col @3xl:gap-3 @3xl:max-h-full @3xl:overflow-y-auto @3xl:[&>*]:shrink-0 @3xl:-mx-3 @3xl:px-3 @3xl:pb-3">
+        <div className="contents @3xl:group-has-[[data-slot=gsx-stand]]/apron:col-start-3 @3xl:flex @3xl:flex-col @3xl:gap-3 @3xl:max-h-full @3xl:overflow-y-auto @3xl:[&>*]:shrink-0 @3xl:-mx-3 @3xl:px-3 @3xl:pb-3">
           <div className="relative z-10 min-w-0 order-3 flex flex-col gap-3">
             <GsxRoutines canEdit={props.canEditRoutines ?? true} />
           </div>

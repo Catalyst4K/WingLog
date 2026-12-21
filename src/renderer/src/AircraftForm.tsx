@@ -392,7 +392,7 @@ export function AircraftForm(
   return (
     <form
       onSubmit={asyncHandler('AircraftForm handleSubmit', handleSubmit)}
-      className="glass-panel mx-auto flex w-full max-w-[536px] flex-col gap-5 px-5 pt-1 pb-5"
+      className="glass-panel mx-auto flex w-full max-w-[640px] flex-col gap-5 px-5 pt-1 pb-5"
     >
       <div className="flex flex-col gap-2 border-t-[3px] border-foreground pt-3">
         <h1 className="m-0 font-display text-xl leading-snug font-bold tracking-[-0.01em]">{props.title}</h1>

@@ -268,16 +268,6 @@
       "timeOfDay": "Hora del día",
       "plain": "Fijo"
     },
-    "pageLede": {
-      "general": "Unidades, idioma, aspecto de WingLog y cómo registra.",
-      "accounts": "Tu nombre de SimBrief y Navigraph para los procedimientos.",
-      "gsx": "Servicios de tierra desde WingLog y recibos de GSX en tus vuelos.",
-      "beyondAtc": "Las instrucciones de BeyondATC, leídas en WingLog.",
-      "online": "Vuela en VATSIM o IVAO: quién está conectado cerca y la presentación del plan.",
-      "navdata": "Los datos de navegación del simulador que WingLog lee para los procedimientos.",
-      "data": "Importa o exporta tu flota y tu libro de vuelo.",
-      "about": "Versión, manual y actualizaciones."
-    },
     "status": {
       "updateReady": "Actualización lista",
       "connected_one": "{{count}} conectado",
@@ -451,6 +441,12 @@
     "whatsNewTitle": "Novedades de WingLog 2.0",
     "whatsNewBody": "Inicio, tus propias aerolíneas y la Programación. La lista completa está en Ajustes → Acerca de y actualizaciones."
   },
+  "lists": {
+    "collapse": "Contraer",
+    "showAll": "Mostrar todos ({{count}})",
+    "viewGlobe": "Ver globo",
+    "showOnGlobe": "Mostrar en el globo"
+  },
   "schedule": {
     "add": "Añadir vuelo",
     "edit": "Editar vuelo programado",
@@ -489,7 +485,7 @@
     "cancel": "Cancelar",
     "fleet": "Flota",
     "hint": "Elige Personal o una de tus aerolíneas. SimBrief usa el operador.",
-    "editHint": "Nombre, códigos y color de esta aerolínea.",
+    "editHint": "El logotipo de la aerolínea aparece en Flota, Programación y Bitácora.",
     "history": "Los vuelos realizados se quedan con su aerolínea original.",
     "name": "Nombre",
     "icao": "ICAO",
@@ -502,7 +498,18 @@
     "code": "Usar código IATA",
     "used": "Una aerolínea real también usa {{code}}. Puedes usarlo igualmente.",
     "consequences": "¿Eliminar {{name}} y sus vuelos programados? Las aeronaves activas ({{total}}) pasarán a Personal como retiradas. Los vuelos realizados conservarán el nombre de la aerolínea.",
-    "keep": "Mantener las aeronaves activas en Personal"
+    "keep": "Mantener las aeronaves activas en Personal",
+    "colours": {
+      "teal": "Verde azulado",
+      "navy": "Azul marino",
+      "brick": "Rojo ladrillo",
+      "green": "Verde",
+      "purple": "Morado",
+      "orange": "Naranja",
+      "charcoal": "Gris carbón",
+      "crimson": "Carmesí",
+      "custom": "Color personalizado"
+    }
   },
   "fleetView": {
     "globeLabel": "Dónde están tus aeronaves",
@@ -852,7 +859,6 @@
     "starting": "Iniciando…",
     "fly": "Volar",
     "discardPlan": "Descartar plan",
-    "planOrFetchPrompt": "Planifica u obtén un vuelo para ver aquí sus detalles.",
     "usedDefaultAirframe": "Este plan usó la aeronave predeterminada de SimBrief, no el perfil guardado de {{registration}} ({{airframeId}}). Puede que el ID guardado sea incorrecto.",
     "planGenerated": "Plan generado.",
     "savedAirframeTo": "Esta célula se guardó en {{registration}}.",
@@ -1102,6 +1108,7 @@
     "title": "Servicios de tierra"
   },
   "gsxRemotePanel": {
+    "noStandPicture": "No hay un diagrama del puesto para esta posición.",
     "atcStand": "Puesto {{stand}} (de ATC)",
     "loading": "Cargando…",
     "notConfigured": "GSX Remote Control está desactivado. Actívalo y define un puerto en Ajustes → GSX.",
@@ -1612,7 +1619,9 @@
       "mostFlownFirst": "las más voladas primero",
       "empty": "Tus rutas desde aquí aparecerán después de tu primer vuelo.",
       "none": "Aún no hay vuelos desde aquí.",
-      "openDispatch": "Abrir Despacho"
+      "openDispatch": "Abrir Despacho",
+      "replaceHint": "El vuelo a {{icao}} sustituirá el plan que aparece en Despacho.",
+      "replace": "Sustituir plan"
     },
     "pair": {
       "title": "Vincular con tu PC del simulador"

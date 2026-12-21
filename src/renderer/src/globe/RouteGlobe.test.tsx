@@ -34,6 +34,8 @@ function countingContext(): { ctx: CanvasRenderingContext2D; frames: () => numbe
 let context: ReturnType<typeof countingContext>
 
 beforeEach(() => {
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(600)
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600)
   context = countingContext()
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
     () => context.ctx as unknown as ReturnType<HTMLCanvasElement['getContext']>
@@ -135,6 +137,55 @@ describe('RouteGlobe', () => {
     expect(wheel.defaultPrevented).toBe(true)
     fireEvent.doubleClick(canvas)
     expect(context.frames()).toBe(before + 2)
+  })
+
+  it('goes back to the pilot’s zoom after a long route needed a smaller one', () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true,
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    }))
+    const globe = (b: LonLat): React.JSX.Element => (
+      <RouteGlobe
+        routes={[]}
+        planned={null}
+        airports={[]}
+        openingCentre={EGLL}
+        layout={() => ({ cx: 300, cy: 300, r: 430 })}
+        label="globe"
+        fitSelection
+        highlight={{ a: EGLL, b }}
+        turnTo={{ centre: b }}
+      />
+    )
+    const EGCC: LonLat = [-2.27, 53.35]
+    const { rerender } = render(globe(EGCC))
+    const canvas = screen.getByRole('img', { name: 'globe' })
+    expect(canvas.dataset.zoom).toBe('1.00')
+    rerender(globe(VHHH))
+    expect(Number(canvas.dataset.zoom)).toBeLessThan(1)
+    rerender(globe(EGCC))
+    expect(canvas.dataset.zoom).toBe('1.00')
+  })
+
+  it('names every airport again once the pilot moves a globe showing only the destination', () => {
+    vi.stubGlobal('matchMedia', () => ({
+      matches: true,
+      addEventListener: () => {},
+      removeEventListener: () => {}
+    }))
+    const SYDNEY: LonLat = [151.18, -33.95]
+    const { canvas } = renderGlobe({
+      fitSelection: true,
+      layout: () => ({ cx: 300, cy: 300, r: 900 }),
+      highlight: { a: EGLL, b: SYDNEY },
+      turnTo: { centre: SYDNEY }
+    })
+    expect(canvas.dataset.destinationOnly).toBe('true')
+    act(() => {
+      canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, cancelable: true }))
+    })
+    expect(canvas.dataset.destinationOnly).toBe('false')
   })
 
   it('leaves a plain scroll to the page where zoom needs Ctrl, and zooms with Ctrl', () => {

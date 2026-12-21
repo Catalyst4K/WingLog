@@ -265,16 +265,6 @@
       "timeOfDay": "Tageszeit",
       "plain": "Schlicht"
     },
-    "pageLede": {
-      "general": "Einheiten, Sprache, Aussehen von WingLog und Aufzeichnung.",
-      "accounts": "Der SimBrief-Name und Navigraph für Verfahren.",
-      "gsx": "Bodendienste aus WingLog und GSX-Belege zu den Flügen.",
-      "beyondAtc": "Die Anweisungen von BeyondATC in WingLog.",
-      "online": "Auf VATSIM oder IVAO fliegen: wer in der Nähe online ist, und den Flugplan aufgeben.",
-      "navdata": "Die Navigationsdaten des Simulators, die WingLog für Verfahren liest.",
-      "data": "Flotte und Logbuch importieren oder exportieren.",
-      "about": "Version, Handbuch und Updates."
-    },
     "status": {
       "updateReady": "Update bereit",
       "connected_one": "{{count}} verbunden",
@@ -448,6 +438,12 @@
     "whatsNewTitle": "Neu in WingLog 2.0",
     "whatsNewBody": "Startseite, eigene Airlines und geplante Flüge. Die vollständige Liste findest du unter Einstellungen → Info und Updates."
   },
+  "lists": {
+    "collapse": "Einklappen",
+    "showAll": "Alle {{count}} anzeigen",
+    "viewGlobe": "Globus ansehen",
+    "showOnGlobe": "Auf dem Globus anzeigen"
+  },
   "schedule": {
     "add": "Flug hinzufügen",
     "edit": "Geplanten Flug bearbeiten",
@@ -486,7 +482,7 @@
     "cancel": "Abbrechen",
     "fleet": "Flotte",
     "hint": "Wähle Privat oder eine deiner Airlines. SimBrief verwendet den Betreiber.",
-    "editHint": "Name, Codes und Farbe dieser Airline.",
+    "editHint": "Das Logo der Airline erscheint unter Flotte, Flugprogramm und Logbuch.",
     "history": "Bisherige Flüge bleiben bei ihrer ursprünglichen Airline.",
     "name": "Name",
     "icao": "ICAO",
@@ -499,7 +495,18 @@
     "code": "IATA-Code verwenden",
     "used": "Auch eine echte Airline nutzt {{code}}. Du kannst den Code trotzdem verwenden.",
     "consequences": "{{name}} und alle geplanten Flüge löschen? Die aktiven Flugzeuge ({{total}}) wechseln zu Privat und werden ausgemustert. Bisherige Flüge behalten den Namen der Airline.",
-    "keep": "Flugzeuge unter Privat aktiv lassen"
+    "keep": "Flugzeuge unter Privat aktiv lassen",
+    "colours": {
+      "teal": "Petrol",
+      "navy": "Marineblau",
+      "brick": "Ziegelrot",
+      "green": "Grün",
+      "purple": "Violett",
+      "orange": "Orange",
+      "charcoal": "Anthrazit",
+      "crimson": "Karmesinrot",
+      "custom": "Eigene Farbe"
+    }
   },
   "fleetView": {
     "globeLabel": "Wo deine Flugzeuge stehen",
@@ -849,7 +856,6 @@
     "starting": "Wird gestartet…",
     "fly": "Fliegen",
     "discardPlan": "Plan verwerfen",
-    "planOrFetchPrompt": "Plane oder rufe einen Flug ab, um hier die Details zu sehen.",
     "usedDefaultAirframe": "Dieser Plan nutzte das Standardflugzeug von SimBrief, nicht das gespeicherte Profil von {{registration}} ({{airframeId}}). Die gespeicherte ID ist möglicherweise falsch.",
     "planGenerated": "Plan erstellt.",
     "savedAirframeTo": "Diese Zelle bei {{registration}} gespeichert.",
@@ -1099,6 +1105,7 @@
     "title": "Bodendienste"
   },
   "gsxRemotePanel": {
+    "noStandPicture": "Für diese Position ist keine Grafik verfügbar.",
     "atcStand": "Position {{stand}} (von ATC)",
     "loading": "Wird geladen…",
     "notConfigured": "GSX Remote Control ist deaktiviert. Aktiviere es und lege einen Port fest unter Einstellungen → GSX.",
@@ -1470,7 +1477,7 @@
     "offline": "Der PC ist nicht erreichbar. Neuer Versuch…",
     "noFlight": "Auf dem PC wird noch kein Flug aufgezeichnet.",
     "simGone": "Der Simulator ist nicht mit WingLog auf dem PC verbunden.",
-    "noPlan": "Auf dem PC gibt es noch keinen Flugplan. Plane am PC einen Flug unter Dispatch.",
+    "noPlan": "Auf dem PC gibt es noch keinen Flugplan. Plane am PC einen Flug unter Flugplanung.",
     "sim": "Sim"
   },
   "lan": {
@@ -1599,7 +1606,9 @@
       "mostFlownFirst": "meistgeflogene zuerst",
       "empty": "Deine Routen ab hier erscheinen nach deinem ersten Flug.",
       "none": "Noch keine Flüge ab hier.",
-      "openDispatch": "Flugplanung öffnen"
+      "openDispatch": "Flugplanung öffnen",
+      "replaceHint": "Der Flug nach {{icao}} ersetzt den Plan in der Flugplanung.",
+      "replace": "Plan ersetzen"
     },
     "pair": {
       "title": "Mit deinem Sim-PC koppeln"

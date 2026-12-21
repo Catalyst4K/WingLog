@@ -6,7 +6,7 @@ const VHHH = { icao: 'VHHH', lat: 22.3089, lon: 113.915 }
 const RPLL = { icao: 'RPLL', lat: 14.5086, lon: 121.0198 }
 
 describe('fleetGlobeInputs', () => {
-  it('labels each airport with the aircraft there, rings the one the list rests on, and opens on the middle of the fleet', () => {
+  it('labels the focused registration and leaves other airports quiet, rings the one the list rests on, and opens on the middle of the fleet', () => {
     const inputs = fleetGlobeInputs(
       [
         { registration: 'B-HSL', icao: 'VHHH' },
@@ -14,11 +14,12 @@ describe('fleetGlobeInputs', () => {
         { registration: 'G-XWBS', icao: 'VHHH' }
       ],
       [VHHH, RPLL],
-      'VHHH'
+      'VHHH',
+      'G-XWBS'
     )
     expect(inputs.airports).toEqual([
-      { position: [VHHH.lon, VHHH.lat], label: 'VHHH\nB-HSL\nG-XWBS', isCurrent: true },
-      { position: [RPLL.lon, RPLL.lat], label: 'RPLL\nB-HNR', isCurrent: false }
+      { position: [VHHH.lon, VHHH.lat], label: 'VHHH\nG-XWBS +1', isCurrent: true, shared: true },
+      { position: [RPLL.lon, RPLL.lat], label: null, isCurrent: false, shared: false }
     ])
     // Two aircraft at Hong Kong and one at Manila: the middle sits nearer Hong Kong.
     const [lon, lat] = inputs.openingCentre
@@ -27,9 +28,10 @@ describe('fleetGlobeInputs', () => {
     expect(lat).toBeGreaterThan(18.4)
   })
 
-  it('lists three registrations at most, then how many more', () => {
+  it('prioritises the focused registration even at a shared hub', () => {
     const many = ['B-1', 'B-2', 'B-3', 'B-4', 'B-5'].map((registration) => ({ registration, icao: 'VHHH' }))
-    expect(fleetGlobeInputs(many, [VHHH], null).airports[0].label).toBe('VHHH\nB-1\nB-2\nB-3\n+2')
+    expect(fleetGlobeInputs(many, [VHHH], null).airports[0]).toMatchObject({ label: null, shared: true })
+    expect(fleetGlobeInputs(many, [VHHH], 'VHHH', 'B-5').airports[0].label).toBe('VHHH\nB-5 +4')
   })
 
   it('leaves out an aircraft with no airport and an airport with no position, and opens on the default view with none', () => {

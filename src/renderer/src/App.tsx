@@ -62,13 +62,14 @@ const BeyondAtcView = beyondAtcView.View
 const LogbookView = logbookView.View
 const SettingsView = settingsView.View
 
-/** The pages whose globe or map fills the page to its edges, under their own glass (docs home-page.md, glass-lists.md, glass-map-pages.md). */
-const FULL_BLEED_PAGES: ReadonlySet<AppPageId> = new Set<AppPageId>([
+/** Pages that provide their own framing or scroll area. */
+const SELF_FRAMED_PAGES: ReadonlySet<AppPageId> = new Set<AppPageId>([
   'home',
   'fleet',
   'schedule',
   'track',
-  'logbook'
+  'logbook',
+  'settings'
 ])
 
 /**
@@ -176,12 +177,17 @@ function CurrentPage(props: {
           onOpenSchedule={() => nav.setPage('schedule')}
           onOpenTrack={() => nav.setPage('track')}
           onOpenDispatch={() => nav.setPage('dispatch')}
+          hasDraft={plan.hasDraft}
+          onPlanRoute={(route) => {
+            plan.startDraft({ route })
+            nav.setPage('dispatch')
+          }}
           onOpenFlight={(flightId) => nav.openFlightInLogbook(flightId, null)}
           onOpenStats={nav.openLogbookStats}
           onConnect={nav.openConnect}
         />
       )}
-      <Suspense fallback={<PageSkeleton padded={FULL_BLEED_PAGES.has(page)} />}>
+      <Suspense fallback={<PageSkeleton padded={SELF_FRAMED_PAGES.has(page)} />}>
         {page === 'fleet' && (
           <FleetView
             onOpenFlightInLogbook={nav.openFlightInLogbook}
@@ -193,12 +199,11 @@ function CurrentPage(props: {
         )}
         {page === 'schedule' && (
           <ScheduleView
-            hasPlan={!!plan.dispatchOfp || !!plan.scheduled}
+            hasPlan={plan.hasDraft}
             onDispatch={() => nav.setPage('dispatch')}
             onTrack={() => nav.setPage('track')}
-            onFly={(fill) => {
-              plan.onDispatchOfpChange(null)
-              plan.setScheduled(fill)
+            onFly={(scheduled) => {
+              plan.startDraft({ scheduled })
               nav.setPage('dispatch')
             }}
           />
@@ -207,6 +212,8 @@ function CurrentPage(props: {
           <DispatchView
             scheduled={plan.scheduled}
             clearScheduled={() => plan.setScheduled(null)}
+            draftRoute={plan.draftRoute}
+            onDraftRouteTaken={plan.clearDraftRoute}
             weightUnit={settings.weightUnit}
             altitudeUnit={settings.altitudeUnit}
             windSpeedUnit={settings.windSpeedUnit}
@@ -328,11 +335,10 @@ export default function App(): React.JSX.Element {
             the header above away with it) instead of just this div
             (flight-test-findings-2026-09-06.md #7 — confirmed live: the outer <main> was
             measurably taller than the viewport, not this div). */}
-        {/* Home's, Fleet's and the Logbook's globe and Track's map fill the page to its edges, under their own glass (they pad their
-            other views themselves); every other page sits in the padded, scrolling frame. */}
+        {/* Map views can fill this frame. Settings provides its own padded scroll area so it can reset it on category changes. */}
         <div
           className={
-            FULL_BLEED_PAGES.has(nav.effectivePage)
+            SELF_FRAMED_PAGES.has(nav.effectivePage)
               ? 'relative min-h-0 flex-1 overflow-hidden'
               : `flex-1 ${PADDED_PAGE_CLASS}`
           }

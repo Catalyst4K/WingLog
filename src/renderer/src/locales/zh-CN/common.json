@@ -259,16 +259,6 @@
       "timeOfDay": "随时间变化",
       "plain": "固定"
     },
-    "pageLede": {
-      "general": "单位、语言、WingLog 的外观与记录方式。",
-      "accounts": "你的 SimBrief 用户名，以及用于程序的 Navigraph。",
-      "gsx": "在 WingLog 中使用地勤服务，并把 GSX 收据附到航班上。",
-      "beyondAtc": "在 WingLog 中读取 BeyondATC 的指令。",
-      "online": "在 VATSIM 或 IVAO 上飞行：附近谁在线，以及提交飞行计划。",
-      "navdata": "WingLog 为程序读取的模拟器导航数据。",
-      "data": "导入或导出机队和飞行日志。",
-      "about": "版本、手册和更新。"
-    },
     "status": {
       "updateReady": "更新已就绪",
       "connected_one": "已连接 {{count}} 台",
@@ -440,7 +430,13 @@
       "dismiss": "忽略"
     },
     "whatsNewTitle": "WingLog 2.0 新功能",
-    "whatsNewBody": "首页、自建航空公司和时刻表。完整列表见“设置 → 关于和更新”。"
+    "whatsNewBody": "首页、自建航空公司和航班计划。完整列表见“设置 → 关于和更新”。"
+  },
+  "lists": {
+    "collapse": "收起",
+    "showAll": "显示全部（{{count}} 项）",
+    "viewGlobe": "查看地球仪",
+    "showOnGlobe": "在地球仪上显示"
   },
   "schedule": {
     "add": "添加航班",
@@ -480,7 +476,7 @@
     "cancel": "取消",
     "fleet": "机队",
     "hint": "选择个人或自己的航空公司。SimBrief 使用运营方信息。",
-    "editHint": "此航空公司的名称、代码和颜色。",
+    "editHint": "航空公司标识会显示在“机队”、“航班计划”和“飞行日志”中。",
     "history": "已完成的航班仍归属原航空公司。",
     "name": "名称",
     "icao": "ICAO",
@@ -493,7 +489,18 @@
     "code": "使用 IATA 代码",
     "used": "已有真实航空公司使用 {{code}}。你仍可使用此代码。",
     "consequences": "删除 {{name}} 及其计划航班？现役飞机（{{total}} 架）将转入个人机队并退役。已完成的航班保留航空公司名称。",
-    "keep": "转入个人机队后保持现役"
+    "keep": "转入个人机队后保持现役",
+    "colours": {
+      "teal": "蓝绿色",
+      "navy": "藏青色",
+      "brick": "砖红色",
+      "green": "绿色",
+      "purple": "紫色",
+      "orange": "橙色",
+      "charcoal": "炭灰色",
+      "crimson": "绯红色",
+      "custom": "自定义颜色"
+    }
   },
   "fleetView": {
     "globeLabel": "你的飞机所在位置",
@@ -840,7 +847,6 @@
     "starting": "正在开始…",
     "fly": "起飞",
     "discardPlan": "放弃计划",
-    "planOrFetchPrompt": "规划或获取一个航班以在此查看详情。",
     "usedDefaultAirframe": "此计划使用了 SimBrief 的默认机体，而不是 {{registration}} 已保存的配置（{{airframeId}}）。已保存的 ID 可能有误。",
     "planGenerated": "计划已生成。",
     "savedAirframeTo": "已将此机型配置保存到 {{registration}}。",
@@ -1089,6 +1095,7 @@
     "title": "地面服务"
   },
   "gsxRemotePanel": {
+    "noStandPicture": "此位置没有可用的停机位示意图。",
     "atcStand": "机位 {{stand}}（ATC 指定）",
     "loading": "加载中…",
     "notConfigured": "GSX 远程控制已关闭。请在设置 → GSX中启用并设置端口。",
@@ -1578,7 +1585,9 @@
       "mostFlownFirst": "飞得最多的在前",
       "empty": "从这里出发的航线会在你的第一个航班之后显示。",
       "none": "还没有从这里出发的航班。",
-      "openDispatch": "打开签派"
+      "openDispatch": "打开签派",
+      "replaceHint": "飞往 {{icao}} 的航班将替换签派中显示的计划。",
+      "replace": "替换计划"
     },
     "pair": {
       "title": "与模拟器电脑配对"
