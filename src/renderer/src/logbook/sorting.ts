@@ -22,7 +22,7 @@ export function sortColumns(t: TFunction): { key: SortKey; label: string; classN
     {
       key: 'flight',
       label: t('logbookView.sortColumns.flight'),
-      className: 'w-[216px] min-[1080px]:max-[1480px]:w-[180px]'
+      className: 'w-[216px] min-[1080px]:max-[1480px]:w-[172px]'
     },
     { key: 'route', label: t('logbookView.sortColumns.route') },
     { key: 'aircraft', label: t('logbookView.sortColumns.aircraft'), className: 'w-[72px]' },
