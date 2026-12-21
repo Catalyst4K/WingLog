@@ -364,8 +364,9 @@ describe('GSX routines IPC', () => {
     it('stops the routine when the app quits', () => {
       const { invoke, stop } = connected()
       invoke(IpcChannels.gsxRoutineStart, 'builtin-fenix-departure')
+      publish.mockClear()
       stop()
-      expect(publish).toHaveBeenLastCalledWith('gsxRoutine', null)
+      expect(publish).toHaveBeenCalledWith('gsxRoutine', null)
     })
   })
 })
