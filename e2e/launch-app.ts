@@ -33,6 +33,8 @@ export interface LaunchedApp {
 }
 
 export interface LaunchAppOptions {
+  /** Run in this computer's own language, for a person to use, rather than the US English the tests read. */
+  computerLanguage?: boolean
   /** Extra env vars for this launch only — merged over the inherited environment, never
    *  mutating process.env, so concurrent tests can request different fixtures safely. Used
    *  to drive main/index.ts's replay seam (WINGLOG_E2E_FIXTURE and friends — winglog-
@@ -141,7 +143,11 @@ export async function launchApp(options: LaunchAppOptions = {}): Promise<Launche
   const app = await electron.launch({
     // Fresh profiles follow the OS. Keep English locators stable on non-English hosts without
     // overriding a profile's saved language on subsequent launches.
-    args: [projectRoot, `--user-data-dir=${userDataDir}`, '--lang=en-US'],
+    args: [
+      projectRoot,
+      `--user-data-dir=${userDataDir}`,
+      ...(options.computerLanguage ? [] : ['--lang=en-US'])
+    ],
     cwd: projectRoot,
     env
   })
