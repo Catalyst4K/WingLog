@@ -794,7 +794,6 @@
     "starting": "Démarrage…",
     "fly": "Voler",
     "discardPlan": "Abandonner le plan",
-    "planOrFetchPrompt": "Planifiez ou récupérez un vol pour en voir les détails ici.",
     "usedDefaultAirframe": "Ce plan a utilisé l’appareil par défaut de SimBrief, pas le profil enregistré de {{registration}} ({{airframeId}}). L’identifiant enregistré est peut-être erroné.",
     "planGenerated": "Plan généré.",
     "savedAirframeTo": "Cette cellule a été enregistrée sur {{registration}}.",
@@ -1044,6 +1043,7 @@
     "title": "Services au sol"
   },
   "gsxRemotePanel": {
+    "noStandPicture": "Le schéma du poste est indisponible à cet emplacement.",
     "atcStand": "Poste {{stand}} (ATC)",
     "loading": "Chargement…",
     "notConfigured": "GSX Remote Control est désactivé. Activez-le et définissez un port dans Paramètres → GSX.",

@@ -791,7 +791,6 @@
     "starting": "Starten…",
     "fly": "Vliegen",
     "discardPlan": "Plan verwijderen",
-    "planOrFetchPrompt": "Plan een vlucht of haal er een op om hier de details te zien.",
     "usedDefaultAirframe": "Dit plan gebruikt het standaardprofiel van SimBrief in plaats van het opgeslagen profiel voor {{registration}} ({{airframeId}}). Mogelijk klopt de opgeslagen ID niet.",
     "planGenerated": "Plan gegenereerd.",
     "savedAirframeTo": "Profiel opgeslagen voor {{registration}}.",
@@ -1041,6 +1040,7 @@
     "title": "Grondafhandeling"
   },
   "gsxRemotePanel": {
+    "noStandPicture": "Op deze positie is geen standplaatsschema beschikbaar.",
     "atcStand": "Standplaats {{stand}} (van ATC)",
     "loading": "Laden…",
     "notConfigured": "GSX Remote Control staat uit. Schakel het in en stel een poort in via Instellingen → GSX.",

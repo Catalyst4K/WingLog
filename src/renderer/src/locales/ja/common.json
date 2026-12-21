@@ -781,7 +781,6 @@
     "starting": "開始中…",
     "fly": "飛行する",
     "discardPlan": "プランを破棄",
-    "planOrFetchPrompt": "フライトを計画または取得すると詳細が表示されます。",
     "usedDefaultAirframe": "{{registration}} の保存済みプロファイル（{{airframeId}}）ではなくSimBrief標準機体が使われました。保存したIDを確認してください。",
     "planGenerated": "プランを作成しました。",
     "savedAirframeTo": "{{registration}} に機体設定を保存しました。",
@@ -1030,6 +1029,7 @@
     "title": "地上支援"
   },
   "gsxRemotePanel": {
+    "noStandPicture": "この位置の駐機場図は利用できません。",
     "atcStand": "スポット {{stand}}（ATC指定）",
     "loading": "読み込み中…",
     "notConfigured": "GSX Remote Controlがオフです。「設定 → GSX」で有効にし、ポートを指定してください。",

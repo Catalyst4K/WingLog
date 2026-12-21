@@ -817,7 +817,6 @@
     "starting": "Запуск…",
     "fly": "Лететь",
     "discardPlan": "Отменить план",
-    "planOrFetchPrompt": "Спланируйте или получите рейс, чтобы увидеть здесь его детали.",
     "usedDefaultAirframe": "Этот план использовал самолёт SimBrief по умолчанию, а не сохранённый профиль {{registration}} ({{airframeId}}). Сохранённый ID может быть неверным.",
     "planGenerated": "План сформирован.",
     "savedAirframeTo": "Этот борт сохранён для {{registration}}.",
@@ -1072,6 +1071,7 @@
     "title": "Наземное обслуживание"
   },
   "gsxRemotePanel": {
+    "noStandPicture": "Схема стоянки в этом месте недоступна.",
     "atcStand": "Стоянка {{stand}} (от ATC)",
     "loading": "Загрузка…",
     "notConfigured": "GSX Remote Control отключён. Включите его и укажите порт в разделе Настройки → GSX.",

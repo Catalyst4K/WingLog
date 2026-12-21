@@ -261,9 +261,7 @@ describe('DispatchView', () => {
     render(<Harness />)
     expect(screen.getByText('Flugplanung')).toBeInTheDocument()
     expect(screen.getByText('Flug planen')).toBeInTheDocument()
-    expect(
-      screen.getByText('Plane oder rufe einen Flug ab, um hier die Details zu sehen.')
-    ).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Eigener' })).toBeInTheDocument()
   })
 
   it('loads aircraft (filtering retired ones), fleet stats and past flights on mount', async () => {
@@ -293,9 +291,11 @@ describe('DispatchView', () => {
     expect(screen.getByText('No airport set.')).toBeInTheDocument()
   })
 
-  it('shows the placeholder message when no plan is loaded', () => {
+  it('keeps planning and custom weather accessible when no plan is loaded', () => {
     render(<Harness />)
-    expect(screen.getByText('Plan or fetch a flight to see its details here.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Plan a flight' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Custom' })).toBeInTheDocument()
+    expect(screen.queryByText('Plan or fetch a flight to see its details here.')).not.toBeInTheDocument()
   })
 
   describe('selecting an aircraft to plan with', () => {
@@ -786,7 +786,7 @@ describe('DispatchView', () => {
       expect(within(dialog).getByText('You can fetch it again from SimBrief.')).toBeInTheDocument()
       await user.click(within(dialog).getByText('Discard plan'))
 
-      expect(screen.getByText('Plan or fetch a flight to see its details here.')).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: 'TA100 · EGLL → EDDF' })).not.toBeInTheDocument()
     })
 
     it('sets Discard plan apart from Fly and keeps it plain, in its button and its confirmation (glass round 4, decision 8)', async () => {

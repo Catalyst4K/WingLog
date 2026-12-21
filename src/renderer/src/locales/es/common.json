@@ -794,7 +794,6 @@
     "starting": "Iniciando…",
     "fly": "Volar",
     "discardPlan": "Descartar plan",
-    "planOrFetchPrompt": "Planifica u obtén un vuelo para ver aquí sus detalles.",
     "usedDefaultAirframe": "Este plan usó la aeronave predeterminada de SimBrief, no el perfil guardado de {{registration}} ({{airframeId}}). Puede que el ID guardado sea incorrecto.",
     "planGenerated": "Plan generado.",
     "savedAirframeTo": "Esta célula se guardó en {{registration}}.",
@@ -1044,6 +1043,7 @@
     "title": "Servicios de tierra"
   },
   "gsxRemotePanel": {
+    "noStandPicture": "No hay un diagrama del puesto para esta posición.",
     "atcStand": "Puesto {{stand}} (de ATC)",
     "loading": "Cargando…",
     "notConfigured": "GSX Remote Control está desactivado. Actívalo y define un puerto en Ajustes → GSX.",

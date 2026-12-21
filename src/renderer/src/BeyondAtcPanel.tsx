@@ -537,7 +537,6 @@ export function BeyondAtcPanel(props: { compact?: boolean } = {}): React.JSX.Ele
             <InfoCard state={state} statusLine={statusLine} />
           </div>
           <LatestInstructionCard instruction={latestInstruction} arrival={arrival} />
-          <ActionsCard {...actionsProps} />
           <Card role="group" aria-label={t('beyondAtcPanel.radios')} className={PANEL}>
             <CardHeader>
               <CardTitle className={PANEL_TITLE}>{t('beyondAtcPanel.radios')}</CardTitle>
@@ -546,6 +545,7 @@ export function BeyondAtcPanel(props: { compact?: boolean } = {}): React.JSX.Ele
               <BeyondAtcRadios {...radiosProps} strip compact={narrow} />
             </CardContent>
           </Card>
+          <ActionsCard {...actionsProps} />
         </div>
         {!hidden && <FrequencyList {...radiosProps} contact={contact} />}
         <div className="flex h-96 min-w-0 flex-col @4xl:sticky @4xl:top-0 @4xl:h-[calc(100dvh-9rem)]">

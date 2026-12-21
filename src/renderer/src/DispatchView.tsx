@@ -308,8 +308,8 @@ export function DispatchView(props: {
             />
           </div>
 
-          <div className="order-3 min-w-0">
-            {ofp ? (
+          {ofp && (
+            <div className="order-3 min-w-0">
               <OfpCard
                 ofp={ofp}
                 aircraft={aircraft}
@@ -327,10 +327,8 @@ export function DispatchView(props: {
                 onFly={handleFlyClick}
                 onDiscard={handleDiscardPlan}
               />
-            ) : (
-              <p className="text-sm text-muted-foreground">{t('dispatchView.planOrFetchPrompt')}</p>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </div>
 

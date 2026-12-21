@@ -543,15 +543,14 @@ describe('BeyondAtcPanel', () => {
     expect(screen.getByText('Transcript')).toBeInTheDocument()
   })
 
-  it('places the radios after actions and uses the visible station list', async () => {
+  it('keeps radios ahead of the action list and uses the visible station list', async () => {
     render(<BeyondAtcPanel />)
 
     const radios = await screen.findByRole('group', { name: 'Radios' })
     const instruction = screen.getByText('Latest instruction')
     const actions = screen.getByText('Actions')
-    // Stacked (a narrow window) the page keeps the phone's order: actions, then the radios. Wide, the strip goes first in its row.
-    expect(instruction.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(actions.compareDocumentPosition(radios) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(instruction.compareDocumentPosition(radios) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(radios.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Frequencies' })).not.toBeInTheDocument()
     expect(within(radios).getByRole('textbox', { name: 'COM1 frequency' })).toBeInTheDocument()
     expect(within(radios).getByText('COM2')).toBeInTheDocument()

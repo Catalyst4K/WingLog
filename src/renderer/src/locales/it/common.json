@@ -794,7 +794,6 @@
     "starting": "Avvio…",
     "fly": "Vola",
     "discardPlan": "Scarta piano",
-    "planOrFetchPrompt": "Pianifica o recupera un volo per vederne qui i dettagli.",
     "usedDefaultAirframe": "Questo piano ha usato il velivolo predefinito di SimBrief, non il profilo salvato di {{registration}} ({{airframeId}}). L’ID salvato potrebbe essere sbagliato.",
     "planGenerated": "Piano generato.",
     "savedAirframeTo": "Questa cellula è stata salvata su {{registration}}.",
@@ -1044,6 +1043,7 @@
     "title": "Servizi di terra"
   },
   "gsxRemotePanel": {
+    "noStandPicture": "Schema della piazzola non disponibile in questa posizione.",
     "atcStand": "Piazzola {{stand}} (da ATC)",
     "loading": "Caricamento…",
     "notConfigured": "GSX Remote Control è disattivato. Attivalo e imposta una porta in Impostazioni → GSX.",

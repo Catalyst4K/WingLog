@@ -781,7 +781,6 @@
     "starting": "正在開始…",
     "fly": "開始飛行",
     "discardPlan": "放棄計劃",
-    "planOrFetchPrompt": "編製或擷取飛行計劃後，即可在此查看詳情。",
     "usedDefaultAirframe": "此計劃使用了 SimBrief 的預設機體，而不是 {{registration}} 已儲存的設定（{{airframeId}}）。已儲存的 ID 可能有誤。",
     "planGenerated": "計劃已產生。",
     "savedAirframeTo": "已將此機型設定檔儲存到 {{registration}}。",
@@ -1030,6 +1029,7 @@
     "title": "地面服務"
   },
   "gsxRemotePanel": {
+    "noStandPicture": "此位置沒有可用的停機位示意圖。",
     "atcStand": "停機位 {{stand}}（ATC 指定）",
     "loading": "載入中…",
     "notConfigured": "GSX 遙距控制已關閉。請在設定 → GSX中啟用並設定連接埠。",

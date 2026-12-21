@@ -180,6 +180,9 @@ test('the wrap rule: one width for the whole app, with the pages stacked in the 
     await expect(page.getByRole('region', { name: 'Services' })).toBeVisible()
     expect(await leftOf('Services')).toBeLessThan(await leftOf('Routines'))
     expect(await leftOf('Commands')).toBeGreaterThan(await leftOf('Services'))
+    await expect(page.getByText('Stand diagram unavailable at this position.')).toBeVisible()
+    const services = (await page.getByRole('region', { name: 'Services' }).boundingBox())!
+    expect((await leftOf('Routines')) - services.x - services.width).toBeLessThan(32)
 
     // Narrow: one column, Routines, then Services, then Commands.
     await setWidth(app, 760, 1100)

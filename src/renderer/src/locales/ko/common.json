@@ -781,7 +781,6 @@
     "starting": "시작 중…",
     "fly": "비행 시작",
     "discardPlan": "계획 삭제",
-    "planOrFetchPrompt": "비행을 계획하거나 가져오면 여기에 세부 정보가 표시됩니다.",
     "usedDefaultAirframe": "{{registration}}의 저장된 프로필({{airframeId}}) 대신 SimBrief 기본 기체가 사용되었습니다. 저장된 ID가 잘못되었을 수 있습니다.",
     "planGenerated": "계획을 생성했습니다.",
     "savedAirframeTo": "{{registration}}에 기체 설정을 저장했습니다.",
@@ -1030,6 +1029,7 @@
     "title": "지상 조업"
   },
   "gsxRemotePanel": {
+    "noStandPicture": "이 위치의 주기장 도면을 사용할 수 없습니다.",
     "atcStand": "주기장 {{stand}}(ATC 지정)",
     "loading": "불러오는 중…",
     "notConfigured": "GSX Remote Control이 꺼져 있습니다. 설정 → GSX에서 켜고 포트를 지정하세요.",

@@ -791,7 +791,6 @@
     "starting": "Wird gestartet…",
     "fly": "Fliegen",
     "discardPlan": "Plan verwerfen",
-    "planOrFetchPrompt": "Plane oder rufe einen Flug ab, um hier die Details zu sehen.",
     "usedDefaultAirframe": "Dieser Plan nutzte das Standardflugzeug von SimBrief, nicht das gespeicherte Profil von {{registration}} ({{airframeId}}). Die gespeicherte ID ist möglicherweise falsch.",
     "planGenerated": "Plan erstellt.",
     "savedAirframeTo": "Diese Zelle bei {{registration}} gespeichert.",
@@ -1041,6 +1040,7 @@
     "title": "Bodendienste"
   },
   "gsxRemotePanel": {
+    "noStandPicture": "Für diese Position ist keine Standgrafik verfügbar.",
     "atcStand": "Position {{stand}} (von ATC)",
     "loading": "Wird geladen…",
     "notConfigured": "GSX Remote Control ist deaktiviert. Aktiviere es und lege einen Port fest unter Einstellungen → GSX.",

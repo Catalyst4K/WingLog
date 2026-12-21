@@ -801,7 +801,6 @@
     "starting": "Iniciando…",
     "fly": "Voar",
     "discardPlan": "Descartar plano",
-    "planOrFetchPrompt": "Planeje ou busque um voo para ver os detalhes aqui.",
     "usedDefaultAirframe": "Este plano usou o perfil padrão do SimBrief em vez do perfil salvo para {{registration}} ({{airframeId}}). O ID salvo pode estar incorreto.",
     "planGenerated": "Plano gerado.",
     "savedAirframeTo": "Perfil salvo para {{registration}}.",
@@ -1052,6 +1051,7 @@
     "title": "Serviços de solo"
   },
   "gsxRemotePanel": {
+    "noStandPicture": "O diagrama da posição de estacionamento não está disponível neste local.",
     "atcStand": "Posição {{stand}} (via ATC)",
     "loading": "Carregando…",
     "notConfigured": "O controle remoto do GSX está desativado. Ative-o e defina uma porta em Configurações → GSX.",

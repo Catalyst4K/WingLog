@@ -126,6 +126,7 @@ export function StandPicture(props: {
   return (
     <div
       aria-hidden="true"
+      data-slot="gsx-stand"
       className="pointer-events-none relative isolate order-2 h-80 overflow-hidden rounded-xl bg-[#e4e0d4] [--stand-line:#aea693] [--terminal:#d6d0c0] dark:[--stand-line:#68665e] dark:[--terminal:#383733] text-[#15171a] dark:bg-[#2a2a27] dark:text-[#f3f0e9] @3xl:absolute @3xl:inset-0 @3xl:h-auto @3xl:rounded-none"
     >
       {/* Match the SVG scale when a tall viewport limits the drawing by width. */}

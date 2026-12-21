@@ -791,7 +791,6 @@
     "starting": "Starting…",
     "fly": "Fly",
     "discardPlan": "Discard plan",
-    "planOrFetchPrompt": "Plan or fetch a flight to see its details here.",
     "usedDefaultAirframe": "This plan used SimBrief’s default airframe, not {{registration}}’s saved profile ({{airframeId}}). The saved ID may be wrong.",
     "planGenerated": "Plan generated.",
     "savedAirframeTo": "Saved this airframe to {{registration}}.",
@@ -1041,6 +1040,7 @@
     "title": "Ground services"
   },
   "gsxRemotePanel": {
+    "noStandPicture": "Stand diagram unavailable at this position.",
     "atcStand": "Stand {{stand}} (from ATC)",
     "loading": "Loading…",
     "notConfigured": "GSX Remote Control is off. Enable it and set a port in Settings → GSX.",
