@@ -153,8 +153,9 @@ it('reads flight aliases and withholds Fly now while the linked flight is missin
   }
 })
 
-it('keeps the two new tables off the deployed cloud protocol', () => {
-  expect(CLOUD_SYNC_TABLES).toEqual(['aircraft', 'flight', 'landing', 'flightInvoice', 'gsxRoutine'])
+it('sends airlines and scheduled flights to the cloud, airlines first, as the Worker accepts them', () => {
+  expect(CLOUD_SYNC_TABLES.indexOf('airline')).toBe(0)
+  expect(CLOUD_SYNC_TABLES).toContain('scheduledFlight')
 })
 
 it('keeps an airline deleted when the other computer renamed it offline, whichever change is newer', () => {

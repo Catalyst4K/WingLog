@@ -19,14 +19,8 @@ export const SYNC_TABLES = [
 ] as const
 export type SyncTable = (typeof SYNC_TABLES)[number]
 
-/** Tables accepted by the deployed Worker. Keep the new tables LAN-only until Worker support is live. */
-export const CLOUD_SYNC_TABLES: readonly SyncTable[] = [
-  'aircraft',
-  'flight',
-  'landing',
-  'flightInvoice',
-  'gsxRoutine'
-]
+/** Tables accepted by the deployed Worker: all of them since the airline tables went live (2026-12-21). */
+export const CLOUD_SYNC_TABLES: readonly SyncTable[] = SYNC_TABLES
 
 export interface SyncRow {
   uuid: string
