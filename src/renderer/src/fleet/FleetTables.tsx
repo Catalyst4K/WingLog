@@ -50,7 +50,7 @@ export function ActiveFleetTable(props: {
   const { t } = useTranslation()
   return (
     // As on board 03: quiet headings under the 3 px rule, rows divided by hairlines, the figures in the mono face.
-    <div className="border-t-[3px] border-foreground @3xl:border-t-0 @3xl:[&_tbody_tr]:h-[52px] [&_th]:text-[13px] [&_th]:font-normal [&_th]:text-muted-foreground [&_thead]:hidden @3xl:[&_thead]:table-header-group @3xl:[&_thead_tr]:border-t-[3px] @3xl:[&_thead_tr]:border-foreground">
+    <div className="border-t-[3px] border-foreground @3xl:border-t-0 @3xl:[&_tbody_tr]:h-11 [&_th]:text-[13px] [&_th]:font-normal [&_th]:text-muted-foreground [&_thead]:hidden @3xl:[&_thead]:table-header-group @3xl:[&_thead_tr]:border-t-[3px] @3xl:[&_thead_tr]:border-foreground">
       <Table>
         <TableHeader>
           <TableRow>

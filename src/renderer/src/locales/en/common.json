@@ -447,6 +447,11 @@
     "whatsNewTitle": "New in WingLog 2.0",
     "whatsNewBody": "Home, your own airlines and the Schedule. The full list is in Settings → About and updates."
   },
+  "lists": {
+    "collapse": "Collapse",
+    "showAll": "Show all {{count}}",
+    "viewGlobe": "View globe"
+  },
   "fleetView": {
     "globeLabel": "Where your aircraft are",
     "atStand": "stand {{stand}}",

@@ -11,7 +11,14 @@ import { useClientPairing } from '../app/use-host-link'
 import { useNarrowWindow } from '../hooks/use-narrow-window'
 import { RouteGlobe } from '../globe/RouteGlobe'
 import { pickFact } from './home-facts'
-import { homeGlobeInputs, narrowLayout, wideLayout, NARROW_MAX_RADIUS_PX, PANE_WIDTH_PX } from './home-globe'
+import {
+  homeGlobeInputs,
+  narrowLayout,
+  wideLayout,
+  NARROW_MAX_RADIUS_PX,
+  PANE_INSET_PX,
+  PANE_WIDTH_PX
+} from './home-globe'
 import { HomePane, LoadFailedCard, PairCard, type PaneActions } from './HomePane'
 import { HomeTotals } from './HomeTotals'
 import { useGlassFade } from './use-glass-fade'
@@ -88,13 +95,19 @@ export function HomeView(
     <div className="relative h-full overflow-hidden">
       <h1 className="sr-only">{t('app.tabs.home')}</h1>
       {globeElement}
-      <div className="absolute top-4 left-4 z-10 max-w-[440px]">{totals}</div>
+      <div
+        className="absolute top-4 left-4 z-10"
+        style={{ maxWidth: `min(440px, calc(100% - ${PANE_WIDTH_PX + 3 * PANE_INSET_PX}px))` }}
+      >
+        {totals}
+      </div>
       {pane && (
         <div
           className={cn(
             'glass-panel absolute top-4 right-4 z-10 max-h-[calc(100%-2rem)] overflow-y-auto px-[18px] pt-1.5 pb-3.5',
             fade.glassClassName
           )}
+          data-testid="home-flight-pane"
           style={{ width: PANE_WIDTH_PX }}
         >
           {pane}
@@ -116,6 +129,7 @@ export function HomeView(
 function Sheet(props: { children: React.ReactNode; className: string }): React.JSX.Element {
   return (
     <div
+      data-testid="home-flight-pane"
       className={cn(
         'glass-panel relative z-10 mx-3.5 -mt-[60px] mb-4 px-[18px] pt-1.5 pb-3.5',
         props.className

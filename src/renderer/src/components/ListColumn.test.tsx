@@ -3,15 +3,16 @@ import { describe, expect, it } from 'vitest'
 import { ListColumn } from './ListColumn'
 
 describe('ListColumn', () => {
-  it('holds the list in a glass column, with the count card beside it', () => {
+  it('holds the list in a glass column, with space reserved for the count in its header', () => {
     render(
       <ListColumn label="Fleet list" countCard={<span>12 aircraft</span>}>
         <p>the list</p>
       </ListColumn>
     )
     const column = screen.getByRole('region', { name: 'Fleet list' })
-    expect(column).toHaveClass('glass-panel', 'w-[724px]')
+    expect(column).toHaveClass('glass-panel', 'w-[clamp(688px,57%,860px)]')
     expect(column).toHaveTextContent('the list')
+    expect(column).toContainElement(screen.getByTestId('list-count-card'))
     expect(screen.getByTestId('list-count-card')).toHaveTextContent('12 aircraft')
   })
 
@@ -23,7 +24,7 @@ describe('ListColumn', () => {
     )
     const column = screen.getByTestId('list-column')
     expect(column).toHaveClass('right-4')
-    expect(column).not.toHaveClass('w-[724px]')
+    expect(column).not.toHaveClass('w-[clamp(688px,57%,860px)]')
     expect(screen.queryByTestId('list-count-card')).not.toBeInTheDocument()
   })
 
@@ -46,7 +47,7 @@ describe('ListColumn', () => {
     expect(screen.getByTestId('list-column-body')).toHaveTextContent('the list')
   })
 
-  it('sits in the page’s flow with no count card in a narrow window, the page scrolling instead', () => {
+  it('sits in the page’s flow with the totals inside it in a narrow window, the page scrolling instead', () => {
     render(
       <ListColumn narrow countCard={<span>12 aircraft</span>}>
         <p>the list</p>
@@ -56,6 +57,6 @@ describe('ListColumn', () => {
     expect(column).toHaveClass('relative')
     expect(column).not.toHaveClass('absolute')
     expect(screen.getByTestId('list-column-body')).not.toHaveClass('overflow-y-auto')
-    expect(screen.queryByTestId('list-count-card')).not.toBeInTheDocument()
+    expect(column).toContainElement(screen.getByTestId('list-count-card'))
   })
 })

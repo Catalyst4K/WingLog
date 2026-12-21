@@ -114,10 +114,22 @@ describe('HomeView', () => {
     expect(actions.onOpenStats).toHaveBeenCalledTimes(1)
   })
 
-  it('takes another fact on another visit', async () => {
-    vi.spyOn(Math, 'random').mockReturnValue(0.99)
+  it.each([
+    [0, 'Most flown EGLL'],
+    [1, 'Longest BAW31'],
+    [2, 'Favourite type A35K'],
+    [3, 'Most flown aircraft G-XWBS'],
+    [4, 'Most visited VHHH'],
+    [5, 'Countries visited 3'],
+    [6, 'First flight BAW224, Oct 19, 2026']
+  ])('shows rotating fact %i in the totals', async (index, fact) => {
+    vi.mocked(Math.random).mockReturnValue((index + 0.5) / 7)
     renderHome()
-    expect(await screen.findByText(/First flight/)).toHaveTextContent('First flight BAW224, Oct 19, 2026')
+    const totals = await screen.findByRole('button', { name: /flights/ })
+    expect(totals).toHaveTextContent(fact)
+    expect(screen.getByTestId('home-flight-pane')).toContainElement(
+      screen.getByRole('heading', { name: 'Last flight' })
+    )
   })
 
   it('shows the last flight with its aircraft, block time, last touchdown and score, and opens it in the Logbook', async () => {

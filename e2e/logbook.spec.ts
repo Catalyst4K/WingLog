@@ -61,6 +61,14 @@ test('a narrow window’s list rows say what their figures are, since they have 
     await expect(aircraft.getByText(/\sflights?$/)).toBeVisible()
     await expect(aircraft.getByText(/\sh$/)).toBeVisible()
 
+    await window.getByRole('tab', { name: 'Logbook' }).click()
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1100, 900))
+    await expect(window.getByRole('columnheader', { name: 'Fuel burn' })).toBeHidden()
+    await expect(window.getByRole('columnheader', { name: 'Route' })).toBeVisible()
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1280, 900))
+    await expect(window.getByRole('columnheader', { name: 'Fuel burn' })).toBeVisible()
+    await window.getByRole('tab', { name: 'Fleet' }).click()
+
     // Wide again: the headings say what the figures are, so the words go and the bare figures show under them.
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1280, 900))
     await expect(window.getByRole('columnheader', { name: 'Flights' })).toBeVisible()
@@ -252,6 +260,9 @@ test("browses the Landings sub-tab and switches between a flight's several landi
     // The Landings sub-tab lists every touchdown across the fleet, not one row per flight.
     await window.getByRole('tab', { name: 'Landings' }).click()
     await expect(window.getByRole('columnheader', { name: /Touchdown rate/ })).toBeVisible()
+    const touchdownRate = window.getByRole('columnheader', { name: /Touchdown rate/ })
+    await touchdownRate.click()
+    await expect(touchdownRate).toHaveAttribute('aria-sort', 'ascending')
     const landingRows = window.getByRole('row', { name: /G-CIRC/ })
     await expect(landingRows).toHaveCount(4)
 
@@ -273,6 +284,9 @@ test("browses the Landings sub-tab and switches between a flight's several landi
     await landingTabs.first().click()
     await expect(landingTabs.first()).toHaveAttribute('data-state', 'active')
     await expect(landingTabs.last()).toHaveAttribute('data-state', 'inactive')
+    await window.getByRole('button', { name: 'Back to logbook' }).click()
+    await expect(window.getByRole('tab', { name: 'Landings' })).toHaveAttribute('aria-selected', 'true')
+    await expect(touchdownRate).toHaveAttribute('aria-sort', 'ascending')
   } finally {
     await cleanup()
   }

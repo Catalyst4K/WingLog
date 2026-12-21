@@ -387,6 +387,49 @@ function setWinglog(overrides: Partial<WingLogApi> = {}): WingLogApi {
 }
 
 describe('LogbookView list', () => {
+  it.each([0, 1, 10, 11, 214])('previews and expands a stacked Logbook with %i flights', async (count) => {
+    const matchMedia = window.matchMedia
+    window.matchMedia = (query) =>
+      Object.assign(new EventTarget(), {
+        media: query,
+        matches: query.includes('1079px'),
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn()
+      })
+    try {
+      setWinglog({
+        logbookListCompletedFlights: vi
+          .fn()
+          .mockResolvedValue(
+            Array.from({ length: count }, (_, index) =>
+              makeFlight({ id: index + 1, flightNumber: `TA${index + 100}` })
+            )
+          )
+      })
+      const { container } = render(<LogbookView weightUnit="kg" landingDistanceUnit="ft" />)
+      const visibleRows = (): NodeListOf<Element> => container.querySelectorAll('tbody tr')
+      if (count > 0) await screen.findByText('TA100')
+      else await screen.findByText(/No completed flights/)
+      expect(visibleRows()).toHaveLength(Math.min(count, 7))
+
+      const show = screen.queryByRole('button', { name: `Show all ${count}` })
+      if (count <= 7) {
+        expect(show).not.toBeInTheDocument()
+        return
+      }
+      expect(show).toHaveAttribute('aria-expanded', 'false')
+      const user = userEvent.setup()
+      await user.click(show!)
+      expect(visibleRows()).toHaveLength(count)
+      await user.click(screen.getByRole('button', { name: 'Collapse' }))
+      expect(visibleRows()).toHaveLength(7)
+    } finally {
+      cleanup()
+      window.matchMedia = matchMedia
+    }
+  })
+
   it('shows a Score column instead of Air, with the value from logbookListFlightScores', async () => {
     setWinglog({
       logbookListCompletedFlights: vi.fn().mockResolvedValue([makeFlight({ id: 1 })]),
@@ -642,7 +685,7 @@ describe('LogbookView list', () => {
     expect(screen.queryByText(/ZZZZ/)).not.toBeInTheDocument()
   })
 
-  it('lists the flights flat: the figures in the mono face, the date quiet, taller rows, quiet column headings', async () => {
+  it('lists the flights flat: the figures in the mono face, the date quiet, compact rows, quiet column headings', async () => {
     setWinglog({
       logbookListCompletedFlights: vi.fn().mockResolvedValue([makeFlight({ id: 1, flightNumber: 'FLAT1' })])
     })
@@ -654,7 +697,7 @@ describe('LogbookView list', () => {
     expect(cells[0]).toHaveClass('text-muted-foreground')
     expect(cells[4]).toHaveClass('font-mono')
     expect(cells[5]).toHaveClass('font-mono')
-    expect(row.closest('table')?.parentElement?.parentElement?.className).toContain('[&_tbody_tr]:h-12')
+    expect(row.closest('table')?.parentElement?.parentElement?.className).toContain('[&_tbody_tr]:h-11')
   })
 
   it('says "block" after the block time on a narrow row, and leaves the wide table its bare figure (r7-narrow-logbook)', async () => {

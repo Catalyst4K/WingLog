@@ -102,7 +102,7 @@ test('a seeded logbook shows its totals on Home, and they open the Stats tab wit
         stdio: 'inherit'
       }
     )
-    const { window, cleanup } = await launchApp({ userDataDir })
+    const { app, window, cleanup } = await launchApp({ userDataDir })
     try {
       await expect(window.getByRole('tab', { name: 'Home' })).toHaveAttribute('aria-selected', 'true')
       const totals = window.getByRole('button', { name: /flights/ })
@@ -114,6 +114,24 @@ test('a seeded logbook shows its totals on Home, and they open the Stats tab wit
       await expect(window.getByRole('img', { name: '1 route on the globe' })).toBeVisible()
       await expect(window.getByRole('heading', { name: 'Last flight' })).toBeVisible()
       await expect(window.getByText('None yet. Plan your first flight in Dispatch')).toHaveCount(0)
+
+      for (const width of [1280, 960, 852, 801, 800, 799, 760]) {
+        await app.evaluate(
+          ({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0]!.setContentSize(width, 822),
+          width
+        )
+        await expect.poll(() => window.evaluate(() => innerWidth)).toBe(width)
+        await expect
+          .poll(async () => {
+            const [left, pane] = await Promise.all([
+              totals.boundingBox(),
+              window.getByTestId('home-flight-pane').boundingBox()
+            ])
+            if (!left || !pane) return false
+            return pane.x - left.x - left.width >= 16 || pane.y - left.y - left.height >= 16
+          })
+          .toBe(true)
+      }
 
       await totals.click()
       await expect(window.getByRole('tab', { name: 'Logbook' })).toHaveAttribute('aria-selected', 'true')

@@ -1,7 +1,8 @@
 /** The Logbook tab: the flight and landing lists over the globe (`LogbookList`), Stats, and each flight's detail. */
 
 import { winglogApi } from './data/winglog-api'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useListFocus } from './globe/use-list-focus'
 import { useDataChanged } from './app/use-data-changed'
 import { useTranslation } from 'react-i18next'
 import type {
@@ -19,7 +20,13 @@ import { useResetSignal } from './hooks/use-reset-signal'
 import { useSortable } from './hooks/use-sortable'
 import { asyncHandler, runAsync } from './report-error'
 import { FlightDetailLoader } from './logbook/FlightDetail'
-import { SORT_KEYS, compareFlights, type SortKey } from './logbook/sorting'
+import {
+  landingComparators,
+  SORT_KEYS,
+  compareFlights,
+  type LandingSortKey,
+  type SortKey
+} from './logbook/sorting'
 import { filterByOnline, type OnlineFilter } from './logbook/online-filter'
 import { FlightsTable } from './logbook/FlightsTable'
 import { LogbookList } from './logbook/LogbookList'
@@ -169,6 +176,15 @@ export function LogbookView(props: {
     handleSort
   } = useSortable<LogbookFlight, SortKey>(flights, comparators, 'date', 'desc')
 
+  const focus = useListFocus()
+  const savedScrollRef = useRef({ page: 0, table: 0 })
+  const landingSort = useSortable<LandingListRow, LandingSortKey>(
+    allLandings ?? [],
+    landingComparators(),
+    'date',
+    'desc'
+  )
+  const [expanded, setExpanded] = useState(false)
   const [onlineFilter, setOnlineFilter] = useState<OnlineFilter>('all')
   const shownFlights = filterByOnline(sortedFlights, onlineFilter)
 
@@ -214,13 +230,18 @@ export function LogbookView(props: {
   const openFlight = (id: number): void => setView({ kind: 'detail', id })
   return (
     <LogbookList
+      focus={focus}
+      savedScrollRef={savedScrollRef}
       tab={tab}
       onTabChange={setTab}
       loading={loading}
       flights={flights}
       shownFlights={shownFlights}
+      expanded={expanded}
+      onExpandedChange={setExpanded}
       stats={stats}
       landings={allLandings}
+      landingSort={allLandings ? landingSort : undefined}
       routeMap={routeMap}
       onlineFilter={onlineFilter}
       onOnlineFilterChange={setOnlineFilter}
@@ -228,7 +249,7 @@ export function LogbookView(props: {
       flightsTable={(focus) => (
         <FlightsTable
           loading={loading}
-          flights={shownFlights}
+          flights={shownFlights.slice(0, focus.rowLimit)}
           sortKey={sortKey}
           sortDir={sortDir}
           onSort={handleSort}

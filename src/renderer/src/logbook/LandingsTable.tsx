@@ -15,7 +15,7 @@ import { runAsync } from '../report-error'
 import { LIST_ROW_CLASS, listRowProps } from '../components/list-row'
 import { formatDay } from '../format-day'
 import type { RowFocusHandlers } from '../globe/use-list-focus'
-import { LANDING_SORT_KEYS, landingSortColumns, compareLandingRows, type LandingSortKey } from './sorting'
+import { landingComparators, landingSortColumns, type LandingSortKey } from './sorting'
 
 /**
  * Five placeholder rows of seven cells, shown in a table body while its rows load.
@@ -58,6 +58,9 @@ export function LandingsTable(props: {
   rowFocus?: (landing: LandingListRow) => RowFocusHandlers | undefined
   /** The landing the globe was last turned to, marked; null for none. */
   pinnedId?: number | null
+  /** Maximum rows in the stacked preview. */
+  rowLimit?: number
+  sort?: ReturnType<typeof useSortable<LandingListRow, LandingSortKey>>
 }): React.JSX.Element {
   const { t } = useTranslation()
   const [ownLandings, setOwnLandings] = useState<LandingListRow[] | undefined>(undefined)
@@ -68,18 +71,13 @@ export function LandingsTable(props: {
   }, [props.landings])
   const landings = props.landings ?? ownLandings
 
-  const comparators = Object.fromEntries(
-    LANDING_SORT_KEYS.map((key) => [
-      key,
-      (a: LandingListRow, b: LandingListRow) => compareLandingRows(a, b, key)
-    ])
-  ) as Record<LandingSortKey, (a: LandingListRow, b: LandingListRow) => number>
-  const {
-    sortKey,
-    sortDir,
-    sortedRows: sortedLandings,
-    handleSort
-  } = useSortable<LandingListRow, LandingSortKey>(landings ?? [], comparators, 'date', 'desc')
+  const localSort = useSortable<LandingListRow, LandingSortKey>(
+    props.sort ? [] : (landings ?? []),
+    landingComparators(),
+    'date',
+    'desc'
+  )
+  const { sortKey, sortDir, sortedRows: sortedLandings, handleSort } = props.sort ?? localSort
 
   if (landings === undefined) {
     return (
@@ -123,7 +121,7 @@ export function LandingsTable(props: {
         </TableRow>
       </TableHeader>
       <TableBody>
-        {sortedLandings.map((l) => (
+        {sortedLandings.slice(0, props.rowLimit).map((l) => (
           <TableRow
             key={l.id}
             {...listRowProps({

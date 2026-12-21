@@ -6,10 +6,18 @@ import { useEffect, useState } from 'react'
 export const NARROW_WINDOW_PX = 800
 
 /**
- * @returns True while the window is narrower than NARROW_WINDOW_PX. False where the window cannot say (a test environment).
+ * @param breakpoint Width in CSS pixels at which the layout changes.
+ * @returns True while the window is narrower than that width. False where the window cannot say (a test environment).
  */
-export function useNarrowWindow(): boolean {
-  const query = `(max-width: ${NARROW_WINDOW_PX - 1}px)`
+export function useNarrowWindow(breakpoint = NARROW_WINDOW_PX): boolean {
+  return useWindowMatches(`(max-width: ${breakpoint - 1}px)`)
+}
+
+/**
+ * @param query The CSS media query to watch.
+ * @returns Whether the window matches the query.
+ */
+export function useWindowMatches(query: string): boolean {
   const [narrow, setNarrow] = useState(() =>
     typeof window.matchMedia === 'function' ? window.matchMedia(query).matches : false
   )

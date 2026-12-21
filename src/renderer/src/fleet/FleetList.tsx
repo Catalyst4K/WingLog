@@ -5,20 +5,21 @@
  * page's flow with the globe below it. With no active aircraft there is no globe, only the column with its empty state.
  */
 
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Aircraft, AircraftLastParked, FleetStats } from '@shared/ipc'
 import { CountCard } from '../components/CountCard'
 import { FolderTabs, FolderTabsContent, FolderTabsList, FolderTabsTrigger } from '../components/FolderTabs'
-import { ListColumn } from '../components/ListColumn'
+import { LIST_STACK_WIDTH, ListColumn } from '../components/ListColumn'
+import { ListPageLayout, ListPreviewActions } from '../components/ListPreviewActions'
+import { useGlobeTarget, useListPreview } from '../components/use-list-preview'
 import { ListGlobe } from '../globe/ListGlobe'
 import { useAirportPositions } from '../globe/use-airport-positions'
-import { useListFocus } from '../globe/use-list-focus'
+import type { useListFocus } from '../globe/use-list-focus'
 import { useNarrowWindow } from '../hooks/use-narrow-window'
 import { ActiveFleetTable, RetiredFleetTable, type FleetSortKey } from './FleetTables'
 import { fleetAirportCodes, fleetGlobeInputs } from './fleet-globe'
 
-type FleetTab = 'active' | 'retired'
+export type FleetTab = 'active' | 'retired'
 
 /**
  * The Fleet list page.
@@ -27,7 +28,10 @@ type FleetTab = 'active' | 'retired'
  *   state, New aircraft (null where this computer can't add one), and what opens an aircraft.
  * @returns The element.
  */
-export function FleetList(props: {
+export function FleetList({
+  savedScrollRef,
+  ...props
+}: {
   fleet: Aircraft[]
   /** The active aircraft, sorted. */
   active: Aircraft[]
@@ -44,11 +48,18 @@ export function FleetList(props: {
   /** The New aircraft button, or null. */
   newAircraft: React.ReactNode
   onOpen: (id: number) => void
+  savedScrollRef: React.RefObject<{ page: number; table: number }>
+  focus: ReturnType<typeof useListFocus>
+  tab: FleetTab
+  onTabChange: (tab: FleetTab) => void
+  expanded: boolean
+  onExpandedChange: (expanded: boolean) => void
 }): React.JSX.Element {
   const { t, i18n } = useTranslation()
-  const narrow = useNarrowWindow()
-  const [tab, setTab] = useState<FleetTab>('active')
-  const { turnTo, pinnedKey, rowHandlers, onGlobeMoved } = useListFocus()
+  const narrow = useNarrowWindow(LIST_STACK_WIDTH)
+  const { previewRows, rowLimit } = useListPreview(narrow, props.expanded)
+  const { tab, onTabChange } = props
+  const { turnTo, pinnedKey, rowHandlers, onGlobeMoved } = props.focus
 
   const located = props.active.map((a) => ({ registration: a.registration, icao: props.airportOf(a) }))
   const airportCodes = fleetAirportCodes(located)
@@ -80,7 +91,7 @@ export function FleetList(props: {
       props.empty
     ) : (
       <ActiveFleetTable
-        rows={props.active}
+        rows={props.active.slice(0, rowLimit)}
         stats={props.stats}
         lastParked={props.lastParked}
         sortKey={props.sortKey}
@@ -93,6 +104,8 @@ export function FleetList(props: {
     )
   const hasRetired = props.retired.length > 0
 
+  const { globeTarget, showGlobe } = useGlobeTarget()
+  const currentCount = tab === 'active' ? props.active.length : props.retired.length
   const header = (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       {hasRetired ? (
@@ -107,7 +120,18 @@ export function FleetList(props: {
       ) : (
         <span />
       )}
-      {props.newAircraft}
+      <div className="ml-auto flex flex-wrap items-center gap-2">
+        {narrow && (
+          <ListPreviewActions
+            count={currentCount}
+            previewRows={previewRows}
+            expanded={props.expanded}
+            onExpandedChange={props.onExpandedChange}
+            onShowGlobe={props.active.length > 0 ? showGlobe : undefined}
+          />
+        )}
+        {props.newAircraft}
+      </div>
     </div>
   )
   const column = (
@@ -116,7 +140,11 @@ export function FleetList(props: {
         <>
           <FolderTabsContent value="active">{activeList}</FolderTabsContent>
           <FolderTabsContent value="retired">
-            <RetiredFleetTable rows={props.retired} fleet={props.fleet} onOpen={props.onOpen} />
+            <RetiredFleetTable
+              rows={props.retired.slice(0, rowLimit)}
+              fleet={props.fleet}
+              onOpen={props.onOpen}
+            />
           </FolderTabsContent>
         </>
       ) : (
@@ -140,20 +168,15 @@ export function FleetList(props: {
 
   return (
     // The tabs' root is only there for Radix: `contents` keeps it out of the layout, so the column sits on the page's own box.
-    <FolderTabs value={tab} onValueChange={(value) => setTab(value as FleetTab)} className="contents">
-      {narrow ? (
-        <div className="@container h-full overflow-y-auto pb-4">
-          <h1 className="sr-only">{t('fleetView.title')}</h1>
-          {column}
-          {globeElement}
-        </div>
-      ) : (
-        <div className="@container relative h-full overflow-hidden">
-          <h1 className="sr-only">{t('fleetView.title')}</h1>
-          {globeElement}
-          {column}
-        </div>
-      )}
+    <FolderTabs value={tab} onValueChange={(value) => onTabChange(value as FleetTab)} className="contents">
+      <ListPageLayout
+        title={t('fleetView.title')}
+        narrow={narrow}
+        column={column}
+        globe={globeElement}
+        globeRef={globeTarget}
+        savedScrollRef={savedScrollRef}
+      />
     </FolderTabs>
   )
 }

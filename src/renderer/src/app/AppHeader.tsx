@@ -201,17 +201,17 @@ export function AppHeader(props: {
   return (
     // A glass bar over the sky, 56 px from sm up (glass-shell.md step 3, board 01). Text-only tabs (v2). In a narrow window the
     // less-used ones fold behind a "More" menu (D9), and anything still too wide wraps.
-    <header className="glass-bar relative z-10 flex flex-wrap items-center justify-between gap-2 px-2 py-1 sm:min-h-14 sm:flex-nowrap sm:gap-3 sm:py-0 min-[800px]:px-4">
+    <header className="glass-bar relative z-10 flex flex-wrap items-center justify-between gap-2 px-2 py-1 sm:min-h-14 sm:flex-nowrap sm:gap-3 sm:py-0 min-[1024px]:px-4">
       <div className="flex min-w-0 items-center max-sm:w-full">
         <TabsList
           variant="line"
-          className="min-w-0 flex-wrap justify-start gap-0 p-0 group-data-horizontal/tabs:h-auto max-sm:w-full max-sm:justify-between max-[480px]:grid max-[480px]:grid-cols-2 min-[800px]:gap-0.5"
+          className="min-w-0 flex-wrap justify-start gap-0 p-0 group-data-horizontal/tabs:h-auto max-sm:w-full max-sm:justify-between max-[480px]:grid max-[480px]:grid-cols-2 min-[1024px]:gap-0.5"
         >
           {shown.map(({ page: tabPage, label }) => (
             <TabsTrigger
               key={tabPage}
               value={tabPage}
-              className="h-8 rounded-none px-[9px] text-[0.9375rem] data-active:font-semibold max-sm:px-1 sm:h-14 sm:group-data-horizontal/tabs:after:bottom-0 min-[800px]:px-3"
+              className="h-8 rounded-none px-[9px] text-[0.9375rem] data-active:font-semibold max-sm:px-1 sm:h-14 sm:group-data-horizontal/tabs:after:bottom-0 min-[1024px]:px-3"
               onClick={() => props.onTabClick(tabPage)}
             >
               {label}
