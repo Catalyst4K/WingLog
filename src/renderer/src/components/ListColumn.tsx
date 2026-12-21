@@ -56,7 +56,7 @@ export function ListColumn(props: {
       className={
         countInHeader
           ? cn('w-max shrink-0 border border-transparent px-4 pt-2', props.narrow && 'max-w-full')
-          : 'glass-panel absolute top-4 right-4 z-10 w-max px-4 py-2.5'
+          : 'glass-panel absolute top-4 right-[var(--list-inset,1rem)] z-10 w-max px-4 py-2.5'
       }
     >
       {props.countCard}
@@ -74,7 +74,7 @@ export function ListColumn(props: {
           props.narrow
             ? 'relative mx-4 mt-4'
             : cn(
-                'absolute top-4 left-4 max-h-[calc(100%-2rem)] overflow-hidden',
+                'absolute top-4 left-[var(--list-inset,1rem)] max-h-[calc(100%-2rem)] overflow-hidden',
                 props.wide ? 'right-4' : 'w-[clamp(688px,57%,860px)] max-w-[calc(100%-392px)]'
               ),
           props.className

@@ -116,7 +116,11 @@ test('move an aircraft from Personal into a new airline', async () => {
     await sheet.getByLabel('Name', { exact: true }).fill('Kestrel Atlantic')
     await sheet.getByRole('button', { name: 'Save' }).click()
     await window.getByRole('button', { name: /Move aircraft here/ }).click()
-    await sheet.getByRole('button', { name: /Move aircraft here/ }).click()
+    // Nothing is ticked for the pilot: the move waits for a choice.
+    const move = sheet.getByRole('button', { name: /Move aircraft here/ })
+    await expect(move).toBeDisabled()
+    await sheet.getByRole('checkbox', { name: /G-CRUD/ }).check()
+    await move.click()
     await expect(window.getByRole('row', { name: /G-CRUD/ })).toBeVisible()
     await window.getByRole('button', { name: /Personal/ }).click()
     await expect(window.getByRole('row', { name: /G-CRUD/ })).toHaveCount(0)

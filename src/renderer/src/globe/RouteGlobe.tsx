@@ -267,7 +267,7 @@ export function RouteGlobe(props: {
         }}
       />
       {props.routeCaption && (
-        <span className="glass-panel pointer-events-none absolute top-(--globe-caption-top) right-4 hidden max-w-[calc(100%-2rem)] px-2 py-1 font-mono text-sm peer-data-[destination-only=true]:block">
+        <span className="glass-panel pointer-events-none absolute top-(--globe-caption-top) right-[var(--list-inset,1rem)] hidden max-w-[calc(100%-2rem)] px-2 py-1 font-mono text-sm peer-data-[destination-only=true]:block">
           {props.routeCaption}
         </span>
       )}

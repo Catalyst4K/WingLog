@@ -17,9 +17,13 @@ export const SORT_KEYS: SortKey[] = ['date', 'flight', 'route', 'aircraft', 'blo
  */
 export function sortColumns(t: TFunction): { key: SortKey; label: string; className?: string }[] {
   return [
-    // Sized for the 724 px glass column (board 12): the route takes what is left.
+    // Sized for the 724 px glass column (board 12), with more room for badges where the list is wider: the route takes what is left.
     { key: 'date', label: t('logbookView.sortColumns.date'), className: 'w-[96px]' },
-    { key: 'flight', label: t('logbookView.sortColumns.flight'), className: 'w-[172px]' },
+    {
+      key: 'flight',
+      label: t('logbookView.sortColumns.flight'),
+      className: 'w-[216px] min-[1080px]:max-[1480px]:w-[180px]'
+    },
     { key: 'route', label: t('logbookView.sortColumns.route') },
     { key: 'aircraft', label: t('logbookView.sortColumns.aircraft'), className: 'w-[72px]' },
     { key: 'block', label: t('logbookView.sortColumns.block'), className: 'w-[76px] text-right' },
@@ -27,7 +31,8 @@ export function sortColumns(t: TFunction): { key: SortKey; label: string; classN
     {
       key: 'score',
       label: t('logbookView.sortColumns.landingScore'),
-      className: 'w-[72px] text-right whitespace-normal leading-tight'
+      // Room for the score and its landings badge; tighter beside the globe, where the badge drops to a second line.
+      className: 'w-[96px] min-[1080px]:max-[1480px]:w-[72px] text-right whitespace-normal leading-tight'
     }
   ]
 }

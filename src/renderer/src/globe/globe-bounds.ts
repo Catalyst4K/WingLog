@@ -13,6 +13,7 @@ import {
   type LonLat,
   type ScreenPoint
 } from './globe-geometry'
+import { listSideSpace } from './list-layout'
 
 export interface GlobeBounds {
   left: number
@@ -50,7 +51,7 @@ export function clearGlobeBounds(box: HTMLElement): GlobeBounds {
   return {
     left: besideList ? list.right - bounds.left + 8 : 8,
     top: top + 8,
-    right: box.clientWidth - 8,
+    right: box.clientWidth - (besideList ? listSideSpace(box.clientWidth) : 0) - 8,
     bottom: box.clientHeight - 8
   }
 }

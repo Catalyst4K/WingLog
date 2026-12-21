@@ -143,7 +143,8 @@
   --radius: 0.5rem;
 
   /* Glass (docs glass-shell.md step 1; glass round 4 kit): the panel over the sky, and the solid fill for dialogs and menus. */
-  --glass-panel: rgba(255, 254, 251, 0.74);
+  /* Light enough for the sky, globe and map to show through, with quiet text still readable over all three. */
+  --glass-panel: rgba(255, 254, 251, 0.54);
   --glass-edge: rgba(255, 255, 255, 0.72);
   --glass-top-edge: rgba(255, 255, 255, 0.9);
   --glass-shadow: 0 8px 28px rgba(40, 50, 60, 0.16);

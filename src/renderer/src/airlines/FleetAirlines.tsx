@@ -114,7 +114,7 @@ function Editor(
   const [mode, setMode] = useState(p.mode)
   const currentId = p.page
   const [keep, setKeep] = useState(false)
-  const [ids, setIds] = useState(() => p.candidates.slice(0, 1).map((plane) => plane.id))
+  const [ids, setIds] = useState<number[]>([])
   const [form, setForm] = useState(() => airlineForm(a))
   const [used, setUsed] = useState<string[]>([])
   const [busy, setBusy] = useState(false)

@@ -312,7 +312,13 @@ describe('FleetView', () => {
     await user.click(await screen.findByRole('button', { name: /Atlantic/ }))
     await user.click(screen.getByText('Move aircraft here…'))
     expect(screen.getByText(/Flights already flown/)).toBeInTheDocument()
-    await user.click(screen.getAllByRole('button', { name: /Move aircraft here/ }).at(-1)!)
+    const move = screen.getAllByRole('button', { name: /Move aircraft here/ }).at(-1)!
+    // No aircraft is ticked for the pilot, so nothing moves by accident.
+    const choice = within(screen.getByRole('dialog')).getByRole('checkbox')
+    expect(choice).not.toBeChecked()
+    expect(move).toBeDisabled()
+    await user.click(choice)
+    await user.click(move)
     expect(api.aircraftUpdate).toHaveBeenCalledWith({ id: 4, airlineId: 42 })
   })
 
