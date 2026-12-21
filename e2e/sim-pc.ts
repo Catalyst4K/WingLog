@@ -1,10 +1,11 @@
 /**
  * `npm run sim:pc`: a pretend sim PC on this computer, and a WingLog window paired with it, to try the features that need the simulator,
  * GSX or BeyondATC without any of them. The PC is a second, hidden WingLog replaying a recorded flight, with stand-ins for GSX and
- * BeyondATC. Both use throwaway profiles and talk only over this computer's own address, so nothing here reaches the real logbook or the
- * cloud; only the map's own pictures come from the internet. Choices: `npm run sim:pc -- --flight arrival --speed 20`.
+ * BeyondATC. Both use throwaway profiles and talk to each other only over this computer's own address, so nothing here reaches the real logbook
+ * or the cloud. The map, airline logos, an aircraft's Look up and SimBrief still use the internet, as in the app. Choices: `npm run sim:pc -- --flight arrival --speed 20`,
+ * and `--free` for a free flight, with no plan.
  */
-import { spawn } from 'node:child_process'
+import { spawn, type ChildProcess } from 'node:child_process'
 import {
   copyFileSync,
   mkdirSync,
@@ -12,29 +13,26 @@ import {
   readFileSync,
   rmSync,
   symlinkSync,
+  unlinkSync,
   writeFileSync
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { parseArgs } from 'node:util'
+import { setTimeout as delay } from 'node:timers/promises'
 import type { Page } from '@playwright/test'
 import { FakeBeyondAtcServer, FREQUENCIES_RESPONSE, LARGE_REAL_SNAPSHOT } from './beyondatc-server'
 import { FakeGsxRemoteServer } from './gsx-remote-server'
 import { ScriptedGsx } from './gsx-routine-session'
 import { freePort } from './lan-device'
 import { launchApp, type LaunchedApp } from './launch-app'
-import { FLIGHTS, seedSimPc, type ReplayFlight } from './sim-pc-seed'
+import { seedSimPc } from './sim-pc-seed'
+import { planFromRecording, readOptions, trimRecording, type SimPcOptions } from '../scripts/sim-pc-recording'
 
 const LOOPBACK = '127.0.0.1'
-const DEFAULT_SPEED = 10
-const MAX_SPEED = 200
 /** How long the pretend GSX takes to arrive at the aircraft, and then to do the work. */
 const GSX_ARRIVES_MS = 4_000
 const GSX_WORKS_MS = 20_000
 const CONNECT_TIMEOUT_MS = 15_000
-/** How much of the recording's time at the gate is kept, and the speed that ends it. */
-const KEPT_PARKED_MS = 60_000
-const MOVING_MS = 2
 
 /** What BeyondATC says each time it is asked for more, in turn. */
 const CONVERSATION = [
@@ -57,70 +55,87 @@ const HELP = `
   q  Stop
 `
 
-interface Session {
-  flight: ReplayFlight
-  speed: number
+/** The checkout's folders the built copy borrows. */
+const BORROWED = ['node_modules', 'drizzle', 'resources', 'build']
+
+interface Session extends SimPcOptions {
   /** Undone last to first when the session ends. */
   closing: (() => Promise<unknown> | void)[]
 }
 
-function readOptions(): { flight: ReplayFlight; speed: number } {
-  const { values } = parseArgs({ options: { flight: { type: 'string' }, speed: { type: 'string' } } })
-  const flight = FLIGHTS[values.flight ?? 'hop']
-  if (!flight) throw new Error(`--flight is one of: ${Object.keys(FLIGHTS).join(', ')}`)
-  const speed = Number(values.speed ?? DEFAULT_SPEED)
-  if (!(speed >= 1 && speed <= MAX_SPEED)) throw new Error(`--speed is from 1 to ${MAX_SPEED}`)
-  return { flight, speed }
+const folders: string[] = []
+let builder: ChildProcess | null = null
+
+function temporaryFolder(name: string): string {
+  const folder = mkdtempSync(join(tmpdir(), name))
+  folders.push(folder)
+  return folder
+}
+
+/** Runs as the process ends, however it ends: Playwright ends it by itself on Ctrl+C. */
+function removeFolders(): void {
+  builder?.kill()
+  process.chdir(tmpdir())
+  for (const folder of folders.splice(0)) {
+    // The links first, so nothing can follow one into the checkout.
+    for (const name of BORROWED) {
+      try {
+        unlinkSync(join(folder, name))
+      } catch {
+        // A profile has none.
+      }
+    }
+    try {
+      rmSync(folder, { recursive: true, force: true, maxRetries: 5 })
+    } catch (err) {
+      console.warn(`Couldn't remove ${folder}: ${String(err)}`)
+    }
+  }
 }
 
 /** Runs one of the project's own build tools, showing its output only if it fails. */
-function build(tool: string, args: string[], env: Record<string, string>): Promise<void> {
+function build(script: string, args: string[], env: Record<string, string> = {}): Promise<void> {
   return new Promise((done, failed) => {
-    const child = spawn(join('node_modules', '.bin', tool), args, {
-      env: { ...process.env, ...env },
-      shell: process.platform === 'win32'
+    const child = spawn(process.execPath, [join('node_modules', script), ...args], {
+      env: { ...process.env, ...env }
     })
+    builder = child
     let output = ''
     child.stdout.on('data', (data: Buffer) => (output += data.toString()))
     child.stderr.on('data', (data: Buffer) => (output += data.toString()))
     child.once('error', failed)
-    child.once('exit', (code) => (code === 0 ? done() : failed(new Error(`${tool} failed\n${output}`))))
+    child.once('exit', (code) => {
+      builder = null
+      if (code === 0) done()
+      else failed(new Error(`${script} failed\n${output}`))
+    })
   })
 }
 
 /** Builds the app into a folder of its own, so a session left open doesn't mind the checkout being rebuilt under it. */
-async function buildCopy(session: Session): Promise<void> {
-  const copy = mkdtempSync(join(tmpdir(), 'winglog-sim-pc-'))
-  session.closing.push(() => {
-    process.chdir(tmpdir())
-    rmSync(copy, { recursive: true, force: true })
-  })
+async function buildCopy(): Promise<void> {
+  const copy = temporaryFolder('winglog-sim-pc-')
   copyFileSync('package.json', join(copy, 'package.json'))
-  for (const folder of ['node_modules', 'drizzle', 'resources', 'build']) {
+  for (const folder of BORROWED) {
     symlinkSync(resolve(folder), join(copy, folder), 'junction')
   }
   const out = join(copy, 'out')
   mkdirSync(out)
-  const flags = { WINGLOG_MULTI_DEVICE: '1', WINGLOG_E2E_REPLAY_HOST_BUILD: '1', WINGLOG_CLOUD_SYNC: '0' }
-  await build('electron-vite', ['build', '--outDir', out], flags)
-  await build('vite', ['build', '--config', 'config/vite.lan.config.ts', '--outDir', join(out, 'lan')], {})
+  const flags = {
+    WINGLOG_MULTI_DEVICE: '1',
+    WINGLOG_E2E_REPLAY_HOST_BUILD: '1',
+    WINGLOG_CLOUD_SYNC: '0',
+    WINGLOG_DEV_BUILD: '0'
+  }
+  await build('electron-vite/bin/electron-vite.js', ['build', '--outDir', out], flags)
+  await build('vite/bin/vite.js', [
+    'build',
+    '--config',
+    'config/vite.lan.config.ts',
+    '--outDir',
+    join(out, 'lan')
+  ])
   process.chdir(copy)
-}
-
-interface RecordedEvent {
-  tOffsetMs: number
-  data?: { groundSpeedMs?: number }
-}
-
-/** Copies a recording without most of its time at the gate (16 minutes of the short hop's), so it moves soon after tracking starts. */
-function trimRecording(source: string, target: string): void {
-  const [header, ...lines] = readFileSync(source, 'utf8').trim().split('\n')
-  const events = lines.map((line) => JSON.parse(line) as RecordedEvent)
-  const moves = events.find((event) => (event.data?.groundSpeedMs ?? 0) > MOVING_MS)?.tOffsetMs ?? 0
-  const from = Math.max(0, moves - KEPT_PARKED_MS)
-  const kept = events.filter((event) => event.tOffsetMs >= from)
-  const shifted = kept.map((event) => JSON.stringify({ ...event, tOffsetMs: event.tOffsetMs - from }))
-  writeFileSync(target, [header, ...shifted, ''].join('\n'))
 }
 
 /** GSX's stand-in: whatever is asked for arrives, works and finishes by itself. */
@@ -141,9 +156,14 @@ async function startGsx(session: Session): Promise<{ server: FakeGsxRemoteServer
 }
 
 /** The sim PC: a hidden WingLog, parked until tracking starts, then flying the recorded flight. */
-async function startHost(session: Session, fixture: string, atc: FakeBeyondAtcServer): Promise<LaunchedApp> {
-  const profile = mkdtempSync(join(tmpdir(), 'winglog-sim-pc-profile-'))
-  session.closing.push(() => rmSync(profile, { recursive: true, force: true }))
+async function startHost(
+  session: Session,
+  recording: string,
+  atc: FakeBeyondAtcServer
+): Promise<LaunchedApp> {
+  const profile = temporaryFolder('winglog-sim-pc-profile-')
+  const fixture = resolve('flight.ndjson')
+  writeFileSync(fixture, recording)
   const host = await launchApp({
     userDataDir: profile,
     env: {
@@ -158,7 +178,8 @@ async function startHost(session: Session, fixture: string, atc: FakeBeyondAtcSe
   session.closing.push(host.cleanup)
   // Parked until the pilot presses Start tracking.
   await host.window.evaluate(() => window.winglog.settingsSetTracking({ autoStart: false, autoFinish: true }))
-  await seedSimPc(host.window, profile, session.flight)
+  const plan = session.free ? null : planFromRecording(recording, session.flight, session.speed)
+  await seedSimPc(host.window, profile, session.flight, plan)
   return host
 }
 
@@ -167,18 +188,34 @@ async function startClient(session: Session, host: LaunchedApp, port: number): P
   const code = await host.window.evaluate(
     async () => (await window.winglog.lanStartPairing('twin')).twinPairing?.code ?? ''
   )
+  const profile = temporaryFolder('winglog-sim-pc-window-')
+  const env = { WINGLOG_E2E_LAN_ADDRESS: LOOPBACK }
+  if (process.platform === 'win32') {
+    // A Windows PC starts as a sim PC itself, and which one it is is read only as it starts.
+    const setup = await launchApp({ userDataDir: profile, env: { ...env, WINGLOG_E2E_WINDOW: 'hidden' } })
+    await setup.window.evaluate(() => window.winglog.settingsSetRunMode('client'))
+    await setup.cleanup()
+  }
   const client = await launchApp({
-    computerLanguage: true,
-    env: { WINGLOG_E2E_LAN_ADDRESS: LOOPBACK, WINGLOG_E2E_WINDOW: 'normal' }
+    userDataDir: profile,
+    // The launch finds the first-run dialog by its English name.
+    computerLanguage: Intl.DateTimeFormat().resolvedOptions().locale.startsWith('en'),
+    env: { ...env, WINGLOG_E2E_WINDOW: 'normal' }
   })
   session.closing.push(client.cleanup)
   await client.window.evaluate(([address, pairing]) => window.winglog.hostLinkPair(address, pairing), [
     `${LOOPBACK}:${port}`,
     code
   ] as const)
-  await client.window
-    .getByText(/^Connected to the sim PC/)
-    .waitFor({ state: 'attached', timeout: CONNECT_TIMEOUT_MS })
+  await client.window.waitForFunction(
+    async () => (await window.winglog.hostLinkGetStatus()).state === 'connected',
+    undefined,
+    { timeout: CONNECT_TIMEOUT_MS }
+  )
+  // On a Mac closing the window only hides it; here it ends the session.
+  await client.app.evaluate(({ app, BrowserWindow }) => {
+    BrowserWindow.getAllWindows()[0]?.once('close', () => app.quit())
+  })
   return client.window
 }
 
@@ -190,7 +227,6 @@ function keyActions(
 ): Record<string, () => Promise<string> | string> {
   let said = 0
   let plugged = true
-  let shown = false
   return {
     a: () => {
       const lines = CONVERSATION[said++ % CONVERSATION.length]
@@ -209,12 +245,13 @@ function keyActions(
       return plugged ? 'The sim PC is back.' : 'The sim PC is unplugged. Press d to plug it back in.'
     },
     w: async () => {
-      shown = !shown
-      await host.app.evaluate(({ BrowserWindow }, show) => {
+      const shown = await host.app.evaluate(({ BrowserWindow }) => {
         const window = BrowserWindow.getAllWindows()[0]
-        if (show) window?.show()
-        else window?.hide()
-      }, shown)
+        if (!window) return false
+        if (window.isVisible()) window.hide()
+        else window.show()
+        return window.isVisible()
+      })
       return shown ? "The sim PC's window is open." : "The sim PC's window is hidden."
     },
     p: async () => {
@@ -226,13 +263,12 @@ function keyActions(
   }
 }
 
-/** Answers the keys until q, Ctrl+C or the window closing. */
-async function runMenu(page: Page, actions: ReturnType<typeof keyActions>): Promise<void> {
+/** Answers the keys until q, Ctrl+C or either WingLog closing. */
+async function runMenu(host: LaunchedApp, page: Page, actions: ReturnType<typeof keyActions>): Promise<void> {
   const input = process.stdin
   await new Promise<void>((stop) => {
     page.once('close', () => stop())
-    process.once('SIGINT', () => stop())
-    process.once('SIGTERM', () => stop())
+    host.app.once('close', () => stop())
     if (input.isTTY) input.setRawMode(true)
     input.resume()
     input.on('data', (data: Buffer) => {
@@ -252,18 +288,17 @@ async function runMenu(page: Page, actions: ReturnType<typeof keyActions>): Prom
 }
 
 async function run(session: Session): Promise<void> {
-  const recording = resolve('src/main/tracking/__fixtures__', session.flight.fixture)
+  const recording = trimRecording(
+    readFileSync(join('src/main/tracking/__fixtures__', session.flight.fixture), 'utf8')
+  )
   console.log('Building WingLog from this checkout…')
-  await buildCopy(session)
-  // The session now runs in the copy's folder, which goes when it ends.
-  const fixture = resolve('flight.ndjson')
-  trimRecording(recording, fixture)
+  await buildCopy()
 
   console.log('Starting the pretend sim PC…')
   const atc = await FakeBeyondAtcServer.start()
   session.closing.push(() => atc.stop())
   const { server, gsx } = await startGsx(session)
-  const host = await startHost(session, fixture, atc)
+  const host = await startHost(session, recording, atc)
   const port = await freePort()
   await host.window.evaluate(
     async ([lanPort, gsxPort, address]) => {
@@ -274,7 +309,12 @@ async function run(session: Session): Promise<void> {
     },
     [port, server.port, LOOPBACK] as const
   )
-  await Promise.all([atc.waitForConnection(), server.waitForConnection()])
+  await Promise.race([
+    Promise.all([atc.waitForConnection(), server.waitForConnection()]),
+    delay(CONNECT_TIMEOUT_MS).then(() => {
+      throw new Error("The pretend sim PC didn't reach the pretend GSX and BeyondATC.")
+    })
+  ])
   gsx.sendBootSnapshot()
   atc.sendLines(...LARGE_REAL_SNAPSHOT, ...FREQUENCIES_RESPONSE)
 
@@ -286,21 +326,39 @@ Ready. The WingLog window is paired with a pretend sim PC.
   To fly: open Track and press Start tracking. RPA72 ${dep} → ${arr} plays at ${session.speed} times real speed.
   Ground services: ask for anything; each one takes about 25 seconds.
 ${HELP}`)
-  await runMenu(page, keyActions(host, atc, port))
+  await runMenu(host, page, keyActions(host, atc, port))
+}
+
+async function closeSession(session: Session): Promise<void> {
+  for (const close of session.closing.splice(0).reverse()) {
+    await Promise.resolve()
+      .then(close)
+      .catch((err: unknown) => console.warn(String(err)))
+  }
 }
 
 async function main(): Promise<void> {
-  const session: Session = { ...readOptions(), closing: [] }
+  const session: Session = { ...readOptions(process.argv.slice(2)), closing: [] }
+  let stopping = false
+  const stop = (): void => {
+    if (stopping) return
+    stopping = true
+    console.log('Closing…')
+    void closeSession(session).finally(() => process.exit(130))
+  }
+  process.on('exit', removeFolders)
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) process.on(signal, stop)
   try {
     await run(session)
+    if (!stopping) console.log('Closing…')
+  } catch (err) {
+    // Stopping while it starts makes whatever was starting fail.
+    if (!stopping) throw err
   } finally {
-    console.log('Closing…')
-    for (const close of session.closing.reverse()) {
-      await Promise.resolve()
-        .then(close)
-        .catch((err: unknown) => console.warn(String(err)))
-    }
+    if (!stopping) await closeSession(session)
   }
+  // The signal's own closing ends the process.
+  if (stopping) await new Promise(() => {})
 }
 
 main()

@@ -32,8 +32,10 @@ const SERVICE_FOR_LABEL: Record<string, string> = {
   'Request Catering service': 'Catering',
   'Request Refueling': 'Refueling',
   'Request Boarding': 'Boarding',
+  'Prepare for Push-back and Departure': 'Departure',
   'Operate Jetway': 'OperateJetways',
   'Request GPU': 'GPU',
+  'Request DeIce': 'DeIce',
   'Request Lavatory service': 'Lavatory',
   'Request Water service': 'Water',
   'Request Cleaning service': 'Cleaning'

@@ -153,37 +153,39 @@ export async function launchApp(options: LaunchAppOptions = {}): Promise<Launche
   })
   // Playwright releases the process handle when the app exits, including on an in-app quit.
   const child = app.process()
-  const window = await app.firstWindow()
-  await window.waitForLoadState('domcontentloaded')
-  if (!options.keepSetup) {
-    // Asking is side-effect free for a new install, and the app has already asked (and so
-    // already settled an upgraded profile) by the time this runs.
-    const setup = await window.evaluate(() => (globalThis as unknown as Window).winglog.setupGetState())
-    if (setup.show) {
-      await window.getByRole('dialog', { name: 'Welcome to WingLog' }).waitFor()
-      await window.keyboard.press('Escape')
-      await window.getByRole('dialog').waitFor({ state: 'hidden' })
+  const cleanup = async (): Promise<void> => {
+    // An error dialog in the app's main process (an uncaught exception) blocks it, and with it app.close(): don't hang the test on it.
+    const closed = await Promise.race([
+      app.close().then(() => true),
+      new Promise<boolean>((resolve) => setTimeout(() => resolve(false), CLOSE_TIMEOUT_MS))
+    ])
+    // A graceful termination can ask the same close question again. Only force
+    // the child we launched, and wait for its exit before removing its profile.
+    if (!closed && child.exitCode === null && child.signalCode === null) {
+      const exited = once(child, 'exit')
+      child.kill('SIGKILL')
+      await exited
     }
+    keepErrorLog(userDataDir)
+    if (ownedUserDataDir) rmSync(userDataDir, { recursive: true, force: true })
   }
-
-  return {
-    app,
-    window,
-    cleanup: async () => {
-      // An error dialog in the app's main process (an uncaught exception) blocks it, and with it app.close(): don't hang the test on it.
-      const closed = await Promise.race([
-        app.close().then(() => true),
-        new Promise<boolean>((resolve) => setTimeout(() => resolve(false), CLOSE_TIMEOUT_MS))
-      ])
-      // A graceful termination can ask the same close question again. Only force
-      // the child we launched, and wait for its exit before removing its profile.
-      if (!closed && child.exitCode === null && child.signalCode === null) {
-        const exited = once(child, 'exit')
-        child.kill('SIGKILL')
-        await exited
+  try {
+    const window = await app.firstWindow()
+    await window.waitForLoadState('domcontentloaded')
+    if (!options.keepSetup) {
+      // Asking is side-effect free for a new install, and the app has already asked (and so
+      // already settled an upgraded profile) by the time this runs.
+      const setup = await window.evaluate(() => (globalThis as unknown as Window).winglog.setupGetState())
+      if (setup.show) {
+        await window.getByRole('dialog', { name: 'Welcome to WingLog' }).waitFor()
+        await window.keyboard.press('Escape')
+        await window.getByRole('dialog').waitFor({ state: 'hidden' })
       }
-      keepErrorLog(userDataDir)
-      if (ownedUserDataDir) rmSync(userDataDir, { recursive: true, force: true })
     }
+    return { app, window, cleanup }
+  } catch (err) {
+    // A launch that fails part way leaves no app or profile behind.
+    await cleanup()
+    throw err
   }
 }

@@ -1,28 +1,16 @@
-/** What the pretend sim PC (sim-pc.ts) holds before the Mac pairs with it: a fleet, an airline, past flights, a schedule and stands. */
+/** What the pretend sim PC (sim-pc.ts) holds before the window pairs with it: a fleet, an airline, past flights, a schedule and stands. */
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import type { Page } from '@playwright/test'
+import type { FlightPlan, ReplayFlight } from '../scripts/sim-pc-recording'
 
 const MINUTE_MS = 60_000
 const HOUR_MS = 60 * MINUTE_MS
 const DAY_MS = 24 * HOUR_MS
+/** The running app may be writing to the same database. */
+const DB_WAIT_MS = 5_000
 /** Between two stands of the pretend row, in degrees of latitude (about 60 m). */
 const STAND_GAP_DEG = 0.00054
-
-/** The flight the replay flies. */
-export interface ReplayFlight {
-  fixture: string
-  dep: string
-  arr: string
-  icaoType: string
-}
-
-/** The recorded flights to choose from, by the name typed after `--flight`. */
-export const FLIGHTS: Record<string, ReplayFlight> = {
-  hop: { fixture: 'short-hop-egll-egcc.ndjson', dep: 'EGLL', arr: 'EGCC', icaoType: 'A320' },
-  arrival: { fixture: 'approach-iaf-egll.ndjson', dep: 'WSSS', arr: 'EGLL', icaoType: 'A388' },
-  'go-around': { fixture: 'approach-go-around-zjsy.ndjson', dep: 'VHHH', arr: 'ZJSY', icaoType: 'A320' }
-}
 
 /** Past flights: aircraft (by its place in the fleet), route and minutes from gate to gate. */
 const PAST: [number, string, string, number][] = [
@@ -49,8 +37,14 @@ const AHEAD: [number, string, string, string, number][] = [
  * @param page The sim PC's window.
  * @param profile Its profile folder.
  * @param flight The flight the replay flies.
+ * @param plan Its plan (planFromRecording), or null for a free flight.
  */
-export async function seedSimPc(page: Page, profile: string, flight: ReplayFlight): Promise<void> {
+export async function seedSimPc(
+  page: Page,
+  profile: string,
+  flight: ReplayFlight,
+  plan: FlightPlan | null
+): Promise<void> {
   const now = Date.now()
   const fleet = await page.evaluate(async (icaoType) => {
     const api = window.winglog
@@ -74,7 +68,7 @@ export async function seedSimPc(page: Page, profile: string, flight: ReplayFligh
     return ids
   }, flight.icaoType)
 
-  const db = new DatabaseSync(join(profile, 'winglog.db'))
+  const db = new DatabaseSync(join(profile, 'winglog.db'), { timeout: DB_WAIT_MS })
   try {
     for (const [index, [plane, dep, arr, minutes]] of PAST.entries()) {
       const out = now - (PAST.length - index) * 3 * DAY_MS
@@ -112,17 +106,24 @@ export async function seedSimPc(page: Page, profile: string, flight: ReplayFligh
       fleet
     ] as const
   )
-  await createFlight(page, { aircraftId: fleet[0], dep: flight.dep, arr: flight.arr, number: 'RPA72' })
+  await createFlight(page, { aircraftId: fleet[0], dep: flight.dep, arr: flight.arr, number: 'RPA72', plan })
 }
 
 async function createFlight(
   page: Page,
-  flight: { aircraftId: number; dep: string; arr: string; number: string }
+  flight: { aircraftId: number; dep: string; arr: string; number: string; plan?: FlightPlan | null }
 ): Promise<number> {
   return page.evaluate(
-    async ({ aircraftId, dep, arr, number }) =>
-      (await window.winglog.flightCreate({ aircraftId, depIcao: dep, arrIcao: arr, flightNumber: number }))
-        .id,
+    async ({ aircraftId, dep, arr, number, plan }) =>
+      (
+        await window.winglog.flightCreate({
+          ...plan,
+          aircraftId,
+          depIcao: dep,
+          arrIcao: arr,
+          flightNumber: number
+        })
+      ).id,
     flight
   )
 }
