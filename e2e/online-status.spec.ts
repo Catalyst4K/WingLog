@@ -137,7 +137,10 @@ test('a flight flown while online is recorded with its network and callsign, and
 
     // Finish it (once it has landed) and find it in the Logbook with its network and callsign.
     await flightLanded(window)
-    await window.getByRole('button', { name: 'Details' }).click()
+    await window
+      .getByRole('region', { name: 'Flight in progress' })
+      .getByRole('button', { name: 'More' })
+      .click()
     await window.getByRole('button', { name: 'Finish & save' }).click()
     const confirmDialog = window.getByRole('alertdialog')
     await confirmDialog.getByRole('button', { name: 'Finish & save' }).click()

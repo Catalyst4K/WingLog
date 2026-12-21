@@ -1,4 +1,4 @@
-/** The Track tab's flying card (board 09: the flight, the phase, the ETA, Details) and the end dialog. */
+/** The Track tab's flying card (board 09: the flight, the phase, the ETA, More) and the end dialog. */
 
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { useState } from 'react'
@@ -140,7 +140,7 @@ function FlightFacts(props: { aircraft: string | null; times: TrackTimes }): Rea
 }
 
 /**
- * Details, or Less once open: shows and hides the flight's facts and its Cancel, File and Finish buttons.
+ * More, or Less once open: shows and hides the flight's facts and its Cancel, File and Finish buttons.
  *
  * @param props Whether the details are open, and the handler.
  * @returns The element.
@@ -149,14 +149,14 @@ function DetailsToggle(props: { open: boolean; onToggle: () => void }): React.JS
   const { t } = useTranslation()
   return (
     <Button type="button" variant="ghost" size="sm" aria-expanded={props.open} onClick={props.onToggle}>
-      {props.open ? t('trackView.less') : t('trackView.details')}
+      {props.open ? t('trackView.less') : t('trackView.more')}
       {props.open ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
     </Button>
   )
 }
 
 /**
- * The flight being tracked, as board 09 draws it: the flight, its phase, the ETA and Details; then the procedures row (`toolbar`). Details
+ * The flight being tracked, as board 09 draws it: the flight, its phase, the ETA and More; then the procedures row (`toolbar`). More
  * opens the plan's time, the aircraft, Flown, To go, a free flight's airports, and Cancel flight set apart from File and Finish & save;
  * whether it is open is remembered (ui-memory.ts).
  *
@@ -198,7 +198,7 @@ export function ActiveFlightCard(props: {
   return (
     <section className="glass-panel flex flex-col gap-3 p-4" aria-label={t('trackView.flightInProgress')}>
       {props.narrow ? (
-        // At 760 the flight and the ETA, then the phase and Details (board 09).
+        // At 760 the flight and the ETA, then the phase and More (board 09).
         <>
           <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
             {identity}

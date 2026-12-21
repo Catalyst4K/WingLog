@@ -18,9 +18,9 @@ your setup; the **Start tracking** button always works.
 
 No SimBrief plan? Press **Free flight** to track whatever you're flying: a VFR hop, circuits, a
 sightseeing loop. The aircraft can be left as *None* and added to your fleet later from the Logbook.
-Press **Details** on the flight's card to fill in **Departure** and **Destination** whenever you know
+Press **More** on the flight's card to fill in **Departure** and **Destination** whenever you know
 them; the real arrival airport is worked out from where you actually land. **Finish & save** and
-**Cancel flight** are in Details too, as they are for a planned flight.
+**Cancel flight** are there too, as they are for a planned flight.
 
 ## The map
 

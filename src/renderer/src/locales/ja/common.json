@@ -924,7 +924,7 @@
     },
     "flightInProgress": "飛行中",
     "change": "変更",
-    "details": "詳細",
+    "more": "もっと見る",
     "less": "閉じる",
     "plannedTitle": "予定便",
     "startsByItself": "機体が動き出すと自動で開始します",
