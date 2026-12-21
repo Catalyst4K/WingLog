@@ -73,7 +73,8 @@ You can run your own airlines, each with its own fleet, schedule and logbook. Ai
 Along the top of Fleet, **All** shows every aircraft, **Personal** your own, and each airline has its own page with its mark and the
 number of aircraft in it.
 
-- **New airline** asks for a name, the ICAO and IATA codes, a callsign, a hub airport and a colour. Choose a picture for the airline's
+- **New airline** asks for a name, the ICAO and IATA codes, a callsign, a hub airport and a colour: one of eight, or your own with
+  **Custom colour**. Choose a picture for the airline's
   mark, or use its IATA code on the colour. If a code is also a real airline's, WingLog tells you; you can still use it.
 - **Edit airline** on an airline's page changes any of these.
 - **Move aircraft here…** brings aircraft into the airline. You can also set an aircraft's **Fleet** on its edit page. Flights already

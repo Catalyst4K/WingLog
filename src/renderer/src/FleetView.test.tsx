@@ -229,6 +229,51 @@ describe('FleetView', () => {
       undefined
     )
   })
+  it('picks a named colour from the keyboard, previews the mark, and saves it', async () => {
+    const user = userEvent.setup()
+    const api = setWinglog({
+      fleetAirlineCodes: vi.fn().mockResolvedValue([]),
+      fleetAirlineSave: vi.fn().mockResolvedValue(airline)
+    })
+    render(<FleetView onOpenFlightInLogbook={vi.fn()} />)
+    await user.click(await screen.findByRole('button', { name: /New airline/ }))
+    const sheet = within(screen.getByRole('dialog', { name: /New airline/ }))
+    expect(sheet.getAllByRole('radio')).toHaveLength(8)
+    expect(sheet.getByRole('radio', { name: 'Teal' })).toBeChecked()
+    await user.type(sheet.getByLabelText('Name'), 'Atlantic')
+    await user.type(sheet.getByLabelText('IATA'), 'k3')
+    await user.click(sheet.getByRole('radio', { name: 'Teal' }))
+    await user.keyboard('{ArrowRight}')
+    expect(sheet.getByRole('radio', { name: 'Navy' })).toBeChecked()
+    for (const mark of sheet.getAllByTitle('Atlantic')) {
+      expect(mark).toHaveTextContent('K3')
+      expect(mark).toHaveStyle({ backgroundColor: '#1a3a6d', color: 'rgb(255, 255, 255)' })
+    }
+    await user.click(sheet.getByRole('button', { name: 'Save' }))
+    expect(api.fleetAirlineSave).toHaveBeenCalledWith(
+      expect.objectContaining({ iata: 'K3', colour: '#1a3a6d' }),
+      undefined
+    )
+  })
+
+  it('keeps a saved colour outside the eight, and drops a cancelled change', async () => {
+    const user = userEvent.setup()
+    setWinglog({
+      fleetAirlines: vi.fn().mockResolvedValue([{ ...airline, colour: '#F0E68C', logo: null }]),
+      fleetAirlineCodes: vi.fn().mockResolvedValue([])
+    })
+    render(<FleetView onOpenFlightInLogbook={vi.fn()} />)
+    await user.click(await screen.findByRole('button', { name: /Atlantic/ }))
+    await user.click(screen.getByText('Edit airline'))
+    expect(screen.getByLabelText('Custom colour')).toHaveValue('#f0e68c')
+    for (const radio of screen.getAllByRole('radio')) expect(radio).not.toBeChecked()
+    await user.click(screen.getByRole('radio', { name: 'Crimson' }))
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    await user.click(screen.getByText('Edit airline'))
+    expect(screen.getByLabelText('Custom colour')).toHaveValue('#f0e68c')
+    expect(screen.getByRole('radio', { name: 'Crimson' })).not.toBeChecked()
+  })
+
   it.each([false, true])('filters the aircraft and confirms deletion with keep active = %s', async (keep) => {
     const user = userEvent.setup()
     const api = setWinglog({

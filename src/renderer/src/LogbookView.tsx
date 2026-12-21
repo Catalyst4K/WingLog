@@ -1,6 +1,7 @@
 /** The Logbook tab: the flight and landing lists over the globe (`LogbookList`), Stats, and each flight's detail. */
 
-import { AirlineChips, AirlineMark } from './airlines/FleetAirlines'
+import { AirlineChips } from './airlines/FleetAirlines'
+import { AirlineMark } from './airlines/AirlineMark'
 import { useClientPairing } from './app/use-host-link'
 import { useAirlineLogbook } from './logbook/use-airline-logbook'
 import { winglogApi } from './data/winglog-api'

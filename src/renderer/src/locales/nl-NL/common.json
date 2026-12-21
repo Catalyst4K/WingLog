@@ -482,7 +482,7 @@
     "cancel": "Annuleren",
     "fleet": "Vloot",
     "hint": "Kies Persoonlijk of een van je maatschappijen. SimBrief gebruikt de exploitant.",
-    "editHint": "Naam, codes en kleur van deze maatschappij.",
+    "editHint": "Het logo staat in Vloot, Vluchtschema en Logboek.",
     "history": "Uitgevoerde vluchten blijven bij hun oorspronkelijke maatschappij.",
     "name": "Naam",
     "icao": "ICAO",
@@ -495,7 +495,18 @@
     "code": "IATA-code gebruiken",
     "used": "Een echte maatschappij gebruikt ook {{code}}. Je kunt deze code toch gebruiken.",
     "consequences": "{{name}} en de geplande vluchten verwijderen? De actieve toestellen ({{total}}) gaan naar Persoonlijk en worden buiten dienst gesteld. Eerdere vluchten behouden de naam van de maatschappij.",
-    "keep": "Toestellen actief houden onder Persoonlijk"
+    "keep": "Toestellen actief houden onder Persoonlijk",
+    "colours": {
+      "teal": "Blauwgroen",
+      "navy": "Marineblauw",
+      "brick": "Steenrood",
+      "green": "Groen",
+      "purple": "Paars",
+      "orange": "Oranje",
+      "charcoal": "Antraciet",
+      "crimson": "Karmozijnrood",
+      "custom": "Eigen kleur"
+    }
   },
   "fleetView": {
     "globeLabel": "Waar je toestellen staan",
@@ -1595,7 +1606,9 @@
       "mostFlownFirst": "meest gevlogen eerst",
       "empty": "Je routes vanaf hier verschijnen na je eerste vlucht.",
       "none": "Nog geen vluchten vanaf hier.",
-      "openDispatch": "Planning openen"
+      "openDispatch": "Planning openen",
+      "replaceHint": "De vlucht naar {{icao}} vervangt het plan in Planning.",
+      "replace": "Plan vervangen"
     },
     "pair": {
       "title": "Koppelen met je sim-pc"

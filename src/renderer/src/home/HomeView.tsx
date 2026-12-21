@@ -22,6 +22,9 @@ import {
 } from './home-globe'
 import { HomePane, LoadFailedCard, PairCard, type PaneActions } from './HomePane'
 import { HomeTotals } from './HomeTotals'
+import { asyncHandler } from '../report-error'
+import { useConfirm } from '../hooks/use-confirm'
+import type { DraftRoute } from '../app/use-app-state'
 import { useGlassFade } from './use-glass-fade'
 import { useHomeData } from './use-home-data'
 
@@ -31,14 +34,16 @@ const NARROW_GLOBE_BOX = `min(${NARROW_MAX_RADIUS_PX * 2 + 24}px, calc(100vw - 1
 /**
  * The Home tab.
  *
- * @param props Where Home's links lead: Track, Dispatch, a flight in the Logbook, the Logbook's Stats tab, and Connect to a sim PC.
+ * @param props Where Home's links lead: Track, Dispatch, a flight in the Logbook, the Logbook's Stats tab, and Connect to a sim PC; and
+ *   whether Dispatch holds a draft, which a suggestion replaces only once the pilot says so.
  * @returns The element.
  */
 export function HomeView(
-  props: PaneActions & { onOpenStats: () => void; onConnect: () => void }
+  props: PaneActions & { onOpenStats: () => void; onConnect: () => void; hasDraft?: boolean }
 ): React.JSX.Element {
   const { t } = useTranslation()
   const { data, failed, reload } = useHomeData()
+  const [confirm, confirmDialog] = useConfirm()
   const pairing = useClientPairing()
   const narrow = useNarrowWindow()
   const fade = useGlassFade()
@@ -76,10 +81,30 @@ export function HomeView(
       className={fade.glassClassName}
     />
   )
+  async function planRoute(route: DraftRoute): Promise<void> {
+    if (
+      props.hasDraft &&
+      !(await confirm({
+        title: t('schedule.replace'),
+        description: t('home.fromHere.replaceHint', { icao: route.arrIcao }),
+        confirmLabel: t('home.fromHere.replace')
+      }))
+    )
+      return
+    props.onPlanRoute(route)
+  }
   let pane: React.ReactNode = null
   if (unpaired) pane = <PairCard onConnect={props.onConnect} />
   else if (data)
-    pane = <HomePane nextScheduled={next} data={data} layout={narrow ? 'sheet' : 'column'} {...props} />
+    pane = (
+      <HomePane
+        {...props}
+        nextScheduled={next}
+        data={data}
+        layout={narrow ? 'sheet' : 'column'}
+        onPlanRoute={asyncHandler('Plan a suggested route', planRoute)}
+      />
+    )
   else if (failed) pane = <LoadFailedCard onRetry={reload} />
 
   if (narrow) {
@@ -93,6 +118,7 @@ export function HomeView(
           </div>
         </div>
         {pane && <Sheet className={fade.glassClassName}>{pane}</Sheet>}
+        {confirmDialog}
       </div>
     )
   }
@@ -123,6 +149,7 @@ export function HomeView(
       <span className="glass-panel absolute bottom-3 left-4 z-10 rounded px-2 py-0.5 text-xs text-muted-foreground">
         Natural Earth
       </span>
+      {confirmDialog}
     </div>
   )
 }

@@ -1,10 +1,11 @@
 /** The Dispatch tab: plan or fetch a SimBrief flight, pick its aircraft, and fly it. */
 
 import { winglogApi } from './data/winglog-api'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import type { ScheduleDispatch } from '@shared/ipc'
+import type { DraftRoute } from './app/use-app-state'
 import type { AltitudeUnit, DispatchOfp, ProcedureSelection, WeightUnit, WindSpeedUnit } from '@shared/ipc'
 import { Card, CardContent } from '@/components/ui/card'
 import { DispatchAdvancedDialog } from './DispatchAdvancedDialog'
@@ -40,6 +41,9 @@ export function DispatchView(props: {
    *  tab switch the same way `ofp` does. */
   scheduled?: ScheduleDispatch | null
   clearScheduled?: () => void
+  /** A route suggested on Home, to open the form with; taken once. */
+  draftRoute?: DraftRoute | null
+  onDraftRouteTaken?: () => void
   dispatchedOfpId: string | null
   onDispatchedOfpIdChange: (ofpId: string | null) => void
   /** Discard plan was confirmed: the plan shown goes, and a flight's own plan comes back if one is going. */
@@ -51,7 +55,11 @@ export function DispatchView(props: {
 }): React.JSX.Element {
   const { t } = useTranslation()
   const { ofp } = props
-  const fields = usePlanForm(props.scheduled)
+  const fields = usePlanForm(props.scheduled, props.draftRoute)
+  useEffect(() => {
+    if (props.draftRoute) props.onDraftRouteTaken?.()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, for the route Dispatch opened with
+  }, [])
   const form = {
     ...fields,
     setDepIcao: (icao: string) => {

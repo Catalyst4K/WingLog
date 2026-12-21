@@ -485,7 +485,7 @@
     "cancel": "Annuler",
     "fleet": "Flotte",
     "hint": "Choisissez Personnel ou une de vos compagnies. SimBrief utilise l’exploitant.",
-    "editHint": "Nom, codes et couleur de cette compagnie.",
+    "editHint": "Son logo apparaît dans Flotte, Programme et Carnet.",
     "history": "Les vols effectués restent associés à la compagnie d’origine.",
     "name": "Nom",
     "icao": "OACI",
@@ -498,7 +498,18 @@
     "code": "Utiliser le code IATA",
     "used": "Une compagnie réelle utilise aussi {{code}}. Vous pouvez quand même utiliser ce code.",
     "consequences": "Supprimer {{name}} et ses vols programmés ? Les appareils actifs ({{total}}) passeront dans la flotte personnelle et seront retirés du service. Les vols effectués conservent le nom de la compagnie.",
-    "keep": "Garder les appareils en service dans la flotte personnelle"
+    "keep": "Garder les appareils en service dans la flotte personnelle",
+    "colours": {
+      "teal": "Bleu canard",
+      "navy": "Bleu marine",
+      "brick": "Rouge brique",
+      "green": "Vert",
+      "purple": "Violet",
+      "orange": "Orange",
+      "charcoal": "Anthracite",
+      "crimson": "Cramoisi",
+      "custom": "Couleur personnalisée"
+    }
   },
   "fleetView": {
     "globeLabel": "Où se trouvent vos appareils",
@@ -1608,7 +1619,9 @@
       "mostFlownFirst": "les plus fréquentes d’abord",
       "empty": "Vos routes depuis ici apparaîtront après votre premier vol.",
       "none": "Aucun vol depuis ici pour le moment.",
-      "openDispatch": "Ouvrir Régulation"
+      "openDispatch": "Ouvrir Régulation",
+      "replaceHint": "Le vol vers {{icao}} remplacera le plan affiché dans Régulation.",
+      "replace": "Remplacer le plan"
     },
     "pair": {
       "title": "Appairer avec votre PC du simulateur"

@@ -476,7 +476,7 @@
     "cancel": "取消",
     "fleet": "机队",
     "hint": "选择个人或自己的航空公司。SimBrief 使用运营方信息。",
-    "editHint": "此航空公司的名称、代码和颜色。",
+    "editHint": "其标识显示在机队、航班计划和飞行日志中。",
     "history": "已完成的航班仍归属原航空公司。",
     "name": "名称",
     "icao": "ICAO",
@@ -489,7 +489,18 @@
     "code": "使用 IATA 代码",
     "used": "已有真实航空公司使用 {{code}}。你仍可使用此代码。",
     "consequences": "删除 {{name}} 及其计划航班？现役飞机（{{total}} 架）将转入个人机队并退役。已完成的航班保留航空公司名称。",
-    "keep": "转入个人机队后保持现役"
+    "keep": "转入个人机队后保持现役",
+    "colours": {
+      "teal": "青色",
+      "navy": "藏青色",
+      "brick": "砖红色",
+      "green": "绿色",
+      "purple": "紫色",
+      "orange": "橙色",
+      "charcoal": "炭灰色",
+      "crimson": "绯红色",
+      "custom": "自定义颜色"
+    }
   },
   "fleetView": {
     "globeLabel": "你的飞机所在位置",
@@ -1574,7 +1585,9 @@
       "mostFlownFirst": "飞得最多的在前",
       "empty": "从这里出发的航线会在你的第一个航班之后显示。",
       "none": "还没有从这里出发的航班。",
-      "openDispatch": "打开签派"
+      "openDispatch": "打开签派",
+      "replaceHint": "飞往 {{icao}} 的航班将替换签派中显示的计划。",
+      "replace": "替换计划"
     },
     "pair": {
       "title": "与模拟器电脑配对"

@@ -161,3 +161,34 @@ test('a seeded logbook shows its totals on Home, and they open the Stats tab wit
     rmSync(userDataDir, { recursive: true, force: true })
   }
 })
+
+test('each suggestion on Home opens Dispatch with its own two airports', async () => {
+  const { app, window, cleanup } = await launchApp()
+  try {
+    await app.evaluate(({ ipcMain }) => {
+      ipcMain.removeHandler('logbook:suggestions')
+      ipcMain.handle('logbook:suggestions', () => ({
+        from: 'EGLL',
+        fromPosition: { lat: 51.47, lon: -0.46 },
+        suggestions: ['EGCC', 'KJFK'].map((icao) => ({
+          icao,
+          flights: 2,
+          averageBlockMinutes: null,
+          lastFlownUtc: null
+        }))
+      }))
+    })
+    await window.reload()
+    for (const icao of ['EGCC', 'KJFK']) {
+      await window.getByRole('tab', { name: 'Home' }).click()
+      await window.getByTestId('home-flight-pane').getByRole('button', { name: icao }).click()
+      await expect(window.getByRole('tab', { name: 'Dispatch' })).toHaveAttribute('aria-selected', 'true')
+      const values = await window
+        .getByRole('textbox')
+        .evaluateAll((nodes) => nodes.map((node) => (node as HTMLInputElement).value))
+      expect(values).toEqual(expect.arrayContaining(['EGLL', icao]))
+    }
+  } finally {
+    await cleanup()
+  }
+})

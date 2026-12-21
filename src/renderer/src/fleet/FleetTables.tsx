@@ -2,7 +2,7 @@
 
 import { ShowOnGlobeButton } from '../components/ShowOnGlobeButton'
 import type { Airline } from '@shared/ipc'
-import { AirlineMark } from '../airlines/FleetAirlines'
+import { AirlineMark } from '../airlines/AirlineMark'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import type { Aircraft, AircraftLastParked, FleetStats } from '@shared/ipc'

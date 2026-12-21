@@ -485,7 +485,7 @@
     "cancel": "Annulla",
     "fleet": "Flotta",
     "hint": "Scegli Personale o una delle tue compagnie. SimBrief usa l’operatore.",
-    "editHint": "Nome, codici e colore di questa compagnia.",
+    "editHint": "Il suo simbolo appare in Flotta, Orari e Libretto.",
     "history": "I voli effettuati restano associati alla compagnia originale.",
     "name": "Nome",
     "icao": "ICAO",
@@ -498,7 +498,18 @@
     "code": "Usa codice IATA",
     "used": "Anche una compagnia reale usa {{code}}. Puoi comunque usarlo.",
     "consequences": "Eliminare {{name}} e i voli programmati? Gli aeromobili attivi ({{total}}) passeranno in Personale come ritirati. I voli effettuati mantengono il nome della compagnia.",
-    "keep": "Mantieni attivi gli aeromobili in Personale"
+    "keep": "Mantieni attivi gli aeromobili in Personale",
+    "colours": {
+      "teal": "Ottanio",
+      "navy": "Blu navy",
+      "brick": "Rosso mattone",
+      "green": "Verde",
+      "purple": "Viola",
+      "orange": "Arancione",
+      "charcoal": "Antracite",
+      "crimson": "Cremisi",
+      "custom": "Colore personalizzato"
+    }
   },
   "fleetView": {
     "globeLabel": "Dove si trovano i tuoi aeromobili",
@@ -1608,7 +1619,9 @@
       "mostFlownFirst": "prima le più volate",
       "empty": "Le tue rotte da qui compariranno dopo il tuo primo volo.",
       "none": "Ancora nessun volo da qui.",
-      "openDispatch": "Apri Pianificazione"
+      "openDispatch": "Apri Pianificazione",
+      "replaceHint": "Il volo per {{icao}} sostituirà il piano visualizzato in Pianificazione.",
+      "replace": "Sostituisci piano"
     },
     "pair": {
       "title": "Associa al tuo PC del simulatore"

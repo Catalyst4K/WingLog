@@ -3,7 +3,7 @@
 import { ShowOnGlobeButton } from '../components/ShowOnGlobeButton'
 import { cn } from '@/lib/utils'
 import type { Airline } from '@shared/ipc'
-import { AirlineMark } from '../airlines/FleetAirlines'
+import { AirlineMark } from '../airlines/AirlineMark'
 import { useTranslation } from 'react-i18next'
 import type { LogbookFlight, WeightUnit } from '@shared/ipc'
 import { Badge } from '@/components/ui/badge'

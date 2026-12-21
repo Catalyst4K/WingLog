@@ -1,5 +1,5 @@
 /** The glass schedule and its routes. */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { isRetired } from '@shared/aircraft'
 import type { Airline, Aircraft, FleetStats, ScheduledFlight, ScheduleDispatch } from '@shared/ipc'
@@ -7,10 +7,12 @@ import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
 import { AirlineChips, type FleetPage } from './airlines/FleetAirlines'
 import { CountCard } from './components/CountCard'
-import { ListColumn } from './components/ListColumn'
+import { LIST_STACK_WIDTH, ListColumn } from './components/ListColumn'
+import { ListPageLayout, ListPreviewActions } from './components/ListPreviewActions'
+import { useGlobeTarget, useListPreview } from './components/use-list-preview'
 import { ListGlobe } from './globe/ListGlobe'
 import { useAirportPositions } from './globe/use-airport-positions'
-import { useListFocus } from './globe/use-list-focus'
+import { useListFocus, withGlobeReveal } from './globe/use-list-focus'
 import { useNarrowWindow } from './hooks/use-narrow-window'
 import { useConfirm } from './hooks/use-confirm'
 import { useDataChanged } from './app/use-data-changed'
@@ -44,8 +46,12 @@ export function ScheduleView(props: {
   const [editor, setEditor] = useState<ScheduledFlight | null | undefined>()
   const [confirm, dialog] = useConfirm()
   const [loadError, setLoadError] = useState(false)
-  const narrow = useNarrowWindow()
+  const narrow = useNarrowWindow(LIST_STACK_WIDTH)
   const focus = useListFocus()
+  const [expanded, setExpanded] = useState(false)
+  const { previewRows, rowLimit } = useListPreview(narrow, expanded)
+  const { globeTarget, showGlobe } = useGlobeTarget()
+  const savedScrollRef = useRef({ page: 0, table: 0 })
 
   async function reload(): Promise<void> {
     const api = winglogApi()
@@ -79,7 +85,12 @@ export function ScheduleView(props: {
     })
   }
   const at = routeMapPositions(map)
-  const globe = logbookGlobeInputs(map, null)
+  // Only a row in the chosen fleet keeps its route drawn: another airline's row leaves with the filter.
+  const pinned = rows.find((row) => row.uuid === focus.pinnedKey)
+  const globe = logbookGlobeInputs(
+    map,
+    pinned ? { kind: 'route', dep: pinned.depIcao, arr: pinned.arrIcao } : null
+  )
   const aircraft = data.aircraft.filter((a) => matches(a, page))
   const expected = (a: Aircraft, out: string, id?: number): string | null =>
     expectedAirport(data.rows, a, data.stats, out, id)
@@ -137,10 +148,25 @@ export function ScheduleView(props: {
             select={setSelected}
             count={(id) => data.rows.filter((row) => matches(planes.get(row.aircraftId), id)).length}
           />
-          {narrow && count}
-          <Button disabled={!aircraft.length} onClick={() => setEditor(null)}>
-            {t('schedule.add')}
-          </Button>
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            {narrow && (
+              <ListPreviewActions
+                count={rows.length}
+                previewRows={previewRows}
+                expanded={expanded}
+                onExpandedChange={setExpanded}
+                onShowGlobe={rows.length > 0 ? showGlobe : undefined}
+              />
+            )}
+            <Button
+              size="sm"
+              className="font-semibold any-pointer-coarse:min-h-11"
+              disabled={!aircraft.length}
+              onClick={() => setEditor(null)}
+            >
+              {t('schedule.add')}
+            </Button>
+          </div>
         </div>
       }
     >
@@ -148,13 +174,16 @@ export function ScheduleView(props: {
         <p role="alert">{t('schedule.loadError')}</p>
       ) : (
         <ScheduleRows
-          rows={rows}
+          rows={rows.slice(0, rowLimit)}
+          pinnedKey={pinned?.uuid ?? null}
           planes={planes}
           airlines={data.airlines}
           expected={expected}
           focus={(row) => {
             const centre = routeCentre(at, row.depIcao, row.arrIcao)
-            return centre ? focus.rowHandlers(row.uuid, centre) : undefined
+            return centre
+              ? withGlobeReveal(focus.rowHandlers(row.uuid, centre), narrow ? showGlobe : undefined)
+              : undefined
           }}
           onFly={fly}
           onEdit={setEditor}
@@ -167,10 +196,14 @@ export function ScheduleView(props: {
   )
   const globeElement = (
     <ListGlobe
-      {...globe}
       routes={globe.routes.map((route) => ({ ...route, scheduled: true }))}
       planned={null}
-      turnTo={focus.turnTo}
+      highlight={globe.highlight}
+      quietRoutes
+      routeCaption={globe.caption}
+      airports={globe.airports}
+      openingCentre={globe.openingCentre}
+      turnTo={pinned ? focus.turnTo : null}
       onMovedByHand={focus.onGlobeMoved}
       narrow={narrow}
       label={t('app.tabs.schedule')}
@@ -178,15 +211,15 @@ export function ScheduleView(props: {
     />
   )
   return (
-    <div
-      className={
-        narrow ? '@container h-full overflow-y-auto pb-4' : '@container relative h-full overflow-hidden'
-      }
-    >
-      <h1 className="sr-only">{t('app.tabs.schedule')}</h1>
-      {!narrow && globeElement}
-      {column}
-      {narrow && globeElement}
+    <>
+      <ListPageLayout
+        title={t('app.tabs.schedule')}
+        narrow={narrow}
+        column={column}
+        globe={globeElement}
+        globeRef={globeTarget}
+        savedScrollRef={savedScrollRef}
+      />
       {editor !== undefined && (
         <ScheduleEditor
           row={editor}
@@ -194,7 +227,8 @@ export function ScheduleView(props: {
           onClose={() => setEditor(undefined)}
           expected={(id, out) => {
             const a = planes.get(id)
-            return a ? expected(a, out + ':00.000Z', editor?.id) : null
+            // A departure time being retyped is briefly empty: there is no moment to predict for.
+            return a && out ? expected(a, out + ':00.000Z', editor?.id) : null
           }}
           onSaved={async (id) => {
             if (page !== 'all') setSelected(planes.get(id)?.airlineId ?? null)
@@ -204,6 +238,6 @@ export function ScheduleView(props: {
         />
       )}
       {dialog}
-    </div>
+    </>
   )
 }

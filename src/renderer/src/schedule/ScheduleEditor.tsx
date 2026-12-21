@@ -21,11 +21,13 @@ export function ScheduleEditor(props: {
 }): React.JSX.Element {
   const { t } = useTranslation()
   const row = props.row
-  const { aircraftId, setAircraft, out, setOut, dep, setDep, arr, setArr, number, setNumber } =
+  const { aircraftId, setAircraft, out, setOut, typedDep, setDep, arr, setArr, number, setNumber } =
     useEditorFields(row, props.aircraft[0])
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const at = props.expected(aircraftId ?? 0, out)
+  // Follows the aircraft and the time until the pilot types an origin, clearing it included. A saved flight keeps its own.
+  const dep = typedDep ?? at ?? ''
 
   async function save(event: React.FormEvent): Promise<void> {
     event.preventDefault()
@@ -134,8 +136,8 @@ export function ScheduleEditor(props: {
 function useEditorFields(row: ScheduledFlight | null, first?: Aircraft) {
   const [aircraftId, setAircraft] = useState(row?.aircraftId ?? first?.id)
   const [out, setOut] = useState((row?.scheduledOutUtc ?? new Date().toISOString()).slice(0, 16))
-  const [dep, setDep] = useState(row?.depIcao ?? '')
+  const [typedDep, setDep] = useState(row?.depIcao ?? null)
   const [arr, setArr] = useState(row?.arrIcao ?? '')
   const [number, setNumber] = useState(row?.flightNumber ?? '')
-  return { aircraftId, setAircraft, out, setOut, dep, setDep, arr, setArr, number, setNumber }
+  return { aircraftId, setAircraft, out, setOut, typedDep, setDep, arr, setArr, number, setNumber }
 }

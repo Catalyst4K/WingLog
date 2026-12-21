@@ -86,6 +86,7 @@ export function useDispatchLists(): DispatchLists {
 }
 
 import type { ScheduleDispatch } from '@shared/ipc'
+import type { DraftRoute } from '../app/use-app-state'
 
 /** The "Plan a flight" form. */
 export interface PlanForm {
@@ -112,12 +113,15 @@ export interface PlanForm {
  * The "Plan a flight" form's fields.
  *
  * @param scheduled An optional scheduled flight to prefill.
+ * @param route An optional suggested route to prefill, when there is no scheduled flight.
  * @returns The fields, their setters, and the prefill and reset actions.
  */
-export function usePlanForm(scheduled?: ScheduleDispatch | null): PlanForm {
+export function usePlanForm(scheduled?: ScheduleDispatch | null, route?: DraftRoute | null): PlanForm {
+  // Kept from the first render: the app forgets the route once Dispatch has taken it.
+  const [suggested] = useState<DraftRoute>(route ?? { depIcao: '', arrIcao: '' })
   const [planAircraftId, setPlanAircraftId] = useState<number | null>(scheduled?.flight.aircraftId ?? null)
-  const [depIcao, setDepIcao] = useState(scheduled?.flight.depIcao ?? '')
-  const [destIcao, setDestIcao] = useState(scheduled?.flight.arrIcao ?? '')
+  const [depIcao, setDepIcao] = useState(scheduled?.flight.depIcao ?? suggested.depIcao)
+  const [destIcao, setDestIcao] = useState(scheduled?.flight.arrIcao ?? suggested.arrIcao)
   // Airline ICAO prefills from the selected aircraft's operatorIcao but stays editable —
   // an aircraft with a free-typed operator (no code resolved) leaves this blank rather
   // than blocking the flight-number field entirely.
@@ -139,7 +143,7 @@ export function usePlanForm(scheduled?: ScheduleDispatch | null): PlanForm {
     // fleet has no currentIcao set (CSV import deliberately doesn't backfill it) but
     // does have real flight history to derive a location from.
     const lastArrIcao = fleetStats.find((s) => s.aircraftId === id)?.lastArrIcao
-    setDepIcao(selected?.currentIcao ?? lastArrIcao ?? '')
+    setDepIcao(selected?.currentIcao ?? lastArrIcao ?? suggested.depIcao)
     setAirlineIcao(selected?.operatorIcao ?? '')
     setDepartureUtc(defaultDepartureTime(new Date()))
   }

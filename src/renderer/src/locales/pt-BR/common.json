@@ -489,7 +489,7 @@
     "cancel": "Cancelar",
     "fleet": "Frota",
     "hint": "Escolha Pessoal ou uma das suas companhias. O SimBrief usa o operador.",
-    "editHint": "Nome, códigos e cor desta companhia.",
+    "editHint": "A marca dela aparece em Frota, Programação e Diário de bordo.",
     "history": "Os voos realizados permanecem na companhia original.",
     "name": "Nome",
     "icao": "ICAO",
@@ -502,7 +502,18 @@
     "code": "Usar código IATA",
     "used": "Uma companhia real também usa {{code}}. Você pode usar esse código mesmo assim.",
     "consequences": "Excluir {{name}} e seus voos agendados? As aeronaves ativas ({{total}}) vão para Pessoal e são retiradas de serviço. Os voos realizados mantêm o nome da companhia.",
-    "keep": "Manter aeronaves ativas em Pessoal"
+    "keep": "Manter aeronaves ativas em Pessoal",
+    "colours": {
+      "teal": "Azul-petróleo",
+      "navy": "Azul-marinho",
+      "brick": "Vermelho-tijolo",
+      "green": "Verde",
+      "purple": "Roxo",
+      "orange": "Laranja",
+      "charcoal": "Grafite",
+      "crimson": "Carmesim",
+      "custom": "Cor personalizada"
+    }
   },
   "fleetView": {
     "globeLabel": "Onde estão suas aeronaves",
@@ -1617,7 +1628,9 @@
       "mostFlownFirst": "mais voadas primeiro",
       "empty": "Suas rotas a partir daqui aparecem depois do seu primeiro voo.",
       "none": "Ainda não há voos a partir daqui.",
-      "openDispatch": "Abrir Planejar"
+      "openDispatch": "Abrir Planejar",
+      "replaceHint": "O voo para {{icao}} substituirá o plano exibido em Planejar.",
+      "replace": "Substituir plano"
     },
     "pair": {
       "title": "Parear com o PC do simulador"

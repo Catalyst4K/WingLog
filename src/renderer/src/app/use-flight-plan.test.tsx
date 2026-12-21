@@ -398,3 +398,38 @@ describe('useFlightPlan: a sync or twin command while a flight is already shown'
     expect(result.current.dispatchedOfpId).toBe('OFP-NEW')
   })
 })
+
+describe('useFlightPlan: starting a draft', () => {
+  const route = { depIcao: 'EGLL', arrIcao: 'EGCC' }
+
+  it('replaces a plan not yet flown', async () => {
+    withWinglog()
+    const { result } = renderHook(() => useFlightPlan())
+    // The window's first read of the flight in progress answers before the pilot does anything.
+    await act(async () => {})
+    await act(async () => result.current.onDispatchOfpChange(OFP))
+    expect(result.current.hasDraft).toBe(true)
+    await act(async () => result.current.startDraft({ route }))
+    expect(result.current.dispatchOfp).toBeNull()
+    expect(result.current.draftRoute).toEqual(route)
+    act(() => result.current.clearDraftRoute())
+    expect(result.current.hasDraft).toBe(false)
+  })
+
+  it('keeps the plan and procedures of a flight in progress', async () => {
+    withWinglog()
+    const { result } = renderHook(() => useFlightPlan())
+    // The window's first read of the flight in progress answers before the pilot does anything.
+    await act(async () => {})
+    await act(async () => {
+      result.current.onDispatchOfpChange(OFP)
+      result.current.setDispatchedOfpId(OFP.ofpId)
+    })
+    await act(async () => result.current.setProcedureSelection(CHOSEN))
+    expect(result.current.hasDraft).toBe(false)
+    await act(async () => result.current.startDraft({ route }))
+    expect(result.current.dispatchOfp).toEqual(OFP)
+    expect(result.current.procedureSelection).toEqual(CHOSEN)
+    expect(result.current.draftRoute).toEqual(route)
+  })
+})

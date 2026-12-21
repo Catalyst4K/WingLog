@@ -5,8 +5,9 @@ import type { Airline, Aircraft, ScheduledFlight } from '@shared/ipc'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import type { RowFocusHandlers } from '../globe/use-list-focus'
+import { ShowOnGlobeButton } from '../components/ShowOnGlobeButton'
 import { asyncHandler } from '../report-error'
-import { AirlineMark } from '../airlines/FleetAirlines'
+import { AirlineMark } from '../airlines/AirlineMark'
 import { scheduleDays } from './schedule-data'
 
 /**
@@ -15,6 +16,8 @@ import { scheduleDays } from './schedule-data'
  */
 export function ScheduleRows(props: {
   rows: ScheduledFlight[]
+  /** The row whose route the globe shows. */
+  pinnedKey: string | null
   planes: Map<number, Aircraft>
   airlines: Airline[]
   expected: (aircraft: Aircraft, out: string, id: number) => string | null
@@ -45,11 +48,13 @@ export function ScheduleRows(props: {
             const plane = props.planes.get(row.aircraftId)
             if (!plane) return null
             const expected = props.expected(plane, row.scheduledOutUtc, row.id)
+            const { onShowOnGlobe, ...rowFocus } = props.focus(row) ?? {}
             return (
               <div
                 key={row.id}
-                {...props.focus(row)}
-                className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-2 py-3 hover:bg-accent/50 focus-within:bg-accent/50"
+                {...rowFocus}
+                data-pinned={row.uuid === props.pinnedKey}
+                className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-border px-2 py-3 hover:bg-accent/50 focus-within:bg-accent/50 data-[pinned=true]:shadow-[inset_3px_0_0_var(--foreground)]"
               >
                 <time className="font-mono text-sm" dateTime={row.scheduledOutUtc}>
                   {row.scheduledOutUtc.slice(11, 16)}
@@ -58,6 +63,7 @@ export function ScheduleRows(props: {
                   <div className="flex items-center gap-2 font-semibold">
                     <AirlineMark airline={props.airlines.find((airline) => airline.id === plane.airlineId)} />
                     {row.depIcao} → {row.arrIcao}
+                    <ShowOnGlobeButton onShow={onShowOnGlobe} />
                   </div>
                   <div className="font-mono text-xs text-muted-foreground">
                     {[row.flightNumber, plane.registration, plane.icaoType].filter(Boolean).join(' · ')}

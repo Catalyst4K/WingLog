@@ -189,6 +189,8 @@ afterEach(() => {
 
 function Harness(props: {
   scheduled?: import('@shared/ipc').ScheduleDispatch
+  draftRoute?: { depIcao: string; arrIcao: string }
+  onDraftRouteTaken?: () => void
   aircraft?: Aircraft[]
   weightUnit?: 'kg' | 'lb'
   altitudeUnit?: 'ft' | 'm' | 'hybrid'
@@ -205,6 +207,8 @@ function Harness(props: {
   return (
     <DispatchView
       scheduled={props.scheduled}
+      draftRoute={props.draftRoute}
+      onDraftRouteTaken={props.onDraftRouteTaken}
       weightUnit={props.weightUnit ?? 'kg'}
       altitudeUnit={props.altitudeUnit ?? 'ft'}
       windSpeedUnit={props.windSpeedUnit ?? 'kt'}
@@ -363,6 +367,25 @@ describe('DispatchView', () => {
         screen.getByText('Departure', { selector: 'label' }).parentElement as HTMLElement
       ).getByRole('textbox')
       expect(depInput).toHaveValue('')
+    })
+
+    it('opens with a suggested route, and keeps its departure for an aircraft in an unknown place', async () => {
+      const bare = makeAircraft({ id: 3, registration: 'G-BARE', currentIcao: null })
+      window.winglog = createWinglog({ aircraftList: vi.fn().mockResolvedValue([bare]) })
+      const taken = vi.fn()
+      const user = userEvent.setup()
+      render(<Harness draftRoute={{ depIcao: 'VHHH', arrIcao: 'WSSS' }} onDraftRouteTaken={taken} />)
+      const field = (label: string): HTMLElement =>
+        within(screen.getByText(label, { selector: 'label' }).parentElement as HTMLElement).getByRole(
+          'textbox'
+        )
+      expect(field('Departure')).toHaveValue('VHHH')
+      expect(field('Destination')).toHaveValue('WSSS')
+      expect(taken).toHaveBeenCalledOnce()
+      await user.click(selectTriggerNear('Aircraft'))
+      await user.click(await screen.findByRole('option', { name: /G-BARE/ }))
+      expect(field('Departure')).toHaveValue('VHHH')
+      expect(field('Destination')).toHaveValue('WSSS')
     })
 
     it('sets a non-empty default departure time once an aircraft is chosen', async () => {

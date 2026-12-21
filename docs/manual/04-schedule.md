@@ -9,6 +9,9 @@ Choose **Add a flight**, then the aircraft, the departure and destination airpor
 (**Out (UTC)**). If the aircraft won't be at the departure airport by then (going by its previous scheduled flight, or else where it is
 now), the row says where it is expected.
 
+WingLog fills in the departure airport with where the aircraft is expected at that time, and follows the aircraft and time you choose.
+Once you type your own, it stays.
+
 Use the **⋯** menu on a row to edit or delete it.
 
 ## Flying it

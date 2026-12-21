@@ -177,6 +177,11 @@ function CurrentPage(props: {
           onOpenSchedule={() => nav.setPage('schedule')}
           onOpenTrack={() => nav.setPage('track')}
           onOpenDispatch={() => nav.setPage('dispatch')}
+          hasDraft={plan.hasDraft}
+          onPlanRoute={(route) => {
+            plan.startDraft({ route })
+            nav.setPage('dispatch')
+          }}
           onOpenFlight={(flightId) => nav.openFlightInLogbook(flightId, null)}
           onOpenStats={nav.openLogbookStats}
           onConnect={nav.openConnect}
@@ -194,12 +199,11 @@ function CurrentPage(props: {
         )}
         {page === 'schedule' && (
           <ScheduleView
-            hasPlan={!!plan.dispatchOfp || !!plan.scheduled}
+            hasPlan={plan.hasDraft}
             onDispatch={() => nav.setPage('dispatch')}
             onTrack={() => nav.setPage('track')}
-            onFly={(fill) => {
-              plan.onDispatchOfpChange(null)
-              plan.setScheduled(fill)
+            onFly={(scheduled) => {
+              plan.startDraft({ scheduled })
               nav.setPage('dispatch')
             }}
           />
@@ -208,6 +212,8 @@ function CurrentPage(props: {
           <DispatchView
             scheduled={plan.scheduled}
             clearScheduled={() => plan.setScheduled(null)}
+            draftRoute={plan.draftRoute}
+            onDraftRouteTaken={plan.clearDraftRoute}
             weightUnit={settings.weightUnit}
             altitudeUnit={settings.altitudeUnit}
             windSpeedUnit={settings.windSpeedUnit}

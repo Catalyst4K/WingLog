@@ -482,7 +482,7 @@
     "cancel": "Cancel",
     "fleet": "Fleet",
     "hint": "Choose Personal or one of your airlines. The operator is used for SimBrief.",
-    "editHint": "Name, codes and colour for this airline.",
+    "editHint": "Its mark shows in Fleet, Schedule and the Logbook.",
     "history": "Flights already flown stay with their original airline.",
     "name": "Name",
     "icao": "ICAO",
@@ -495,7 +495,18 @@
     "code": "Use IATA code",
     "used": "{{code}} is also a real airline’s code. You can still use it.",
     "consequences": "Delete {{name}} and its scheduled flights? Its active aircraft ({{total}}) move to Personal and are retired. Past flights keep the airline name.",
-    "keep": "Keep aircraft active in Personal"
+    "keep": "Keep aircraft active in Personal",
+    "colours": {
+      "teal": "Teal",
+      "navy": "Navy",
+      "brick": "Brick red",
+      "green": "Green",
+      "purple": "Purple",
+      "orange": "Orange",
+      "charcoal": "Charcoal",
+      "crimson": "Crimson",
+      "custom": "Custom colour"
+    }
   },
   "fleetView": {
     "globeLabel": "Where your aircraft are",
@@ -1595,7 +1606,9 @@
       "mostFlownFirst": "most flown first",
       "empty": "Your routes from here show up after your first flight.",
       "none": "No flights from here yet.",
-      "openDispatch": "Open Dispatch"
+      "openDispatch": "Open Dispatch",
+      "replaceHint": "The flight to {{icao}} will replace the plan shown in Dispatch.",
+      "replace": "Replace plan"
     },
     "pair": {
       "title": "Pair with your sim PC"

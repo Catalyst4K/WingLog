@@ -482,7 +482,7 @@
     "cancel": "Abbrechen",
     "fleet": "Flotte",
     "hint": "Wähle Privat oder eine deiner Airlines. SimBrief verwendet den Betreiber.",
-    "editHint": "Name, Codes und Farbe dieser Airline.",
+    "editHint": "Ihr Zeichen erscheint unter Flotte, Flugprogramm und Logbuch.",
     "history": "Bisherige Flüge bleiben bei ihrer ursprünglichen Airline.",
     "name": "Name",
     "icao": "ICAO",
@@ -495,7 +495,18 @@
     "code": "IATA-Code verwenden",
     "used": "Auch eine echte Airline nutzt {{code}}. Du kannst den Code trotzdem verwenden.",
     "consequences": "{{name}} und alle geplanten Flüge löschen? Die aktiven Flugzeuge ({{total}}) wechseln zu Privat und werden ausgemustert. Bisherige Flüge behalten den Namen der Airline.",
-    "keep": "Flugzeuge unter Privat aktiv lassen"
+    "keep": "Flugzeuge unter Privat aktiv lassen",
+    "colours": {
+      "teal": "Petrol",
+      "navy": "Marineblau",
+      "brick": "Ziegelrot",
+      "green": "Grün",
+      "purple": "Violett",
+      "orange": "Orange",
+      "charcoal": "Anthrazit",
+      "crimson": "Karmesinrot",
+      "custom": "Eigene Farbe"
+    }
   },
   "fleetView": {
     "globeLabel": "Wo deine Flugzeuge stehen",
@@ -1595,7 +1606,9 @@
       "mostFlownFirst": "meistgeflogene zuerst",
       "empty": "Deine Routen ab hier erscheinen nach deinem ersten Flug.",
       "none": "Noch keine Flüge ab hier.",
-      "openDispatch": "Flugplanung öffnen"
+      "openDispatch": "Flugplanung öffnen",
+      "replaceHint": "Der Flug nach {{icao}} ersetzt den Plan in der Flugplanung.",
+      "replace": "Plan ersetzen"
     },
     "pair": {
       "title": "Mit deinem Sim-PC koppeln"
