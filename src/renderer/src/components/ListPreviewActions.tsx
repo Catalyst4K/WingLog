@@ -64,7 +64,9 @@ export function ListPageLayout({
       className={cn(
         '@container h-full',
         props.narrow ? 'overflow-y-auto pb-4' : 'relative overflow-hidden',
-        !props.narrow && !props.wide && 'mx-auto max-w-[1600px]'
+        // Past 1600 px the list and totals stay together in the middle (as listSideSpace places the globe); the page keeps its full
+        // width, so its edge never cuts the globe.
+        !props.narrow && !props.wide && '[--list-inset:max(1rem,calc(50%-784px))]'
       )}
     >
       <h1 className="sr-only">{props.title}</h1>

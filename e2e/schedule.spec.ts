@@ -20,6 +20,20 @@ test('add a UTC departure and prefill Dispatch from Schedule', async () => {
     await sheet.getByRole('button', { name: 'Save', exact: true }).click()
     await expect(page.getByText('07:30', { exact: true })).toBeVisible()
 
+    // The row's menu is as wide as its longest action.
+    await page.getByRole('button', { name: 'Scheduled flight actions' }).click()
+    const remove = page.getByRole('button', { name: 'Delete scheduled flight' })
+    await expect(remove).toBeVisible()
+    const fits = await remove.evaluate((button) => {
+      const menu = button.parentElement!.getBoundingClientRect()
+      const text = document.createRange()
+      text.selectNodeContents(button)
+      const { left, right } = text.getBoundingClientRect()
+      return left >= menu.left && right <= menu.right
+    })
+    expect(fits).toBe(true)
+    await page.keyboard.press('Escape')
+
     await app.evaluate(
       ({ ipcMain }, plan) => {
         ipcMain.removeHandler('dispatch:generation-available')

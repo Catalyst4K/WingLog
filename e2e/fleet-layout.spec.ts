@@ -108,3 +108,31 @@ test('Fleet totals clear the list or sit above its rows from 760 to 1280 px', as
     await cleanup()
   }
 })
+
+test('the globe reaches the page’s edges on a very wide window, with the list and totals kept together', async () => {
+  const { app, window: page, cleanup } = await launchApp()
+  try {
+    await page.evaluate(() => window.winglog.aircraftCreate({ registration: 'G-WIDE', icaoType: 'B77W' }))
+    await page.getByRole('tab', { name: 'Fleet' }).click()
+    for (const width of [1600, 1920, 2200]) {
+      await app.evaluate(
+        ({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0]!.setContentSize(width, 822),
+        width
+      )
+      const side = Math.max(0, (width - 1600) / 2) + 16
+      await expect
+        .poll(async () => {
+          const [globe, list, totals] = await Promise.all([
+            page.getByTestId('route-globe').boundingBox(),
+            page.getByTestId('list-column').boundingBox(),
+            page.getByTestId('list-count-card').boundingBox()
+          ])
+          if (!globe || !list || !totals) return null
+          return [globe.x, globe.x + globe.width, list.x, totals.x + totals.width].map(Math.round)
+        })
+        .toEqual([0, width, side, width - side])
+    }
+  } finally {
+    await cleanup()
+  }
+})

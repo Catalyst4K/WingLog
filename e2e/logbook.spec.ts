@@ -154,6 +154,38 @@ for (const motion of ['no-preference', 'reduce'] as const) {
   })
 }
 
+test('a flight’s badges stay inside their own columns at every list width', async () => {
+  const { app, window: page, cleanup } = await launchApp({ userDataDir })
+  try {
+    // Both seeded flights are free flights; flown online as well, each carries two badges, and the circuits also have ×4 landings.
+    const flights = await page.evaluate(() => window.winglog.logbookListCompletedFlights())
+    await app.evaluate(
+      ({ ipcMain }, flights) => {
+        ipcMain.removeHandler('logbook:list-completed-flights')
+        ipcMain.handle('logbook:list-completed-flights', () => flights)
+      },
+      flights.map((flight) => ({ ...flight, flightNumber: 'BAW1234', onlineNetwork: 'vatsim' as const }))
+    )
+    await page.getByRole('tab', { name: 'Logbook' }).click()
+    await expect(page.getByText('VATSIM').last()).toBeVisible()
+    for (const width of [800, 860, 880, 960, 1079, 1080, 1280, 1281, 1479, 1480, 1920]) {
+      await app.evaluate(
+        ({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0]!.setContentSize(width, 822),
+        width
+      )
+      await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width)
+      const spilling = await page.getByTestId('list-column').evaluate((column) =>
+        Array.from(column.querySelectorAll('td'))
+          .filter((cell) => cell.scrollWidth > cell.clientWidth)
+          .map((cell) => cell.textContent)
+      )
+      expect(spilling, `cells spilling at ${width} px`).toEqual([])
+    }
+  } finally {
+    await cleanup()
+  }
+})
+
 test('explicit globe selection keeps the row openable and reveals the stacked globe', async () => {
   const { app, window, cleanup } = await launchApp({ userDataDir })
   try {

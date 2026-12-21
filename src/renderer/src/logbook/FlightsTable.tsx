@@ -126,7 +126,8 @@ export function FlightsTable(props: {
                   {formatDay(f.actualOutUtc)}
                 </TableCell>
                 <TableCell className="order-1 p-0 @3xl:order-none @3xl:p-2">
-                  <span className="inline-flex items-center gap-2.5">
+                  {/* The badges drop to a second line when the column is too narrow, never over the route. */}
+                  <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-1">
                     <FlightAirline airline={props.airlineFor?.(f)} operator={props.operatorIataFor(f)} />
                     <span className="font-display font-bold tracking-[-0.01em]">{f.flightNumber ?? '—'}</span>
                     {f.onlineNetwork && (
@@ -162,7 +163,7 @@ export function FlightsTable(props: {
                   {formatWeight(f.fuelBurnKg, props.weightUnit)}
                 </TableCell>
                 <TableCell className="order-3 p-0 @3xl:order-none @3xl:p-2 @3xl:text-right">
-                  <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-flex flex-wrap items-center justify-end gap-x-1.5 gap-y-1">
                     <LandingScoreBadge score={props.scoreFor(f.id)} />
                     {landingCount > 1 && (
                       <Badge variant="outline" className="text-xs">

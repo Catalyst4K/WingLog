@@ -69,7 +69,7 @@ export function ScheduleRows(props: {
                     {[row.flightNumber, plane.registration, plane.icaoType].filter(Boolean).join(' · ')}
                   </div>
                   {expected && expected !== row.depIcao && (
-                    <p className="text-xs text-amber-700 dark:text-amber-300">
+                    <p className="text-xs text-amber-800 dark:text-amber-300">
                       {t('schedule.expected', { icao: expected })}
                     </p>
                   )}
@@ -77,7 +77,7 @@ export function ScheduleRows(props: {
                 {row.state === 'fly-now' ? (
                   <>
                     {Date.parse(row.scheduledOutUtc) < now && (
-                      <span className="text-xs text-amber-700 dark:text-amber-300">
+                      <span className="text-xs text-amber-800 dark:text-amber-300">
                         {t('schedule.overdue')}
                       </span>
                     )}
@@ -93,7 +93,7 @@ export function ScheduleRows(props: {
                           ⋯
                         </Button>
                       </PopoverTrigger>
-                      <PopoverContent align="end" className="grid w-40 gap-1 p-1">
+                      <PopoverContent align="end" className="grid w-max min-w-40 gap-1 p-1">
                         <Button variant="ghost" onClick={() => props.onEdit(row)}>
                           {t('schedule.edit')}
                         </Button>
@@ -129,7 +129,7 @@ function ScheduledState(props: {
     case 'in-dispatch':
       return (
         <>
-          <span className="text-sm text-amber-700 dark:text-amber-300">● {t('schedule.inDispatch')}</span>
+          <span className="text-sm text-amber-800 dark:text-amber-300">● {t('schedule.inDispatch')}</span>
           <Button size="sm" variant="outline" onClick={props.onDispatch}>
             {t('schedule.openDispatch')}
           </Button>
@@ -138,7 +138,7 @@ function ScheduledState(props: {
     case 'flying':
       return (
         <>
-          <span className="text-sm text-green-700 dark:text-green-300">● {t('schedule.flying')}</span>
+          <span className="text-sm text-green-800 dark:text-green-300">● {t('schedule.flying')}</span>
           <Button size="sm" variant="outline" onClick={props.onTrack}>
             {t('schedule.openTrack')}
           </Button>

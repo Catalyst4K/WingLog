@@ -13,6 +13,7 @@ import {
   type LonLat,
   type ScreenPoint
 } from './globe-geometry'
+import { listSideSpace } from './list-layout'
 
 export interface GlobeBounds {
   left: number
@@ -53,6 +54,15 @@ export function clearGlobeBounds(box: HTMLElement): GlobeBounds {
     right: box.clientWidth - 8,
     bottom: box.clientHeight - 8
   }
+}
+
+/**
+ * @param box The globe's box in the rendered page.
+ * @returns Where a selected route or airport is framed: the clear rectangle, kept beside the list on a very wide page.
+ */
+export function fittingGlobeBounds(box: HTMLElement): GlobeBounds {
+  const clear = clearGlobeBounds(box)
+  return { ...clear, right: clear.right - listSideSpace(box.clientWidth) }
 }
 
 /**

@@ -48,7 +48,7 @@ function ServiceProgress(props: { service: GsxRemoteServiceStatus }): React.JSX.
   const waitingFor = detail?.waitingFor
   const waitingLine =
     waitingFor && waitingFor.length > 0 ? (
-      <span className="text-amber-600 dark:text-amber-500">
+      <span className="text-amber-800 dark:text-amber-500">
         {t('gsxRemotePanel.waitingFor', { reason: waitingFor.join('; ') })}
       </span>
     ) : null

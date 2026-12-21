@@ -104,7 +104,7 @@ export function ScheduleEditor(props: {
             </label>
           </div>
           {at && dep.length === 4 && at !== dep && (
-            <p className="text-sm text-amber-700 dark:text-amber-300">
+            <p className="text-sm text-amber-800 dark:text-amber-300">
               {t('schedule.expected', { icao: at })}
             </p>
           )}

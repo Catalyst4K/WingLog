@@ -18,7 +18,13 @@ import {
   type LonLat
 } from './globe-geometry'
 import { globePalette } from './globe-palette'
-import { clearGlobeBounds, fitGlobe, homeGlobeObstacles, type GlobeFit } from './globe-bounds'
+import {
+  clearGlobeBounds,
+  fittingGlobeBounds,
+  fitGlobe,
+  homeGlobeObstacles,
+  type GlobeFit
+} from './globe-bounds'
 import { LAND } from './globe-land'
 import { FADE_MS, TURN_MS, easeOutCubic, turnAt } from './globe-turn'
 
@@ -201,7 +207,7 @@ export function RouteGlobe(props: {
       const from: LonLat =
         fromLon !== undefined && fromLat !== undefined ? [fromLon, fromLat] : selected.centre
       const to: LonLat | undefined = toLon !== undefined && toLat !== undefined ? [toLon, toLat] : undefined
-      const fitted = fitGlobe(clearGlobeBounds(box), layout.r, chosenZoom.current, from, to)
+      const fitted = fitGlobe(fittingGlobeBounds(box), layout.r, chosenZoom.current, from, to)
       return fittedView(fitted, layout)
     }
     const finish = (): void => {
@@ -267,7 +273,7 @@ export function RouteGlobe(props: {
         }}
       />
       {props.routeCaption && (
-        <span className="glass-panel pointer-events-none absolute top-(--globe-caption-top) right-4 hidden max-w-[calc(100%-2rem)] px-2 py-1 font-mono text-sm peer-data-[destination-only=true]:block">
+        <span className="glass-panel pointer-events-none absolute top-(--globe-caption-top) right-[var(--list-inset,1rem)] hidden max-w-[calc(100%-2rem)] px-2 py-1 font-mono text-sm peer-data-[destination-only=true]:block">
           {props.routeCaption}
         </span>
       )}

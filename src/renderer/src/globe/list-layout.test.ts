@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LIST_NARROW_MAX_RADIUS_PX, listNarrowLayout, listWideLayout } from './list-layout'
+import { LIST_NARROW_MAX_RADIUS_PX, listNarrowLayout, listSideSpace, listWideLayout } from './list-layout'
 
 describe('listWideLayout', () => {
   it('puts a large globe to the right at 1280 by 822, as board 03 draws it', () => {
@@ -15,6 +15,15 @@ describe('listWideLayout', () => {
   it('keeps the globe within the width in a short, narrow-ish window', () => {
     const { r } = listWideLayout(900, 1200)
     expect(r).toBeCloseTo(900 * 0.36, 5)
+  })
+
+  it('keeps the globe beside the list past 1600 px, moved over by the space at the side', () => {
+    const at1600 = listWideLayout(1600, 1000)
+    const at2200 = listWideLayout(2200, 1000)
+    expect(listSideSpace(1600)).toBe(0)
+    expect(listSideSpace(2200)).toBe(300)
+    expect(at2200.r).toBe(at1600.r)
+    expect(at2200.cx).toBeCloseTo(at1600.cx + 300, 5)
   })
 
   it('gives no negative radius for an empty box', () => {

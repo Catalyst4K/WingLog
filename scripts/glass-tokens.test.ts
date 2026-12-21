@@ -15,7 +15,7 @@ function block(selector: string): string {
 describe('glass tokens in index.css', () => {
   it('sets the light panel, edges, shadow and solid fill, and a dark hairline-over-sky --border', () => {
     const light = block(':root')
-    expect(light).toContain('--glass-panel: rgba(255, 254, 251, 0.74)')
+    expect(light).toContain('--glass-panel: rgba(255, 254, 251, 0.54)')
     expect(light).toContain('--glass-edge: rgba(255, 255, 255, 0.72)')
     expect(light).toContain('--glass-top-edge: rgba(255, 255, 255, 0.9)')
     expect(light).toContain('--glass-shadow: 0 8px 28px rgba(40, 50, 60, 0.16)')
