@@ -18,7 +18,7 @@ import type {
   WindSpeedUnit
 } from '@shared/ipc'
 import { APP_LANGUAGE_OPTIONS } from '@shared/app-language'
-import { MAP_LANGUAGES } from './map-labels'
+import { MAP_LABEL_OPTIONS } from '@shared/map-language'
 import { trackingLabels } from './tracking-labels'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -269,7 +269,7 @@ export function LanguageRows(
       <SelectRow
         label={t('settingsView.units.mapLanguage')}
         value={props.mapLanguage}
-        options={MAP_LANGUAGES}
+        options={[...MAP_LABEL_OPTIONS, { value: 'app', label: t('settingsView.units.appLanguage') }]}
         onChange={props.onMapLanguageChange}
         hint={t('settingsView.units.mapLanguageHint')}
         hintAriaLabel={t('settingsView.units.moreInfoFor', { label: t('settingsView.units.mapLanguage') })}

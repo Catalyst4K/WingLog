@@ -1,3 +1,4 @@
+import { resolveMapLabelLanguage } from '@shared/map-language'
 import { describe, expect, it } from 'vitest'
 import { labelExpression, planLanguageChange, planStyleChanges, type StyleLayerLike } from './map-labels'
 
@@ -78,6 +79,22 @@ const byId = (
   changes: ReturnType<typeof planStyleChanges>,
   id: string
 ): (typeof changes)[number] | undefined => changes.find((c) => c.id === id)
+
+describe('map labels following the app language', () => {
+  it.each([
+    ['nl-BE', 'nl'],
+    ['pt-BR', 'pt'],
+    ['ja', 'ja'],
+    ['ko', 'ko'],
+    ['zh-CN', 'zh-Hans'],
+    ['zh-HK', 'zh-Hant'],
+    ['zh-TW', 'zh-Hant'],
+    ['unknown', 'local']
+  ])('uses the catalogue %s as %s', (catalogue, label) => {
+    expect(resolveMapLabelLanguage('app', catalogue)).toBe(label)
+    expect(resolveMapLabelLanguage('ja', catalogue)).toBe('ja')
+  })
+})
 
 describe('labelExpression', () => {
   it('collapses to a single line preferring the chosen language, then a Latin name, then the native one', () => {

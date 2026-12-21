@@ -9,7 +9,7 @@ Settings has nine pages down the left, in three groups: **App** (General, Device
 | **Weights** | kg or lb. |
 | **OFP altitudes** | Feet, metres, or **Hybrid**: each step climb in the unit it was planned in, feet for standard levels and metres where a route crosses airspace that assigns levels in metres (China, for example). |
 | **App language** | English, Deutsch, Español, Français, Italiano, Русский, 简体中文, 繁體中文, or **System** to follow Windows. Aviation terms (ILS, SID, STAR, FL, QNH, ICAO codes) and anything from SimBrief stay in English. |
-| **Map language** | The language of place names on the map. |
+| **Map language** | Choose a language for place names or select **App language** to follow the interface. **Local** uses each place’s own name. The available names depend on the map data. |
 | **METAR wind speed** | Knots or m/s. |
 | **Landing distances** | Feet or metres. |
 | **Theme** | Light, dark, or follow Windows. |

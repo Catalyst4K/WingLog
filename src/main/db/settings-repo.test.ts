@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { createDb, type WingLogDb } from './client'
 import { appSetting } from './schema'
+import { MAP_LABEL_OPTIONS } from '@shared/map-language'
 import { APP_LANGUAGE_OPTIONS } from '@shared/app-language'
 import {
   deleteSetting,
@@ -105,7 +106,7 @@ describe('settings repo', () => {
 
   it('defaults the map language to English, and round-trips every supported language', () => {
     expect(getMapLanguage(db)).toBe('en')
-    for (const language of ['local', 'de', 'es', 'fr', 'it', 'ru', 'en'] as const) {
+    for (const language of ['app', ...MAP_LABEL_OPTIONS.map((option) => option.value)] as const) {
       setMapLanguage(db, language)
       expect(getMapLanguage(db)).toBe(language)
     }

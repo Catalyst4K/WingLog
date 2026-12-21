@@ -4,6 +4,7 @@
  * a bad row never reaches the UI.
  */
 import { eq } from 'drizzle-orm'
+import { asMapLanguage } from '@shared/map-language'
 import { APP_LANGUAGE_OPTIONS } from '@shared/app-language'
 import { parseRunMode, type RunMode } from '@shared/run-mode'
 import type {
@@ -33,7 +34,6 @@ const WIND_SPEED_UNIT_KEY = 'windSpeedUnit'
 const MAP_LANGUAGE_KEY = 'mapLanguage'
 const APP_LANGUAGE_KEY = 'appLanguage'
 
-const MAP_LANGUAGES: readonly MapLanguage[] = ['local', 'en', 'de', 'es', 'fr', 'it', 'ru']
 // Every language the picker offers (shared/app-language.ts), so a language added there can't be refused here again: 简体中文 and 繁體中文 were
 // missing from a copy of this list, and choosing either looked fine but was never saved.
 const APP_LANGUAGES: readonly AppLanguage[] = APP_LANGUAGE_OPTIONS.map((option) => option.value)
@@ -173,7 +173,7 @@ export function setAltitudeUnit(db: WingLogDb, unit: AltitudeUnit): void {
  */
 export function getMapLanguage(db: WingLogDb): MapLanguage {
   const value = getSetting(db, MAP_LANGUAGE_KEY)
-  return MAP_LANGUAGES.find((l) => l === value) ?? 'en'
+  return asMapLanguage(value) ?? 'en'
 }
 
 /**
@@ -183,7 +183,7 @@ export function getMapLanguage(db: WingLogDb): MapLanguage {
  * @param language The language, from the renderer.
  */
 export function setMapLanguage(db: WingLogDb, language: MapLanguage): void {
-  if (!MAP_LANGUAGES.includes(language)) return
+  if (asMapLanguage(language) === undefined) return
   setSetting(db, MAP_LANGUAGE_KEY, language)
 }
 

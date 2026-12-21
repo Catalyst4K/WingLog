@@ -134,3 +134,36 @@ test('the Background setting defaults to Time of day, saves, and stays Plain aft
     rmSync(userDataDir, { recursive: true, force: true })
   }
 })
+
+test('Map language offers regional scripts and remembers the App language option', async () => {
+  const userDataDir = mkdtempSync(join(tmpdir(), 'winglog-e2e-map-language-'))
+  try {
+    const first = await launchApp({ userDataDir })
+    try {
+      await first.window.getByRole('tab', { name: 'Settings' }).click()
+      const picker = first.window.getByRole('combobox', { name: 'Map language' })
+      await picker.click()
+      await first.window.getByRole('option', { name: '繁體中文', exact: true }).click()
+      await expect
+        .poll(() => first.window.evaluate(() => window.winglog.settingsGetMapLanguage()))
+        .toBe('zh-Hant')
+      await picker.click()
+      await first.window.getByRole('option', { name: 'App language', exact: true }).click()
+      await expect
+        .poll(() => first.window.evaluate(() => window.winglog.settingsGetMapLanguage()))
+        .toBe('app')
+    } finally {
+      await first.cleanup()
+    }
+
+    const second = await launchApp({ userDataDir })
+    try {
+      await second.window.getByRole('tab', { name: 'Settings' }).click()
+      await expect(second.window.getByRole('combobox', { name: 'Map language' })).toHaveText('App language')
+    } finally {
+      await second.cleanup()
+    }
+  } finally {
+    rmSync(userDataDir, { recursive: true, force: true })
+  }
+})

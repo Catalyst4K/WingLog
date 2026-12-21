@@ -826,6 +826,28 @@ describe('FlightMap', () => {
       )
     })
 
+    it('updates the loaded map when App language changes, including the Chinese script', async () => {
+      await i18n.changeLanguage('zh-CN')
+      const { map, instances } = await renderWithStyle({ mapLanguage: 'app' })
+      expect(textFieldCalls(map)[0]?.[2]).toEqual([
+        'coalesce',
+        ['get', 'name:zh-Hans'],
+        ['get', 'name'],
+        ['get', 'name:latin']
+      ])
+
+      await act(async () => {
+        await i18n.changeLanguage('zh-HK')
+      })
+      expect(textFieldCalls(map).at(-1)?.[2]).toEqual([
+        'coalesce',
+        ['get', 'name:zh-Hant'],
+        ['get', 'name'],
+        ['get', 'name:latin']
+      ])
+      expect(instances).toHaveLength(1)
+    })
+
     it('uses the chosen language, and re-applies on every style load (a theme switch drops the changes)', async () => {
       const { map } = await renderWithStyle({ mapLanguage: 'de' })
       expect(textFieldCalls(map)[0]?.[2]).toEqual([

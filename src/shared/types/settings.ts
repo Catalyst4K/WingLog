@@ -126,7 +126,7 @@ export type WindSpeedUnit = 'kt' | 'mps'
 
 /** Language of the base map's place names (winglog-backend docs/plans/
  *  map-language-and-declutter.md). 'local' is each place's own native name. */
-export type MapLanguage = 'local' | 'en' | 'de' | 'es' | 'fr' | 'it' | 'ru'
+export type { MapLanguage } from '../map-language'
 
 /**
  * The app's own UI display language (winglog-backend docs/plans/v1-2.md Part 3, decisions.md), distinct from
