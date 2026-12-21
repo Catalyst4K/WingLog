@@ -9,7 +9,8 @@ import { onQuit, onQuitRequested } from './logging/on-quit'
 import { backfillAircraftPhotos } from './aircraft-lookup/photo-backfill'
 import { planespottersUserAgent } from './aircraft-lookup/planespotters-client'
 import { join } from 'node:path'
-import { canHostSim, canShowTray, currentPlatform, quitsWhenAllWindowsClose } from './platform/platform'
+import { canHostApp } from './e2e-replay-host'
+import { canShowTray, currentPlatform, quitsWhenAllWindowsClose } from './platform/platform'
 import { appCapabilities, type AppCapabilities } from '@shared/run-mode'
 import { registerInertHandlers, trackHandledChannels } from './client-mode'
 import { registerRunModeHandlers } from './ipc/run-mode-handlers'
@@ -70,6 +71,7 @@ import { SimConnectService } from './sim/SimConnectService'
 import { ReplaySimConnectService } from './sim/ReplaySimConnectService'
 import { registerFleetHandlers } from './ipc/fleet-handlers'
 import { registerLogbookHandlers } from './ipc/logbook-handlers'
+import { registerHomeHandlers } from './ipc/home-handlers'
 import { registerLookupHandlers } from './ipc/lookup-handlers'
 import { registerAppHandlers } from './ipc/app-handlers'
 import { registerSettingsHandlers } from './ipc/settings-handlers'
@@ -312,7 +314,11 @@ function registerTrackingAreas(
   registerFlightHandlers(ipcMain, trackingDeps)
   rest.trackingController.setAutoFinish(getTrackingSettings(rest.db).autoFinish)
   // What a twin may make this computer do with a flight, built from the same pieces the window's buttons use.
-  return makeFlightControl({ ...trackingDeps, trackingController: rest.trackingController })
+  return makeFlightControl({
+    ...trackingDeps,
+    trackingController: rest.trackingController,
+    isSimConnected: () => sim.getStatus().state === 'connected'
+  })
 }
 
 /**
@@ -356,7 +362,7 @@ function startApp(cloudSession: StoredSession | null): void {
   const { db, sqlite, dbPath, backedUp } = openDatabase(app.getPath('userData'))
   // A client (multi-device builds only) is not the sim's host: it starts none of the host's services, and the channels they would have
   // owned are answered with nothing at the end of startup (client-mode.ts). Release builds are always the host they have always been.
-  const capabilities = appCapabilities(getRunMode(db), __WINGLOG_MULTI_DEVICE__, canHostSim())
+  const capabilities = appCapabilities(getRunMode(db), __WINGLOG_MULTI_DEVICE__, canHostApp())
   const [isClient, handledChannels] = [capabilities.runMode === 'client', trackHandledChannels(ipcMain)]
 
   // Main-process strings (native dialog titles, thrown validation messages that reach
@@ -388,6 +394,7 @@ function startApp(cloudSession: StoredSession | null): void {
     scheduleBackgroundSync,
     liveTrack: (flightId) => flightMirror.livePoints(flightId)
   })
+  registerHomeHandlers(ipcMain, { db })
   startFleetAndLookups(db, window, scheduleBackgroundSync)
   registerDispatchHandlers(ipcMain, { db })
 

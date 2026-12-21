@@ -10,7 +10,7 @@
  * Bundled via Vite's `?raw` import, same pattern as icao-types.ts.
  */
 
-import type { AirportOption } from '@shared/ipc'
+import type { AirportOption, RouteMapAirport } from '@shared/ipc'
 import { columnIndex, parseCsvRows } from '../db/csv'
 import airportsRaw from '../../../resources/airports.csv?raw'
 import { greatCircleNm } from '@shared/geo'
@@ -79,6 +79,19 @@ export function searchAirports(query: string): AirportOption[] {
   return searchAirportList(allAirports(), query)
 }
 
+// The country of each airport, for the logbook's countries visited; built on first use, from the list search already parses.
+const airportCountries = lazy(
+  () => new Map(allAirports().map((airport) => [airport.icao, airport.isoCountry]))
+)
+
+/**
+ * @param icao The airport.
+ * @returns Its ISO country code, or null when it is not in the vendored list or has none.
+ */
+export function getAirportCountry(icao: string): string | null {
+  return airportCountries().get(icao) || null
+}
+
 /**
  * @param raw The OurAirports CSV.
  * @returns Each ICAO code's position.
@@ -114,6 +127,29 @@ const airportCoords = lazy(() => loadAirportCoords(airportsRaw))
  */
 export function getAirportCoords(icao: string): { lat: number; lon: number } | null {
   return airportCoords().get(icao) ?? null
+}
+
+/** The most airports one `airport:positions` call reads: more than any fleet or logbook has, so a bad payload can't make it slow. */
+export const AIRPORT_POSITIONS_MAX = 500
+
+/**
+ * Where each of a list of airports is, for the lists' globe (docs glass-lists.md). The list comes from the renderer, so it is checked
+ * here: anything but an array of strings reads as empty, other entries are skipped, and repeats are read once.
+ *
+ * @param icaos The airports' ICAO codes, as the renderer sent them.
+ * @returns Each known airport's code and position, in the order asked; an airport not in the vendored list is left out.
+ */
+export function airportPositions(icaos: unknown): RouteMapAirport[] {
+  if (!Array.isArray(icaos)) return []
+  const seen = new Set<string>()
+  const found: RouteMapAirport[] = []
+  for (const entry of icaos.slice(0, AIRPORT_POSITIONS_MAX)) {
+    if (typeof entry !== 'string' || seen.has(entry)) continue
+    seen.add(entry)
+    const coords = getAirportCoords(entry)
+    if (coords) found.push({ icao: entry, lat: coords.lat, lon: coords.lon })
+  }
+  return found
 }
 
 /**

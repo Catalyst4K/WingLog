@@ -5,7 +5,14 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AltitudeUnit } from '@shared/ipc'
 import type { ProfilePoint, RouteProfile as Profile } from '@shared/route-profile'
-import { clipProfile, distanceAlongRoute, routeProfile, stepClimbs, zoomWindow } from '@shared/route-profile'
+import {
+  clipProfile,
+  distanceAlongRoute,
+  isDrawableProfile,
+  routeProfile,
+  stepClimbs,
+  zoomWindow
+} from '@shared/route-profile'
 import type { Waypoint } from '@shared/route'
 import { SegmentButton, SegmentedGroup } from '../settings/ui/SettingsCard'
 import { formatAltitude } from '../units'
@@ -80,7 +87,7 @@ export function RouteProfile(props: {
   const { t } = useTranslation()
   const [zoom, setZoom] = useState<Zoom>('route')
   const profile = routeProfile(props.waypoints)
-  if (!profile || profile.maxAltitudeFt <= 0 || profile.totalNm <= 0) return null
+  if (!isDrawableProfile(profile)) return null
   const along = props.aircraft
     ? distanceAlongRoute(props.waypoints, profile.cumulativeNm, [props.aircraft.lon, props.aircraft.lat])
     : null
@@ -102,10 +109,7 @@ export function RouteProfile(props: {
     .join(' ')
   const steps = stepClimbs(profile.points).filter((s) => s.atNm >= view.fromNm && s.atNm <= view.toNm)
   return (
-    <figure
-      className="m-0 flex flex-col gap-1 rounded-b-md border-t-[3px] border-foreground bg-card px-4 pt-2.5 pb-3"
-      data-testid="route-profile"
-    >
+    <figure className="glass-panel m-0 flex flex-col gap-1 px-4 pt-2.5 pb-3" data-testid="route-profile">
       <figcaption className="flex min-h-9 flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground">
         <span className="font-display text-[17px] leading-snug font-bold tracking-[-0.01em] text-foreground">
           {t('trackView.profile.title')}

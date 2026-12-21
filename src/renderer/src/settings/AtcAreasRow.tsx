@@ -2,13 +2,14 @@
  * Settings → Online network: whether the app keeps the ATC coverage areas up to date by itself, which releases are in use and
  * when GitHub was last asked, and Check now (winglog-backend docs/plans/atc-areas-auto-update.md).
  */
+import { FeatureSwitch } from '@/components/FeatureSwitch'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AtcAreasCheck, AtcAreasStatus } from '@shared/ipc'
 import { Button } from '@/components/ui/button'
 import { winglogApi } from '../data/winglog-api'
 import { asyncHandler, runAsync } from '../report-error'
-import { OnOffControl, SettingRow } from './ui/SettingsCard'
+import { SettingRow } from './ui/SettingsCard'
 
 /**
  * @returns The row, or nothing until the status is read.
@@ -56,11 +57,9 @@ export function AtcAreasRow(): React.JSX.Element | null {
       note={`${t('settingsView.onlineNetwork.atcAreasHint')} ${inUse} ${when}`}
     >
       <div className="flex flex-col items-end gap-2">
-        <OnOffControl
+        <FeatureSwitch
           label={t('settingsView.onlineNetwork.atcAreas')}
           enabled={status.auto}
-          onText={t('settingsView.beyondAtc.on')}
-          offText={t('settingsView.beyondAtc.off')}
           onChange={asyncHandler('AtcAreasRow atcAreasSetAuto', async (on: boolean) =>
             setStatus(await winglogApi().atcAreasSetAuto(on))
           )}

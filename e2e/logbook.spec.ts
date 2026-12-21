@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { launchApp } from './launch-app'
 import { electronBinary } from './electron-binary'
 
@@ -61,6 +61,14 @@ test('a narrow window’s list rows say what their figures are, since they have 
     await expect(aircraft.getByText(/\sflights?$/)).toBeVisible()
     await expect(aircraft.getByText(/\sh$/)).toBeVisible()
 
+    await window.getByRole('tab', { name: 'Logbook' }).click()
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1100, 900))
+    await expect(window.getByRole('columnheader', { name: 'Fuel burn' })).toBeHidden()
+    await expect(window.getByRole('columnheader', { name: 'Route' })).toBeVisible()
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1280, 900))
+    await expect(window.getByRole('columnheader', { name: 'Fuel burn' })).toBeVisible()
+    await window.getByRole('tab', { name: 'Fleet' }).click()
+
     // Wide again: the headings say what the figures are, so the words go and the bare figures show under them.
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1280, 900))
     await expect(window.getByRole('columnheader', { name: 'Flights' })).toBeVisible()
@@ -72,13 +80,168 @@ test('a narrow window’s list rows say what their figures are, since they have 
   }
 })
 
+// The glass lists (docs glass-lists.md, steps 2 and 3; board 22): resting on a row turns the globe behind the list to it and marks the
+// row; the row still opens its page. The globe's canvas carries its view as drawn (`data-view`): a turn passes through many views on
+// its way, and with reduced motion the globe cuts straight to the new one (and crossfades).
+
+/** Starts recording each view the globe draws. */
+async function watchViews(window: Page): Promise<void> {
+  await window.getByTestId('route-globe').evaluate((canvas) => {
+    const seen = [canvas.getAttribute('data-view')]
+    ;(window as unknown as { views: (string | null)[] }).views = seen
+    new MutationObserver(() => seen.push(canvas.getAttribute('data-view'))).observe(canvas, {
+      attributes: true,
+      attributeFilter: ['data-view']
+    })
+  })
+}
+
+/** The distinct views drawn since `watchViews`, once the globe has settled. */
+async function viewsDrawn(window: Page): Promise<string[]> {
+  await window.waitForTimeout(800) // the 150 ms rest and the 450 ms turn, with room to spare
+  const views = await window.evaluate(() => (window as unknown as { views: (string | null)[] }).views)
+  return [...new Set(views)].filter((v): v is string => v !== null)
+}
+
+for (const motion of ['no-preference', 'reduce'] as const) {
+  test(`resting on a Fleet row and a Logbook row turns the globe to it, and the row still opens (motion: ${motion})`, async () => {
+    const { window, cleanup } = await launchApp({ userDataDir })
+    try {
+      await window.emulateMedia({ reducedMotion: motion })
+      const expectMoved = async (): Promise<void> => {
+        const views = await viewsDrawn(window)
+        if (motion === 'reduce')
+          expect(views).toHaveLength(2) // the view before and the new one: a cut, no turn
+        else expect(views.length).toBeGreaterThan(2) // the turn's frames between them
+      }
+
+      await window.getByRole('tab', { name: 'Fleet' }).click()
+      await expect(window.getByTestId('route-globe')).toHaveAttribute('data-view', /./)
+      const aircraft = window.getByRole('row', { name: /G-TEST/ })
+      await expect(aircraft).toHaveAttribute('data-turns-globe', 'true')
+      await watchViews(window)
+      await aircraft.hover()
+      await expect(aircraft).toHaveAttribute('data-pinned', 'true')
+      await expectMoved()
+      await aircraft.click()
+      await expect(window.getByRole('heading', { name: /G-TEST/ })).toBeVisible()
+
+      await window.getByRole('tab', { name: 'Logbook' }).click()
+      await expect(window.getByTestId('list-count-card')).toContainText('flights')
+      await expect(window.getByTestId('route-globe')).toHaveAttribute('data-view', /./)
+      const flight = window.getByRole('row', { name: /EGLL.*EGCC/ })
+      await expect(flight).toHaveAttribute('data-turns-globe', 'true')
+      await watchViews(window)
+      await flight.hover()
+      await expect(flight).toHaveAttribute('data-pinned', 'true')
+      await expectMoved()
+
+      // L1 (Callum, 2026-12-20): drag the globe away, and a rest on the pinned row turns it back.
+      const globe = await window.getByTestId('route-globe').boundingBox()
+      if (!globe) throw new Error('the globe has no box')
+      await window.mouse.move(globe.x + globe.width * 0.75, globe.y + globe.height * 0.5)
+      await window.mouse.down()
+      await window.mouse.move(globe.x + globe.width * 0.6, globe.y + globe.height * 0.4, { steps: 8 })
+      await window.mouse.up()
+      await watchViews(window)
+      await flight.hover()
+      await expectMoved()
+      await flight.click()
+      await expect(window.getByText('EGLL → EGCC')).toBeVisible()
+    } finally {
+      await cleanup()
+    }
+  })
+}
+
+test('explicit globe selection keeps the row openable and reveals the stacked globe', async () => {
+  const { app, window, cleanup } = await launchApp({ userDataDir })
+  try {
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(960, 822))
+    await window.getByRole('tab', { name: 'Logbook' }).click()
+    const row = window.getByRole('row', { name: /EGLL.*EGCC/ })
+    const action = row.getByRole('button', { name: 'Show on globe' })
+    await action.focus()
+    await action.press('Enter')
+    await expect(row).toHaveAttribute('data-pinned', 'true')
+    await expect(window.getByTestId('route-globe')).toBeInViewport()
+    await expect(window.getByRole('heading', { name: 'Logbook' })).toBeVisible()
+    await row.focus()
+    await row.press('Enter')
+    await expect(window.getByText('EGLL → EGCC').first()).toBeVisible()
+  } finally {
+    await cleanup()
+  }
+})
+
+test('touching Show on globe selects the row without opening its detail', async () => {
+  const { app, window, cleanup } = await launchApp({ userDataDir })
+  try {
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(960, 822))
+    const session = await window.context().newCDPSession(window)
+    await session.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 })
+    await window.getByRole('tab', { name: 'Fleet' }).click()
+    const row = window.getByRole('row', { name: /G-TEST/ })
+    const action = row.getByRole('button', { name: 'Show on globe' })
+    const target = (await action.boundingBox())!
+    expect(target.width).toBeGreaterThanOrEqual(32)
+    expect(target.height).toBeGreaterThanOrEqual(32)
+    await session.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: target.x + target.width / 2, y: target.y + target.height / 2 }]
+    })
+    await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    await expect(row).toHaveAttribute('data-pinned', 'true')
+    await expect(window.getByTestId('route-globe')).toBeInViewport()
+    await expect(window.getByRole('heading', { name: 'Fleet' })).toBeVisible()
+  } finally {
+    await cleanup()
+  }
+})
+
+test('a flight is a map page: the sheet scrolls up over the map, which stays put, down to the receipts (glass-map-pages.md step 2)', async () => {
+  const { app, window, cleanup } = await launchApp({ userDataDir })
+  try {
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1280, 800))
+    await window.getByRole('tab', { name: 'Logbook' }).click()
+    await window.getByRole('row', { name: /EGLL.*EGCC/ }).click()
+    const sheet = window.getByTestId('flight-sheet')
+    await expect(sheet).toBeVisible()
+    // The headline floats on the map with the flight's actions; the map fills the page under it.
+    const headline = window.getByTestId('flight-headline')
+    await expect(headline.getByRole('button', { name: 'Track tools' })).toBeVisible()
+    const map = window.locator('.maplibregl-map').first()
+    const mapBefore = await map.boundingBox()
+    const sheetBefore = await sheet.boundingBox()
+    expect(mapBefore && sheetBefore).toBeTruthy()
+    // At rest the sheet starts below the map's top part, leaving the route in view above it.
+    expect(sheetBefore!.y).toBeGreaterThan(mapBefore!.y + 300)
+
+    // The mouse wheel over the sheet scrolls the page, though the scroller lets clicks through to the map.
+    await window.mouse.move(sheetBefore!.x + 40, sheetBefore!.y + 40)
+    await window.mouse.wheel(0, 200)
+    await expect.poll(async () => (await sheet.boundingBox())!.y).toBeLessThan(sheetBefore!.y - 100)
+    expect(await map.boundingBox()).toEqual(mapBefore)
+
+    // Scroll down to the receipts: the sheet moves up, the map doesn't.
+    const receipts = sheet.getByRole('region', { name: 'Ground services' })
+    await receipts.scrollIntoViewIfNeeded()
+    await expect(receipts).toBeInViewport()
+    const sheetAfter = await sheet.boundingBox()
+    expect(sheetAfter!.y).toBeLessThan(sheetBefore!.y)
+    expect(await map.boundingBox()).toEqual(mapBefore)
+  } finally {
+    await cleanup()
+  }
+})
+
 test('browses to a completed flight, sees its landing/track detail, and deletes it', async () => {
   const { window, cleanup } = await launchApp({ userDataDir })
   try {
     await window.getByRole('tab', { name: 'Logbook' }).click()
     await expect(window.getByRole('heading', { name: 'Logbook' })).toBeVisible()
-    // The totals are one quiet line of figures on the tabs row (v2): the flight count, then the block time and the distance.
-    await expect(window.getByText('flights', { exact: true })).toBeVisible()
+    // The totals stack in the count card at the top right, over the globe (board 12).
+    await expect(window.getByTestId('list-count-card')).toContainText('flights')
 
     // The seeded flight — G-TEST, EGLL -> EGCC
     const row = window.getByRole('row', { name: /EGLL.*EGCC/ })
@@ -142,6 +305,9 @@ test("browses the Landings sub-tab and switches between a flight's several landi
     // The Landings sub-tab lists every touchdown across the fleet, not one row per flight.
     await window.getByRole('tab', { name: 'Landings' }).click()
     await expect(window.getByRole('columnheader', { name: /Touchdown rate/ })).toBeVisible()
+    const touchdownRate = window.getByRole('columnheader', { name: /Touchdown rate/ })
+    await touchdownRate.click()
+    await expect(touchdownRate).toHaveAttribute('aria-sort', 'ascending')
     const landingRows = window.getByRole('row', { name: /G-CIRC/ })
     await expect(landingRows).toHaveCount(4)
 
@@ -163,6 +329,9 @@ test("browses the Landings sub-tab and switches between a flight's several landi
     await landingTabs.first().click()
     await expect(landingTabs.first()).toHaveAttribute('data-state', 'active')
     await expect(landingTabs.last()).toHaveAttribute('data-state', 'inactive')
+    await window.getByRole('button', { name: 'Back to logbook' }).click()
+    await expect(window.getByRole('tab', { name: 'Landings' })).toHaveAttribute('aria-selected', 'true')
+    await expect(touchdownRate).toHaveAttribute('aria-sort', 'ascending')
   } finally {
     await cleanup()
   }

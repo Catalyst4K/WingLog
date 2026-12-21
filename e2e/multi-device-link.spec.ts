@@ -5,8 +5,8 @@ import { expect, test } from '@playwright/test'
 import { freePort, switchPhonesOn } from './lan-device'
 import { FakeGsxRemoteServer, VHHH_BOOT_SNAPSHOT } from './gsx-remote-server'
 import { clickThatQuits } from './click-that-quits'
-import { launchApp } from './launch-app'
-import { skipWithoutMultiDevice } from './multi-device-build'
+import { mainLogPath } from './launch-app'
+import { launchMultiDeviceApp as launchApp, skipWithoutMultiDevice } from './multi-device-build'
 
 // A client checks the sim PC's certificate (winglog-backend's docs/plans/security-audit-v2.md, step 22, and docs/plans/devices-page.md): a pairing
 // by address and code takes the certificate the sim PC shows and pins it, so a different sim PC on the same address later ends in
@@ -292,6 +292,71 @@ test('a client pairs with the host by address and code, follows its sim and keep
         expect(await client.window.evaluate(() => window.winglog.hostLinkGetStatus())).toMatchObject({
           sync: { state: 'idle' }
         })
+
+        // The client's airline and assignment travel with the scheduled flight, then the host's edit and deletion travel back.
+        await client.window.evaluate(async () => {
+          const api = window.winglog
+          const airline = await api.fleetAirlineSave({ name: 'Twin Atlantic' })
+          const plane = (await api.aircraftList()).find((a) => a.registration === 'G-MACX')!
+          await api.aircraftUpdate({ id: plane.id, airlineId: airline.id })
+          await api.scheduleSave({
+            aircraftId: plane.id,
+            depIcao: 'EGLL',
+            arrIcao: 'EGCC',
+            scheduledOutUtc: '2031-04-05T07:30:00.000Z'
+          })
+        })
+        await expect
+          .poll(
+            () =>
+              host.window.evaluate(async () => {
+                const api = window.winglog
+                const airline = (await api.fleetAirlines()).find((a) => a.name === 'Twin Atlantic')
+                const plane = (await api.aircraftList()).find((a) => a.registration === 'G-MACX')
+                return (
+                  !!airline &&
+                  plane?.airlineId === airline.id &&
+                  (await api.scheduleList()).some((row) => row.aircraftId === plane.id)
+                )
+              }),
+            { timeout: 20_000 }
+          )
+          .toBe(true)
+        await host.window.evaluate(async () => {
+          const api = window.winglog
+          const existing = (await api.scheduleList()).find(
+            (row) => row.depIcao === 'EGLL' && row.arrIcao === 'EGCC'
+          )!
+          await api.scheduleSave({ ...existing, flightNumber: '123' }, existing.id)
+        })
+        await expect
+          .poll(
+            () =>
+              client.window.evaluate(async () =>
+                (await window.winglog.scheduleList()).map((row) => row.flightNumber)
+              ),
+            { timeout: 20_000 }
+          )
+          .toContain('123')
+        await host.window.evaluate(async () => {
+          const api = window.winglog
+          const airline = (await api.fleetAirlines()).find((a) => a.name === 'Twin Atlantic')!
+          await api.fleetAirlineDelete(airline.id, true)
+        })
+        await expect
+          .poll(
+            () =>
+              client.window.evaluate(async () => {
+                const api = window.winglog
+                return [
+                  (await api.fleetAirlines()).some((a) => a.name === 'Twin Atlantic'),
+                  (await api.scheduleList()).some((row) => row.flightNumber === '123')
+                ]
+              }),
+            { timeout: 20_000 }
+          )
+          .toEqual([false, false])
+
         // A GSX routine made on the client reaches the host, and one edited on the host comes back: they are rows that sync like the logbook.
         const cabinTurn = {
           id: 'cabin-turn',
@@ -386,16 +451,16 @@ test('a client pairs with the host by address and code, follows its sim and keep
             { timeout: 15_000 }
           )
           .toBe('BPK7F')
-        // The host's Track page is open and shows no flight; it is not left or reopened while the client starts one (F13).
+        // The host's Track page is open and shows no flight (its card, not Finish & save, which a planned flight keeps under Details); it is not left or reopened while the client starts one (F13).
         await host.window.getByRole('tab', { name: 'Track' }).click()
-        await expect(host.window.getByRole('button', { name: 'Finish & save' })).toHaveCount(0)
+        await expect(host.window.getByRole('region', { name: 'Flight in progress' })).toHaveCount(0)
         await client.window.evaluate((id) => window.winglog.trackingStart(id), planned.id)
         await expect
           .poll(() => host.window.evaluate(async () => (await window.winglog.trackingGetActive()) !== null), {
             timeout: 30_000
           })
           .toBe(true)
-        await expect(host.window.getByRole('button', { name: 'Finish & save' })).toBeVisible({
+        await expect(host.window.getByRole('region', { name: 'Flight in progress' })).toBeVisible({
           timeout: 15_000
         })
         // A Cancel on the client of a flight the sim PC has started is refused once and at once, with the reason (pre-release clean-up, step 3): not
@@ -411,7 +476,7 @@ test('a client pairs with the host by address and code, follows its sim and keep
         }, planned.id)
         expect(cancelResult).toContain('That flight has already started, or was cancelled, on the sim PC.')
         expect(Date.now() - cancelStarted).toBeLessThan(1500)
-        const hostLog = readFileSync(join(hostDir, 'logs', 'main.log'), 'utf8')
+        const hostLog = readFileSync(mainLogPath(hostDir), 'utf8')
         expect(hostLog.split('[lan] lookup "flight.cancel" failed').length - 1).toBe(1)
         // The choice made for the planned flight is still the one the sim PC holds now that it flies it (it reached the sim PC by the lookup and by
         // sync; that the pick is sent there and taken for a planned flight is proved in client-ipc.test.ts and create-lan.test.ts), and a choice
@@ -449,7 +514,7 @@ test('a client pairs with the host by address and code, follows its sim and keep
           })
           .toBe(true)
         // A finish emits no track point, so only the data-changed message can take the flight off the host's page, with no tab change (F13).
-        await expect(host.window.getByRole('button', { name: 'Finish & save' })).toHaveCount(0, {
+        await expect(host.window.getByRole('region', { name: 'Flight in progress' })).toHaveCount(0, {
           timeout: 15_000
         })
 
@@ -470,7 +535,7 @@ test('a client pairs with the host by address and code, follows its sim and keep
         })
         expect(hostFlight).toBeTruthy()
         // Then the host cancels it and the client's page leaves it (F9).
-        await expect(client.window.getByRole('button', { name: 'Finish & save' })).toBeVisible({
+        await expect(client.window.getByRole('region', { name: 'Flight in progress' })).toBeVisible({
           timeout: 30_000
         })
         await expect
@@ -504,7 +569,7 @@ test('a client pairs with the host by address and code, follows its sim and keep
           await host.window.evaluate(async () => (await window.winglog.trackingGetActive()) !== null)
         ).toBe(true)
         await host.window.evaluate(() => window.winglog.trackingStop())
-        await expect(client.window.getByRole('button', { name: 'Finish & save' })).toHaveCount(0, {
+        await expect(client.window.getByRole('region', { name: 'Flight in progress' })).toHaveCount(0, {
           timeout: 20_000
         })
         // A cancelled flight is dropped from the list; either way it did not complete by itself.
@@ -512,6 +577,53 @@ test('a client pairs with the host by address and code, follows its sim and keep
           async () => (await window.winglog.flightList()).find((f) => f.flightNumber === 'TST1')?.status
         )
         expect(['abandoned', undefined]).toContain(cancelled)
+        // A free flight started from the client (step 1b of glass-map-pages): the sim PC, whose replayed sim is still connected, tracks
+        // it in the sim's aircraft, and the flight reaches the client. The client's own sim is none, so the sim PC chooses nothing for it.
+        await client.window.evaluate(() =>
+          window.winglog.trackingStartFree({
+            aircraftId: null,
+            simRegistration: 'G-CLNT',
+            simIcaoType: 'C172',
+            depIcao: 'EGLL',
+            arrIcao: 'EGCC',
+            flightNumber: 'CLI1'
+          })
+        )
+        await expect
+          .poll(
+            () =>
+              host.window.evaluate(async () => {
+                const active = await window.winglog.trackingGetActive()
+                if (!active) return null
+                const flight = (await window.winglog.flightList()).find((f) => f.id === active.flightId)
+                return flight ? `${flight.flightNumber}:${flight.simRegistration}` : 'unknown flight'
+              }),
+            { timeout: 30_000 }
+          )
+          .toBe('CLI1:G-CLNT')
+        await expect
+          .poll(
+            () =>
+              client.window.evaluate(async () =>
+                (await window.winglog.flightList()).some((f) => f.flightNumber === 'CLI1')
+              ),
+            { timeout: 30_000 }
+          )
+          .toBe(true)
+        // A second press while that flight is tracked is refused, with the sim PC's reason, not started twice.
+        await expect(
+          client.window.evaluate(() =>
+            window.winglog.trackingStartFree({
+              aircraftId: null,
+              simRegistration: 'G-CLNT',
+              simIcaoType: 'C172',
+              depIcao: 'EGLL',
+              arrIcao: 'EGCC',
+              flightNumber: 'CLI2'
+            })
+          )
+        ).rejects.toThrow()
+        await host.window.evaluate(() => window.winglog.trackingStop())
         // The host's replayed sim reaches the client's own hub, and so its screens: the client has no sim of its own.
         await expect
           .poll(

@@ -5,17 +5,12 @@
  * its live output (points, phase) goes through LiveHub, not here. The flight channels change the
  * local database, stopping or arming tracking where the change affects it.
  */
+import { getScheduledFlightByUuid } from '../db/scheduled-flight-repo'
 import type { IpcMain } from 'electron'
 import { isRetired } from '@shared/aircraft'
+import { parseFreeFlightFields } from '@shared/free-flight-fields'
 import type { FlightRelayPort } from '../host-link/flight-relay'
-import {
-  IpcChannels,
-  type ActiveTracking,
-  type Flight,
-  type NewFlight,
-  type SimTelemetry,
-  type StartFreeFlightInput
-} from '@shared/ipc'
+import { IpcChannels, type ActiveTracking, type Flight, type NewFlight, type SimTelemetry } from '@shared/ipc'
 import { t } from '../i18n'
 import type { WingLogDb } from '../db/client'
 import { getLiveAircraftById } from '../db/aircraft-repo'
@@ -32,6 +27,7 @@ import {
 } from '../db/flight-repo'
 import { getAircraftIdForTitle } from '../db/settings-repo'
 import { getFreeFlightPrefill } from '../tracking/free-flight'
+import { startFreeFlight } from './start-free-flight'
 import type { AutoStartDetector } from '../tracking/AutoStartDetector'
 import type { TrackingController } from '../tracking/TrackingController'
 
@@ -55,47 +51,6 @@ export interface TrackingHandlerDeps {
 }
 
 /**
- * A blank/unresolved depIcao or arrIcao from the free-flight dialog becomes 'ZZZZ' — ICAO's
- * own "no location indicator assigned" code, not an invented sentinel — rather than leaving
- * either NOT NULL column null (free-flight-tracking.md's "When there's genuinely no
- * airport"). Whatever is given is trimmed/uppercased the same way AirportSearch's own
- * choices already are.
- *
- * @param icao The airport the pilot gave, if any.
- * @returns The ICAO code to store.
- */
-export function normalizeFreeFlightIcao(icao: string | null): string {
-  const trimmed = icao?.trim().toUpperCase()
-  return trimmed || 'ZZZZ'
-}
-
-/**
- * Checks a free flight's aircraft: a fleet aircraft that isn't retired, or else the sim's own
- * registration and type, both given.
- *
- * @param db The database.
- * @param input The free-flight dialog's answers.
- * @returns The sim registration and type to store, both null for a fleet aircraft.
- * @throws When the fleet aircraft is missing, deleted or retired, or the sim's registration or type is blank.
- */
-function freeFlightAircraft(
-  db: WingLogDb,
-  input: StartFreeFlightInput
-): { simRegistration: string | null; simIcaoType: string | null } {
-  if (input.aircraftId != null) {
-    const aircraft = getLiveAircraftById(db, input.aircraftId)
-    if (!aircraft || isRetired(aircraft)) {
-      throw new Error(t('errors.aircraftNotFoundOrRetired', { id: input.aircraftId }))
-    }
-    return { simRegistration: null, simIcaoType: null }
-  }
-  const simRegistration = input.simRegistration?.trim() || ''
-  const simIcaoType = input.simIcaoType?.trim().toUpperCase() || ''
-  if (!simRegistration || !simIcaoType) throw new Error(t('errors.registrationAndTypeRequired'))
-  return { simRegistration, simIcaoType }
-}
-
-/**
  * Registers the tracking channels, including the prompt for the flight the last session left in
  * progress.
  *
@@ -112,21 +67,15 @@ export function registerTrackingHandlers(ipcMain: IpcMain, deps: TrackingHandler
     releaseReplay()
     return undefined
   })
-  ipcMain.handle(IpcChannels.trackingStartFree, (_event, input: StartFreeFlightInput) => {
-    // A free flight is the sim's aircraft as it is: the sim is on the other computer.
-    if (deps.relay) throw new Error(t('errors.freeFlightOnSimPc'))
-    const { simRegistration, simIcaoType } = freeFlightAircraft(db, input)
-    autoStartDetector.disarm()
-    const flightId = trackingController.startFree({
-      aircraftId: input.aircraftId,
-      simRegistration,
-      simIcaoType,
-      depIcao: normalizeFreeFlightIcao(input.depIcao),
-      arrIcao: normalizeFreeFlightIcao(input.arrIcao),
-      flightNumber: input.flightNumber?.trim() || null
-    })
-    releaseReplay()
-    return flightId
+  ipcMain.handle(IpcChannels.trackingStartFree, (_event, input: unknown) => {
+    // Every field is checked here, not trusted from the renderer; on a client the same checks run again on the sim PC.
+    const fields = parseFreeFlightFields(input)
+    const aircraftId = (input as { aircraftId?: unknown } | null)?.aircraftId ?? null
+    if (!fields || (aircraftId !== null && !Number.isInteger(aircraftId)))
+      throw new Error(t('errors.invalidFreeFlight'))
+    // A client's sim is on the other computer: the sim PC starts the flight, and the answer is its id here (null while it has not arrived).
+    if (deps.relay) return deps.relay.startFree({ aircraftId: aircraftId as number | null, fields })
+    return startFreeFlight(deps, { aircraftId: aircraftId as number | null, fields })
   })
   ipcMain.handle(
     IpcChannels.trackingGetFreeFlightPrefill,
@@ -260,6 +209,21 @@ export function registerFlightHandlers(ipcMain: IpcMain, deps: TrackingHandlerDe
     const plannedAircraft = getLiveAircraftById(db, input.aircraftId)
     if (!plannedAircraft || isRetired(plannedAircraft)) {
       throw new Error(t('errors.aircraftNotFoundOrRetired', { id: input.aircraftId }))
+    }
+    if (input.scheduledFlightUuid !== undefined) {
+      const scheduled =
+        typeof input.scheduledFlightUuid === 'string'
+          ? getScheduledFlightByUuid(db, input.scheduledFlightUuid)
+          : undefined
+      if (
+        !scheduled ||
+        scheduled.state !== 'fly-now' ||
+        scheduled.aircraftId !== input.aircraftId ||
+        scheduled.depIcao !== input.depIcao ||
+        scheduled.arrIcao !== input.arrIcao
+      ) {
+        throw new Error('This scheduled flight is no longer available for this plan')
+      }
     }
     const { relay } = deps
     if (relay) return planOnClientAndFly(deps, relay, input)

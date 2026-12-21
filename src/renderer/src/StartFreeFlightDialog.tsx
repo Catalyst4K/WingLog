@@ -6,6 +6,11 @@ import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import type { Aircraft, AircraftTypeOption, FreeFlightPrefill, SimTelemetry } from '@shared/ipc'
 import { isRetired } from '@shared/aircraft'
+import {
+  MAX_FREE_FLIGHT_NUMBER_CHARS,
+  MAX_FREE_FLIGHT_REGISTRATION_CHARS,
+  MAX_FREE_FLIGHT_TYPE_CHARS
+} from '@shared/free-flight-fields'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -173,6 +178,7 @@ function FreeFlightFields(props: {
           <Input
             type="text"
             value={form.flightNumber}
+            maxLength={MAX_FREE_FLIGHT_NUMBER_CHARS}
             onChange={(e) => set('flightNumber', e.target.value)}
             placeholder={t('startFreeFlightDialog.optional')}
           />
@@ -202,6 +208,7 @@ function FreeFlightFields(props: {
               getOptionValue={(r) => r.icaoType}
               getOptionLabel={(r) => `${r.manufacturer} — ${r.model} (${r.icaoType})`}
               placeholder={t('startFreeFlightDialog.typePlaceholder')}
+              maxLength={MAX_FREE_FLIGHT_TYPE_CHARS}
             />
           </div>
           <Label className="flex flex-col items-start gap-1.5">
@@ -209,6 +216,7 @@ function FreeFlightFields(props: {
             <Input
               type="text"
               value={form.registration}
+              maxLength={MAX_FREE_FLIGHT_REGISTRATION_CHARS}
               onChange={(e) => set('registration', e.target.value)}
             />
           </Label>
@@ -253,7 +261,8 @@ export function StartFreeFlightDialog(props: {
   onOpenChange: (open: boolean) => void
   telemetry: SimTelemetry | null
   aircraft: Aircraft[]
-  onStarted: (flightId: number) => void
+  /** Called once tracking has started; the id is null on a second computer until the new flight has reached it. */
+  onStarted: (flightId: number | null) => void
 }): React.JSX.Element {
   const { t } = useTranslation()
   // Seeded from `open`/`telemetry` at construction time too, not just the render-phase

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { OnlineNetworkSettings } from '@shared/ipc'
 import { OnlineNetworkCard } from './OnlineNetworkCard'
@@ -43,9 +43,9 @@ describe('OnlineNetworkCard: BeyondATC while online', () => {
       simTrafficButton: true
     })
     render(<OnlineNetworkCard />)
-    const group = await screen.findByRole('group', { name: 'Keep BeyondATC while online' })
-    expect(within(group).getByRole('button', { name: 'Off' })).toHaveAttribute('aria-pressed', 'true')
-    await userEvent.click(within(group).getByRole('button', { name: 'On' }))
+    const group = await screen.findByRole('switch', { name: 'Keep BeyondATC while online' })
+    expect(group).toHaveAttribute('aria-checked', 'false')
+    await userEvent.click(group)
     expect(api.settingsSetOnlineNetwork).toHaveBeenCalledWith({
       network: 'vatsim',
       vatsimCid: null,
@@ -53,14 +53,14 @@ describe('OnlineNetworkCard: BeyondATC while online', () => {
       keepBeyondAtcOnline: true,
       simTrafficButton: true
     })
-    expect(within(group).getByRole('button', { name: 'On' })).toHaveAttribute('aria-pressed', 'true')
+    expect(group).toHaveAttribute('aria-checked', 'true')
   })
 
   it('does not offer it while no network is chosen', async () => {
     setup(NONE)
     render(<OnlineNetworkCard />)
     await screen.findByRole('button', { name: 'None' })
-    expect(screen.queryByRole('group', { name: 'Keep BeyondATC while online' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('switch', { name: 'Keep BeyondATC while online' })).not.toBeInTheDocument()
   })
 })
 
@@ -68,18 +68,18 @@ describe('OnlineNetworkCard: the sim traffic button', () => {
   it('is offered with no network chosen, on as stored, and saved when switched off', async () => {
     const api = setup(NONE)
     render(<OnlineNetworkCard />)
-    const group = await screen.findByRole('group', { name: 'Sim traffic button' })
-    expect(within(group).getByRole('button', { name: 'On' })).toHaveAttribute('aria-pressed', 'true')
-    await userEvent.click(within(group).getByRole('button', { name: 'Off' }))
+    const group = await screen.findByRole('switch', { name: 'Sim traffic button' })
+    expect(group).toHaveAttribute('aria-checked', 'true')
+    await userEvent.click(group)
     expect(api.settingsSetOnlineNetwork).toHaveBeenCalledWith({ ...NONE, simTrafficButton: false })
-    expect(within(group).getByRole('button', { name: 'Off' })).toHaveAttribute('aria-pressed', 'true')
+    expect(group).toHaveAttribute('aria-checked', 'false')
   })
 
   it('shows it off when it was switched off, with a VATSIM choice as well', async () => {
     setup({ ...NONE, network: 'vatsim', simTrafficButton: false })
     render(<OnlineNetworkCard />)
-    const group = await screen.findByRole('group', { name: 'Sim traffic button' })
-    expect(within(group).getByRole('button', { name: 'Off' })).toHaveAttribute('aria-pressed', 'true')
+    const group = await screen.findByRole('switch', { name: 'Sim traffic button' })
+    expect(group).toHaveAttribute('aria-checked', 'false')
   })
 })
 

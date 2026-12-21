@@ -19,7 +19,7 @@ import type {
   BeyondAtcTranscriptEntry
 } from '@shared/ipc'
 import { assignedGate, parseAtcTaxiFacts } from '@shared/atc-info-boxes'
-import { normaliseFrequency, runwaysFromStationName } from '@shared/beyondatc-frequencies'
+import { normaliseFrequency, runwaysFromStationName, validFrequency } from '@shared/beyondatc-frequencies'
 import { EMPTY_BEYONDATC_STATE } from '@shared/beyondatc-state'
 import { logger } from '../logging/logger'
 import { parseDatisLine } from './beyondatc-datis'
@@ -73,20 +73,7 @@ interface BeyondAtcServiceEvents {
 
 const COMMS_MODES = new Set(['queued', 'ready', 'awaiting', 'speaking', 'request', 'traffic'])
 
-/** A VHF airband frequency as typed or picked ("118.850", "121.7"), trimmed, or null for
- *  anything else — the value is sent on BeyondATC's protocol line as-is, so it's checked
- *  rather than trusted.
- *
- * @param value Anything from the renderer.
- * @returns The frequency as text, or null.
- */
-export function validFrequency(value: unknown): string | null {
-  if (typeof value !== 'string') return null
-  const trimmed = value.trim()
-  if (!/^\d{3}(\.\d{1,3})?$/.test(trimmed)) return null
-  const mhz = Number(trimmed)
-  return mhz >= 118 && mhz < 137 ? trimmed : null
-}
+export { validFrequency }
 
 function parseJson(text: string): unknown {
   try {

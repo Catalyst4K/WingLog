@@ -609,6 +609,8 @@ export class TrackingController extends EventEmitter<TrackingControllerEvents> {
     depIcao: string
     arrIcao: string
     flightNumber: string | null
+    /** The new flight's uuid, when a second computer chose it so a repeated request names the same flight. */
+    uuid?: string
   }): number {
     if (this.recorder) {
       // Same stale-flight tolerance as start() above — a free flight is just as likely to
@@ -635,7 +637,8 @@ export class TrackingController extends EventEmitter<TrackingControllerEvents> {
       depIcao: input.depIcao,
       arrIcao: input.arrIcao,
       flightNumber: input.flightNumber,
-      fuelOutKg: telemetry.fuelTotalKg
+      fuelOutKg: telemetry.fuelTotalKg,
+      uuid: input.uuid
       // simVersion: left unset, same as every other flight-creation path today — nothing
       // in the app currently populates it (a field with no wired-up source yet).
     })

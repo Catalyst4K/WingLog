@@ -7,12 +7,19 @@ import { BACKEND_BASE_URL } from './backend-client'
 import { BackendError, parseRetryAfter } from './backend-error'
 import type { KnownCounter } from '../sync/cursor-sync'
 
-/** Every table WingLog syncs between its own computers: the four of cloud-sync.md, and the GSX routines (docs/plans/gsx-routines-sync.md). */
-export const SYNC_TABLES = ['aircraft', 'flight', 'landing', 'flightInvoice', 'gsxRoutine'] as const
+/** Tables synced between computers in dependency order. */
+export const SYNC_TABLES = [
+  'airline',
+  'aircraft',
+  'flight',
+  'scheduledFlight',
+  'landing',
+  'flightInvoice',
+  'gsxRoutine'
+] as const
 export type SyncTable = (typeof SYNC_TABLES)[number]
 
-/** The tables the Worker accepts — must match winglog-backend's own SYNC_TABLES exactly, since the server validates against its own copy of
- *  this list. The Worker must be deployed with the GSX routines table (winglog-backend 2026-11-09) before a build with this list is used. */
+/** Tables accepted by the deployed Worker: all of them since the airline tables went live (2026-12-21). */
 export const CLOUD_SYNC_TABLES: readonly SyncTable[] = SYNC_TABLES
 
 export interface SyncRow {

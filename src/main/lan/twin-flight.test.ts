@@ -1,9 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
-import type { ActiveTracking } from '@shared/ipc'
+import type { ActiveTracking, SimTelemetry } from '@shared/ipc'
 import { createDb, type WingLogDb } from '../db/client'
-import { createAircraft } from '../db/aircraft-repo'
-import { abandonFlight, createFlight, getFlightUuidById, getLiveFlight } from '../db/flight-repo'
+import { createAircraft, getAircraftUuidById, retireAircraft } from '../db/aircraft-repo'
+import {
+  abandonFlight,
+  createFlight,
+  createFreeFlight,
+  getFlightUuidById,
+  getLiveFlight
+} from '../db/flight-repo'
 import { createTrackPoint, listTrackPoints } from '../db/track-point-repo'
 import { LookupRefusal } from '@shared/lan-refusal'
 import { flightControl, twinFlightQueries, type FlightControl } from './twin-flight'
@@ -59,7 +65,8 @@ function fakeControl(): FlightControl {
     stop: vi.fn(),
     cancel: vi.fn(),
     setDestination: vi.fn(),
-    setDeparture: vi.fn()
+    setDeparture: vi.fn(),
+    startFree: vi.fn(() => 'new-flight')
   }
 }
 
@@ -72,18 +79,23 @@ describe('what a twin may make the sim PC do with a flight', () => {
     finish: vi.fn(),
     getActive: vi.fn((): ActiveTracking | undefined => undefined),
     setDestination: vi.fn(),
-    setDeparture: vi.fn()
+    setDeparture: vi.fn(),
+    startFree: vi.fn(() => 41)
   }
   const autoStart = { arm: vi.fn(), disarm: vi.fn() }
   const releaseReplay = vi.fn()
   const flightsChanged = vi.fn()
   const syncTold = vi.fn()
+  let telemetry: SimTelemetry | undefined
+  let simConnected = false
 
   beforeEach(() => {
     db = createDb(':memory:').db
     migrate(db, { migrationsFolder: 'drizzle' })
     aircraftId = createAircraft(db, { registration: 'G-TEST', icaoType: 'A320' }).id
     vi.clearAllMocks()
+    telemetry = undefined
+    simConnected = false
   })
 
   function control() {
@@ -91,7 +103,8 @@ describe('what a twin may make the sim PC do with a flight', () => {
       db,
       trackingController: tracking,
       autoStartDetector: autoStart,
-      getLastTelemetry: () => undefined,
+      getLastTelemetry: () => telemetry,
+      isSimConnected: () => simConnected,
       releaseReplay,
       onFlightsChanged: flightsChanged,
       scheduleBackgroundSync: syncTold
@@ -261,6 +274,157 @@ describe('what a twin may make the sim PC do with a flight', () => {
     }
   )
 
+  describe('a free flight started from a second computer', () => {
+    const SIM = {
+      simRegistration: 'G-SIMA',
+      simIcaoType: 'C172',
+      depIcao: 'EGLL',
+      arrIcao: 'EGCC',
+      flightNumber: 'BA1'
+    }
+    const request = (over: Record<string, unknown> = {}) => ({
+      flightUuid: 'free-1',
+      aircraftUuid: null,
+      fields: SIM,
+      ...over
+    })
+    const connected = (): void => {
+      telemetry = {} as SimTelemetry
+      simConnected = true
+    }
+    const startFree = (over: Record<string, unknown> = {}) => control().startFree(request(over) as never)
+
+    it('starts the flight in the sim aircraft with each field, under the uuid the second computer chose, and tells the twins and the cloud', () => {
+      connected()
+      expect(startFree()).toBe('free-1')
+      expect(tracking.startFree).toHaveBeenCalledWith({
+        aircraftId: null,
+        simRegistration: 'G-SIMA',
+        simIcaoType: 'C172',
+        depIcao: 'EGLL',
+        arrIcao: 'EGCC',
+        flightNumber: 'BA1',
+        uuid: 'free-1'
+      })
+      expect(autoStart.disarm).toHaveBeenCalled()
+      expect(releaseReplay).toHaveBeenCalled()
+      expect(syncTold).toHaveBeenCalledTimes(1)
+    })
+
+    it('starts it in a fleet aircraft named by uuid, without the sim registration', () => {
+      connected()
+      startFree({ aircraftUuid: getAircraftUuid(), fields: { ...SIM, simRegistration: '', simIcaoType: '' } })
+      expect(tracking.startFree).toHaveBeenCalledWith(
+        expect.objectContaining({ aircraftId, simRegistration: null, simIcaoType: null, uuid: 'free-1' })
+      )
+    })
+
+    /** The flight the first request made, as the sim PC stored it. */
+    const existingFree = () =>
+      createFreeFlight(db, {
+        aircraftId,
+        depIcao: 'EGLL',
+        arrIcao: 'EGCC',
+        flightNumber: null,
+        fuelOutKg: 0,
+        uuid: 'free-1'
+      })
+
+    const getAircraftUuid = (): string => getAircraftUuidById(db, aircraftId) as string
+
+    it('answers the same request again as done, whether or not the sim is still connected (the first answer was lost)', () => {
+      connected()
+      const flight = existingFree()
+      tracking.getActive.mockReturnValue({ flightId: flight.id, phase: 'preflight' })
+      telemetry = undefined
+      simConnected = false
+      expect(startFree()).toBe('free-1')
+      expect(tracking.startFree).not.toHaveBeenCalled()
+      expect(syncTold).not.toHaveBeenCalled()
+      tracking.getActive.mockReturnValue(undefined)
+    })
+
+    it('refuses a uuid this computer already holds for another flight', () => {
+      connected()
+      existingFree()
+      expect(refusedWith(() => startFree())).toBe('invalid')
+      expect(tracking.startFree).not.toHaveBeenCalled()
+    })
+
+    it('refuses while another flight is tracked, and while one is planned', () => {
+      connected()
+      tracking.getActive.mockReturnValue({ flightId: 99, phase: 'cruise' })
+      expect(refusedWith(() => startFree())).toBe('other-flight-tracking')
+      tracking.getActive.mockReturnValue(undefined)
+      planned()
+      expect(refusedWith(() => startFree())).toBe('flight-planned')
+      expect(tracking.startFree).not.toHaveBeenCalled()
+    })
+
+    it('refuses when the sim is not connected', () => {
+      expect(refusedWith(() => startFree())).toBe('sim-not-connected')
+      expect(tracking.startFree).not.toHaveBeenCalled()
+    })
+
+    it('refuses once the sim has quit, though its last telemetry is still held', () => {
+      connected()
+      simConnected = false
+      expect(refusedWith(() => startFree())).toBe('sim-not-connected')
+      expect(tracking.startFree).not.toHaveBeenCalled()
+    })
+
+    it('refuses a fleet aircraft this computer does not have, or has retired', () => {
+      connected()
+      expect(refusedWith(() => startFree({ aircraftUuid: 'no-such-aircraft' }))).toBe('no-aircraft')
+      retireAircraft(db, aircraftId)
+      expect(refusedWith(() => startFree({ aircraftUuid: getAircraftUuid() }))).toBe('no-aircraft')
+      expect(tracking.startFree).not.toHaveBeenCalled()
+    })
+
+    it("refuses the sim's own aircraft without a registration or a type", () => {
+      connected()
+      expect(refusedWith(() => startFree({ fields: { ...SIM, simRegistration: '' } }))).toBe('invalid')
+      expect(refusedWith(() => startFree({ fields: { ...SIM, simIcaoType: '' } }))).toBe('invalid')
+    })
+
+    it('checks what the second computer sends before it gets that far', () => {
+      const queries = twinFlightQueries(fakeControl())
+      const body = (over: Record<string, unknown>) => ({
+        flightUuid: 'u',
+        aircraftUuid: null,
+        ...SIM,
+        ...over
+      })
+      for (const bad of [
+        undefined,
+        5,
+        null,
+        body({ flightUuid: '' }),
+        body({ flightUuid: 'x'.repeat(65) }),
+        body({ aircraftUuid: 5 }),
+        body({ depIcao: 'not a code!' }),
+        body({ arrIcao: 'EGCCEGCCEGCC' }),
+        body({ flightNumber: 'x'.repeat(40) })
+      ]) {
+        expect(
+          refusedWith(() => queries['flight.startFree'](bad)),
+          JSON.stringify(bad)
+        ).toBe('invalid')
+      }
+    })
+
+    it('answers with the new flight uuid, as the checked request', () => {
+      const control = fakeControl()
+      const queries = twinFlightQueries(control)
+      expect(queries['flight.startFree']({ flightUuid: 'u', aircraftUuid: null, ...SIM })).toBe('new-flight')
+      expect(control.startFree).toHaveBeenCalledWith({
+        flightUuid: 'u',
+        aircraftUuid: null,
+        fields: expect.objectContaining({ simRegistration: 'G-SIMA', depIcao: 'EGLL' })
+      })
+    })
+  })
+
   describe('the airports of a free flight', () => {
     const free = (): { id: number; uuid: string } => {
       const flight = createFlight(db, { aircraftId, depIcao: 'ZZZZ', arrIcao: 'ZZZZ', status: 'active' })
@@ -323,7 +487,13 @@ describe('what a twin may make the sim PC do with a flight', () => {
     ok['flight.cancel']('u')
     ok['flight.setDestination']('u', 'EGCC')
     ok['flight.setDeparture']('u', null)
-    expect(changed).toHaveBeenCalledTimes(7)
+    ok['flight.startFree']({
+      flightUuid: 'u',
+      aircraftUuid: null,
+      simRegistration: 'G-ABCD',
+      simIcaoType: 'C172'
+    })
+    expect(changed).toHaveBeenCalledTimes(8)
     const refused = vi.fn()
     const failing = twinFlightQueries(
       {
@@ -348,6 +518,7 @@ describe('what a twin may make the sim PC do with a flight', () => {
       'flight.setDeparture',
       'flight.setDestination',
       'flight.start',
+      'flight.startFree',
       'flight.stop'
     ])
     for (const bad of [undefined, 5, '', 'x'.repeat(65), {}]) {

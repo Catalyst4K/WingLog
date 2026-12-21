@@ -63,6 +63,14 @@ async function editRoutine(name: string): Promise<void> {
 }
 
 describe('GsxRoutines', () => {
+  it('is a glass panel with no 3 px ink rule', async () => {
+    withWinglog()
+    render(<GsxRoutines canEdit />)
+    const panel = await screen.findByRole('region', { name: 'Routines' })
+    expect(panel).toHaveClass('glass-panel')
+    expect(panel).not.toHaveClass('border-t-[3px]', 'bg-card')
+  })
+
   describe('the routine buttons', () => {
     it('offers the three built-in routines by name', async () => {
       withWinglog()
@@ -435,14 +443,7 @@ describe('GsxRoutines', () => {
       render(<GsxRoutines canEdit />)
       await editRoutine('A320 turnaround')
       const dialog = await screen.findByRole('dialog')
-      await userEvent.click(
-        within(within(dialog).getByRole('group', { name: "Answer GSX's own default for me" })).getByRole(
-          'button',
-          {
-            name: 'Yes'
-          }
-        )
-      )
+      await userEvent.click(within(dialog).getByRole('switch', { name: "Answer GSX's own default for me" }))
       await userEvent.click(within(dialog).getByRole('button', { name: 'SimBrief block fuel' }))
       await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
       await waitFor(() => expect(api.gsxRoutinesSave).toHaveBeenCalled())
@@ -473,7 +474,11 @@ describe('GsxRoutines', () => {
       expect(api.gsxRoutinesDelete).not.toHaveBeenCalled()
       const confirmation = within(dialog).getByTestId('gsx-routine-delete-confirmation')
       expect(confirmation).toHaveTextContent('Delete “A320 turnaround”? This can’t be undone.')
-      await userEvent.click(within(confirmation).getByRole('button', { name: 'Delete' }))
+      // It can't be undone: the red outline, not a filled block.
+      const confirmDelete = within(confirmation).getByRole('button', { name: 'Delete' })
+      expect(confirmDelete).toHaveClass('text-destructive')
+      expect(confirmDelete).not.toHaveClass('bg-destructive')
+      await userEvent.click(confirmDelete)
       await waitFor(() => expect(api.gsxRoutinesDelete).toHaveBeenCalledWith('my-turnaround'))
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
       expect(screen.queryByRole('button', { name: 'A320 turnaround' })).toBeNull()

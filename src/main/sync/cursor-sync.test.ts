@@ -313,7 +313,7 @@ describe('runCursorSync', () => {
     const fresh = device('fresh')
     peer.asked = {}
     peer.pullCalls = 0
-    peer.failOnPull = 4 // the aircraft page, then flight pages 1 and 2 succeed, and page 3 fails
+    peer.failOnPull = 5 // the airline and aircraft pages, then flight pages 1 and 2 succeed, and page 3 fails
 
     await expect(sync(fresh)).rejects.toThrow('network down')
 

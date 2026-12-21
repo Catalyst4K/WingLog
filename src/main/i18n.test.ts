@@ -6,6 +6,18 @@ describe('main-process i18n', () => {
     setMainLanguage('en', 'en-US')
   })
 
+  it.each([
+    ['pt-BR', 'Exportar frota'],
+    ['nl-NL', 'Vloot exporteren'],
+    ['nl-BE', 'Vloot exporteren'],
+    ['ja-JP', '機材をエクスポート'],
+    ['ko-KR', '보유 항공기 내보내기'],
+    ['uk-UA', 'Експортувати флот']
+  ])('loads the native dialog catalogue for %s', (locale, title) => {
+    setMainLanguage('system', locale)
+    expect(t('dialogs.exportFleet')).toBe(title)
+  })
+
   it('defaults to English', () => {
     expect(t('errors.notConnectedToSim')).toBe('Not connected to the sim')
   })
@@ -21,7 +33,7 @@ describe('main-process i18n', () => {
   })
 
   it("falls back to English for 'system' when the OS locale isn't a supported language", () => {
-    setMainLanguage('system', 'ja-JP')
+    setMainLanguage('system', 'sv-SE')
     expect(t('errors.notConnectedToSim')).toBe('Not connected to the sim')
   })
 
@@ -32,7 +44,9 @@ describe('main-process i18n', () => {
     )
   })
 
-  it("resolves a Taiwan/Hong Kong-shaped system locale to zh-TW, mainland/bare 'zh' to zh-CN", () => {
+  it("resolves regional Chinese locales separately, mainland/bare 'zh' to zh-CN", () => {
+    setMainLanguage('system', 'zh-Hant-HK')
+    expect(t('errors.notConnectedToSim')).toBe('尚未連接模擬器')
     setMainLanguage('system', 'zh-TW')
     expect(t('errors.notConnectedToSim')).toBe('尚未連線到模擬器')
     setMainLanguage('system', 'zh-CN')

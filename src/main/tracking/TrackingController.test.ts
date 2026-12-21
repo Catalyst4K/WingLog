@@ -4,7 +4,14 @@ import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import type { SimTelemetry } from '@shared/ipc'
 import { createDb, type WingLogDb } from '../db/client'
 import { createAircraft } from '../db/aircraft-repo'
-import { abandonFlight, createFlight, getFlight, getInProgressFlight, listFlights } from '../db/flight-repo'
+import {
+  abandonFlight,
+  createFlight,
+  getFlight,
+  getFlightUuidById,
+  getInProgressFlight,
+  listFlights
+} from '../db/flight-repo'
 import { getLandingByFlight, listLandingsByFlight } from '../db/landing-repo'
 import { getAircraftIdForTitle } from '../db/settings-repo'
 import { createTrackPoint, listTrackPoints } from '../db/track-point-repo'
@@ -682,6 +689,19 @@ describe('TrackingController', () => {
       expect(created?.fuelOutKg).toBe(3200)
       expect(created?.ofpJson).toBeNull()
       expect(controller.getActive()).toEqual({ flightId: newFlightId, phase: 'preflight' })
+    })
+
+    it('gives the flight the uuid it was asked to (a second computer chose it)', () => {
+      sim.setLastTelemetry(telemetry({ fuelTotalKg: 3200 }))
+      const controller = new TrackingController(dbFlightStore(db), sim)
+      const id = controller.startFree({
+        aircraftId: freeAircraftId,
+        depIcao: 'EGLL',
+        arrIcao: 'ZZZZ',
+        flightNumber: null,
+        uuid: 'chosen-by-the-mac'
+      })
+      expect(getFlightUuidById(db, id)).toBe('chosen-by-the-mac')
     })
 
     it('seeds phase detection from the current telemetry rather than always starting at preflight', () => {

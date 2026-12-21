@@ -4,6 +4,7 @@
  * a bad row never reaches the UI.
  */
 import { eq } from 'drizzle-orm'
+import { asMapLanguage } from '@shared/map-language'
 import { APP_LANGUAGE_OPTIONS } from '@shared/app-language'
 import { parseRunMode, type RunMode } from '@shared/run-mode'
 import type {
@@ -15,12 +16,14 @@ import type {
   LandingDistanceUnit,
   MapLanguage,
   Theme,
+  Background,
   LanSettings,
   UpdateSettings,
   TrackingSettings,
   WeightUnit,
   WindSpeedUnit
 } from '@shared/ipc'
+import { asBackground, DEFAULT_BACKGROUND } from '@shared/background'
 import { appSetting } from './schema'
 import type { WingLogDb } from './client'
 
@@ -31,12 +34,12 @@ const WIND_SPEED_UNIT_KEY = 'windSpeedUnit'
 const MAP_LANGUAGE_KEY = 'mapLanguage'
 const APP_LANGUAGE_KEY = 'appLanguage'
 
-const MAP_LANGUAGES: readonly MapLanguage[] = ['local', 'en', 'de', 'es', 'fr', 'it', 'ru']
 // Every language the picker offers (shared/app-language.ts), so a language added there can't be refused here again: 简体中文 and 繁體中文 were
 // missing from a copy of this list, and choosing either looked fine but was never saved.
 const APP_LANGUAGES: readonly AppLanguage[] = APP_LANGUAGE_OPTIONS.map((option) => option.value)
 const LANDING_DISTANCE_UNIT_KEY = 'landingDistanceUnit'
 const THEME_KEY = 'theme'
+const BACKGROUND_KEY = 'background'
 const RUN_MODE_KEY = 'runMode'
 const TRACKING_AUTO_START_KEY = 'trackingAutoStart'
 const TRACKING_AUTO_FINISH_KEY = 'trackingAutoFinish'
@@ -170,7 +173,7 @@ export function setAltitudeUnit(db: WingLogDb, unit: AltitudeUnit): void {
  */
 export function getMapLanguage(db: WingLogDb): MapLanguage {
   const value = getSetting(db, MAP_LANGUAGE_KEY)
-  return MAP_LANGUAGES.find((l) => l === value) ?? 'en'
+  return asMapLanguage(value) ?? 'en'
 }
 
 /**
@@ -180,7 +183,7 @@ export function getMapLanguage(db: WingLogDb): MapLanguage {
  * @param language The language, from the renderer.
  */
 export function setMapLanguage(db: WingLogDb, language: MapLanguage): void {
-  if (!MAP_LANGUAGES.includes(language)) return
+  if (asMapLanguage(language) === undefined) return
   setSetting(db, MAP_LANGUAGE_KEY, language)
 }
 
@@ -267,6 +270,26 @@ export function getTheme(db: WingLogDb): Theme {
  */
 export function setTheme(db: WingLogDb, theme: Theme): void {
   setSetting(db, THEME_KEY, theme)
+}
+
+/**
+ * What is under every page: the sky following the clock, or a plain one. Per computer, like the theme.
+ *
+ * @param db The database.
+ * @returns 'timeOfDay' or 'plain'; anything else stored reads as 'timeOfDay'.
+ */
+export function getBackground(db: WingLogDb): Background {
+  return asBackground(getSetting(db, BACKGROUND_KEY)) ?? DEFAULT_BACKGROUND
+}
+
+/**
+ * Stores the background.
+ *
+ * @param db The database.
+ * @param background The background.
+ */
+export function setBackground(db: WingLogDb, background: Background): void {
+  setSetting(db, BACKGROUND_KEY, background)
 }
 
 /**

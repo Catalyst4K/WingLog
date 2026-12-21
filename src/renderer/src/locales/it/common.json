@@ -3,7 +3,9 @@
     "title": "Dettaglio del punteggio di atterraggio — {{score}}/100",
     "whatsIdealFor": "Cos'è ideale per {{label}}?",
     "outOfTen": " / 10",
-    "dangerousBanner": "Limite di sicurezza superato: {{list}} — una penalità di {{penalty}} punti è già inclusa sopra.",
+    "dangerousBanner_one": "Limite di sicurezza superato: {{list}} — una penalità di {{penalty}} punto è già inclusa sopra.",
+    "dangerousBanner_other": "Limite di sicurezza superato: {{list}} — una penalità di {{penalty}} punti è già inclusa sopra.",
+    "dangerousBanner_many": "Limite di sicurezza superato: {{list}} — una penalità di {{penalty}} punti è già inclusa sopra.",
     "dangerousBadge": "Pericoloso (-{{penalty}})"
   },
   "landingBadge": {
@@ -77,7 +79,6 @@
     },
     "theme": {
       "cardTitle": "Tema",
-      "appearance": "Aspetto",
       "light": "Chiaro",
       "dark": "Scuro",
       "system": "Sistema"
@@ -238,7 +239,7 @@
       "simTrafficButton": "Pulsante del traffico del sim",
       "simTrafficButtonHint": "Il pulsante dell’aereo turchese sulla mappa di Traccia (traffico del simulatore e IA). Disattivato, sparisce sul PC e sul telefono.",
       "atcAreas": "Mantieni aggiornate le aree ATC",
-      "atcAreasHint": "Circa una volta a settimana WingLog chiede a GitHub aree di copertura più recenti dai progetti della community VAT-Spy e SimAware TRACON. Non invia altro che la versione di WingLog.",
+      "atcAreasHint": "Ogni settimana WingLog verifica su GitHub se ci sono aggiornamenti per le aree ATC. La richiesta include la versione di WingLog.",
       "atcAreasInUse": "In uso: VAT-Spy {{vatspy}}, TRACON {{tracon}} ({{source}}).",
       "atcAreasBundled": "incluse in WingLog",
       "atcAreasDownloaded": "scaricate da GitHub",
@@ -259,17 +260,13 @@
       "cardTitle": "Lingua"
     },
     "appearance": {
-      "cardTitle": "Aspetto e finestra"
+      "cardTitle": "Aspetto"
     },
-    "pageLede": {
-      "general": "Unità, lingua, aspetto di WingLog e come registra.",
-      "accounts": "Il tuo nome SimBrief e Navigraph per le procedure.",
-      "gsx": "Servizi a terra da WingLog e ricevute GSX sui voli.",
-      "beyondAtc": "Le istruzioni di BeyondATC, lette in WingLog.",
-      "online": "Vola su VATSIM o IVAO: chi è online intorno a te e il deposito del piano.",
-      "navdata": "I dati di navigazione del simulatore che WingLog legge per le procedure.",
-      "data": "Copia, sposta o cancella flotta e logbook.",
-      "about": "Versione, manuale e aggiornamenti."
+    "background": {
+      "label": "Sfondo",
+      "note": "Il cielo segue l’ora del giorno secondo l’orologio di questo computer.",
+      "timeOfDay": "Ora del giorno",
+      "plain": "Semplice"
     },
     "status": {
       "updateReady": "Aggiornamento pronto",
@@ -353,7 +350,7 @@
       "computer": "Un altro computer con WingLog",
       "computerHint": "Libretto e flotta restano allineati con quelli di questo PC, e mostra il simulatore di questo PC in diretta.",
       "useAnother": "Usa il simulatore di un altro PC",
-      "useAnotherHint": "Questo PC smette di far girare il simulatore e lavora con il simulatore di un altro PC.",
+      "useAnotherHint": "WingLog userà il simulatore di un altro PC.",
       "restartNeeded": "WingLog deve riavviarsi per usare il simulatore di un altro PC. Dopo il riavvio, digita l’indirizzo e il codice di quel PC.",
       "restartNow": "Riavvia ora",
       "homeOnly": "Solo sulla tua rete domestica.",
@@ -378,11 +375,13 @@
       "connectedToSimPc": "Connesso al PC del simulatore",
       "done": "Fatto",
       "close": "Chiudi",
-      "flightActive": "Prima termina o interrompi il volo: riavviare ora lo chiuderebbe."
+      "flightActive": "Prima di riavviare WingLog, termina e salva il volo oppure annullalo."
     }
   },
   "app": {
     "tabs": {
+      "schedule": "Orari",
+      "home": "Home",
       "fleet": "Flotta",
       "dispatch": "Pianificazione",
       "track": "Monitoraggio",
@@ -393,7 +392,7 @@
       "more": "Altro"
     },
     "connection": {
-      "connected": "Connesso (SimConnect {{version}})",
+      "connected": "Simulatore connesso",
       "connecting": "Connessione…",
       "disconnected": "Disconnesso — nuovo tentativo",
       "states": {
@@ -439,9 +438,81 @@
       "update": "Aggiorna",
       "dismiss": "Ignora"
     },
-    "whatsNew": "Novità di WingLog 1.5: un secondo schermo per telefono o tablet, aggiornamenti con un clic, un avviso di poco spazio su disco e una linea di rullaggio più precisa. Attiva il secondo schermo in Impostazioni → Dispositivi."
+    "whatsNewTitle": "Novità di WingLog 2.0",
+    "whatsNewBody": "Home, le tue compagnie aeree e gli Orari. L’elenco completo è in Impostazioni → Informazioni e aggiornamenti."
+  },
+  "lists": {
+    "collapse": "Comprimi",
+    "showAll": "Mostra tutti ({{count}})",
+    "viewGlobe": "Visualizza il globo",
+    "showOnGlobe": "Mostra sul globo"
+  },
+  "schedule": {
+    "add": "Aggiungi volo",
+    "edit": "Modifica volo programmato",
+    "delete": "Elimina volo programmato",
+    "deleteHint": "Rimuovere questo volo dagli orari?",
+    "aircraft": "Aeromobile",
+    "to": "Destinazione (ICAO)",
+    "number": "Numero di volo",
+    "out": "Partenza (UTC)",
+    "utc": "Inserisci data e ora di partenza in UTC.",
+    "expected": "Aeromobile atteso a {{icao}}.",
+    "overdue": "In ritardo",
+    "fly": "Vola ora",
+    "inDispatch": "In Pianificazione",
+    "flying": "In volo",
+    "openDispatch": "Apri Pianificazione",
+    "openTrack": "Apri Monitoraggio",
+    "syncing": "In attesa della sincronizzazione del volo",
+    "replace": "Sostituire il piano in Pianificazione?",
+    "replaceHint": "Il volo programmato sostituirà il piano visualizzato in Pianificazione.",
+    "empty": "Nessun volo programmato per questa flotta.",
+    "actions": "Azioni del volo programmato",
+    "loadError": "Impossibile caricare gli orari.",
+    "next": "Prossimo volo programmato",
+    "from": "Origine (ICAO)"
+  },
+  "ownFleet": {
+    "since": "Dal {{date}}",
+    "all": "Tutte",
+    "personal": "Personale",
+    "new": "Nuova compagnia",
+    "edit": "Modifica compagnia",
+    "move": "Sposta aeromobile qui…",
+    "delete": "Elimina compagnia",
+    "save": "Salva",
+    "cancel": "Annulla",
+    "fleet": "Flotta",
+    "hint": "Scegli Personale o una delle tue compagnie. SimBrief usa l’operatore.",
+    "editHint": "Il logo della compagnia appare in Flotta, Orari e Libretto.",
+    "history": "I voli effettuati restano associati alla compagnia originale.",
+    "name": "Nome",
+    "icao": "ICAO",
+    "iata": "IATA",
+    "callsign": "Nominativo",
+    "hubIcao": "Base (ICAO)",
+    "colour": "Colore",
+    "choose": "Scegli immagine…",
+    "replace": "Sostituisci immagine…",
+    "code": "Usa codice IATA",
+    "used": "Anche una compagnia reale usa {{code}}. Puoi comunque usarlo.",
+    "consequences": "Eliminare {{name}} e i voli programmati? Gli aeromobili attivi ({{total}}) passeranno in Personale come ritirati. I voli effettuati mantengono il nome della compagnia.",
+    "keep": "Mantieni attivi gli aeromobili in Personale",
+    "colours": {
+      "teal": "Ottanio",
+      "navy": "Blu navy",
+      "brick": "Rosso mattone",
+      "green": "Verde",
+      "purple": "Viola",
+      "orange": "Arancione",
+      "charcoal": "Antracite",
+      "crimson": "Cremisi",
+      "custom": "Colore personalizzato"
+    }
   },
   "fleetView": {
+    "globeLabel": "Dove si trovano i tuoi aeromobili",
     "atStand": "piazzola {{stand}}",
     "title": "Flotta",
     "newAircraft": "Nuovo aeromobile",
@@ -456,7 +527,7 @@
     "sortColumns": {
       "registration": "Immatricolazione",
       "type": "Tipo",
-      "airline": "Compagnia",
+      "airline": "Operatore",
       "location": "Aeroporto",
       "hours": "Ore",
       "flights": "Voli",
@@ -530,7 +601,7 @@
       "unretired": "{{registration}} è di nuovo attivo.",
       "replaced": "{{registration}} ritirato, sostituito da {{replacement}}."
     },
-    "standNote": "La piazzola è dove l’aeromobile ha parcheggiato l’ultima volta in quell’aeroporto, dal simulatore; vuoto se non è stato registrato o se l’aeromobile si è spostato da allora.",
+    "standNote": "Piazzola: dove ha parcheggiato l’ultima volta in quell’aeroporto. Vuoto se da allora si è spostato.",
     "listRow": {
       "hours": "{{hours}} h",
       "flights_one": "{{figure}} volo",
@@ -671,7 +742,7 @@
     "description": "Ogni campo è facoltativo. Lasciali vuoti per pianificare come prima.",
     "loadFromPreviousFlight": "Carica impostazioni da un volo precedente",
     "selectPastFlight": "— seleziona un volo precedente —",
-    "loadedFrom": "Caricato da {{loadedFrom}} — data/ora di partenza non ripristinata, poiché è sempre l'unica cosa che conviene impostare di nuovo.",
+    "loadedFrom": "Impostazioni caricate da {{loadedFrom}}. Imposta di nuovo la data e l’ora di partenza.",
     "tabs": {
       "load": "Carico",
       "fuel": "Carburante",
@@ -788,7 +859,6 @@
     "starting": "Avvio…",
     "fly": "Vola",
     "discardPlan": "Scarta piano",
-    "planOrFetchPrompt": "Pianifica o recupera un volo per vederne qui i dettagli.",
     "usedDefaultAirframe": "Questo piano ha usato il velivolo predefinito di SimBrief, non il profilo salvato di {{registration}} ({{airframeId}}). L’ID salvato potrebbe essere sbagliato.",
     "planGenerated": "Piano generato.",
     "savedAirframeTo": "Questa cellula è stata salvata su {{registration}}.",
@@ -857,10 +927,18 @@
       "title": "Profilo della rotta",
       "zoom": "Zoom",
       "wholeRoute": "Intera rotta",
-      "stepClimb": "Salita a gradini a {{altitude}}"
+      "stepClimb": "Salita a gradini a {{altitude}}",
+      "show": "Profilo"
     },
     "flightInProgress": "Volo in corso",
-    "change": "Modifica"
+    "change": "Modifica",
+    "details": "Dettagli",
+    "less": "Meno",
+    "plannedTitle": "Pianificato",
+    "startsByItself": "Parte da solo quando l’aeromobile si muove",
+    "noFlightOnSimPc": "Nessun volo sul PC del simulatore",
+    "noFlightOnSimPcBody": "Crea un volo in Pianificazione, su questo computer o sul PC del simulatore, e comparirà qui.",
+    "openDispatch": "Apri Pianificazione"
   },
   "flightMap": {
     "stopCentering": "Interrompi centratura sull'aeromobile",
@@ -879,7 +957,7 @@
     "nearest": "Più vicino:",
     "hideTaxiChart": "Nascondi carta di rullaggio",
     "showTaxiChart": "Mostra carta di rullaggio",
-    "showTaxiChartTitle": "Mostra carta di rullaggio — rete completa delle vie di rullaggio dell'aeroporto di partenza/arrivo",
+    "showTaxiChartTitle": "Mostra carta di rullaggio",
     "loadingTaxiChart": "Caricamento della carta di rullaggio per {{icao}}… può richiedere alcuni minuti per gli aeroporti grandi",
     "approximateRoute": "Rotta approssimativa — nessun piano di volo registrato per questo volo",
     "showNetworkTraffic": "Mostra il traffico {{network}}",
@@ -912,7 +990,19 @@
       "fixApproach": "Punto di avvicinamento"
     },
     "holdShort": "Attendere prima di {{runway}}",
-    "holdAt": "Attendere a {{point}}"
+    "holdAt": "Attendere a {{point}}",
+    "layer": {
+      "vfr": "Overlay VFR",
+      "vfrHint": "Aeroporti, anelli di distanza, scala, traccia recente",
+      "networkTraffic": "Traffico {{network}}",
+      "wholeNetwork": "Tutta la rete",
+      "wholeNetworkHint": "Disattivo: solo il traffico vicino",
+      "simTraffic": "Traffico del sim",
+      "atc": "ATC {{network}}",
+      "taxiChart": "Carta di rullaggio",
+      "on": "Attivo",
+      "off": "Disattivo"
+    }
   },
   "logbookView": {
     "loading": "Caricamento…",
@@ -992,7 +1082,8 @@
     },
     "tabs": {
       "flights": "Voli",
-      "landings": "Atterraggi"
+      "landings": "Atterraggi",
+      "stats": "Statistiche"
     },
     "noCompletedFlights": "Ancora nessun volo completato — traccia un volo, oppure importa un CSV del libretto da Impostazioni → Importa ed esporta.",
     "flightNotFound": "Volo non trovato.",
@@ -1005,6 +1096,7 @@
     "route": "Rotta",
     "planned": "Pianificata",
     "flown": "Volata",
+    "estimated": "Stimata",
     "airportsTo": "{{dep}} per {{arr}}",
     "speedMode": "Velocità mostrata come",
     "fuelPercentOfPlan": "{{pct}} % del piano",
@@ -1016,12 +1108,14 @@
     "title": "Servizi di terra"
   },
   "gsxRemotePanel": {
+    "noStandPicture": "Schema della piazzola non disponibile in questa posizione.",
     "atcStand": "Piazzola {{stand}} (da ATC)",
     "loading": "Caricamento…",
     "notConfigured": "GSX Remote Control è disattivato. Attivalo e imposta una porta in Impostazioni → GSX.",
     "connecting": "Connessione a GSX…",
     "disconnected": "Non connesso a GSX.",
     "menuHeaderClosed": "Menu GSX",
+    "standDetails": "Dettagli piazzola",
     "tapToOpen": "Tocca per aprire",
     "commands": "Comandi",
     "services": "Servizi",
@@ -1119,7 +1213,7 @@
       "newStage": "Nuova fase",
       "relayNote": "Selezionando o deselezionando un servizio le fasi vengono disposte di nuovo.",
       "answerGsxChoice": "Rispondi con la scelta predefinita di GSX",
-      "answerGsxChoiceNote": "Quando GSX chiede quale operatore di handling o di catering usare, sceglie quello che indica come sua scelta. Le altre domande restano sempre tue.",
+      "answerGsxChoiceNote": "WingLog seleziona il fornitore di servizi a terra o di catering consigliato da GSX. Alle altre domande rispondi tu.",
       "yes": "Sì",
       "no": "No",
       "fuel": "Livello di rifornimento",
@@ -1263,6 +1357,10 @@
       "runways": "Pista {{runways}}",
       "enroute": "In rotta"
     },
+    "otherFrequency": "Altra frequenza…",
+    "clearedRunway": "Autorizzata {{runway}}",
+    "plannedRunway": "prevista {{runway}}",
+    "tuneStation": "Sintonizza",
     "changeFrequency": "Frequenze",
     "automation": "Automazione"
   },
@@ -1382,7 +1480,7 @@
     "offline": "Impossibile raggiungere il PC. Nuovo tentativo…",
     "noFlight": "Sul PC non è ancora tracciato nessun volo.",
     "simGone": "Il simulatore non è collegato a WingLog sul PC.",
-    "noPlan": "Non c’è ancora un piano di volo sul PC. Pianifica un volo in Dispatch sul PC.",
+    "noPlan": "Non c’è ancora un piano di volo sul PC. Pianifica un volo in Pianificazione sul PC.",
     "sim": "Sim"
   },
   "lan": {
@@ -1404,7 +1502,7 @@
   "online": {
     "fileOn": "Deposita su {{network}}",
     "noPrefileLink": "Questo piano non ha un link di deposito {{network}}.",
-    "beyondAtcHidden": "BeyondATC è nascosto mentre sei online su {{network}}. I controllori della rete sono l'unica voce.",
+    "beyondAtcHidden": "WingLog nasconde gli avvisi di BeyondATC durante la connessione a {{network}}.",
     "autoTuneWarning": "L'auto-sintonia di BeyondATC è attiva e può cambiare la frequenza delle tue radio, lontano dai controllori di {{network}}. Disattiva Auto-sintonia nella pagina BeyondATC mentre sei online.",
     "badgeTitle": "Online su {{network}} come {{callsign}}.",
     "badgeProbably": "Probabilmente online su {{network}} come {{callsign}}: un pilota con la partenza e l'arrivo del tuo volo è entro 5 NM da te. Inserisci il tuo CID nelle Impostazioni per esserne certo.",
@@ -1439,5 +1537,110 @@
     "navigraphValid": "Navigraph AIRAC {{cycle}}, revisione {{revision}}, valido fino al {{validTo}}",
     "simOwn": "I dati propri del simulatore. Il suo ciclo non è leggibile, quindi WingLog si affida al calendario AIRAC (ciclo attuale {{current}}).",
     "statusCurrent": "Aggiornato al ciclo attuale ({{current}})."
+  },
+  "home": {
+    "globeLabel_one": "{{count}} rotta sul globo",
+    "globeLabel_many": "{{count}} rotte sul globo",
+    "globeLabel_other": "{{count}} rotte sul globo",
+    "totals": {
+      "openStats": "Apri statistiche",
+      "flights_one": "volo",
+      "flights_many": "voli",
+      "flights_other": "voli",
+      "blockHours_one": "ora blocco",
+      "blockHours_many": "ore blocco",
+      "blockHours_other": "ore blocco",
+      "nm_one": "nm",
+      "nm_many": "nm",
+      "nm_other": "nm",
+      "airports_one": "aeroporto",
+      "airports_many": "aeroporti",
+      "airports_other": "aeroporti",
+      "countries_one": "paese",
+      "countries_many": "paesi",
+      "countries_other": "paesi",
+      "aircraft_one": "aeromobile",
+      "aircraft_many": "aeromobili",
+      "aircraft_other": "aeromobili",
+      "noRecords": "I tuoi record iniziano con il tuo primo volo"
+    },
+    "records": {
+      "home": {
+        "mostFlownRoute": "Più volata",
+        "longestFlight": "Più lungo",
+        "favouriteType": "Tipo preferito",
+        "mostFlownAircraft": "Aeromobile più usato",
+        "mostVisitedAirport": "Più visitato",
+        "countriesVisited": "Paesi visitati",
+        "firstFlight": "Primo volo",
+        "busiestMonth": "Mese più intenso",
+        "smoothestLanding": "Atterraggio più morbido"
+      },
+      "stats": {
+        "mostFlownRoute": "Rotta più volata",
+        "longestFlight": "Volo più lungo",
+        "favouriteType": "Tipo preferito",
+        "mostFlownAircraft": "Aeromobile più usato",
+        "mostVisitedAirport": "Aeroporto più visitato",
+        "countriesVisited": "Paesi visitati",
+        "firstFlight": "Primo volo",
+        "busiestMonth": "Mese più intenso",
+        "smoothestLanding": "Atterraggio più morbido"
+      },
+      "times_one": "{{count}} volta",
+      "times_many": "{{count}} volte",
+      "times_other": "{{count}} volte",
+      "flights_one": "{{count}} volo",
+      "flights_many": "{{count}} voli",
+      "flights_other": "{{count}} voli",
+      "visits_one": "{{count}} arrivo o partenza",
+      "visits_many": "{{count}} arrivi e partenze",
+      "visits_other": "{{count}} arrivi e partenze",
+      "landingAt": "{{flight}} a {{icao}}"
+    },
+    "flightNow": {
+      "title": "Volo attuale",
+      "planned": "Pianificato",
+      "openTrack": "Apri Monitoraggio"
+    },
+    "lastFlight": {
+      "title": "Ultimo volo",
+      "empty": "Ancora nessuno. Pianifica il tuo primo volo in Pianificazione, poi volalo con WingLog aperto.",
+      "openDispatch": "Apri Pianificazione",
+      "open": "Apri nel libretto",
+      "block": "Blocco {{time}}",
+      "landing": "Atterraggio",
+      "score": "punteggio {{score}}"
+    },
+    "fromHere": {
+      "title": "Da {{icao}}",
+      "titleNamed": "Da {{place}} · {{icao}}",
+      "noAirport": "Dall'aeroporto attuale",
+      "mostFlownFirst": "prima le più volate",
+      "empty": "Le tue rotte da qui compariranno dopo il tuo primo volo.",
+      "none": "Ancora nessun volo da qui.",
+      "openDispatch": "Apri Pianificazione",
+      "replaceHint": "Il volo per {{icao}} sostituirà il piano visualizzato in Pianificazione.",
+      "replace": "Sostituisci piano"
+    },
+    "pair": {
+      "title": "Associa al tuo PC del simulatore"
+    },
+    "loadFailed": "Impossibile leggere il tuo libretto.",
+    "retry": "Riprova"
+  },
+  "logbookStats": {
+    "records": "Record",
+    "takesTurns": "a rotazione su Home",
+    "lastMonths": "Ultimi 12 mesi",
+    "flights": "voli",
+    "mostFlownRoutes": "Rotte più volate",
+    "bothWays": "voli, in entrambe le direzioni",
+    "aircraftTypes": "Tipi di aeromobile",
+    "topOf": "primi {{shown}} su {{count}}",
+    "empty": "Record e grafici iniziano con il tuo primo volo.",
+    "landingsRecorded_one": "{{count}} volo ha un atterraggio registrato",
+    "landingsRecorded_many": "{{count}} voli hanno un atterraggio registrato",
+    "landingsRecorded_other": "{{count}} voli hanno un atterraggio registrato"
   }
 }

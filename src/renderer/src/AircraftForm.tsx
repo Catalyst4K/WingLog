@@ -1,5 +1,6 @@
 /** The Fleet aircraft form: identity, registration lookup, airline and SimBrief airframe. */
 
+import type { Airline } from '@shared/ipc'
 import { winglogApi } from './data/winglog-api'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -131,13 +132,22 @@ type SaveProps =
   | { initial?: undefined; onSubmit: (data: NewAircraft) => Promise<void> }
 
 /**
- * Adds or edits a Fleet aircraft. An edit sends only what the pilot changed.
+ * Adds or edits a Fleet aircraft, as one glass panel (docs glass-lists.md, board 06): the title under the 3 px rule that opens it, a
+ * failed save's error at the top, the fields, then Cancel and Save at the bottom right. An edit sends only what the pilot changed.
  *
  * @param props The aircraft being edited (or none for a new one), and the save and cancel handlers.
  * @returns The element.
  */
-export function AircraftForm(props: SaveProps & { onCancel: () => void }): React.JSX.Element {
+export function AircraftForm(
+  props: SaveProps & {
+    airlines?: Airline[]
+    defaultFleet?: number | null
+    title: string
+    onCancel: () => void
+  }
+): React.JSX.Element {
   const { t } = useTranslation()
+  const [fleet, setFleet] = useState(props.initial?.airlineId ?? props.defaultFleet ?? null)
   const [form, setForm] = useState<FormState>(props.initial ? toFormState(props.initial) : EMPTY_FORM)
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
@@ -365,7 +375,12 @@ export function AircraftForm(props: SaveProps & { onCancel: () => void }): React
         airframeEngines,
         airframeRegistration
       })
-      if (props.initial) await props.onSubmit(opened ? changedFields(opened, saving) : saving)
+      if (props.initial)
+        await props.onSubmit({
+          ...(opened ? changedFields(opened, saving) : saving),
+          ...(fleet !== props.initial.airlineId ? { airlineId: fleet } : {})
+        })
+      else if (fleet !== null) await props.onSubmit({ ...saving, airlineId: fleet })
       else await props.onSubmit(saving)
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -377,9 +392,12 @@ export function AircraftForm(props: SaveProps & { onCancel: () => void }): React
   return (
     <form
       onSubmit={asyncHandler('AircraftForm handleSubmit', handleSubmit)}
-      className="flex max-w-md flex-col gap-5"
+      className="glass-panel mx-auto flex w-full max-w-[640px] flex-col gap-5 px-5 pt-1 pb-5"
     >
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      <div className="flex flex-col gap-2 border-t-[3px] border-foreground pt-3">
+        <h1 className="m-0 font-display text-xl leading-snug font-bold tracking-[-0.01em]">{props.title}</h1>
+        {error && <p className="m-0 text-sm font-semibold text-destructive">{error}</p>}
+      </div>
 
       <Label className="flex flex-col items-start gap-1.5">
         {t('aircraftForm.registration')}
@@ -421,11 +439,11 @@ export function AircraftForm(props: SaveProps & { onCancel: () => void }): React
           getOptionLabel={(r) => `${r.manufacturer} — ${r.model} (${r.icaoType})`}
           placeholder={t('aircraftForm.icaoTypePlaceholder')}
         />
-        <p className="text-xs text-muted-foreground">{t('aircraftForm.icaoTypeHint')}</p>
+        <p className="text-sm text-muted-foreground">{t('aircraftForm.icaoTypeHint')}</p>
       </div>
 
       <div className="flex flex-col gap-1.5">
-        <Label>{t('aircraftForm.airline')}</Label>
+        <Label>{t('fleetView.sortColumns.airline')}</Label>
         <Combobox
           value={form.operator}
           onChange={(value) => {
@@ -444,6 +462,8 @@ export function AircraftForm(props: SaveProps & { onCancel: () => void }): React
           placeholder={t('aircraftForm.airlinePlaceholder')}
         />
       </div>
+
+      <FleetField airlines={props.airlines} initial={props.initial} fleet={fleet} setFleet={setFleet} />
 
       <AirframeProfileField
         options={displayedOptions}
@@ -465,14 +485,44 @@ export function AircraftForm(props: SaveProps & { onCancel: () => void }): React
         <AirportSearch value={form.currentIcao} onChange={(v) => set('currentIcao', v)} />
       </div>
 
-      <div className="flex gap-2">
-        <Button type="submit" disabled={submitting}>
-          {submitting ? t('aircraftForm.saving') : t('aircraftForm.save')}
-        </Button>
+      <div className="flex justify-end gap-2 border-t border-border pt-4">
         <Button type="button" variant="outline" onClick={props.onCancel} disabled={submitting}>
           {t('aircraftForm.cancel')}
+        </Button>
+        <Button type="submit" disabled={submitting}>
+          {submitting ? t('aircraftForm.saving') : t('aircraftForm.save')}
         </Button>
       </div>
     </form>
   )
+}
+
+function FleetField(props: {
+  airlines?: Airline[]
+  initial?: Aircraft
+  fleet: number | null
+  setFleet: (id: number | null) => void
+}): React.JSX.Element | null {
+  const { t } = useTranslation()
+  const { fleet, setFleet } = props
+  return props.airlines ? (
+    <label className="grid gap-1.5 text-sm">
+      {t('ownFleet.fleet')}
+      <select
+        className="rounded-md border bg-background p-2"
+        value={fleet ?? ''}
+        onChange={(e) => setFleet(Number(e.target.value) || null)}
+      >
+        <option value="">{t('ownFleet.personal')}</option>
+        {props.airlines.map((a) => (
+          <option key={a.id} value={a.id}>
+            {a.name}
+          </option>
+        ))}
+      </select>
+      <span className="text-muted-foreground">
+        {t(props.initial && fleet !== props.initial.airlineId ? 'ownFleet.history' : 'ownFleet.hint')}
+      </span>
+    </label>
+  ) : null
 }

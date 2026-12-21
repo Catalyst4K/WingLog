@@ -25,7 +25,15 @@ describe('AppHeader', () => {
   it('shows text-only tabs: no icon on any of them, and the optional ones only when turned on', () => {
     const { container, rerender } = renderHeader({ state: 'disconnected' })
     const tabs = screen.getAllByRole('tab')
-    expect(tabs.map((tab) => tab.textContent)).toEqual(['Fleet', 'Dispatch', 'Track', 'Logbook', 'Settings'])
+    expect(tabs.map((tab) => tab.textContent)).toEqual([
+      'Home',
+      'Fleet',
+      'Schedule',
+      'Dispatch',
+      'Track',
+      'Logbook',
+      'Settings'
+    ])
     expect(container.querySelectorAll('[role="tab"] svg')).toHaveLength(0)
     rerender(
       <Tabs value="track">
@@ -37,7 +45,23 @@ describe('AppHeader', () => {
         />
       </Tabs>
     )
-    expect(screen.getAllByRole('tab')).toHaveLength(7)
+    expect(screen.getAllByRole('tab')).toHaveLength(9)
+  })
+
+  it("is a glass bar, the tabs in the app's order with the add-ons between Track and Logbook", () => {
+    const { container } = renderHeader({ state: 'disconnected' }, { gsx: true, beyondAtc: true })
+    expect(container.querySelector('header')).toHaveClass('glass-bar')
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Home',
+      'Fleet',
+      'Schedule',
+      'Dispatch',
+      'Track',
+      'Ground services',
+      'BeyondATC',
+      'Logbook',
+      'Settings'
+    ])
   })
 
   it('names the page a tab opens when it is clicked', () => {
@@ -184,11 +208,13 @@ describe('AppHeader in a narrow window', () => {
     )
   }
 
-  it('keeps Fleet, Dispatch, Track and Logbook in the bar and folds the rest behind More', async () => {
+  it('keeps Home, Fleet, Schedule, Dispatch, Track and Logbook in the bar and folds the rest behind More', async () => {
     narrow()
     renderHeader({ state: 'disconnected' }, { gsx: true, beyondAtc: true })
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Home',
       'Fleet',
+      'Schedule',
       'Dispatch',
       'Track',
       'Logbook'
@@ -201,7 +227,7 @@ describe('AppHeader in a narrow window', () => {
 
   it('opens the page picked from More, and closes the list', async () => {
     narrow()
-    const { onTabClick } = renderHeader({ state: 'disconnected' })
+    const { onTabClick } = renderHeader({ state: 'disconnected' }, { gsx: true })
     await userEvent.click(screen.getByRole('button', { name: 'More' }))
     await userEvent.click(screen.getByRole('button', { name: 'Settings' }))
     expect(onTabClick).toHaveBeenCalledWith('settings')
@@ -214,7 +240,7 @@ describe('AppHeader in a narrow window', () => {
     render(
       <Tabs value="settings">
         <AppHeader
-          gsxRemoteEnabled={false}
+          gsxRemoteEnabled
           beyondAtcEnabled={false}
           onTabClick={onTabClick}
           current="settings"
@@ -226,13 +252,37 @@ describe('AppHeader in a narrow window', () => {
     expect(screen.queryByRole('button', { name: 'More' })).not.toBeInTheDocument()
   })
 
+  it('has no More when it would hold one page: Settings stays a tab', () => {
+    narrow()
+    renderHeader({ state: 'disconnected' })
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Home',
+      'Fleet',
+      'Schedule',
+      'Dispatch',
+      'Track',
+      'Logbook',
+      'Settings'
+    ])
+    expect(screen.queryByRole('button', { name: 'More' })).not.toBeInTheDocument()
+  })
+
+  it('folds two pages behind More, and says More while you are on neither', async () => {
+    narrow()
+    renderHeader({ state: 'disconnected' }, { beyondAtc: true })
+    expect(screen.queryByRole('tab', { name: 'Settings' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'More' }))
+    expect(screen.getByRole('button', { name: 'BeyondATC' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Settings' })).toBeInTheDocument()
+  })
+
   it('shows every tab, and no More, in a wide window', () => {
     vi.stubGlobal(
       'matchMedia',
       vi.fn(() => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }))
     )
     renderHeader({ state: 'disconnected' })
-    expect(screen.getAllByRole('tab')).toHaveLength(5)
+    expect(screen.getAllByRole('tab')).toHaveLength(7)
     expect(screen.queryByRole('button', { name: 'More' })).not.toBeInTheDocument()
   })
 })

@@ -98,6 +98,7 @@ async function chooseFileInDialog(
  * @param registration The registration.
  */
 async function addAircraftAndEdit(window: Page, registration: string): Promise<void> {
+  await window.getByRole('tab', { name: 'Fleet' }).click()
   await window.getByRole('button', { name: 'New aircraft' }).click()
   await window.getByRole('textbox').first().fill(registration)
   await window.getByPlaceholder('e.g. A350, Boeing, B77W, or type an ICAO code').fill('A320')

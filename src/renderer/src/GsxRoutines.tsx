@@ -172,10 +172,7 @@ export function GsxRoutines(props: { canEdit: boolean }): React.JSX.Element {
   useDataChanged(load)
 
   return (
-    <section
-      className="flex flex-col rounded-b-md border-t-[3px] border-foreground bg-card px-5 pt-4 pb-[18px]"
-      aria-label={t('gsxRoutines.title')}
-    >
+    <section className="glass-panel flex flex-col px-5 pt-4 pb-[18px]" aria-label={t('gsxRoutines.title')}>
       <div className="mb-3 flex items-center justify-between gap-3">
         <h3 className="m-0 font-display text-[17px] font-bold tracking-[-0.01em] text-foreground">
           {t('gsxRoutines.title')}

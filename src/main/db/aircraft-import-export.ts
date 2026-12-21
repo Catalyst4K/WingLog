@@ -10,7 +10,13 @@ import { t } from '../i18n'
 import { findAirlineForOperator } from '../airlines/airline-search'
 import { backfillOperatorIcao } from './operator-icao-backfill'
 import { createAircraft, getAircraftByRegistration, listAircraft } from './aircraft-repo'
-import { parseAircraftRecords, serializeAircraft, toAircraftExportRecord } from './aircraft-portable'
+import { airlinesById, findAirlineByReference } from './airline-repo'
+import {
+  parseAircraftRecords,
+  readAirlineReference,
+  serializeAircraft,
+  toAircraftExportRecord
+} from './aircraft-portable'
 import { parseAircraftInput } from './aircraft-validation'
 import type { WingLogDb } from './client'
 import { readImportFile } from './import-limits'
@@ -35,7 +41,10 @@ export async function exportAircraft(
   })
   if (canceled || !filePath) return false
 
-  const records = listAircraft(db).map(toAircraftExportRecord)
+  const airlines = airlinesById(db)
+  const records = listAircraft(db).map((plane) =>
+    toAircraftExportRecord(plane, plane.airlineId === null ? undefined : airlines.get(plane.airlineId))
+  )
   await writeFile(filePath, serializeAircraft(records, format), 'utf-8')
   return true
 }
@@ -86,7 +95,9 @@ export async function importAircraft(
       })
       continue
     }
-    createAircraft(db, result.data, { imported: true })
+    // The file's airline is a name and a code, never an id: the aircraft joins the airline here that matches, else the personal fleet.
+    const airlineId = findAirlineByReference(db, readAirlineReference(record))
+    createAircraft(db, { ...result.data, airlineId }, { imported: true })
     summary.imported++
   }
   // An export from before the operator ICAO column has the airline and its IATA code but no ICAO.

@@ -3,6 +3,7 @@ import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { IpcChannels, type Flight, type SimTelemetry, type StartFreeFlightInput } from '@shared/ipc'
 import { createAircraft, deleteAircraft, getAircraftById, retireAircraft } from '../db/aircraft-repo'
 import { createDb, type WingLogDb } from '../db/client'
+import { createScheduledFlight, getScheduledFlightByUuid } from '../db/scheduled-flight-repo'
 import {
   completeFlight,
   createFlight,
@@ -16,7 +17,6 @@ import {
 import type { TrackingController } from '../tracking/TrackingController'
 import { fakeIpc } from './fake-ipc'
 import {
-  normalizeFreeFlightIcao,
   registerFlightHandlers,
   registerTrackingHandlers,
   type TrackingHandlerDeps
@@ -44,14 +44,6 @@ function fakeTracking(): Record<string, ReturnType<typeof vi.fn>> {
     resume: vi.fn()
   }
 }
-
-describe('normalizeFreeFlightIcao', () => {
-  it("trims and upper-cases, and stores ICAO's 'ZZZZ' for no airport", () => {
-    expect(normalizeFreeFlightIcao(' egll ')).toBe('EGLL')
-    expect(normalizeFreeFlightIcao('  ')).toBe('ZZZZ')
-    expect(normalizeFreeFlightIcao(null)).toBe('ZZZZ')
-  })
-})
 
 describe('tracking and flight IPC handlers', () => {
   let db: WingLogDb
@@ -174,7 +166,8 @@ describe('tracking and flight IPC handlers', () => {
       stop: vi.fn(() => Promise.resolve()),
       cancel: vi.fn(() => Promise.resolve()),
       setDestination: vi.fn(() => Promise.resolve()),
-      setDeparture: vi.fn(() => Promise.resolve())
+      setDeparture: vi.fn(() => Promise.resolve()),
+      startFree: vi.fn(() => Promise.resolve(7 as number | null))
     }
 
     function registerWithRelay(): ReturnType<typeof fakeIpc>['invoke'] {
@@ -322,19 +315,38 @@ describe('tracking and flight IPC handlers', () => {
       expect(sync).not.toHaveBeenCalled()
     })
 
-    it('refuses a free flight, which is the sim aircraft as it is, on the other computer', () => {
+    it('sends a free flight to the sim PC with the fields tidied, and answers with the flight id here (or null)', async () => {
       const invoke = registerWithRelay()
-      expect(() =>
-        invoke(IpcChannels.trackingStartFree, {
-          aircraftId: null,
-          simRegistration: null,
-          simIcaoType: null,
+      expect(await invoke(IpcChannels.trackingStartFree, FREE_FLIGHT)).toBe(7)
+      expect(relay.startFree).toHaveBeenCalledWith({
+        aircraftId: null,
+        fields: {
+          simRegistration: 'g-eupt',
+          simIcaoType: 'A319',
           depIcao: 'EGLL',
-          arrIcao: 'EGCC',
-          flightNumber: null
-        })
-      ).toThrow('Free flights are started on the sim PC.')
+          arrIcao: 'ZZZZ',
+          flightNumber: 'BA1'
+        }
+      })
+      relay.startFree.mockResolvedValueOnce(null)
+      expect(await invoke(IpcChannels.trackingStartFree, FREE_FLIGHT)).toBeNull()
+      // The flight is started on the sim PC, never here.
       expect(tracking.startFree).not.toHaveBeenCalled()
+    })
+
+    it('refuses a free flight whose fields are not right before asking the sim PC', () => {
+      const invoke = registerWithRelay()
+      for (const bad of [
+        null,
+        'x',
+        { ...FREE_FLIGHT, depIcao: 'not a code!' },
+        { ...FREE_FLIGHT, flightNumber: 'x'.repeat(40) },
+        { ...FREE_FLIGHT, aircraftId: 1.5 },
+        { ...FREE_FLIGHT, aircraftId: '3' }
+      ]) {
+        expect(() => invoke(IpcChannels.trackingStartFree, bad), JSON.stringify(bad)).toThrow()
+      }
+      expect(relay.startFree).not.toHaveBeenCalled()
     })
   })
 
@@ -485,7 +497,7 @@ describe('tracking and flight IPC handlers', () => {
     retireAircraft(db, retired.id)
     const free = createFreeFlight(db, {
       aircraftId: null,
-      simRegistration: 'G-EUPT',
+      simRegistration: 'g-eupt',
       simIcaoType: 'A319',
       depIcao: 'EGLL',
       arrIcao: 'EGCC',
@@ -500,6 +512,33 @@ describe('tracking and flight IPC handlers', () => {
     )
     expect(() => invoke(IpcChannels.flightLinkAircraft, free.id, aircraft.id)).toThrow()
     expect(sync).toHaveBeenCalledTimes(1)
+  })
+
+  it('links a new flight to its scheduled flight only when the aircraft and route match a row still waiting for Fly now', () => {
+    const invoke = register()
+    const plane = createAircraft(db, { registration: 'G-XWIN', icaoType: 'A320' })
+    const other = createAircraft(db, { registration: 'G-OTHR', icaoType: 'A320' })
+    const row = createScheduledFlight(db, {
+      aircraftId: plane.id,
+      depIcao: 'EGLL',
+      arrIcao: 'EGCC',
+      scheduledOutUtc: '2031-04-05T07:30:00.000Z'
+    })
+    const plan = { aircraftId: plane.id, depIcao: 'EGLL', arrIcao: 'EGCC', scheduledFlightUuid: row.uuid }
+    const refused = 'no longer available for this plan'
+    expect(() => invoke(IpcChannels.flightCreate, { ...plan, aircraftId: other.id })).toThrow(refused)
+    expect(() => invoke(IpcChannels.flightCreate, { ...plan, depIcao: 'EGKK' })).toThrow(refused)
+    expect(() => invoke(IpcChannels.flightCreate, { ...plan, arrIcao: 'EGPH' })).toThrow(refused)
+    expect(() => invoke(IpcChannels.flightCreate, { ...plan, scheduledFlightUuid: 42 })).toThrow(refused)
+    expect(() => invoke(IpcChannels.flightCreate, { ...plan, scheduledFlightUuid: 'missing' })).toThrow(
+      refused
+    )
+    expect(getInProgressFlight(db)).toBeUndefined()
+
+    invoke(IpcChannels.flightCreate, plan)
+    expect(getScheduledFlightByUuid(db, row.uuid)?.state).toBe('in-dispatch')
+    // Once linked, the row is in Dispatch and can't start a second flight.
+    expect(() => invoke(IpcChannels.flightCreate, plan)).toThrow(refused)
   })
 
   it('refuses a retired aircraft for a new flight, the same as a deleted one', () => {
@@ -520,7 +559,7 @@ describe('tracking and flight IPC handlers', () => {
     deleteAircraft(db, gone.id)
     const free = createFreeFlight(db, {
       aircraftId: null,
-      simRegistration: 'G-EUPT',
+      simRegistration: 'g-eupt',
       simIcaoType: 'A319',
       depIcao: 'EGLL',
       arrIcao: 'EGCC',

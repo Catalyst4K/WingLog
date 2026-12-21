@@ -19,6 +19,7 @@ import {
 import { parseHostAddress } from '@shared/host-address'
 import type { HostLinkState, HostLinkStatus, LanFlightSnapshot, TrackPoint } from '@shared/ipc'
 import { t } from '../i18n'
+import { EMPTY_MENU } from '../gsx-remote/GsxRemoteService'
 import { logger } from '../logging/logger'
 import { SYNC_PROTOCOL_VERSION } from '../sync/sync-version'
 import { LAN_TOPICS } from '../lan/LanServer'
@@ -298,7 +299,10 @@ export class HostLink {
     this.unsubscribers = [
       connection.onState((state) => {
         // A host that cannot be reached must not leave its last telemetry on screen as if it were live.
-        if (state === 'offline') this.hostSimChanged('disconnected')
+        if (state === 'offline') {
+          this.hostSimChanged('disconnected')
+          this.forgetGsxQuestion()
+        }
         // Each time the link comes up, the two databases are brought level.
         if (state === 'connected') {
           this.refusal = null
@@ -366,6 +370,13 @@ export class HostLink {
   private releaseHeldSelection(): void {
     const held = this.heldSelection
     if (held) this.republish('procedureSelection', held.payload)
+  }
+
+  /** Takes GSX's open menu and text prompt off this computer's screens: no answer can reach it. The host sends them again if they are still open. */
+  private forgetGsxQuestion(): void {
+    const { gsxRemoteMenu, gsxRemotePrompt } = this.deps.hub.snapshot()
+    if (gsxRemoteMenu?.menuShown) this.deps.hub.publish('gsxRemoteMenu', EMPTY_MENU)
+    if (gsxRemotePrompt) this.deps.hub.publish('gsxRemotePrompt', null)
   }
 
   private hostSimChanged(state: NonNullable<HostLinkStatus['hostSim']>): void {

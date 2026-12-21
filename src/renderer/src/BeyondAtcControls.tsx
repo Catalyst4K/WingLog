@@ -10,24 +10,18 @@ import type {
   BeyondAtcProgress,
   BeyondAtcStepClimbStatus
 } from '@shared/ipc'
-import { Badge } from '@/components/ui/badge'
+import { AirportFrequencies } from './BeyondAtcFrequencies'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { formatAltitude } from './units'
-import { SegmentButton, SegmentedGroup } from './settings/ui/SettingsCard'
+import { FeatureSwitch } from './components/FeatureSwitch'
 import { AutoTuneOnlineWarning } from './online/AutoTuneOnlineWarning'
 import { BeyondAtcHiddenNote } from './online/BeyondAtcHiddenNote'
 import { useBeyondAtcHidden } from './live/use-online-status'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import {
-  groupFrequencies,
-  normaliseFrequency,
-  openingAirport,
-  stationDisplayName,
-  type AirportFrequencies as AirportFrequencyGroups
-} from '@shared/beyondatc-frequencies'
+import { groupFrequencies, openingAirport } from '@shared/beyondatc-frequencies'
 
 /**
  * BeyondATC's own live "Actions" menu and the COM1/COM2 radios control (Part 2 of
@@ -60,7 +54,7 @@ export interface BeyondAtcActionsProps {
 export function BeyondAtcActions(props: BeyondAtcActionsProps): React.JSX.Element | null {
   if (props.actions.length === 0) return null
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-1.5">
       {props.actions.map((label) => {
         const pending = label === props.pendingLabel
         return (
@@ -68,111 +62,13 @@ export function BeyondAtcActions(props: BeyondAtcActionsProps): React.JSX.Elemen
             key={label}
             type="button"
             variant={pending ? 'secondary' : 'outline'}
-            className="font-medium"
+            className="min-h-11 font-medium pointer-fine:min-h-9"
             aria-busy={pending || undefined}
             onClick={() => props.onSelectAction(label)}
           >
             {pending && <Loader2 className="size-3 animate-spin" aria-hidden="true" />}
             {label}
           </Button>
-        )
-      })}
-    </div>
-  )
-}
-
-/** BeyondATC's own `type` field, mapped to a clear translated heading: the station `name` alone isn't reliably clear about what a
- *  frequency is *for* (real captures: WSSS's delivery frequency is named just "SINGAPORE", its ATIS "WSSS"). BeyondATC's `Clearance`
- *  is shown as "Delivery", the term pilots use. An unrecognised type falls back to BeyondATC's own raw text. */
-const FREQUENCY_TYPE_KEY: Record<string, string> = {
-  Approach: 'beyondAtcPanel.frequencyType.approach',
-  Departure: 'beyondAtcPanel.frequencyType.departure',
-  Tower: 'beyondAtcPanel.frequencyType.tower',
-  Ground: 'beyondAtcPanel.frequencyType.ground',
-  Clearance: 'beyondAtcPanel.frequencyType.delivery',
-  ATIS: 'beyondAtcPanel.frequencyType.atis',
-  Center: 'beyondAtcPanel.frequencyType.center'
-}
-
-/**
- * One selectable station: its name, the runways it serves when known (BeyondATC's list carries none; they are learned from the station
- * once tuned), its frequency, and a mark on the one already tuned.
- *
- * @param props The station, whether it is the tuned one, and the select handler.
- * @returns The element.
- */
-function FrequencyStationButton(props: {
-  station: BeyondAtcFrequencyOption
-  tuned: boolean
-  onSelect: (frequency: string) => void
-}): React.JSX.Element {
-  const { t } = useTranslation()
-  const { station } = props
-  return (
-    <Button
-      type="button"
-      variant="ghost"
-      size="sm"
-      className="h-auto w-full justify-start gap-2 py-1.5 text-left text-xs whitespace-normal"
-      aria-current={props.tuned || undefined}
-      onClick={() => props.onSelect(station.frequency)}
-    >
-      <span className="min-w-0 flex-1">{stationDisplayName(station.name)}</span>{' '}
-      {station.runways && (
-        <>
-          <Badge variant="outline" className="font-normal">
-            {t('beyondAtcPanel.frequencyPicker.runways', { runways: station.runways })}
-          </Badge>{' '}
-        </>
-      )}
-      {props.tuned && (
-        <>
-          <Badge>{t('beyondAtcPanel.frequencyPicker.tuned')}</Badge>{' '}
-        </>
-      )}
-      <span className="font-mono tabular-nums">{station.frequency}</span>
-    </Button>
-  )
-}
-
-/**
- * One airport's stations, a section per type in the order a flight uses them, or a note when BeyondATC listed nothing for it.
- *
- * @param props The airport's grouped frequencies (or undefined), the tuned frequency and the select handler.
- * @returns The element.
- */
-function AirportFrequencies(props: {
-  airport: AirportFrequencyGroups | undefined
-  tunedFrequency: string | null
-  onSelect: (frequency: string) => void
-}): React.JSX.Element {
-  const { t } = useTranslation()
-  if (!props.airport || props.airport.groups.length === 0)
-    return <p className="px-1.5 py-1 text-xs text-muted-foreground">{t('beyondAtcPanel.noFrequencies')}</p>
-  return (
-    <div className="flex flex-col gap-2">
-      {props.airport.groups.map((group) => {
-        const typeKey = FREQUENCY_TYPE_KEY[group.type]
-        return (
-          <section key={group.type} aria-label={typeKey ? t(typeKey) : group.type}>
-            <h3 className="px-1.5 pb-0.5 text-xs font-medium text-muted-foreground">
-              {typeKey ? t(typeKey) : group.type}
-            </h3>
-            <ul className="flex flex-col gap-0.5">
-              {group.stations.map((station) => (
-                <li key={`${station.name}-${station.frequency}`}>
-                  <FrequencyStationButton
-                    station={station}
-                    tuned={
-                      props.tunedFrequency !== null &&
-                      normaliseFrequency(station.frequency) === normaliseFrequency(props.tunedFrequency)
-                    }
-                    onSelect={props.onSelect}
-                  />
-                </li>
-              ))}
-            </ul>
-          </section>
         )
       })}
     </div>
@@ -371,18 +267,11 @@ function AutoToggle(props: {
   const { t } = useTranslation()
   return (
     <div className="flex items-center justify-between gap-3 py-2">
-      <span>{props.label}</span>
+      <span className="min-w-0">{props.label}</span>
       {props.value === null ? (
         <span className="text-sm text-muted-foreground">{t('beyondAtcPanel.settings.unknown')}</span>
       ) : (
-        <SegmentedGroup label={props.label}>
-          <SegmentButton small pressed={!props.value} onClick={() => props.onSet(false)}>
-            {t('beyondAtcPanel.settings.off')}
-          </SegmentButton>
-          <SegmentButton small pressed={props.value} onClick={() => props.onSet(true)}>
-            {t('beyondAtcPanel.settings.on')}
-          </SegmentButton>
-        </SegmentedGroup>
+        <FeatureSwitch label={props.label} enabled={props.value} compact onChange={props.onSet} />
       )}
     </div>
   )
@@ -411,9 +300,9 @@ export interface BeyondAtcRadiosProps {
    *  docs/plans/beyondatc-auto-step-climb.md). */
   stepClimb: BeyondAtcStepClimbStatus
   onSetStepClimb: (enabled: boolean) => void
-  /** On the phone the three switches sit behind one Automation row that says how they are set (Round 7). */
+  /** In narrow windows and on the phone the three switches sit behind one Automation row that says how they are set (Round 7). */
   compact?: boolean
-  /** The PC's thin strip across the page: COM1 and COM2 side by side when there is room, the three switches in one line below them. */
+  /** Desktop readings. The separate list handles tuning. */
   strip?: boolean
 }
 
@@ -495,16 +384,30 @@ function StepClimbStatusLine(props: { status: BeyondAtcStepClimbStatus }): React
  * @returns The element.
  */
 function FrequencyRows(props: BeyondAtcRadiosProps): React.JSX.Element {
+  const { t } = useTranslation()
   // Online, the network's controllers give the frequencies: BeyondATC's suggestions are not offered.
-  return useBeyondAtcHidden() ? <BeyondAtcHiddenNote /> : <FrequencyRowPair {...props} />
-}
-
-/**
- * @param strip Whether the radios are the thin strip across the page.
- * @returns The classes of the block holding COM1 and COM2: side by side when there is room in the strip, otherwise stacked.
- */
-function frequencyRowsClass(strip: boolean | undefined): string {
-  return strip ? 'grid grid-cols-1 gap-x-8 @3xl:grid-cols-2 [&>div]:border-b-0' : 'flex flex-col'
+  if (useBeyondAtcHidden()) return <BeyondAtcHiddenNote />
+  if (props.strip)
+    return (
+      <>
+        {[
+          ['COM1', props.facility?.frequency, props.facility?.name],
+          ['COM2', props.com2?.frequency, props.com2?.label]
+        ].map(([label, frequency, name]) => (
+          <div key={label} className="flex items-center gap-3 border-b py-2 text-sm">
+            <span>{label}</span>
+            <input
+              className="w-[8ch] font-mono text-base"
+              aria-label={t('beyondAtcPanel.frequencyField', { radio: label })}
+              value={frequency || '—'}
+              readOnly
+            />
+            <span>{name}</span>
+          </div>
+        ))}
+      </>
+    )
+  return <FrequencyRowPair {...props} />
 }
 
 /**
@@ -519,9 +422,8 @@ function FrequencyRowPair(props: BeyondAtcRadiosProps): React.JSX.Element {
   const progressPct = props.progress?.pct ?? null
   return (
     <>
-      <div className={frequencyRowsClass(props.strip)}>
+      <div className="flex flex-col">
         <FrequencyRow
-          compact={props.strip}
           label="COM1"
           stationName={props.facility?.name ?? null}
           frequency={props.facility?.frequency ?? null}
@@ -533,7 +435,6 @@ function FrequencyRowPair(props: BeyondAtcRadiosProps): React.JSX.Element {
         />
         {/* A switched-off COM2 comes through as {"label":"Radio Off","frequency":""}: the label alone, and an empty field. */}
         <FrequencyRow
-          compact={props.strip}
           label="COM2"
           stationName={props.com2?.label ?? null}
           frequency={props.com2?.frequency || null}
@@ -644,7 +545,7 @@ export function BeyondAtcRadios(props: BeyondAtcRadiosProps): React.JSX.Element 
     <div className={props.strip ? 'flex flex-col gap-1' : 'flex flex-col gap-3'}>
       <FrequencyRows {...props} />
       <AutoTuneOnlineWarning />
-      {props.compact || props.strip ? <AutomationMenu {...props} /> : <AutomationToggles {...props} />}
+      {props.compact ? <AutomationMenu {...props} /> : <AutomationToggles {...props} />}
       <StepClimbStatusLine status={props.stepClimb} />
     </div>
   )

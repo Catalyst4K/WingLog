@@ -32,8 +32,8 @@ export function SimPcLink(props: { status: HostLinkStatus | null }): React.JSX.E
       title: t('settingsView.devices.forgetTitle'),
       description: t('settingsView.devices.forgetBody'),
       confirmLabel: t('settingsView.devices.forget'),
-      cancelLabel: t('settingsView.devices.cancel'),
-      destructive: true
+      // Not red: this computer can pair again (glass-shell.md step 4; red is for what can't be undone).
+      cancelLabel: t('settingsView.devices.cancel')
     })
     if (ok) await winglogApi().hostLinkForget()
   })

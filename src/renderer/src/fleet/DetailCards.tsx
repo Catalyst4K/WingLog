@@ -9,7 +9,7 @@ import { SectionHeading } from '@/components/SectionHeading'
 import { AirlineLogo } from '../AirlineLogo'
 import { LandingScoreBadge } from '../LandingScoreBadge'
 import { formatMinutes, msToFpm, msToKt } from '../units'
-import { formatDate } from './fleet-format'
+import { formatDay } from '../format-day'
 import { runAsync } from '../report-error'
 
 /**
@@ -70,14 +70,14 @@ export function SimBriefProfileCard(props: { aircraft: Aircraft }): React.JSX.El
   }
 
   return (
-    <section className="mt-1 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2 text-sm">
+    <section className="mt-1 flex flex-col gap-1.5 py-2 text-sm">
       <h3 className="m-0 text-sm font-normal text-muted-foreground">
         {t('fleetView.simbriefProfile.cardTitle')}
       </h3>
-      <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
         {a.simbriefAirframeId ? (
           <>
-            <p className="m-0 text-foreground">
+            <p className="m-0 min-w-[min(100%,13rem)] flex-1 break-words text-foreground">
               {t('fleetView.simbriefProfile.custom')}{' '}
               {a.simbriefAirframeRegistration ? (
                 <>
@@ -88,7 +88,13 @@ export function SimBriefProfileCard(props: { aircraft: Aircraft }): React.JSX.El
                 <span className="font-mono">{a.simbriefAirframeId}</span>
               )}
             </p>
-            <Button type="button" variant="outline" onClick={openAirframes}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="max-w-full whitespace-normal any-pointer-coarse:min-h-11"
+              onClick={openAirframes}
+            >
               {t('fleetView.simbriefProfile.openInSimBrief')}
             </Button>
           </>
@@ -120,12 +126,15 @@ export function SimBriefProfileCard(props: { aircraft: Aircraft }): React.JSX.El
  * Fleet's per-aircraft landing history, per docs/decisions.md's landing-analysis entry —
  * not per-flight (Logbook's job), but how this specific tail has actually been landed
  * over its life in the fleet. Empty state is the common case for a while: only flights
- * tracked since this feature shipped have a landing record at all.
+ * tracked since this feature shipped have a landing record at all. Each row opens its flight, as a flight's row does.
  *
- * @param props The aircraft.
+ * @param props The aircraft, and what to do when a landing's flight is opened.
  * @returns The element.
  */
-export function LandingHistoryCard(props: { aircraftId: number }): React.JSX.Element {
+export function LandingHistoryCard(props: {
+  aircraftId: number
+  onOpenFlight: (flightId: number) => void
+}): React.JSX.Element {
   const { t } = useTranslation()
   const [landings, setLandings] = useState<AircraftLanding[]>([])
 
@@ -148,9 +157,11 @@ export function LandingHistoryCard(props: { aircraftId: number }): React.JSX.Ele
           {landings.map((l) => {
             const fpm = Math.round(msToFpm(l.verticalSpeedMs))
             return (
-              <div
+              <button
                 key={l.id}
-                className="grid min-h-11 grid-cols-[7rem_5.25rem_minmax(0,1fr)_6.5rem_auto] items-center gap-3 border-t border-border"
+                type="button"
+                onClick={() => props.onOpenFlight(l.flightId)}
+                className="grid min-h-11 cursor-pointer grid-cols-[6.5rem_5.25rem_minmax(0,1fr)_5.5rem_auto] items-center gap-3 border-t border-border text-left text-sm transition-colors hover:bg-[var(--glass-solid)]"
               >
                 <span className="font-mono text-sm text-muted-foreground">
                   {new Date(l.touchdownTsUtc).toLocaleDateString()}
@@ -169,7 +180,7 @@ export function LandingHistoryCard(props: { aircraftId: number }): React.JSX.Ele
                 <span className="flex items-center justify-end gap-2">
                   <LandingScoreBadge score={l.score} />
                 </span>
-              </div>
+              </button>
             )
           })}
         </div>
@@ -214,9 +225,9 @@ export function AircraftFlightsCard(props: {
               key={f.id}
               type="button"
               onClick={() => props.onOpenFlight(f.id)}
-              className="grid min-h-[42px] cursor-pointer grid-cols-[7rem_4.75rem_minmax(0,1fr)_3.5rem] items-center gap-3 rounded-sm border-t border-border text-left text-sm transition-colors hover:bg-card"
+              className="grid min-h-[42px] cursor-pointer grid-cols-[6.5rem_5.5rem_minmax(0,1fr)_4rem] items-center gap-3 border-t border-border text-left text-sm transition-colors hover:bg-[var(--glass-solid)]"
             >
-              <span className="font-mono text-sm text-muted-foreground">{formatDate(f.actualOutUtc)}</span>
+              <span className="font-mono text-sm text-muted-foreground">{formatDay(f.actualOutUtc)}</span>
               <span className="font-medium text-foreground">{f.flightNumber ?? '—'}</span>
               <span className="text-foreground">
                 {f.depIcao} → {f.arrIcao}

@@ -1,5 +1,6 @@
 /** The preload: exposes the typed IPC API to the renderer as `window.winglog`. No logic here. */
 
+import { airlineApi } from './airlines'
 import { contextBridge, ipcRenderer } from 'electron'
 import {
   IpcChannels,
@@ -38,7 +39,6 @@ import {
   type LandingDistanceUnit,
   type MapLanguage,
   type NavdataProcedureKind,
-  type NewAircraft,
   type NewFlight,
   type ProcedureSelection,
   type SimConnectionStatus,
@@ -46,26 +46,24 @@ import {
   type StartFreeFlightInput,
   type RunMode,
   type Theme,
+  type Background,
   type TrackPoint,
   type WeightUnit,
-  type WindSpeedUnit
+  type WindSpeedUnit,
+  type AtisRequest,
+  type NetworkAtc,
+  type NetworkControllers,
+  type NetworkTraffic,
+  type SimTraffic,
+  type OnlineNetwork,
+  type OnlineNetworkSettings,
+  type OnlineStatus,
+  type TrafficLayers
 } from '@shared/ipc'
 import type { PlannedRoute, TaxiRoute } from '@shared/live'
-import type {
-  AtisRequest,
-  NetworkAtc,
-  NetworkControllers,
-  NetworkTraffic,
-  SimTraffic,
-  OnlineNetwork,
-  OnlineNetworkSettings,
-  OnlineStatus,
-  TrafficLayers
-} from '@shared/types/online'
 
 const api: WingLogApi = {
-  aircraftList: () => ipcRenderer.invoke(IpcChannels.aircraftList),
-  aircraftCreate: (aircraft: NewAircraft) => ipcRenderer.invoke(IpcChannels.aircraftCreate, aircraft),
+  ...airlineApi,
   aircraftUpdate: (aircraft: AircraftUpdate) => ipcRenderer.invoke(IpcChannels.aircraftUpdate, aircraft),
   aircraftDelete: (id: number) => ipcRenderer.invoke(IpcChannels.aircraftDelete, id),
   aircraftReplace: (retiredId: number, replacementId: number) =>
@@ -132,6 +130,9 @@ const api: WingLogApi = {
     ipcRenderer.invoke(IpcChannels.settingsSetLandingDistanceUnit, unit),
   settingsGetTheme: () => ipcRenderer.invoke(IpcChannels.settingsGetTheme),
   settingsSetTheme: (theme: Theme) => ipcRenderer.invoke(IpcChannels.settingsSetTheme, theme),
+  settingsGetBackground: () => ipcRenderer.invoke(IpcChannels.settingsGetBackground),
+  settingsSetBackground: (background: Background) =>
+    ipcRenderer.invoke(IpcChannels.settingsSetBackground, background),
   settingsGetRunMode: () => ipcRenderer.invoke(IpcChannels.settingsGetRunMode),
   settingsSetRunMode: (mode: RunMode) => ipcRenderer.invoke(IpcChannels.settingsSetRunMode, mode),
   appUseAnotherPcSimAndRestart: () => ipcRenderer.invoke(IpcChannels.appUseAnotherPcSimAndRestart),
@@ -225,9 +226,13 @@ const api: WingLogApi = {
   trafficSetNetworkOn: (on: boolean) => ipcRenderer.invoke(IpcChannels.trafficSetNetworkOn, on),
   trafficSetSimOn: (on: boolean) => ipcRenderer.invoke(IpcChannels.trafficSetSimOn, on),
   trafficSetAtcOn: (on: boolean) => ipcRenderer.invoke(IpcChannels.trafficSetAtcOn, on),
-  logbookListCompletedFlights: () => ipcRenderer.invoke(IpcChannels.logbookListCompletedFlights),
+  logbookListCompletedFlights: (id) => ipcRenderer.invoke(IpcChannels.logbookListCompletedFlights, id),
   logbookGetFlight: (id: number) => ipcRenderer.invoke(IpcChannels.logbookGetFlight, id),
-  logbookGetStats: () => ipcRenderer.invoke(IpcChannels.logbookGetStats),
+  logbookGetStats: (id) => ipcRenderer.invoke(IpcChannels.logbookGetStats, id),
+  logbookGetRouteMap: (id) => ipcRenderer.invoke(IpcChannels.logbookGetRouteMap, id),
+  logbookGetHomeStats: (id) => ipcRenderer.invoke(IpcChannels.logbookGetHomeStats, id),
+  logbookGetSuggestions: () => ipcRenderer.invoke(IpcChannels.logbookGetSuggestions),
+  appGetStartPage: () => ipcRenderer.invoke(IpcChannels.appGetStartPage),
   logbookFleetStats: () => ipcRenderer.invoke(IpcChannels.logbookFleetStats),
   logbookImportCsv: () => ipcRenderer.invoke(IpcChannels.logbookImportCsv),
   logbookImportJson: () => ipcRenderer.invoke(IpcChannels.logbookImportJson),
@@ -261,6 +266,7 @@ const api: WingLogApi = {
     ipcRenderer.invoke(IpcChannels.simbriefCreateCustomAirframe, shareUrl),
   airportSearch: (query: string) => ipcRenderer.invoke(IpcChannels.airportSearch, query),
   airportListAirfields: () => ipcRenderer.invoke(IpcChannels.airportListAirfields),
+  airportPositions: (icaos: string[]) => ipcRenderer.invoke(IpcChannels.airportPositions, icaos),
   airlineSearch: (query: string) => ipcRenderer.invoke(IpcChannels.airlineSearch, query),
   airlineFindByIcao: (icao: string) => ipcRenderer.invoke(IpcChannels.airlineFindByIcao, icao),
   weatherGetMetars: (icaoCodes: string[]) => ipcRenderer.invoke(IpcChannels.weatherGetMetars, icaoCodes),

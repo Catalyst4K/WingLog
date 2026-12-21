@@ -26,6 +26,8 @@ export function Combobox<T>(props: {
    *  lookup). Not called for free-typed text, only an actual dropdown pick. */
   onSelectItem?: (item: T) => void
   placeholder?: string
+  /** The most characters the text field takes. */
+  maxLength?: number
   className?: string
   /** Extra classes for the text field itself, such as the mono face for a code. */
   inputClassName?: string
@@ -78,6 +80,7 @@ export function Combobox<T>(props: {
         type="text"
         value={props.value}
         placeholder={props.placeholder}
+        maxLength={props.maxLength}
         className={props.inputClassName}
         onChange={(e) => handleInput(e.target.value)}
       />

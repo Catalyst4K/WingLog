@@ -108,7 +108,7 @@ test('a flight flown while online is recorded with its network and callsign, and
     await watchForLanding(window)
     await startOnlineFlight(window)
     await expect(window.getByTitle('Online on VATSIM as TSTPIL1.')).toHaveText('VATSIM · TSTPIL1')
-    await expect(window.getByText(/BeyondATC is hidden/)).toHaveCount(0)
+    await expect(window.getByText(/WingLog hides BeyondATC prompts/)).toHaveCount(0)
     expect(feed.requests.length).toBeGreaterThan(0)
 
     // The controllers at the flight's airport: a button beside Weather says how many are online and opens them in a pop-up, with the
@@ -231,7 +231,7 @@ test("warns while BeyondATC's auto-tune is on and the pilot is online, and leave
       .filter({ hasText: 'BeyondATC' })
       .filter({ has: window.getByLabel('Host') })
     await beyondAtcCard.getByLabel('Host').fill('127.0.0.1')
-    await beyondAtcCard.getByRole('button', { name: 'On', exact: true }).click()
+    await beyondAtcCard.getByRole('switch').click()
     await beyondAtc.waitForConnection()
     await startOnlineFlight(window)
     const warning = window.getByRole('alert').filter({ hasText: "BeyondATC's auto-tune is on" })
@@ -257,8 +257,12 @@ test("warns while BeyondATC's auto-tune is on and the pilot is online, and leave
 
     await window.getByRole('tab', { name: 'BeyondATC' }).click()
     await expect(warning).toBeVisible()
-    // The switches are behind the Automation button, which says how they are set while closed.
-    await expect(window.getByRole('button', { name: /Automation/ })).toContainText('Auto-tune on')
+    // Folded behind their one row in a window this short.
+    await window.getByRole('button', { name: /Automation/ }).click()
+    await expect(window.getByRole('switch', { name: 'Auto-tune', exact: true })).toHaveAttribute(
+      'aria-checked',
+      'true'
+    )
 
     // Switched off in BeyondATC, the warning goes.
     beyondAtc.sendLines('AutoTune: false')

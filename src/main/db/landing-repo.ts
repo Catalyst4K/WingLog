@@ -200,6 +200,23 @@ export function listAllLandings(db: WingLogDb): (Landing & {
 }
 
 /**
+ * How fast each touchdown of a completed flight went down, for the logbook's records (the smoothest landing).
+ *
+ * @param db The database.
+ * @returns Each landing's flight and vertical speed in metres a second (negative going down).
+ */
+export function listCompletedFlightLandingSpeeds(
+  db: WingLogDb
+): { flightId: number; verticalSpeedMs: number }[] {
+  return db
+    .select({ flightId: landing.flightId, verticalSpeedMs: landing.verticalSpeedMs })
+    .from(landing)
+    .innerJoin(flight, eq(landing.flightId, flight.id))
+    .where(and(isNull(landing.deletedAt), isNull(flight.deletedAt), eq(flight.status, 'completed')))
+    .all()
+}
+
+/**
  * Applies a pulled landing row by its sync uuid: merged field by field into the row already here (merge-upsert.ts), or added.
  *
  * @param db The database.

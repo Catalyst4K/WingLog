@@ -100,6 +100,12 @@ export type WeightUnit = 'kg' | 'lb'
 export type Theme = 'light' | 'dark' | 'system'
 
 /**
+ * What is under every page (docs glass-shell.md, step 2): 'timeOfDay' is the sky, following this computer's clock; 'plain' holds the
+ * 08:00 sky in light and the 22:00 sky in dark, never moving. Kept per computer, like the theme. Defaults to 'timeOfDay'.
+ */
+export type Background = 'timeOfDay' | 'plain'
+
+/**
  * Display unit for OFP-derived altitudes (Dispatch's cruise altitude and step climbs).
  * A step climb point is sometimes a metric flight level rather than a standard one (e.g.
  * crossing Chinese airspace) — see parseStepClimbs in simbrief-client.ts for how that's
@@ -120,7 +126,7 @@ export type WindSpeedUnit = 'kt' | 'mps'
 
 /** Language of the base map's place names (winglog-backend docs/plans/
  *  map-language-and-declutter.md). 'local' is each place's own native name. */
-export type MapLanguage = 'local' | 'en' | 'de' | 'es' | 'fr' | 'it' | 'ru'
+export type { MapLanguage } from '../map-language'
 
 /**
  * The app's own UI display language (winglog-backend docs/plans/v1-2.md Part 3, decisions.md), distinct from
@@ -131,11 +137,27 @@ export type MapLanguage = 'local' | 'en' | 'de' | 'es' | 'fr' | 'it' | 'ru'
  * (native dialog titles, the startup error box's title); see src/main/i18n.ts.
  *
  * `zh-CN`/`zh-TW` are two catalogues, not one 'zh' with a region: Simplified and Traditional Chinese are different written
- * forms, and Traditional's terminology differs further by region; `zh-TW` covers Taiwan only for now (app-language.ts).
+ * forms, and Traditional's terminology differs further by region; `zh-TW` covers Taiwan and Macau, while Hong Kong uses `zh-HK` (app-language.ts).
  * Electron's `app.getLocale()` is documented to return exactly these codes for Chinese locales (electronjs.org/docs/latest/api/
  * app#appgetlocale), not yet confirmed on a Chinese-locale Windows install.
  */
-export type AppLanguage = 'system' | 'en' | 'de' | 'es' | 'fr' | 'it' | 'ru' | 'zh-CN' | 'zh-TW'
+export type AppLanguage =
+  | 'system'
+  | 'en'
+  | 'de'
+  | 'es'
+  | 'fr'
+  | 'it'
+  | 'ru'
+  | 'nl-NL'
+  | 'nl-BE'
+  | 'pt-BR'
+  | 'uk'
+  | 'ja'
+  | 'ko'
+  | 'zh-HK'
+  | 'zh-CN'
+  | 'zh-TW'
 
 /**
  * Display unit for Logbook's two runway-relative landing measurements (distance from
@@ -148,7 +170,8 @@ export type AppLanguage = 'system' | 'en' | 'de' | 'es' | 'fr' | 'it' | 'ru' | '
 export type LandingDistanceUnit = 'ft' | 'm'
 
 /** The app's tabs — also the native menu bar's top-level items, see main/menu.ts. */
-export type AppPage = 'fleet' | 'dispatch' | 'track' | 'gsx' | 'beyondatc' | 'logbook' | 'settings'
+export type AppPage =
+  'home' | 'fleet' | 'schedule' | 'dispatch' | 'track' | 'gsx' | 'beyondatc' | 'logbook' | 'settings'
 
 /** Cloud sync's runtime status (winglog-backend/docs/plans/cloud-sync.md) — polled by
  *  Settings' "Cloud sync" section rather than pushed, since a sync is infrequent and

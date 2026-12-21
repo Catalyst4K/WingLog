@@ -50,7 +50,7 @@
     "simPcDidNotAnswer": "Der Sim-PC hat nicht rechtzeitig geantwortet. Versuche es gleich noch einmal.",
     "procedureChoiceOtherFlight": "Der Sim-PC zeigt jetzt einen anderen Flug und hat diese Auswahl nicht übernommen. Prüfe den Flug und wähle erneut.",
     "procedureChoiceNoFlight": "Der Sim-PC hat keinen Flug, für den er diese Auswahl übernehmen könnte. Wähle erneut, sobald ein Flug angezeigt wird.",
-    "freeFlightOnSimPc": "Freie Flüge werden am Sim-PC gestartet.",
+    "invalidFreeFlight": "Die Angaben zu diesem freien Flug sind ungültig. Prüfe Flugzeug, Flughäfen und Flugnummer.",
     "credentialEncryptionUnavailable": "Betriebssystemseitige Anmeldedatenverschlüsselung ist auf diesem Gerät nicht verfügbar",
     "notLoggedIn": "Nicht angemeldet",
     "photoInvalid": "„{{field}}“ ist kein Bild und kein Link, den WingLog speichern kann",
@@ -63,7 +63,10 @@
       "not-planned": "Dieser Flug hat auf dem Sim-PC schon begonnen oder wurde abgebrochen.",
       "other-flight-tracking": "Der Sim-PC verfolgt bereits einen anderen Flug.",
       "not-tracked": "Das ist nicht der Flug, den der Sim-PC gerade verfolgt.",
-      "invalid": "Der Sim-PC hat diese Anfrage nicht angenommen. Sieh in WingLog auf dem Sim-PC nach."
+      "invalid": "Der Sim-PC hat diese Anfrage nicht angenommen. Sieh in WingLog auf dem Sim-PC nach.",
+      "flight-planned": "Am Sim-PC ist ein Flug geplant. Starte ihn dort oder brich ihn zuerst ab.",
+      "no-aircraft": "Der Sim-PC hat dieses Flugzeug nicht in seiner Flotte, oder es ist ausgemustert.",
+      "sim-not-connected": "Der Simulator ist noch nicht mit dem Sim-PC verbunden. Starte den Simulator und versuche es dann erneut."
     }
   },
   "labels": {

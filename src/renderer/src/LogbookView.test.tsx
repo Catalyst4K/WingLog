@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { formatMinutes } from './units'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import type {
@@ -20,6 +20,7 @@ import i18n from './i18n'
 import { LandingCard } from './logbook/LandingCard'
 import { LandingsTable } from './logbook/LandingsTable'
 import { LogbookView } from './LogbookView'
+import { EMPTY_HOME_STATS } from './home/test-home-data'
 import { landingLabels } from './landing-labels'
 
 vi.mock('sonner', () => ({
@@ -59,6 +60,9 @@ vi.mock('maplibre-gl', () => {
     off(): void {}
     addSource(): void {}
     addLayer(): void {}
+    getLayer(): undefined {
+      return undefined
+    }
     hasImage(): boolean {
       return false
     }
@@ -188,6 +192,7 @@ function makeAircraft(overrides: Partial<Aircraft> = {}): Aircraft {
     planespottersPhotoUrl: null,
     planespottersPhotographer: null,
     planespottersPageUrl: null,
+    airlineId: null,
     ...overrides
   }
 }
@@ -238,6 +243,7 @@ function makeFlight(overrides: Partial<Flight> = {}): Flight {
     onlineNetwork: null,
     onlineCallsign: null,
     goAroundsJson: null,
+    airlineId: null,
     ...overrides
   }
 }
@@ -354,6 +360,8 @@ function buildRawWinglog(overrides: Partial<WingLogApi> = {}): WingLogApi {
     aircraftList: vi.fn().mockResolvedValue([]),
     logbookGetStats: vi.fn().mockResolvedValue({ totalFlights: 0, totalBlockMinutes: 0, totalNm: 0 }),
     logbookListFlightScores: vi.fn().mockResolvedValue([]),
+    logbookGetRouteMap: vi.fn().mockResolvedValue({ routes: [], skippedRoutes: 0 }),
+    airportPositions: vi.fn().mockResolvedValue([]),
     // FlightDetail (opened from the list)
     trackPointList: vi.fn().mockResolvedValue([]),
     trackEstimateGet: vi.fn().mockResolvedValue([]),
@@ -382,6 +390,140 @@ function setWinglog(overrides: Partial<WingLogApi> = {}): WingLogApi {
 }
 
 describe('LogbookView list', () => {
+  it.each([0, 1, 10, 11, 214])('previews and expands a stacked Logbook with %i flights', async (count) => {
+    const matchMedia = window.matchMedia
+    window.matchMedia = (query) =>
+      Object.assign(new EventTarget(), {
+        media: query,
+        matches: query.includes('1079px'),
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn()
+      })
+    try {
+      setWinglog({
+        logbookListCompletedFlights: vi
+          .fn()
+          .mockResolvedValue(
+            Array.from({ length: count }, (_, index) =>
+              makeFlight({ id: index + 1, flightNumber: `TA${index + 100}` })
+            )
+          )
+      })
+      const { container } = render(<LogbookView weightUnit="kg" landingDistanceUnit="ft" />)
+      const visibleRows = (): NodeListOf<Element> => container.querySelectorAll('tbody tr')
+      if (count > 0) await screen.findByText('TA100')
+      else await screen.findByText(/No completed flights/)
+      expect(visibleRows()).toHaveLength(Math.min(count, 7))
+
+      const show = screen.queryByRole('button', { name: `Show all ${count}` })
+      if (count <= 7) {
+        expect(show).not.toBeInTheDocument()
+        return
+      }
+      expect(show).toHaveAttribute('aria-expanded', 'false')
+      const user = userEvent.setup()
+      await user.click(show!)
+      expect(visibleRows()).toHaveLength(count)
+      await user.click(screen.getByRole('button', { name: 'Collapse' }))
+      expect(visibleRows()).toHaveLength(7)
+    } finally {
+      cleanup()
+      window.matchMedia = matchMedia
+    }
+  })
+
+  it('lets a diversion landing focus its own airport, outside the flight route map', async () => {
+    const airportPositions = vi.fn().mockResolvedValue([{ icao: 'EGCC', lon: -2.27, lat: 53.35 }])
+    setWinglog({
+      logbookListCompletedFlights: vi.fn().mockResolvedValue([makeFlight({ id: 1 })]),
+      logbookListAllLandings: vi
+        .fn()
+        .mockResolvedValue([makeLandingListRow({ id: 1, flightId: 1, icao: 'EGCC', flightNumber: 'TA100' })]),
+      airportPositions
+    })
+    render(<LogbookView weightUnit="kg" landingDistanceUnit="ft" />)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('tab', { name: 'Landings' }))
+    const row = await screen.findByRole('row', { name: /TA100.*EGCC/ })
+    await user.click(await within(row).findByRole('button', { name: 'Show on globe' }))
+    expect(airportPositions).toHaveBeenCalledWith(['EGCC'])
+    expect(row).toHaveAttribute('data-pinned', 'true')
+    expect(screen.getByRole('heading', { name: 'Logbook' })).toBeInTheDocument()
+  })
+
+  it('filters the flight list and summaries by its original airline', async () => {
+    const user = userEvent.setup()
+    const airline = { id: 9, name: 'Kestrel Atlantic', iata: 'K3', createdAt: '2026-01-02T00:00:00.000Z' }
+    const api = setWinglog({
+      fleetAirlines: vi.fn().mockResolvedValue([airline]),
+      logbookListCompletedFlights: vi
+        .fn()
+        .mockResolvedValue([
+          makeFlight({ id: 1, airlineId: 9, flightNumber: 'K301' }),
+          makeFlight({ id: 2, flightNumber: 'WL123' })
+        ])
+    })
+    render(<LogbookView weightUnit="kg" landingDistanceUnit="ft" />)
+    expect(await screen.findByText('WL123')).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: /Kestrel Atlantic/ }))
+    expect(screen.getByText(/Since Jan 2, 2026/)).toBeInTheDocument()
+    expect(screen.getByText('K301')).toBeInTheDocument()
+    expect(screen.queryByText('WL123')).not.toBeInTheDocument()
+    expect(api.logbookGetStats).toHaveBeenCalledWith(9)
+    await user.click(screen.getByRole('button', { name: /^Personal/ }))
+    expect(screen.getByText('WL123')).toBeInTheDocument()
+    expect(screen.queryByText('K301')).not.toBeInTheDocument()
+  })
+  it('sorts only the chosen airline’s landings on the Landings tab', async () => {
+    const user = userEvent.setup()
+    setWinglog({
+      fleetAirlines: vi
+        .fn()
+        .mockResolvedValue([
+          { id: 9, name: 'Kestrel Atlantic', iata: 'K3', createdAt: '2026-01-02T00:00:00.000Z' }
+        ]),
+      logbookListCompletedFlights: vi
+        .fn()
+        .mockResolvedValue([
+          makeFlight({ id: 1, airlineId: 9 }),
+          makeFlight({ id: 2 }),
+          makeFlight({ id: 3, airlineId: 9 })
+        ]),
+      logbookListAllLandings: vi.fn().mockResolvedValue([
+        makeLandingListRow({
+          id: 1,
+          flightId: 1,
+          flightNumber: 'K301',
+          touchdownTsUtc: '2026-03-01T10:00:00.000Z'
+        }),
+        makeLandingListRow({
+          id: 2,
+          flightId: 2,
+          flightNumber: 'WL123',
+          touchdownTsUtc: '2026-03-02T10:00:00.000Z'
+        }),
+        makeLandingListRow({
+          id: 3,
+          flightId: 3,
+          flightNumber: 'K302',
+          touchdownTsUtc: '2026-03-03T10:00:00.000Z'
+        })
+      ])
+    })
+    render(<LogbookView weightUnit="kg" landingDistanceUnit="ft" />)
+    await user.click(await screen.findByRole('button', { name: /Kestrel Atlantic/ }))
+    await user.click(screen.getByRole('tab', { name: 'Landings' }))
+    expect(await screen.findByText('K301')).toBeInTheDocument()
+    expect(screen.queryByText('WL123')).not.toBeInTheDocument()
+    const numbers = (): string[] => screen.getAllByText(/^K30\d$/).map((cell) => cell.textContent)
+    const before = numbers()
+    expect(before).toHaveLength(2)
+    await user.click(screen.getByRole('columnheader', { name: /Date/ }))
+    expect(numbers()).toEqual([...before].reverse())
+    expect(screen.queryByText('WL123')).not.toBeInTheDocument()
+  })
+
   it('shows a Score column instead of Air, with the value from logbookListFlightScores', async () => {
     setWinglog({
       logbookListCompletedFlights: vi.fn().mockResolvedValue([makeFlight({ id: 1 })]),
@@ -637,17 +779,19 @@ describe('LogbookView list', () => {
     expect(screen.queryByText(/ZZZZ/)).not.toBeInTheDocument()
   })
 
-  it('lists the flights flat: the figures in the mono face, taller rows, quiet column headings', async () => {
+  it('lists the flights flat: the figures in the mono face, the date quiet, compact rows, quiet column headings', async () => {
     setWinglog({
       logbookListCompletedFlights: vi.fn().mockResolvedValue([makeFlight({ id: 1, flightNumber: 'FLAT1' })])
     })
     render(<LogbookView weightUnit="kg" landingDistanceUnit="ft" />)
     const row = (await screen.findByText('FLAT1')).closest('tr') as HTMLElement
     const cells = within(row).getAllByRole('cell')
-    expect(cells[0]).toHaveClass('font-mono')
+    // The date is quiet in the body face (board 12); the block and fuel figures are in the mono face.
+    expect(cells[0]).not.toHaveClass('font-mono')
+    expect(cells[0]).toHaveClass('text-muted-foreground')
     expect(cells[4]).toHaveClass('font-mono')
     expect(cells[5]).toHaveClass('font-mono')
-    expect(row.closest('table')?.parentElement?.parentElement?.className).toContain('[&_tbody_tr]:h-12')
+    expect(row.closest('table')?.parentElement?.parentElement?.className).toContain('[&_tbody_tr]:h-11')
   })
 
   it('says "block" after the block time on a narrow row, and leaves the wide table its bare figure (r7-narrow-logbook)', async () => {
@@ -697,25 +841,26 @@ describe('LogbookView list', () => {
     expect(await screen.findByRole('columnheader', { name: /Touchdown rate/ })).toBeInTheDocument()
   })
 
-  it('puts the totals quiet on the right of the tabs row, above the table, and keeps arrow-key navigation', async () => {
+  it('puts the totals in the count card at the top right, the tabs above the table, and keeps arrow-key navigation', async () => {
     const user = userEvent.setup()
     setWinglog({
       logbookListCompletedFlights: vi.fn().mockResolvedValue([makeFlight({ id: 1 })]),
       aircraftList: vi.fn().mockResolvedValue([makeAircraft()]),
-      logbookListFlightScores: vi.fn().mockResolvedValue([]),
+      logbookGetStats: vi
+        .fn()
+        .mockResolvedValue({ totalFlights: 1, totalBlockMinutes: 125, totalNm: 1234.4 }),
       logbookListAllLandings: vi.fn().mockResolvedValue([makeLandingListRow({ id: 1, flightId: 1 })])
     })
     render(<LogbookView weightUnit="kg" landingDistanceUnit="ft" />)
     await screen.findByText('TA100')
 
-    // One quiet line of figures with a short word each: "0 flights · 0h 0m block · 0 nm" (r7-full-logbook).
-    const totals = screen.getByText('flights').closest('p') as HTMLElement
-    expect(totals).toHaveTextContent('flights·0h 0m block·0 nm')
+    // The figures stack in the count card, each with its word (board 12).
+    const card = await screen.findByTestId('list-count-card')
+    expect(card).toHaveTextContent('1 flight')
+    expect(card).toHaveTextContent('2 block hours')
+    expect(card).toHaveTextContent('1,234 nm')
     const flightsTab = screen.getByRole('tab', { name: 'Flights' })
     const table = screen.getByRole('table')
-    // The tabs come first in the row and the totals follow on its right (r3-logbook).
-    expect(flightsTab.compareDocumentPosition(totals) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(totals.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(flightsTab.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 
     // Radix's roving focus survives the restyle: arrow right moves to and activates Landings.
@@ -723,7 +868,7 @@ describe('LogbookView list', () => {
     await user.keyboard('{ArrowRight}')
     expect(screen.getByRole('tab', { name: 'Landings' })).toHaveAttribute('data-state', 'active')
     expect(await screen.findByRole('columnheader', { name: /Touchdown rate/ })).toBeInTheDocument()
-    expect(screen.getByText('flights')).toBeInTheDocument()
+    expect(screen.getByTestId('list-count-card')).toBeInTheDocument()
   })
 
   it('fetches landings up front so switching to the Landings tab is instant — no skeleton, no second fetch', async () => {
@@ -1706,6 +1851,83 @@ describe('FlightDetail', () => {
   })
 })
 
+describe('A flight as a map page (glass-map-pages.md step 2, board 14)', () => {
+  async function openFlight(overrides: Partial<Flight> = {}): Promise<void> {
+    setWinglog({
+      logbookListCompletedFlights: vi.fn().mockResolvedValue([makeFlight(overrides)]),
+      aircraftList: vi.fn().mockResolvedValue([makeAircraft()])
+    })
+    render(<LogbookView weightUnit="kg" landingDistanceUnit="ft" />)
+    await userEvent.click(await screen.findByText('TA100'))
+    await screen.findByRole('heading', { name: 'TA100' })
+  }
+
+  it('puts Back, the flight and its actions in the headline card, the network beside the route', async () => {
+    await openFlight({ ofpJson: '{}', onlineNetwork: 'vatsim', onlineCallsign: 'BAW23' })
+    const headline = screen.getByTestId('flight-headline')
+    expect(within(headline).getByRole('heading', { name: 'TA100' })).toBeInTheDocument()
+    expect(within(headline).getByText('VATSIM')).toBeInTheDocument()
+    for (const name of ['Back to logbook', 'View OFP PDF', 'Track tools', 'Delete flight']) {
+      expect(within(headline).getByRole('button', { name })).toBeInTheDocument()
+    }
+  })
+
+  it('scrolls the sheet over the map: the map is not in the scroller, and the headline and the sheet come before it', async () => {
+    await openFlight()
+    const scroller = screen.getByTestId('flight-page-scroll')
+    const sheet = screen.getByTestId('flight-sheet')
+    const controls = screen.getByTestId('map-controls')
+    expect(scroller).toContainElement(sheet)
+    expect(scroller).toContainElement(screen.getByTestId('flight-headline'))
+    expect(scroller).not.toContainElement(controls)
+    // Reading order: the headline, then the sheet, then the map's buttons.
+    expect(
+      screen.getByTestId('flight-headline').compareDocumentPosition(sheet) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy()
+    expect(sheet.compareDocumentPosition(controls) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    // The sheet holds the summary strip; the map is out of it.
+    expect(within(sheet).getByText('2h 0m')).toBeInTheDocument()
+  })
+
+  it('heads the map buttons with Key, under the sheet with nothing at the bottom right', async () => {
+    await openFlight()
+    const controls = screen.getByTestId('map-controls')
+    const key = within(controls).getByRole('button', { name: 'Key' })
+    expect(key).toHaveAttribute('aria-expanded', 'false')
+    await userEvent.click(key)
+    expect(within(controls).getByRole('region', { name: 'Map key' })).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: 'Key' })).toHaveLength(1)
+  })
+
+  it('shows the legend above the sheet: Planned and Flown, or the approximate route in place of Planned', async () => {
+    await openFlight({ ofpJson: '{}' })
+    const legend = screen.getByTestId('route-legend')
+    expect(legend).toHaveTextContent('Planned')
+    expect(legend).toHaveTextContent('Flown')
+    expect(legend).not.toHaveTextContent('Estimated')
+  })
+
+  it("loads the taxi chart of the flight's airports, its loading message above the sheet, not under it", async () => {
+    setWinglog({
+      logbookListCompletedFlights: vi.fn().mockResolvedValue([makeFlight()]),
+      aircraftList: vi.fn().mockResolvedValue([makeAircraft()]),
+      navdataHasTaxiNetwork: vi.fn(() => new Promise<boolean>(() => {}))
+    })
+    render(<LogbookView weightUnit="kg" landingDistanceUnit="ft" />)
+    await userEvent.click(await screen.findByText('TA100'))
+    const controls = await screen.findByTestId('map-controls')
+    await userEvent.click(within(controls).getByRole('button', { name: 'Layers' }))
+    await userEvent.click(screen.getByRole('switch', { name: 'Taxi chart' }))
+    // No live taxi line on a past flight: the window here has no onTaxiRoute, and nothing asks for it.
+    const pill = await screen.findByLabelText(/^Loading taxi chart for EG(LL|KK)/)
+    expect(window.winglog.navdataHasTaxiNetwork).toHaveBeenCalledWith('EGLL')
+    expect(window.winglog.navdataHasTaxiNetwork).toHaveBeenCalledWith('EGKK')
+    // The page's sheet lifts it: the bottom is measured from the top of the sheet (--map-bottom-inset).
+    expect(pill.className).toContain('var(--map-bottom-inset')
+    expect(screen.getByTestId('flight-page-scroll')).not.toContainElement(pill)
+  })
+})
+
 describe('LogbookView translations', () => {
   afterEach(async () => {
     await i18n.changeLanguage('en')
@@ -1729,5 +1951,138 @@ describe('LogbookView translations', () => {
     expect(screen.getByRole('button', { name: /Flug löschen/ })).toBeInTheDocument()
     // The date is part of the quiet line under the flight's number now, not a field of its own: check a field that remains.
     expect(screen.getByText('Blockzeit')).toBeInTheDocument()
+  })
+})
+
+describe('LogbookView in glass over the globe (docs glass-lists.md, step 3)', () => {
+  const EGLL = { icao: 'EGLL', lat: 51.4706, lon: -0.4619 }
+  const EGKK = { icao: 'EGKK', lat: 51.1481, lon: -0.1903 }
+  const routeMap = {
+    routes: [{ a: EGKK, b: EGLL, flights: 2, lastFlownUtc: '2026-02-01T12:00:00.000Z' }],
+    skippedRoutes: 0
+  }
+  const flights = [makeFlight({ id: 1, flightNumber: 'TA100' }), makeFlight({ id: 2, flightNumber: 'TA200' })]
+
+  it('puts the list in the glass column over the globe with every route flown', async () => {
+    setWinglog({
+      logbookListCompletedFlights: vi.fn().mockResolvedValue(flights),
+      aircraftList: vi.fn().mockResolvedValue([makeAircraft()]),
+      logbookGetRouteMap: vi.fn().mockResolvedValue(routeMap)
+    })
+    render(<LogbookView weightUnit="kg" landingDistanceUnit="ft" />)
+    const column = await screen.findByRole('region', { name: 'Logbook' })
+    expect(column).toHaveClass('glass-panel')
+    expect(within(column).getByText('TA100')).toBeInTheDocument()
+    expect(within(column).getByRole('tab', { name: 'Flights' })).toBeInTheDocument()
+    expect(await screen.findByTestId('route-globe')).toBeInTheDocument()
+    expect(screen.getByTestId('list-count-card')).toBeInTheDocument()
+  })
+
+  it('has no globe and no count card with nothing flown', async () => {
+    setWinglog()
+    render(<LogbookView weightUnit="kg" landingDistanceUnit="ft" />)
+    await screen.findByRole('region', { name: 'Logbook' })
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Flights' })).toBeInTheDocument())
+    expect(screen.queryByTestId('route-globe')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('list-count-card')).not.toBeInTheDocument()
+  })
+
+  it('still lists the flights, with no globe, when the routes cannot be read', async () => {
+    setWinglog({
+      logbookListCompletedFlights: vi.fn().mockResolvedValue(flights),
+      aircraftList: vi.fn().mockResolvedValue([makeAircraft()]),
+      logbookGetRouteMap: vi.fn().mockRejectedValue(new Error('disk'))
+    })
+    render(<LogbookView weightUnit="kg" landingDistanceUnit="ft" />)
+    expect(await screen.findByText('TA100')).toBeInTheDocument()
+    expect(screen.queryByTestId('route-globe')).not.toBeInTheDocument()
+  })
+
+  it('widens the column to the page on Stats and drops the count card', async () => {
+    setWinglog({
+      logbookListCompletedFlights: vi.fn().mockResolvedValue(flights),
+      aircraftList: vi.fn().mockResolvedValue([makeAircraft()]),
+      logbookGetRouteMap: vi.fn().mockResolvedValue(routeMap),
+      logbookGetHomeStats: vi.fn().mockResolvedValue(EMPTY_HOME_STATS)
+    })
+    const user = userEvent.setup()
+    render(<LogbookView weightUnit="kg" landingDistanceUnit="ft" />)
+    await screen.findByText('TA100')
+    const column = screen.getByTestId('list-column')
+    expect(column).not.toHaveClass('right-4')
+    await user.click(screen.getByRole('tab', { name: 'Stats' }))
+    expect(screen.getByTestId('list-column')).toHaveClass('right-4')
+    expect(screen.queryByTestId('list-count-card')).not.toBeInTheDocument()
+  })
+
+  it('marks the flight the pointer rests on once the rest is over, and not before', async () => {
+    setWinglog({
+      logbookListCompletedFlights: vi.fn().mockResolvedValue(flights),
+      aircraftList: vi.fn().mockResolvedValue([makeAircraft()]),
+      logbookGetRouteMap: vi.fn().mockResolvedValue(routeMap)
+    })
+    render(<LogbookView weightUnit="kg" landingDistanceUnit="ft" />)
+    await screen.findByText('TA200')
+    // The rows only follow the pointer once the route map is in.
+    await waitFor(() =>
+      expect(screen.getByText('TA200').closest('tr')).toHaveAttribute('data-turns-globe', 'true')
+    )
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+    try {
+      const row = screen.getByText('TA200').closest('tr') as HTMLElement
+      fireEvent.pointerEnter(row)
+      act(() => vi.advanceTimersByTime(100))
+      expect(row).toHaveAttribute('data-pinned', 'false')
+      act(() => vi.advanceTimersByTime(60))
+      expect(row).toHaveAttribute('data-pinned', 'true')
+      expect(screen.getByText('TA100').closest('tr')).toHaveAttribute('data-pinned', 'false')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('draws the pinned flight bold only while its row is on screen: not on another tab', async () => {
+    setWinglog({
+      logbookListCompletedFlights: vi.fn().mockResolvedValue(flights),
+      aircraftList: vi.fn().mockResolvedValue([makeAircraft()]),
+      logbookGetRouteMap: vi.fn().mockResolvedValue(routeMap)
+    })
+    const user = userEvent.setup()
+    render(<LogbookView weightUnit="kg" landingDistanceUnit="ft" />)
+    await screen.findByText('TA200')
+    await waitFor(() =>
+      expect(screen.getByText('TA200').closest('tr')).toHaveAttribute('data-turns-globe', 'true')
+    )
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] })
+    try {
+      fireEvent.pointerEnter(screen.getByText('TA200').closest('tr') as HTMLElement)
+      act(() => vi.advanceTimersByTime(200))
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(screen.getByTestId('route-globe')).toHaveAttribute('data-highlight', 'true')
+    await user.click(screen.getByRole('tab', { name: 'Landings' }))
+    expect(screen.getByTestId('route-globe')).toHaveAttribute('data-highlight', 'false')
+    await user.click(screen.getByRole('tab', { name: 'Flights' }))
+    expect(screen.getByTestId('route-globe')).toHaveAttribute('data-highlight', 'true')
+  })
+
+  it('opens a flight from the whole row, by a click or by Enter', async () => {
+    setWinglog({
+      logbookListCompletedFlights: vi.fn().mockResolvedValue(flights),
+      aircraftList: vi.fn().mockResolvedValue([makeAircraft()]),
+      logbookGetRouteMap: vi.fn().mockResolvedValue(routeMap)
+    })
+    const user = userEvent.setup()
+    const { unmount } = render(<LogbookView weightUnit="kg" landingDistanceUnit="ft" />)
+    await user.click(await screen.findByText('TA200'))
+    expect(await screen.findByRole('button', { name: /Back/ })).toBeInTheDocument()
+    unmount()
+
+    render(<LogbookView weightUnit="kg" landingDistanceUnit="ft" />)
+    const row = (await screen.findByText('TA100')).closest('tr') as HTMLElement
+    row.focus()
+    await user.keyboard('{Enter}')
+    expect(await screen.findByRole('button', { name: /Back/ })).toBeInTheDocument()
   })
 })

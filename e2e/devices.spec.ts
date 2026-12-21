@@ -18,11 +18,10 @@ test.describe('Devices', () => {
       await page.getByRole('tab', { name: /^Devices/ }).click()
       await expect(page.getByRole('heading', { name: 'Devices', exact: true })).toBeVisible()
       await expect(page.getByText('Nothing paired yet.')).toBeVisible()
-      await expect(
-        page
-          .getByRole('group', { name: 'Phones and tablets' })
-          .getByRole('button', { name: 'Off', exact: true })
-      ).toHaveAttribute('aria-pressed', 'true')
+      await expect(page.getByRole('switch', { name: 'Phones and tablets', exact: true })).toHaveAttribute(
+        'aria-checked',
+        'false'
+      )
 
       await switchPhonesOn(page, port)
 

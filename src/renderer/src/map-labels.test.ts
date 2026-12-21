@@ -1,3 +1,4 @@
+import { resolveMapLabelLanguage } from '@shared/map-language'
 import { describe, expect, it } from 'vitest'
 import { labelExpression, planLanguageChange, planStyleChanges, type StyleLayerLike } from './map-labels'
 
@@ -79,6 +80,22 @@ const byId = (
   id: string
 ): (typeof changes)[number] | undefined => changes.find((c) => c.id === id)
 
+describe('map labels following the app language', () => {
+  it.each([
+    ['nl-BE', 'nl'],
+    ['pt-BR', 'pt'],
+    ['ja', 'ja'],
+    ['ko', 'ko'],
+    ['zh-CN', 'zh-Hans'],
+    ['zh-HK', 'zh-Hant'],
+    ['zh-TW', 'zh-Hant'],
+    ['unknown', 'local']
+  ])('uses the catalogue %s as %s', (catalogue, label) => {
+    expect(resolveMapLabelLanguage('app', catalogue)).toBe(label)
+    expect(resolveMapLabelLanguage('ja', catalogue)).toBe('ja')
+  })
+})
+
 describe('labelExpression', () => {
   it('collapses to a single line preferring the chosen language, then a Latin name, then the native one', () => {
     expect(labelExpression('de')).toEqual([
@@ -93,6 +110,25 @@ describe('labelExpression', () => {
       ['get', 'name_en'],
       ['get', 'name:latin'],
       ['get', 'name']
+    ])
+  })
+
+  it.each(['nl', 'pt'] as const)('falls back to a Latin name before a local script for %s', (language) => {
+    expect(labelExpression(language)).toEqual([
+      'coalesce',
+      ['get', `name:${language}`],
+      ['get', 'name:latin'],
+      ['get', 'name']
+    ])
+  })
+
+  it.each(['zh-Hans', 'zh-Hant'] as const)('tries the plain Chinese name after %s', (language) => {
+    expect(labelExpression(language)).toEqual([
+      'coalesce',
+      ['get', `name:${language}`],
+      ['get', 'name:zh'],
+      ['get', 'name'],
+      ['get', 'name:latin']
     ])
   })
 

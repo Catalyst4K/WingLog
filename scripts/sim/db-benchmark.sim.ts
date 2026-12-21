@@ -16,7 +16,8 @@ import { drizzle } from 'drizzle-orm/better-sqlite3'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { it } from 'vitest'
 import * as schema from '../../src/main/db/schema'
-import { getFlight, listCompletedFlights, listFlights, getLogbookStats } from '../../src/main/db/flight-repo'
+import { getFlight, listCompletedFlights, listFlights } from '../../src/main/db/flight-repo'
+import { getLogbookStats } from '../../src/main/db/flight-stats-repo'
 import { listAllLandings } from '../../src/main/db/landing-repo'
 import {
   listCachedProcedures,

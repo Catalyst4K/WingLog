@@ -15,17 +15,7 @@
  * look as expected is left alone — it's a third-party hosted style with no version pin.
  */
 
-import type { MapLanguage } from '@shared/ipc'
-
-export const MAP_LANGUAGES: readonly { value: MapLanguage; label: string }[] = [
-  { value: 'en', label: 'English' },
-  { value: 'local', label: 'Local' },
-  { value: 'de', label: 'Deutsch' },
-  { value: 'es', label: 'Español' },
-  { value: 'fr', label: 'Français' },
-  { value: 'it', label: 'Italiano' },
-  { value: 'ru', label: 'Русский' }
-]
+import { MAP_LABEL_OPTIONS, type MapLabelLanguage } from '@shared/map-language'
 
 /**
  * A single-line `text-field` for the language: the wanted `name:xx`, then progressively
@@ -34,7 +24,7 @@ export const MAP_LANGUAGES: readonly { value: MapLanguage; label: string }[] = [
  * @param language The map language.
  * @returns The text-field expression.
  */
-export function labelExpression(language: MapLanguage): unknown[] {
+export function labelExpression(language: MapLabelLanguage): unknown[] {
   switch (language) {
     case 'local':
       return ['coalesce', ['get', 'name'], ['get', 'name:latin']]
@@ -43,8 +33,25 @@ export function labelExpression(language: MapLanguage): unknown[] {
     case 'ru':
       // A Russian reader prefers the local (often Cyrillic) name over a Latin transliteration.
       return ['coalesce', ['get', 'name:ru'], ['get', 'name'], ['get', 'name:latin']]
-    default:
+    case 'de':
+    case 'es':
+    case 'fr':
+    case 'it':
+    case 'nl':
+    case 'pt':
       return ['coalesce', ['get', `name:${language}`], ['get', 'name:latin'], ['get', 'name']]
+    case 'zh-Hans':
+    case 'zh-Hant':
+      // Outside East Asia most places carry only the plain Chinese name, in neither script's own field.
+      return [
+        'coalesce',
+        ['get', `name:${language}`],
+        ['get', 'name:zh'],
+        ['get', 'name'],
+        ['get', 'name:latin']
+      ]
+    default:
+      return ['coalesce', ['get', `name:${language}`], ['get', 'name'], ['get', 'name:latin']]
   }
 }
 
@@ -134,7 +141,7 @@ const hasTwoLineName = (layer: StyleLayerLike): boolean =>
  * @param language The map language.
  * @returns Each symbol layer's new label, and minimum zoom where needed.
  */
-export function planStyleChanges(layers: StyleLayerLike[], language: MapLanguage): LayerChange[] {
+export function planStyleChanges(layers: StyleLayerLike[], language: MapLabelLanguage): LayerChange[] {
   const changes: LayerChange[] = []
   for (const layer of layers) {
     if (layer.type !== 'symbol') continue
@@ -164,7 +171,7 @@ export function planStyleChanges(layers: StyleLayerLike[], language: MapLanguage
 const isRelabelled = (layer: StyleLayerLike): boolean => {
   if (layer.type !== 'symbol') return false
   const current = JSON.stringify(layer.layout?.['text-field'] ?? null)
-  return MAP_LANGUAGES.some((l) => JSON.stringify(labelExpression(l.value)) === current)
+  return MAP_LABEL_OPTIONS.some((l) => JSON.stringify(labelExpression(l.value)) === current)
 }
 
 /**
@@ -177,7 +184,7 @@ const isRelabelled = (layer: StyleLayerLike): boolean => {
  * @param language The map language.
  * @returns The changes to make.
  */
-export function planLanguageChange(layers: StyleLayerLike[], language: MapLanguage): LayerChange[] {
+export function planLanguageChange(layers: StyleLayerLike[], language: MapLabelLanguage): LayerChange[] {
   const byId = new Map<string, LayerChange>(planStyleChanges(layers, language).map((c) => [c.id, c]))
   for (const layer of layers) {
     if (isRelabelled(layer))

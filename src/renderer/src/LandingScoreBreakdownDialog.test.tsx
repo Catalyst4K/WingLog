@@ -146,6 +146,32 @@ describe('LandingScoreBreakdownDialog', () => {
     expect(pitchRow.querySelector('svg.text-destructive')).toBeNull()
   })
 
+  it.each([
+    ['pt-BR', 1, '1 ponto.'],
+    ['pt-BR', 2, '2 pontos.'],
+    ['nl-BE', 1, '1 punt.'],
+    ['nl-BE', 5, '5 punten'],
+    ['nl-NL', 1, '1 punt.'],
+    ['nl-NL', 2, '2 punten'],
+    ['uk', 21, 'штраф (−21)'],
+    ['ru', 11, '11 очков'],
+    ['ru', 21, '21 очко'],
+    ['ru', 2, '2 очка']
+  ] as const)('renders the %s penalty for %i points', async (locale, penalty, expected) => {
+    await i18n.changeLanguage(locale)
+    const user = userEvent.setup()
+    render(
+      <LandingScoreBreakdownDialog
+        overall={20}
+        categories={makeCategories({ verticalSpeed: 0 }, { verticalSpeed: penalty })}
+        unit="ft"
+        trigger={<button type="button">Open</button>}
+      />
+    )
+    await user.click(screen.getByRole('button', { name: 'Open' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent(expected)
+  })
+
   it('shows a dangerous-exceedance penalty note naming the exceeding category and its own scaled penalty', async () => {
     const user = userEvent.setup()
     render(

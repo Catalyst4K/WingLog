@@ -434,6 +434,77 @@ describe('GsxRemoteService', () => {
     service.stop()
   })
 
+  describe('forgets the question GSX was asking when it can no longer be answered', () => {
+    const asking = {
+      type: 'snapshot',
+      services: SERVICES,
+      airport: AIRPORT,
+      parking: PARKING,
+      menu: RAW_MENU,
+      menuShown: true,
+      prompt: PROMPT,
+      search: { active: true, session: 2 }
+    }
+    const start = (): { service: GsxRemoteService; instances: FakeWebSocket[]; seen: unknown[] } => {
+      const { ctor, instances } = makeCtor()
+      const service = new GsxRemoteService('localhost', 8744, ctor)
+      service.start()
+      instances[0].simulateOpen()
+      instances[0].simulateMessage(asking)
+      const seen: unknown[] = []
+      // What each screen is told, with the status at that moment: a routine must hear of the lost connection first.
+      service.on('menu', (menu) =>
+        seen.push([service.getStatus().state, 'menu', menu.menuShown, menu.entries])
+      )
+      service.on('prompt', (prompt) => seen.push([service.getStatus().state, 'prompt', prompt]))
+      return { service, instances, seen }
+    }
+
+    it('on a lost connection, keeping the stand, and asks again when GSX still does', () => {
+      const { service, instances, seen } = start()
+      instances[0].close()
+      expect(seen).toEqual([
+        ['disconnected', 'menu', false, []],
+        ['disconnected', 'prompt', null]
+      ])
+      expect(service.getMenu().searchActive).toBe(false)
+      expect(service.getGateInfo()?.parking).toBe(PARKING)
+
+      // A failed attempt has nothing more to say.
+      vi.advanceTimersByTime(250)
+      instances[1].close()
+      expect(seen).toHaveLength(2)
+
+      vi.advanceTimersByTime(600)
+      instances[2].simulateOpen()
+      instances[2].simulateMessage(asking)
+      expect(service.getMenu()).toMatchObject({ menuShown: true, entries: RAW_MENU.entries })
+      expect(service.getPrompt()).toEqual(PROMPT)
+      service.stop()
+    })
+
+    it('when GSX Remote Control is switched off', () => {
+      const { service, instances, seen } = start()
+      service.stop()
+      expect(service.getMenu()).toMatchObject({ menuShown: false, entries: [] })
+      expect(service.getPrompt()).toBeNull()
+      expect(seen).toContainEqual([expect.anything(), 'menu', false, []])
+      // GSX was still sending when the socket was closed.
+      instances[0].simulateMessage(asking)
+      expect(service.getMenu().menuShown).toBe(false)
+    })
+
+    it('when the host or port changes', () => {
+      const { service, instances, seen } = start()
+      service.reconfigure('192.168.1.50', 8091)
+      expect(seen).toContainEqual([expect.anything(), 'menu', false, []])
+      expect(seen).toContainEqual([expect.anything(), 'prompt', null])
+      instances[0].simulateMessage(asking)
+      expect(service.getMenu().menuShown).toBe(false)
+      service.stop()
+    })
+  })
+
   it('does not reconnect after stop()', () => {
     const { ctor, instances } = makeCtor()
     const service = new GsxRemoteService('localhost', 8744, ctor)

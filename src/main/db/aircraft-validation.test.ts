@@ -149,3 +149,35 @@ describe('parseAircraftChanges', () => {
     expect(parseAircraftChanges(raw)).toHaveProperty('error')
   })
 })
+
+describe('the Fleet field (airlineId)', () => {
+  const base = { registration: 'G-ABCD', icaoType: 'A320' }
+
+  it('leaves it out when the input has none, so an edit keeps the airline', () => {
+    expect(parseAircraftChanges({ operator: 'Test Air' })).toEqual({ data: { operator: 'Test Air' } })
+  })
+
+  it('takes null as the personal fleet and a whole number as an airline', () => {
+    expect(parseAircraftInput({ ...base, airlineId: null })).toEqual({ data: { ...base, airlineId: null } })
+    expect(parseAircraftInput({ ...base, airlineId: 3 })).toEqual({ data: { ...base, airlineId: 3 } })
+    expect(parseAircraftChanges({ airlineId: 3 })).toEqual({ data: { airlineId: 3 } })
+  })
+
+  it.each([
+    ['text', '3'],
+    ['a fraction', 1.5],
+    ['zero', 0],
+    ['a negative number', -2],
+    ['not a number', Number.NaN],
+    ['infinity', Number.POSITIVE_INFINITY],
+    ['a number too big to be exact', 2 ** 60],
+    ['an object', { id: 3 }],
+    ['a list', [3]],
+    ['true', true]
+  ])('refuses %s, naming nothing it was given', (_name, airlineId) => {
+    expect(parseAircraftInput({ ...base, airlineId })).toEqual({
+      error: 'missing or malformed required field'
+    })
+    expect(parseAircraftChanges({ airlineId })).toEqual({ error: 'missing or malformed required field' })
+  })
+})

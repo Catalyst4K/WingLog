@@ -29,8 +29,14 @@ import type { TransitionAltitudes } from '@shared/route'
 import { cn } from '@/lib/utils'
 import { uiMemory } from '../ui-memory'
 import { msToKt } from '../units'
+import { LayersPanel, type LayerControlProps } from './LayersPanel'
+import { NETWORK_NAMES } from './network-names'
 
 const MAP_CONTROL_BUTTON_CLASS_NAME = 'bg-popover/85 backdrop-blur-sm hover:bg-popover'
+/** A button in the PC map's glass column: no fill of its own while off, the panel's glass shows through. */
+const GLASS_COLUMN_BUTTON_CLASS_NAME = 'border-transparent bg-transparent shadow-none hover:bg-foreground/10'
+/** The PC map's readout: a glass pill (board 09). */
+const GLASS_PILL_CLASS_NAME = 'glass-panel px-3.5 py-2 font-mono text-[15px] text-foreground'
 const PILL_CLASS_NAME =
   'rounded-full border border-border bg-popover/85 px-3 py-1 font-mono text-xs text-popover-foreground backdrop-blur-sm'
 
@@ -46,6 +52,8 @@ function ToggleControl(props: {
   title: string
   onClick: () => void
   disabled?: boolean
+  /** The off style: the translucent outline over the map (the phone), or none in the PC's glass column. */
+  offClassName?: string
   children: React.ReactNode
 }): React.JSX.Element {
   return (
@@ -59,7 +67,7 @@ function ToggleControl(props: {
       // cyan, which is `--primary`) made the "on" state nearly invisible in both
       // themes (docs/plans/map-controls.md). Backdrop blur only matters for the
       // outline style sitting over the map; the filled "on" state is opaque already.
-      className={props.on ? undefined : MAP_CONTROL_BUTTON_CLASS_NAME}
+      className={props.on ? undefined : (props.offClassName ?? MAP_CONTROL_BUTTON_CLASS_NAME)}
       aria-label={props.label}
       title={props.title}
       aria-pressed={props.on}
@@ -79,6 +87,7 @@ function ToggleControl(props: {
 function ZoomControl(props: {
   label: string
   onZoom: () => void
+  className?: string
   children: React.ReactNode
 }): React.JSX.Element {
   return (
@@ -86,7 +95,7 @@ function ZoomControl(props: {
       type="button"
       variant="outline"
       size="icon-sm"
-      className={MAP_CONTROL_BUTTON_CLASS_NAME}
+      className={props.className ?? MAP_CONTROL_BUTTON_CLASS_NAME}
       aria-label={props.label}
       title={props.label}
       onClick={() => {
@@ -98,9 +107,6 @@ function ZoomControl(props: {
     </Button>
   )
 }
-
-/** The names shown for each network. */
-const NETWORK_NAMES = { vatsim: 'VATSIM', ivao: 'IVAO' } as const
 
 /**
  * The shared switch for the chosen network's traffic. Hidden while no network is chosen; disabled for IVAO until a VID is entered
@@ -212,26 +218,6 @@ function SimTrafficButton(props: { layers: TrafficLayers | null; onToggle: () =>
   )
 }
 
-/** What the layer buttons need (the layers part of MapControls' props). */
-interface LayerControlProps {
-  live: boolean
-  vfrEnabled: boolean
-  onToggleVfr: () => void
-  networkTraffic?: {
-    layers: TrafficLayers | null
-    traffic: NetworkTraffic | null
-    atc: NetworkAtc | null
-    onToggle: () => void
-    onToggleSim: () => void
-    onToggleAtc: () => void
-    /** Whether this screen shows the whole network. */
-    whole: boolean
-    onToggleWhole: () => void
-  }
-  taxiChartEnabled: boolean
-  onToggleTaxiChart: () => void
-}
-
 /**
  * The buttons that switch layers on the map: VFR, the network's traffic, the sim's own traffic, ATC and the taxi chart.
  *
@@ -316,62 +302,70 @@ function LayersMenu(props: LayerControlProps): React.JSX.Element {
 }
 
 /**
- * The column of buttons at the map's top right: follow, the layers (each its own button, or all behind one on a small screen), and zoom.
+ * The column of buttons at the map's top right: follow, the layers, and zoom. On the PC a glass column with the layers behind one Layers
+ * button that opens a panel of layer switches (board 09); on the phone (folded layers) the finger-sized buttons, the layers behind one
+ * button that opens a row of them.
  *
- * @param props Whether live; each toggle's state and handler; and the zoom handlers.
+ * @param props Whether live; each toggle's state and handler; the zoom handlers; and how far down the map the column starts.
  * @returns The element.
  */
-export function MapControls(props: {
-  live: boolean
-  /** Fold the layer buttons behind one Layers button (the phone). */
-  foldLayers?: boolean
-  followEnabled: boolean
-  onToggleFollow: () => void
-  vfrEnabled: boolean
-  onToggleVfr: () => void
-  /** The shared network-traffic switch's state; omitted (no button) on a map that is not live. */
-  networkTraffic?: {
-    layers: TrafficLayers | null
-    traffic: NetworkTraffic | null
-    /** The ATC layer's topic, for its button (null before it arrives). */
-    atc: NetworkAtc | null
-    onToggle: () => void
-    onToggleSim: () => void
-    onToggleAtc: () => void
-    /** Whether this screen shows the whole network. */
-    whole: boolean
-    onToggleWhole: () => void
+export function MapControls(
+  props: LayerControlProps & {
+    /** Fold the layer buttons behind one Layers button (the phone). */
+    foldLayers?: boolean
+    followEnabled: boolean
+    onToggleFollow: () => void
+    onZoomIn: () => void
+    onZoomOut: () => void
+    /** Where the column's top sits, in px from the map's top: below a page's cards when they span the map (Track at 760). */
+    topPx?: number
+    /** Key, at the column's head (a Logbook flight's map, board 14). Not on the phone. */
+    keySlot?: React.ReactNode
   }
-  taxiChartEnabled: boolean
-  onToggleTaxiChart: () => void
-  onZoomIn: () => void
-  onZoomOut: () => void
-}): React.JSX.Element {
+): React.JSX.Element {
   const { t } = useTranslation()
   const followLabel = props.followEnabled ? t('flightMap.stopCentering') : t('flightMap.centerOnAircraft')
+  const phone = props.foldLayers === true
+  const buttonClass = phone ? undefined : GLASS_COLUMN_BUTTON_CLASS_NAME
   return (
     // On the phone (folded layers) the buttons are finger-sized; the zoom buttons stay, as pinching is not always the easier way.
     <div
       className={cn(
-        'absolute top-3 right-3 flex flex-col gap-1.5',
-        props.foldLayers && 'gap-2 [&_button]:size-11'
+        'absolute right-3 flex flex-col gap-1.5',
+        phone ? 'top-3 gap-2 [&_button]:size-11' : 'glass-panel right-4 z-10 gap-1 p-1.5'
       )}
+      style={phone ? undefined : { top: props.topPx ?? 16 }}
+      data-testid="map-controls"
     >
+      {!phone && props.keySlot && (
+        <>
+          {props.keySlot}
+          <hr className="mx-1 border-border" />
+        </>
+      )}
       {props.live && (
         <ToggleControl
           on={props.followEnabled}
           label={followLabel}
           title={followLabel}
+          offClassName={buttonClass}
           onClick={props.onToggleFollow}
         >
           {props.followEnabled ? <LocateFixed /> : <Locate />}
         </ToggleControl>
       )}
-      {props.foldLayers ? <LayersMenu {...props} /> : <LayerControls {...props} />}
-      <ZoomControl label={t('flightMap.zoomIn')} onZoom={props.onZoomIn}>
+      {phone ? (
+        <LayersMenu {...props} />
+      ) : (
+        <>
+          <LayersPanel {...props} buttonClassName={buttonClass} />
+          <hr className="mx-1 border-border" />
+        </>
+      )}
+      <ZoomControl label={t('flightMap.zoomIn')} onZoom={props.onZoomIn} className={buttonClass}>
         <ZoomIn />
       </ZoomControl>
-      <ZoomControl label={t('flightMap.zoomOut')} onZoom={props.onZoomOut}>
+      <ZoomControl label={t('flightMap.zoomOut')} onZoom={props.onZoomOut} className={buttonClass}>
         <ZoomOut />
       </ZoomControl>
     </div>
@@ -392,6 +386,8 @@ function TelemetryReadout(props: {
   transition: TransitionAltitudes | null
   /** On the phone: just the three figures, in a small panel, with no words between them. */
   compact?: boolean
+  /** On the PC's glass pill, the three figures alone too (Track at 760, board 09). */
+  figuresOnly?: boolean
 }): React.JSX.Element {
   const { t } = useTranslation()
   const { telemetry } = props
@@ -418,9 +414,15 @@ function TelemetryReadout(props: {
     )
   }
   return (
-    <div className={`absolute bottom-3 left-3 ${PILL_CLASS_NAME}`}>
-      {t('flightMap.speed')} {speed} · {t('flightMap.altitude')} {altitude} · {t('flightMap.heading')}{' '}
-      {heading}
+    <div className={`absolute bottom-4 left-4 z-10 ${GLASS_PILL_CLASS_NAME}`} data-testid="map-readout">
+      {props.figuresOnly ? (
+        `${speed} · ${altitude} · ${heading}`
+      ) : (
+        <>
+          {t('flightMap.speed')} {speed} · {t('flightMap.altitude')} {altitude} · {t('flightMap.heading')}{' '}
+          {heading}
+        </>
+      )}
     </div>
   )
 }
@@ -441,16 +443,24 @@ function NearestAirfieldPill(props: { text: string }): React.JSX.Element {
 }
 
 /**
- * The taxi chart's loading pill at the bottom right.
+ * The taxi chart's loading pill at the bottom right, above a page's sheet.
  *
  * @param props The airport whose chart is loading.
  * @returns The element.
  */
-function TaxiChartLoadingPill(props: { icao: string }): React.JSX.Element {
+function TaxiChartLoadingPill(props: { icao: string; phone?: boolean }): React.JSX.Element {
   const { t } = useTranslation()
   const label = t('flightMap.loadingTaxiChart', { icao: props.icao })
   return (
-    <div className={`absolute right-3 bottom-3 ${PILL_CLASS_NAME}`} aria-label={label}>
+    // On the PC above the Key button at the bottom right, and above a page's sheet (--map-bottom-inset, set by FlightMap's `sheet`).
+    <div
+      className={cn(
+        'absolute',
+        props.phone ? 'right-3 bottom-3' : 'right-4 bottom-[calc(var(--map-bottom-inset,0px)+4rem)]',
+        PILL_CLASS_NAME
+      )}
+      aria-label={label}
+    >
       {label}
     </div>
   )
@@ -511,6 +521,8 @@ function TopLeftPills(props: {
   live: boolean
   /** On the phone the Procedures chip sits at the very top left, so the pills start under it. */
   belowChip?: boolean
+  /** On the PC, where the column starts, in px from the map's top (below a page's cards); 12 when the page puts nothing there. */
+  topPx?: number
   vfr: { enabled: boolean; nearestText: string | null }
   traffic?: NetworkTraffic | null
   simTraffic?: { layers: TrafficLayers | null; traffic: SimTraffic | null }
@@ -523,8 +535,9 @@ function TopLeftPills(props: {
     <div
       className={cn(
         'absolute left-3 flex max-w-[calc(100%-4.5rem)] flex-col items-start gap-1.5',
-        props.belowChip ? 'top-[4.25rem]' : 'top-12'
+        props.belowChip && 'top-[4.25rem]'
       )}
+      style={props.belowChip ? undefined : { top: props.topPx ?? 12 }}
     >
       {props.vfr.enabled && props.vfr.nearestText && <NearestAirfieldPill text={props.vfr.nearestText} />}
       {trafficProblem && props.traffic?.network && (
@@ -562,6 +575,10 @@ export function MapPills(props: {
   simTraffic?: { layers: TrafficLayers | null; traffic: SimTraffic | null }
   /** The ATC layer's topic and the layers, for the pill that says it cannot be drawn. */
   atc?: { layers: TrafficLayers | null; atc: NetworkAtc | null }
+  /** Where the top-left pills start, in px from the map's top (FlightMap's overlayTopPx). */
+  pillsTopPx?: number
+  /** The PC's readout with the three figures alone (a narrow window). */
+  figuresOnly?: boolean
 }): React.JSX.Element {
   const { t } = useTranslation()
   const { live, vfr, taxiChart } = props
@@ -573,17 +590,21 @@ export function MapPills(props: {
           phase={props.phase}
           transition={props.transition}
           compact={props.phone}
+          figuresOnly={props.figuresOnly}
         />
       )}
       <TopLeftPills
         live={live}
         belowChip={props.phone}
+        topPx={props.pillsTopPx}
         vfr={vfr}
         traffic={props.traffic}
         simTraffic={props.simTraffic}
         atc={props.atc}
       />
-      {taxiChart.enabled && taxiChart.loadingIcao && <TaxiChartLoadingPill icao={taxiChart.loadingIcao} />}
+      {taxiChart.enabled && taxiChart.loadingIcao && (
+        <TaxiChartLoadingPill icao={taxiChart.loadingIcao} phone={props.phone} />
+      )}
       {props.routeIsApproximate && (
         <div className="absolute bottom-3 left-3 rounded-full border border-border bg-popover/85 px-3 py-1 text-xs text-muted-foreground backdrop-blur-sm">
           {t('flightMap.approximateRoute')}

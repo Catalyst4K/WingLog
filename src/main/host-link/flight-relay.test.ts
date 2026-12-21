@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { createDb, type WingLogDb } from '../db/client'
-import { createAircraft } from '../db/aircraft-repo'
-import { createFlight, getFlightUuidById } from '../db/flight-repo'
+import { createAircraft, getAircraftUuidById } from '../db/aircraft-repo'
+import { createFlight, createFreeFlight, getFlightIdByUuid, getFlightUuidById } from '../db/flight-repo'
 import { FlightRelay } from './flight-relay'
 
 /** The refusal's English wording, as a user sees it: the link is down or reconnecting, so try again. */
@@ -120,6 +120,99 @@ describe('FlightRelay', () => {
     await expect(relay.setDestination(flightId, 'x!')).rejects.toThrow('Not a valid airport code')
     await expect(relay.setDeparture(9999, 'EGLL')).rejects.toThrow('Unknown flight')
     expect(run).not.toHaveBeenCalled()
+  })
+
+  describe('a free flight started on the sim PC', () => {
+    const FIELDS = {
+      simRegistration: 'G-SIMA',
+      simIcaoType: 'C172',
+      depIcao: 'EGLL',
+      arrIcao: 'EGCC',
+      flightNumber: 'BA1'
+    }
+
+    /** A relay whose sim PC answers a startFree with `answer`; `sync` ends well once per call in `syncs`. */
+    function startingRelay(answer: unknown, syncs: boolean[] = [true, true]) {
+      const ask = vi.fn<(...args: unknown[]) => Promise<unknown>>(() => Promise.resolve(answer))
+      const run = vi.fn(() => Promise.resolve(syncs.shift() ?? true))
+      const relay = new FlightRelay(db)
+      relay.bind({ run, connected: () => true, refusal: () => NOT_CONNECTED }, ask)
+      return { relay, ask, run }
+    }
+
+    it('brings the sim PC level, names the fleet aircraft by uuid and a flight uuid of its own, and answers with the flight once it has arrived', async () => {
+      const aircraftId = createAircraft(db, { registration: 'G-FLET', icaoType: 'C172' }).id
+      const aircraftUuid = getAircraftUuidById(db, aircraftId) as string
+      const { relay, ask, run } = startingRelay(undefined)
+      // The sim PC answers with the uuid it made; make it the one the relay chose, as the real one does.
+      ask.mockImplementationOnce((_name, request) => {
+        const made = (request as { flightUuid: string }).flightUuid
+        createFreeFlight(db, {
+          aircraftId,
+          depIcao: 'EGLL',
+          arrIcao: 'EGCC',
+          flightNumber: null,
+          fuelOutKg: 0,
+          uuid: made
+        })
+        return Promise.resolve(made)
+      })
+      const id = await relay.startFree({ aircraftId, fields: FIELDS })
+      expect(run).toHaveBeenCalledTimes(2)
+      const [name, request] = ask.mock.calls[0] as [string, Record<string, unknown>]
+      expect(name).toBe('flight.startFree')
+      expect(request).toMatchObject({ aircraftUuid, ...FIELDS })
+      expect(typeof request.flightUuid).toBe('string')
+      expect(id).toBe(getFlightIdByUuid(db, request.flightUuid as string))
+      expect(id).not.toBeNull()
+    })
+
+    it("names no fleet aircraft for the sim's own, and answers null while the flight has not reached this computer", async () => {
+      const { relay, ask } = startingRelay('flight-that-has-not-arrived')
+      expect(await relay.startFree({ aircraftId: null, fields: FIELDS })).toBeNull()
+      expect(ask.mock.calls[0][1]).toMatchObject({ aircraftUuid: null, simRegistration: 'G-SIMA' })
+    })
+
+    it('does not fail after the sim PC accepted: the follow-up sync failing or throwing still answers', async () => {
+      const failing = startingRelay('x')
+      failing.run.mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+      expect(await failing.relay.startFree({ aircraftId: null, fields: FIELDS })).toBeNull()
+      const throwing = startingRelay('x')
+      throwing.run.mockResolvedValueOnce(true).mockRejectedValueOnce(new Error('link dropped'))
+      expect(await throwing.relay.startFree({ aircraftId: null, fields: FIELDS })).toBeNull()
+    })
+
+    it('ignores an answer that is not a short uuid, and looks for the flight it named', async () => {
+      const { relay } = startingRelay({ not: 'a string' })
+      expect(await relay.startFree({ aircraftId: null, fields: FIELDS })).toBeNull()
+    })
+
+    it('refuses with the reconnecting message while the link is down, or the sync failed, and asks nothing', async () => {
+      const down = new FlightRelay(db)
+      const ask = vi.fn(() => Promise.resolve(undefined))
+      down.bind(
+        { run: () => Promise.resolve(true), connected: () => false, refusal: () => NOT_CONNECTED },
+        ask
+      )
+      await expect(down.startFree({ aircraftId: null, fields: FIELDS })).rejects.toThrow(NOT_CONNECTED)
+      const failed = startingRelay('x', [false])
+      await expect(failed.relay.startFree({ aircraftId: null, fields: FIELDS })).rejects.toThrow(SYNC_FAILED)
+      expect(ask).not.toHaveBeenCalled()
+      expect(failed.ask).not.toHaveBeenCalled()
+    })
+
+    it('refuses an aircraft this computer has not got a uuid for, and passes the sim PC refusal on', async () => {
+      const { relay, ask } = startingRelay('x')
+      await expect(relay.startFree({ aircraftId: 9999, fields: FIELDS })).rejects.toThrow()
+      expect(ask).not.toHaveBeenCalled()
+      const refusing = startingRelay('x')
+      refusing.ask.mockRejectedValueOnce(new Error('A flight is planned here'))
+      await expect(refusing.relay.startFree({ aircraftId: null, fields: FIELDS })).rejects.toThrow(
+        'A flight is planned here'
+      )
+      // Refused, so nothing to bring level afterwards.
+      expect(refusing.run).toHaveBeenCalledTimes(1)
+    })
   })
 
   it('refuses a flight it does not know, and everything before it is bound to a link (a bug, with a plain message that is not translated)', async () => {

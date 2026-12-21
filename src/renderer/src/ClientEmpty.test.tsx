@@ -24,6 +24,7 @@ function withWinglog(
   aircraft: Aircraft[] = []
 ): void {
   window.winglog = {
+    fleetAirlines: vi.fn().mockResolvedValue([]),
     aircraftList: vi.fn().mockResolvedValue(aircraft),
     logbookFleetStats: vi.fn().mockResolvedValue([]),
     fleetListLastParked: vi.fn().mockResolvedValue([]),
@@ -31,6 +32,7 @@ function withWinglog(
     logbookGetStats: vi.fn().mockResolvedValue({ totalFlights: 0, totalBlockMinutes: 0, totalNm: 0 }),
     logbookListFlightScores: vi.fn().mockResolvedValue([]),
     logbookListAllLandings: vi.fn().mockResolvedValue([]),
+    logbookGetRouteMap: vi.fn().mockResolvedValue({ routes: [], skippedRoutes: 0 }),
     // A link that is never read answers nothing yet.
     hostLinkGetStatus: vi.fn(
       () =>

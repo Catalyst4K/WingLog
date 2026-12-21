@@ -59,15 +59,39 @@ export function AtcClearanceBackupLine(): React.JSX.Element | null {
   const { t } = useTranslation()
   const backup = useContext(AtcClearanceBackupContext)
   if (!backup) return null
+  const runway = backup.clearance.fields.departureRunway
+  const planned = backup.selection.departureRunway
+  const remaining = Object.fromEntries(
+    Object.entries(backup.clearance.fields).filter(([name]) => name !== 'departureRunway')
+  )
   return (
     <div
       role="group"
       aria-label={t('app.atcClearancePrompt.title')}
-      className="flex flex-col gap-2 border-t border-border pt-2"
+      className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2"
     >
-      <p className="text-sm font-medium text-foreground">{t('app.atcClearancePrompt.title')}</p>
-      <ClearanceChanges clearance={backup.clearance} selection={backup.selection} />
-      <div className="flex gap-2">
+      {runway ? (
+        <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
+          {t('beyondAtcPanel.clearedRunway', { runway })}
+          {planned && planned !== runway && (
+            <span className="rounded-full bg-amber-500/20 px-2 py-0.5 text-amber-900 dark:text-amber-200">
+              {t('beyondAtcPanel.plannedRunway', { runway: planned })}
+            </span>
+          )}
+        </div>
+      ) : (
+        <>
+          <p className="text-sm font-medium text-foreground">{t('app.atcClearancePrompt.title')}</p>
+          <ClearanceChanges clearance={backup.clearance} selection={backup.selection} />
+        </>
+      )}
+      {runway && Object.keys(remaining).length > 0 && (
+        <ClearanceChanges
+          clearance={{ ...backup.clearance, fields: remaining }}
+          selection={backup.selection}
+        />
+      )}
+      <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" size="sm" onClick={backup.onDismiss}>
           {t('app.atcClearancePrompt.dismiss')}
         </Button>

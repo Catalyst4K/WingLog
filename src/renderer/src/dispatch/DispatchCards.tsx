@@ -20,9 +20,10 @@ import { AirlineLogo } from '../AirlineLogo'
 import { PrefileButtons } from '../online/PrefileButtons'
 import type { PlanForm } from './use-dispatch-state'
 import { useAirportName } from '../use-airport-name'
+import { PANEL_OPENER_CLASS } from './panel-classes'
 
-/** A panel of the tab: the card colour, a 6 px corner, 20 px inside. */
-const PANEL_CLASS = 'rounded-b-md [--card-spacing:--spacing(5)]'
+/** A panel of the tab: the glass panel, 20 px inside. */
+const PANEL_CLASS = '[--card-spacing:--spacing(5)]'
 /** A field's label: quiet and small, above the control. */
 const LABEL_CLASS = 'text-[13px] font-normal text-muted-foreground'
 /** A code in the mono face. */
@@ -109,7 +110,7 @@ export function PlanFlightCard(props: {
   return (
     <Card className={PANEL_CLASS}>
       <CardContent className="flex flex-col gap-3">
-        <div className="flex items-center justify-between gap-3">
+        <div className={`flex items-center justify-between gap-3 ${PANEL_OPENER_CLASS}`}>
           <h2 className="m-0 font-display text-[17px] font-bold tracking-[-0.01em]">
             {t('dispatchView.planAFlight')}
           </h2>
@@ -153,7 +154,7 @@ export function PlanFlightCard(props: {
             onChange={form.setDestIcao}
           />
         </div>
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap items-end gap-3">
           <Label className={`${LABEL_CLASS} w-24 flex-col items-start gap-1.5`}>
             {t('dispatchView.airlineIcao')}
             <Input
@@ -255,7 +256,8 @@ function FigureRow(props: { label: string; children: React.ReactNode }): React.J
     // A figure too long for the line (the three weights on a phone) drops under its name instead of squeezing it.
     <div className="flex flex-wrap items-baseline justify-between gap-x-3 border-b border-border py-2">
       <dt className="m-0 text-sm text-muted-foreground">{props.label}</dt>
-      <dd className="m-0 text-right font-mono text-[15px]">{props.children}</dd>
+      {/* 17 px: read from a second monitor across the desk (glass-shell.md step 5). */}
+      <dd className="m-0 text-right font-mono text-[17px]">{props.children}</dd>
     </div>
   )
 }
@@ -451,7 +453,7 @@ export function OfpCard(props: {
   return (
     <Card className={PANEL_CLASS}>
       <CardContent className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className={`flex flex-wrap items-start justify-between gap-x-4 gap-y-2 ${PANEL_OPENER_CLASS}`}>
           <OfpHeading
             ofp={ofp}
             iata={props.aircraft.find((a) => a.id === headingAircraftId)?.operatorIata ?? null}
@@ -493,35 +495,34 @@ export function OfpCard(props: {
             selectedAircraftId={props.selectedAircraftId}
           />
         )}
-        <div className="mt-1 flex flex-wrap items-end gap-3">
+        {!alreadyFlown && (
+          <OfpAircraftPicker
+            ofp={ofp}
+            aircraft={props.aircraft}
+            selectedAircraftId={props.selectedAircraftId}
+            onSelectAircraft={props.onSelectAircraft}
+          />
+        )}
+        {/* Discard plan is plain and set apart from Fly, at the other end of the row (glass round 4, decision 8). */}
+        <div data-testid="ofp-actions" className="mt-1 flex items-center gap-3">
           {!alreadyFlown && (
-            <OfpAircraftPicker
-              ofp={ofp}
-              aircraft={props.aircraft}
-              selectedAircraftId={props.selectedAircraftId}
-              onSelectAircraft={props.onSelectAircraft}
-            />
-          )}
-          <div className="ml-auto flex gap-2">
-            {!alreadyFlown && (
-              <Button
-                type="button"
-                variant="outline"
-                onClick={asyncHandler('DispatchView handleDiscardPlan', props.onDiscard)}
-                disabled={props.replacing}
-              >
-                {t('dispatchView.discardPlan')}
-              </Button>
-            )}
             <Button
               type="button"
-              className="min-w-28 px-5 font-semibold"
-              onClick={asyncHandler('DispatchView handleFlyClick', props.onFly)}
-              disabled={props.saving || props.replacing || alreadyFlown || props.selectedAircraftId == null}
+              variant="outline"
+              onClick={asyncHandler('DispatchView handleDiscardPlan', props.onDiscard)}
+              disabled={props.replacing}
             >
-              {props.saving ? t('dispatchView.starting') : t('dispatchView.fly')}
+              {t('dispatchView.discardPlan')}
             </Button>
-          </div>
+          )}
+          <Button
+            type="button"
+            className="ml-auto min-w-28 px-5 font-semibold"
+            onClick={asyncHandler('DispatchView handleFlyClick', props.onFly)}
+            disabled={props.saving || props.replacing || alreadyFlown || props.selectedAircraftId == null}
+          >
+            {props.saving ? t('dispatchView.starting') : t('dispatchView.fly')}
+          </Button>
         </div>
       </CardContent>
     </Card>

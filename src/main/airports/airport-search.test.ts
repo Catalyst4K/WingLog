@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
+  AIRPORT_POSITIONS_MAX,
+  airportPositions,
   getAirportCoords,
+  getAirportCountry,
   greatCircleDistanceNm,
   greatCircleWaypoints,
   loadAirportCoords,
@@ -94,6 +97,15 @@ describe('loadAirportCoords', () => {
   it('skips a row with blank coordinates rather than storing NaN', () => {
     const coords = loadAirportCoords(COORDS_FIXTURE_CSV)
     expect(coords.has('ZZZZ')).toBe(false)
+  })
+})
+
+describe('getAirportCountry (real vendored data)', () => {
+  it('gives the ISO country of a listed airport, and null for one that is not listed', () => {
+    expect(getAirportCountry('EGLL')).toBe('GB')
+    expect(getAirportCountry('KJFK')).toBe('US')
+    expect(getAirportCountry('VHHH')).toBe('HK')
+    expect(getAirportCountry('ZZZZ')).toBeNull()
   })
 })
 
@@ -217,5 +229,25 @@ ZZZZ,No Coordinates Airport,Nowhere,ZZ,small_airport,,`
     expect(locations.get('EGLL')).toEqual({ lat: 51.4706, lon: -0.461941, type: 'large_airport' })
     expect(locations.get('K00A')?.type).toBe('heliport')
     expect(locations.has('ZZZZ')).toBe(false)
+  })
+})
+
+describe("airportPositions (the lists' globe, docs glass-lists.md)", () => {
+  it('gives each known airport its position, in the order asked, once each, leaving unknown ones out', () => {
+    const found = airportPositions(['VHHH', 'NOPE', 'EGLL', 'VHHH'])
+    expect(found.map((a) => a.icao)).toEqual(['VHHH', 'EGLL'])
+    expect(found[0].lat).toBeCloseTo(22.31, 1)
+    expect(found[0].lon).toBeCloseTo(113.91, 1)
+  })
+
+  it('reads a payload that is not a list of codes as empty, and skips entries that are not strings', () => {
+    expect(airportPositions('EGLL')).toEqual([])
+    expect(airportPositions(null)).toEqual([])
+    expect(airportPositions([42, { icao: 'EGLL' }, 'EGLL']).map((a) => a.icao)).toEqual(['EGLL'])
+  })
+
+  it('reads at most AIRPORT_POSITIONS_MAX codes', () => {
+    const many = [...Array<string>(AIRPORT_POSITIONS_MAX).fill('NOPE'), 'EGLL']
+    expect(airportPositions(many)).toEqual([])
   })
 })

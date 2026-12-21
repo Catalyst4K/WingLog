@@ -33,7 +33,7 @@ test.describe('BeyondATC integration', () => {
         .filter({ hasText: 'BeyondATC' })
         .filter({ has: page.getByLabel('Host') })
       await beyondAtcCard.getByLabel('Host').fill('127.0.0.1')
-      await beyondAtcCard.getByRole('button', { name: 'On', exact: true }).click()
+      await beyondAtcCard.getByRole('switch').click()
 
       await server.waitForConnection()
       await expect(beyondAtcCard.getByText('Connected', { exact: true })).toBeVisible()
@@ -46,7 +46,9 @@ test.describe('BeyondATC integration', () => {
       // "Tuned to X" moved into the Radios card as plain "station (frequency)" once the
       // panel was split into cards (winglog-backend's docs/plans/beyondatc-panel-
       // redesign.md) — no "Tuned to" prefix any more.
-      await expect(page.getByText('Brisbane Delivery', { exact: true })).toBeVisible()
+      await expect(
+        page.getByRole('group', { name: 'Radios' }).getByText('Brisbane Delivery', { exact: true })
+      ).toBeVisible()
       await expect(page.getByRole('textbox', { name: 'COM1 frequency' })).toHaveValue('118.850')
 
       // The real set_action command, confirmed live against BeyondATC's own WebSocket.
@@ -65,31 +67,25 @@ test.describe('BeyondATC integration', () => {
       await expect.poll(() => server.receivedCommands).toContain('frequencies')
       server.sendLines(...FREQUENCIES_RESPONSE)
       server.sendLines(...AUTO_SETTINGS_SNAPSHOT)
-      // The frequency picker's Departure/Arrival tabs match each option's airport against
-      // Progress.from/to — without a real Progress line, the WSSS-tagged station below
-      // wouldn't appear in either tab.
       server.sendLines('Progress: {"from": "WSSS", "to": "ZSPD", "pct": 0}')
-
-      // Picker moved from a Select dropdown to a centered dialog (Callum's own call)
-      // — every button leads with its real category, not just BeyondATC's own
-      // station name (docs/plans/beyondatc-panel-redesign.md).
-      await page.getByRole('button', { name: 'Frequencies', exact: true }).first().click()
       await page.getByRole('button', { name: /Singapore Approach.*RWY 02L.*124\.050/ }).click()
+      await page.getByRole('button', { name: /COM1/ }).click()
       await expect.poll(() => server.receivedCommands.at(-1)).toBe('set_frequency: 124.050')
 
-      // The switches are behind the Automation button in the radios strip.
+      // Folded behind their one row in a window this short.
       await page.getByRole('button', { name: /Automation/ }).click()
-      await page.getByRole('group', { name: 'Auto-tune' }).getByRole('button', { name: 'Off' }).click()
+      await page.getByRole('switch', { name: 'Auto-tune', exact: true }).click()
       await expect.poll(() => server.receivedCommands.at(-1)).toBe('set_autotune: false')
 
       // WingLog's own auto step climb (docs/plans/beyondatc-auto-step-climb.md) — a WingLog
       // toggle, not a BeyondATC setting, so nothing is sent to BeyondATC by switching it on;
       // the round trip is renderer → main StepClimbController → status event → renderer.
       const commandsBefore = server.receivedCommands.length
-      await page.getByRole('group', { name: 'Auto step climb' }).getByRole('button', { name: 'On' }).click()
-      await expect(
-        page.getByRole('group', { name: 'Auto step climb' }).getByRole('button', { name: 'On' })
-      ).toHaveAttribute('aria-pressed', 'true')
+      await page.getByRole('switch', { name: 'Auto step climb', exact: true }).click()
+      await expect(page.getByRole('switch', { name: 'Auto step climb', exact: true })).toHaveAttribute(
+        'aria-checked',
+        'true'
+      )
       await expect(page.getByText('Watching for a step climb (SimBrief plan or FCU).')).toBeVisible()
       expect(server.receivedCommands.length).toBe(commandsBefore)
     } finally {
@@ -113,7 +109,7 @@ test.describe('BeyondATC integration', () => {
         .filter({ hasText: 'BeyondATC' })
         .filter({ has: page.getByLabel('Host') })
       await beyondAtcCard.getByLabel('Host').fill('127.0.0.1')
-      await beyondAtcCard.getByRole('button', { name: 'On', exact: true }).click()
+      await beyondAtcCard.getByRole('switch').click()
       await server.waitForConnection()
 
       server.sendLines(...LARGE_REAL_SNAPSHOT)
@@ -123,7 +119,9 @@ test.describe('BeyondATC integration', () => {
       // Facility is the first line — always parsed even with the bug. Everything below is
       // only reachable if the lines after it survived too. The Radios card shows the station's
       // name, with its frequency in the field (docs/plans/beyondatc-frequencies-panel.md).
-      await expect(page.getByText('Singapore Delivery', { exact: true })).toBeVisible()
+      await expect(
+        page.getByRole('group', { name: 'Radios' }).getByText('Singapore Delivery', { exact: true })
+      ).toBeVisible()
       await expect(page.getByRole('textbox', { name: 'COM1 frequency' })).toHaveValue('121.650')
       await expect(page.getByText('Singapore 830 Super')).toBeVisible()
       await expect(page.getByRole('button', { name: 'Request IFR Clearance' })).toBeVisible()
@@ -145,7 +143,7 @@ test.describe('BeyondATC integration', () => {
         .filter({ hasText: 'BeyondATC' })
         .filter({ has: page.getByLabel('Host') })
       await beyondAtcCard.getByLabel('Host').fill('127.0.0.1')
-      await beyondAtcCard.getByRole('button', { name: 'On', exact: true }).click()
+      await beyondAtcCard.getByRole('switch').click()
       await server.waitForConnection()
       server.sendLines(...RADIO_CHECK_SNAPSHOT)
 

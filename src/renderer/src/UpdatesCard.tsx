@@ -1,5 +1,6 @@
 /** Settings → About's update check card. */
 
+import { FeatureSwitch } from '@/components/FeatureSwitch'
 import { winglogApi } from './data/winglog-api'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -7,7 +8,7 @@ import type { UpdateSettings, UpdateStatus } from '@shared/ipc'
 import { Button } from '@/components/ui/button'
 import { asyncHandler, runAsync } from './report-error'
 import { UpdateActions } from './UpdateActions'
-import { OnOffControl, SettingRow, SettingsCard } from './settings/ui/SettingsCard'
+import { SettingRow, SettingsCard } from './settings/ui/SettingsCard'
 
 /**
  * Settings → About: the automatic update check's switch, "Check now", and the last result
@@ -34,12 +35,10 @@ export function UpdatesCard(): React.JSX.Element {
   return (
     <SettingsCard title={t('updates.settings.title')} description={t('updates.settings.description')}>
       <SettingRow label={t('updates.settings.autoCheck')}>
-        <OnOffControl
+        <FeatureSwitch
           label={t('updates.settings.autoCheck')}
           enabled={settings?.checkEnabled === true}
           disabled={settings === null}
-          onText={t('updates.settings.on')}
-          offText={t('updates.settings.off')}
           onChange={setCheckEnabled}
         />
       </SettingRow>
