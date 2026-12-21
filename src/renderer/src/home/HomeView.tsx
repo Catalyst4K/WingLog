@@ -81,22 +81,25 @@ export function HomeView(
 
   if (narrow) {
     return (
-      <div className="h-full overflow-y-auto">
+      <div className="h-full overflow-y-auto" data-home-globe-page>
         <h1 className="sr-only">{t('app.tabs.home')}</h1>
         <div className="relative" style={{ height: NARROW_GLOBE_BOX }}>
           {globeElement}
-          <div className="absolute top-3.5 left-3.5 z-10 max-w-[calc(100%-1.75rem)]">{totals}</div>
+          <div data-home-globe-panel className="absolute top-3.5 left-3.5 z-10 max-w-[calc(100%-1.75rem)]">
+            {totals}
+          </div>
         </div>
         {pane && <Sheet className={fade.glassClassName}>{pane}</Sheet>}
       </div>
     )
   }
   return (
-    <div className="relative h-full overflow-hidden">
+    <div className="relative h-full overflow-hidden" data-home-globe-page>
       <h1 className="sr-only">{t('app.tabs.home')}</h1>
       {globeElement}
       <div
         className="absolute top-4 left-4 z-10"
+        data-home-globe-panel
         style={{ maxWidth: `min(440px, calc(100% - ${PANE_WIDTH_PX + 3 * PANE_INSET_PX}px))` }}
       >
         {totals}
@@ -108,6 +111,7 @@ export function HomeView(
             fade.glassClassName
           )}
           data-testid="home-flight-pane"
+          data-home-globe-panel
           style={{ width: PANE_WIDTH_PX }}
         >
           {pane}
@@ -130,6 +134,7 @@ function Sheet(props: { children: React.ReactNode; className: string }): React.J
   return (
     <div
       data-testid="home-flight-pane"
+      data-home-globe-panel
       className={cn(
         'glass-panel relative z-10 mx-3.5 -mt-[60px] mb-4 px-[18px] pt-1.5 pb-3.5',
         props.className

@@ -1,5 +1,6 @@
 /** The Fleet tab's two lists: active aircraft (sortable) and retired or replaced ones. */
 
+import { ShowOnGlobeButton } from '../components/ShowOnGlobeButton'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import type { Aircraft, AircraftLastParked, FleetStats } from '@shared/ipc'
@@ -77,18 +78,20 @@ export function ActiveFleetTable(props: {
             )
             const hours = s ? s.totalHours.toFixed(1) : '0.0'
             const cycles = s?.totalCycles ?? 0
+            const focus = props.rowFocus?.(a)
             return (
               <TableRow
                 key={a.id}
                 {...listRowProps({
                   onOpen: () => props.onOpen(a.id),
-                  focus: props.rowFocus?.(a),
+                  focus,
                   pinned: props.pinnedId === a.id
                 })}
                 className={`${LIST_ROW_CLASS} flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-2 py-2.5 after:order-4 after:h-0 after:basis-full after:content-[''] @3xl:table-row @3xl:p-0 @3xl:after:hidden`}
               >
                 <TableCell className="order-1 p-0 font-display font-bold tracking-[-0.01em] @3xl:order-none @3xl:p-2">
                   {a.registration}
+                  <ShowOnGlobeButton onShow={focus?.onShowOnGlobe} />
                 </TableCell>
                 <TableCell className="order-2 p-0 font-mono text-sm @3xl:order-none @3xl:p-2">
                   {a.icaoType}

@@ -16,6 +16,7 @@ export type LogbookFocus =
 export interface LogbookGlobeInputs {
   routes: GlobeRoute[]
   airports: GlobeAirport[]
+  caption?: string
   highlight: { a: LonLat; b: LonLat } | null
   openingCentre: LonLat
 }
@@ -54,23 +55,54 @@ export function routeCentre(positions: Map<string, LonLat>, dep: string, arr: st
  *
  * @param map The route map: every airport pair flown, both directions as one.
  * @param focus What the list rests on.
- * @returns The inputs: Home's routes and airports (the five most visited labelled), with the focus's airports labelled too, and a
- *   landing's airport ringed.
+ * @param positions Route endpoints plus any resolved landing airports.
+ * @returns The quiet routes and dots, with labels at the current focus.
  */
-export function logbookGlobeInputs(map: RouteMap, focus: LogbookFocus): LogbookGlobeInputs {
-  const positions = routeMapPositions(map)
+export function logbookGlobeInputs(
+  map: RouteMap,
+  focus: LogbookFocus,
+  positions: ReadonlyMap<string, LonLat> = routeMapPositions(map)
+): LogbookGlobeInputs {
   if (focus?.kind === 'airport') {
     const position = positions.get(focus.icao)
     // The landing's airport is ringed and labelled as Home rings the current airport.
     const current = position ? { icao: focus.icao, position: { lon: position[0], lat: position[1] } } : null
     // The opening view stays the unfocused one: Home leans it toward its current airport, which here would snap the globe before it turns.
     const { openingCentre } = homeGlobeInputs(map, null)
-    return { ...homeGlobeInputs(map, current), openingCentre, highlight: null }
+    return {
+      ...homeGlobeInputs(map, current),
+      openingCentre,
+      airports: logbookAirports(positions, current?.icao),
+      highlight: null
+    }
   }
   if (focus?.kind === 'route') {
     const a = positions.get(focus.dep)
     const b = positions.get(focus.arr)
-    return { ...homeGlobeInputs(map, null, [focus.dep, focus.arr]), highlight: a && b ? { a, b } : null }
+    return {
+      ...homeGlobeInputs(map, null),
+      airports: logbookAirports(positions, undefined, a && b ? [focus.dep, focus.arr] : []),
+      caption: a && b ? `${focus.dep} → ${focus.arr}` : undefined,
+      highlight: a && b ? { a, b } : null
+    }
   }
-  return { ...homeGlobeInputs(map, null), highlight: null }
+  return { ...homeGlobeInputs(map, null), airports: logbookAirports(positions), highlight: null }
+}
+
+/**
+ * @param positions All known airport positions.
+ * @param current The airport of the selected landing.
+ * @param endpoints The codes of the selected route.
+ * @returns Quiet dots and labels only for the active focus.
+ */
+function logbookAirports(
+  positions: ReadonlyMap<string, LonLat>,
+  current?: string,
+  endpoints: string[] = []
+): GlobeAirport[] {
+  return Array.from(positions, ([icao, position]) => ({
+    position,
+    label: icao === current || endpoints.includes(icao) ? icao : null,
+    isCurrent: icao === current
+  }))
 }

@@ -1,5 +1,6 @@
 /** The Logbook's flights tab. */
 
+import { ShowOnGlobeButton } from '../components/ShowOnGlobeButton'
 import { cn } from '@/lib/utils'
 import { useTranslation } from 'react-i18next'
 import type { LogbookFlight, WeightUnit } from '@shared/ipc'
@@ -106,13 +107,14 @@ export function FlightsTable(props: {
         </TableHeader>
         <TableBody>
           {props.flights.map((f) => {
+            const focus = props.rowFocus?.(f)
             const landingCount = props.landingCountFor(f.id)
             return (
               <TableRow
                 key={f.id}
                 {...listRowProps({
                   onOpen: () => props.onOpen(f.id),
-                  focus: props.rowFocus?.(f),
+                  focus,
                   pinned: props.pinnedId === f.id
                 })}
                 className={`${LIST_ROW_CLASS} flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-2 py-2.5 after:order-4 after:h-0 after:basis-full after:content-[''] @3xl:table-row @3xl:p-0 @3xl:after:hidden`}
@@ -142,6 +144,7 @@ export function FlightsTable(props: {
                 </TableCell>
                 <TableCell className="order-2 min-w-0 flex-1 p-0 @3xl:order-none @3xl:p-2">
                   {displayIcao(f.depIcao)} → {displayIcao(f.arrIcao)}
+                  <ShowOnGlobeButton onShow={focus?.onShowOnGlobe} />
                 </TableCell>
                 <TableCell className="order-5 p-0 text-[13px] text-muted-foreground @3xl:p-2 @3xl:text-[length:inherit] before:mr-2.5 before:content-['·'] @3xl:before:content-none">
                   {props.registrationFor(f)}

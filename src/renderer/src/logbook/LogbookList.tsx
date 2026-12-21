@@ -15,7 +15,9 @@ import { LIST_STACK_WIDTH, ListColumn } from '../components/ListColumn'
 import { ListPageLayout, ListPreviewActions } from '../components/ListPreviewActions'
 import { useGlobeTarget, useListPreview } from '../components/use-list-preview'
 import { ListGlobe } from '../globe/ListGlobe'
-import type { useListFocus, RowFocusHandlers } from '../globe/use-list-focus'
+import { useAirportPositions } from '../globe/use-airport-positions'
+import type { LonLat } from '../globe/globe-geometry'
+import { withGlobeReveal, type useListFocus, type RowFocusHandlers } from '../globe/use-list-focus'
 import { useNarrowWindow } from '../hooks/use-narrow-window'
 import { LandingsTable } from './LandingsTable'
 import { StatsView } from './StatsView'
@@ -65,16 +67,19 @@ export function LogbookList({
   const narrowWindow = useNarrowWindow()
   const stackList = useNarrowWindow(LIST_STACK_WIDTH)
   const narrow = props.tab === 'stats' ? narrowWindow : stackList
+  const { globeTarget, showGlobe } = useGlobeTarget()
   const { turnTo, onGlobeMoved, globe, flightFocus, landingFocus, pinnedFlightId, pinnedLandingId } =
-    logbookGlobe(
+    useLogbookGlobe(
       props.focus,
       props.routeMap,
       // Only a row on screen draws its route bold or rings its airport: not one on the other tab, or hidden by the network filter.
       props.tab === 'flights' ? props.shownFlights : [],
-      props.tab === 'landings' ? props.landings : undefined
+      props.tab === 'landings' ? props.landings : undefined,
+      () => {
+        if (narrow) showGlobe()
+      }
     )
 
-  const { globeTarget, showGlobe } = useGlobeTarget()
   const { previewRows, rowLimit } = useListPreview(narrow, props.expanded)
   const currentCount = props.tab === 'landings' ? (props.landings?.length ?? 0) : props.shownFlights.length
   const hasFlights = !props.loading && props.flights.length > 0
@@ -127,6 +132,8 @@ export function LogbookList({
       routes={listGlobe.routes}
       planned={null}
       highlight={listGlobe.highlight}
+      quietRoutes
+      routeCaption={listGlobe.caption}
       airports={listGlobe.airports}
       openingCentre={listGlobe.openingCentre}
       turnTo={turnTo}
@@ -193,13 +200,15 @@ function LogbookListHeader(
  * @param routeMap Every route flown, or null until it is read.
  * @param flights The flights on screen.
  * @param landings The landings on screen, once read.
+ * @param reveal Scrolls to the globe in the stacked layout.
  * @returns The globe's inputs and turn, each row's handlers, and the pinned flight and landing.
  */
-function logbookGlobe(
+function useLogbookGlobe(
   focus: ReturnType<typeof useListFocus>,
   routeMap: RouteMap | null,
   flights: LogbookFlight[],
-  landings: LandingListRow[] | undefined
+  landings: LandingListRow[] | undefined,
+  reveal?: () => void
 ): {
   turnTo: ReturnType<typeof useListFocus>['turnTo']
   onGlobeMoved: () => void
@@ -210,23 +219,32 @@ function logbookGlobe(
   pinnedLandingId: number | null
 } {
   const { turnTo, pinnedKey, rowHandlers, onGlobeMoved } = focus
-  const positions = routeMap ? routeMapPositions(routeMap) : new Map<string, [number, number]>()
+  const positions = routeMap ? routeMapPositions(routeMap) : new Map<string, LonLat>()
+  const missingLandings = [
+    ...new Set(landings?.flatMap(({ icao }) => (icao && !positions.has(icao) ? [icao] : [])))
+  ].sort()
+  const extra = useAirportPositions(missingLandings, 'Logbook Landings')
+  for (const { icao, lon, lat } of extra) {
+    if (missingLandings.includes(icao)) positions.set(icao, [lon, lat])
+  }
 
   const pinnedFlight = flights.find((f) => `f:${f.id}` === pinnedKey) ?? null
   const pinnedLanding = landings?.find((l) => `l:${l.id}` === pinnedKey) ?? null
-  const globe = routeMap ? logbookGlobeInputs(routeMap, pinnedFocus(pinnedFlight, pinnedLanding)) : null
+  const globe = routeMap
+    ? logbookGlobeInputs(routeMap, pinnedFocus(pinnedFlight, pinnedLanding), positions)
+    : null
 
   const flightFocus = (f: LogbookFlight): RowFocusHandlers | undefined => {
     const centre = routeCentre(positions, f.depIcao, f.arrIcao)
-    return centre ? rowHandlers(`f:${f.id}`, centre) : undefined
+    return centre ? withGlobeReveal(rowHandlers(`f:${f.id}`, centre), reveal) : undefined
   }
   const landingFocus = (l: LandingListRow): RowFocusHandlers | undefined => {
     const place = l.icao ? positions.get(l.icao) : undefined
-    return place ? rowHandlers(`l:${l.id}`, place) : undefined
+    return place ? withGlobeReveal(rowHandlers(`l:${l.id}`, place), reveal) : undefined
   }
 
   return {
-    turnTo,
+    turnTo: pinnedFlight || pinnedLanding ? turnTo : null,
     onGlobeMoved,
     globe,
     flightFocus,

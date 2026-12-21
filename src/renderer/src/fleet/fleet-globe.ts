@@ -1,15 +1,8 @@
-/**
- * What Fleet gives its globe (docs glass-lists.md, step 2; board 03): a dot at each airport where an active aircraft is, labelled with
- * the airport and the aircraft there, the airport of the aircraft the list rests on ringed, and the opening view on the middle of the
- * fleet.
- */
+/** Fleet's occupied-airport dots, shared hubs and the selected aircraft's label. */
 
 import type { RouteMapAirport } from '@shared/ipc'
 import type { GlobeAirport } from '../globe/RouteGlobe'
 import { openingCentre, weightedMiddle, type LonLat } from '../globe/globe-geometry'
-
-/** How many registrations an airport's label lists before it says how many more there are. */
-const LABELLED_REGISTRATIONS = 3
 
 /** An active aircraft as the globe needs it: its registration and the airport it is at (null when not known). */
 export interface FleetGlobeAircraft {
@@ -29,12 +22,14 @@ export interface FleetGlobeInputs {
  * @param aircraft The active aircraft, in the list's order.
  * @param positions Where the airports are; an airport with no position has no dot.
  * @param ringedIcao The airport of the aircraft the list rests on, ringed; null for none.
- * @returns The airports, labelled "VHHH", then a line per registration (three at most, then "+2"), and the opening view.
+ * @param registration The focused registration, when known.
+ * @returns One dot per occupied airport, with a ring at shared hubs and a label at the focused airport.
  */
 export function fleetGlobeInputs(
   aircraft: readonly FleetGlobeAircraft[],
   positions: readonly RouteMapAirport[],
-  ringedIcao: string | null
+  ringedIcao: string | null,
+  registration?: string
 ): FleetGlobeInputs {
   const at = new Map<string, string[]>()
   for (const a of aircraft) {
@@ -47,12 +42,14 @@ export function fleetGlobeInputs(
     const registrations = at.get(airport.icao)
     if (!registrations) continue
     const position: LonLat = [airport.lon, airport.lat]
-    const shown = registrations.slice(0, LABELLED_REGISTRATIONS)
-    const more = registrations.length - shown.length
+    const focused = airport.icao === ringedIcao
+    const others = registrations.length - 1
+    const detail = registration && others > 0 ? `${registration} +${others}` : registration
     airports.push({
       position,
-      label: [airport.icao, ...shown, ...(more > 0 ? [`+${more}`] : [])].join('\n'),
-      isCurrent: airport.icao === ringedIcao
+      label: focused ? [airport.icao, detail].filter(Boolean).join('\n') : null,
+      isCurrent: focused,
+      shared: others > 0
     })
     weighted.push({ position, weight: registrations.length })
   }

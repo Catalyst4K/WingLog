@@ -34,6 +34,8 @@ function countingContext(): { ctx: CanvasRenderingContext2D; frames: () => numbe
 let context: ReturnType<typeof countingContext>
 
 beforeEach(() => {
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(600)
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600)
   context = countingContext()
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(
     () => context.ctx as unknown as ReturnType<HTMLCanvasElement['getContext']>

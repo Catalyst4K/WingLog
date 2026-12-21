@@ -450,7 +450,8 @@
   "lists": {
     "collapse": "Collapse",
     "showAll": "Show all {{count}}",
-    "viewGlobe": "View globe"
+    "viewGlobe": "View globe",
+    "showOnGlobe": "Show on globe"
   },
   "fleetView": {
     "globeLabel": "Where your aircraft are",

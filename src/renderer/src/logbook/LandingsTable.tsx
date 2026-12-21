@@ -1,5 +1,6 @@
 /** The Logbook's landings tab: every touchdown across the fleet. */
 
+import { ShowOnGlobeButton } from '../components/ShowOnGlobeButton'
 import { winglogApi } from '../data/winglog-api'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -121,30 +122,34 @@ export function LandingsTable(props: {
         </TableRow>
       </TableHeader>
       <TableBody>
-        {sortedLandings.slice(0, props.rowLimit).map((l) => (
-          <TableRow
-            key={l.id}
-            {...listRowProps({
-              onOpen: () => props.onOpenFlight(l.flightId),
-              focus: props.rowFocus?.(l),
-              pinned: props.pinnedId === l.id
-            })}
-            className={LIST_ROW_CLASS}
-          >
-            <TableCell className="font-mono text-sm">{formatDay(l.touchdownTsUtc)}</TableCell>
-            <TableCell>{l.flightNumber ?? '—'}</TableCell>
-            <TableCell>
-              {l.icao ? displayIcao(l.icao) : '—'}
-              {l.runwayIdent ? ` / ${l.runwayIdent}` : ''}
-            </TableCell>
-            <TableCell>{l.aircraftRegistration}</TableCell>
-            <TableCell className="font-mono">{Math.round(msToFpm(l.verticalSpeedMs))} fpm</TableCell>
-            <TableCell className="font-mono">{l.gForce.toFixed(2)}</TableCell>
-            <TableCell className="text-center">
-              <LandingScoreBadge score={l.score} />
-            </TableCell>
-          </TableRow>
-        ))}
+        {sortedLandings.slice(0, props.rowLimit).map((l) => {
+          const focus = props.rowFocus?.(l)
+          return (
+            <TableRow
+              key={l.id}
+              {...listRowProps({
+                onOpen: () => props.onOpenFlight(l.flightId),
+                focus,
+                pinned: props.pinnedId === l.id
+              })}
+              className={LIST_ROW_CLASS}
+            >
+              <TableCell className="font-mono text-sm">{formatDay(l.touchdownTsUtc)}</TableCell>
+              <TableCell>{l.flightNumber ?? '—'}</TableCell>
+              <TableCell>
+                {l.icao ? displayIcao(l.icao) : '—'}
+                {l.runwayIdent ? ` / ${l.runwayIdent}` : ''}
+                <ShowOnGlobeButton onShow={focus?.onShowOnGlobe} />
+              </TableCell>
+              <TableCell>{l.aircraftRegistration}</TableCell>
+              <TableCell className="font-mono">{Math.round(msToFpm(l.verticalSpeedMs))} fpm</TableCell>
+              <TableCell className="font-mono">{l.gForce.toFixed(2)}</TableCell>
+              <TableCell className="text-center">
+                <LandingScoreBadge score={l.score} />
+              </TableCell>
+            </TableRow>
+          )
+        })}
       </TableBody>
     </Table>
   )

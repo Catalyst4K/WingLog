@@ -14,7 +14,7 @@ import { ListPageLayout, ListPreviewActions } from '../components/ListPreviewAct
 import { useGlobeTarget, useListPreview } from '../components/use-list-preview'
 import { ListGlobe } from '../globe/ListGlobe'
 import { useAirportPositions } from '../globe/use-airport-positions'
-import type { useListFocus } from '../globe/use-list-focus'
+import { withGlobeReveal, type useListFocus } from '../globe/use-list-focus'
 import { useNarrowWindow } from '../hooks/use-narrow-window'
 import { ActiveFleetTable, RetiredFleetTable, type FleetSortKey } from './FleetTables'
 import { fleetAirportCodes, fleetGlobeInputs } from './fleet-globe'
@@ -65,7 +65,12 @@ export function FleetList({
   const airportCodes = fleetAirportCodes(located)
   const positions = useAirportPositions(airportCodes, 'FleetList')
   const pinned = props.active.find((a) => String(a.id) === pinnedKey) ?? null
-  const globe = fleetGlobeInputs(located, positions, pinned ? props.airportOf(pinned) : null)
+  const globe = fleetGlobeInputs(
+    located,
+    positions,
+    pinned ? props.airportOf(pinned) : null,
+    pinned?.registration
+  )
 
   const number = new Intl.NumberFormat(i18n.language)
   const airportCount = airportCodes.length
@@ -81,10 +86,13 @@ export function FleetList({
     />
   )
 
+  const { globeTarget, showGlobe } = useGlobeTarget()
   const rowFocus = (a: Aircraft): ReturnType<typeof rowHandlers> | undefined => {
     const icao = props.airportOf(a)
     const place = positions.find((p) => p.icao === icao)
-    return place ? rowHandlers(String(a.id), [place.lon, place.lat]) : undefined
+    if (!place) return undefined
+    const focus = rowHandlers(String(a.id), [place.lon, place.lat])
+    return withGlobeReveal(focus, narrow ? showGlobe : undefined)
   }
   const activeList =
     props.active.length === 0 ? (
@@ -104,7 +112,6 @@ export function FleetList({
     )
   const hasRetired = props.retired.length > 0
 
-  const { globeTarget, showGlobe } = useGlobeTarget()
   const currentCount = tab === 'active' ? props.active.length : props.retired.length
   const header = (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">

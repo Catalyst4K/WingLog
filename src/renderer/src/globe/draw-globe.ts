@@ -15,6 +15,7 @@ import {
   type PreparedArc,
   type ScreenPoint
 } from './globe-geometry'
+import { insideGlobeBounds, type GlobeBounds } from './globe-bounds'
 import type { GlobePalette } from './globe-palette'
 
 /** A route as drawn: its prepared arc and its weight band. */
@@ -28,6 +29,7 @@ export interface DrawnAirport {
   position: LonLat
   label: string | null
   isCurrent: boolean
+  shared?: boolean
 }
 
 /** Everything one frame shows. */
@@ -39,6 +41,10 @@ export interface GlobeScene {
   /** One route drawn bold over the others: the row a list rests on (docs glass-lists.md, board 22); null for none. */
   highlight?: PreparedArc | null
   airports: readonly DrawnAirport[]
+  labelBounds?: GlobeBounds
+  labelObstacles?: readonly GlobeBounds[]
+  quietRoutes?: boolean
+  destinationOnly?: boolean
 }
 
 /** The glow reaches this far past the globe's edge, as a multiple of its radius. */
@@ -69,7 +75,7 @@ const LABELLED_DOT_PX = 3.6
 const CURRENT_RING_PX = 7
 const LABEL_FONT = "700 12.5px 'Fira Mono', monospace"
 const LABEL_HALO_PX = 3.5
-const LABEL_OFFSET: ScreenPoint = [8, -6]
+const LABEL_GAP = 8
 /** The step between a label's lines, in pixels. */
 const LABEL_LINE_PX = 13
 
@@ -90,7 +96,12 @@ export function drawGlobe(
   ctx.clearRect(0, 0, size.width, size.height)
   drawSphere(ctx, scene, palette)
   drawRoutes(ctx, scene, palette)
-  drawAirports(ctx, scene, palette)
+  drawAirports(
+    ctx,
+    scene,
+    palette,
+    scene.labelBounds ?? { left: 0, top: 0, right: size.width, bottom: size.height }
+  )
 }
 
 /**
@@ -165,8 +176,14 @@ function drawRoutes(ctx: CanvasRenderingContext2D, scene: GlobeScene, palette: G
       .flatMap((route) => projectArc(route.arc, scene.frame))
     if (parts.length === 0) continue
     const width = ROUTE_WIDTH_PX + band * ROUTE_WIDTH_PER_BAND_PX
-    strokeParts(ctx, parts, palette.routeEdge, width + ROUTE_EDGE_EXTRA_PX, ROUTE_EDGE_OPACITY)
-    strokeParts(ctx, parts, palette.ink, width, ROUTE_OPACITY)
+    strokeParts(
+      ctx,
+      parts,
+      palette.routeEdge,
+      width + ROUTE_EDGE_EXTRA_PX,
+      scene.quietRoutes ? 0.18 : ROUTE_EDGE_OPACITY
+    )
+    strokeParts(ctx, parts, palette.ink, width, scene.quietRoutes ? 0.32 : ROUTE_OPACITY)
   }
   if (scene.highlight) {
     const parts = projectArc(scene.highlight, scene.frame)
@@ -181,22 +198,29 @@ function drawRoutes(ctx: CanvasRenderingContext2D, scene: GlobeScene, palette: G
 }
 
 /**
- * The airports on the near side: a dot each, the labelled ones larger with their code, the current location ringed.
- *
- * @param ctx The context.
- * @param scene The frame and the airports.
+ * @param ctx The canvas context.
+ * @param scene The frame and airports.
  * @param palette The colours.
+ * @param bounds The clear area for text.
  */
-function drawAirports(ctx: CanvasRenderingContext2D, scene: GlobeScene, palette: GlobePalette): void {
+function drawAirports(
+  ctx: CanvasRenderingContext2D,
+  scene: GlobeScene,
+  palette: GlobePalette,
+  bounds: GlobeBounds
+): void {
   ctx.font = LABEL_FONT
   ctx.textBaseline = 'alphabetic'
-  for (const airport of scene.airports) {
+  const visible = scene.airports.flatMap((airport) => {
     const { point, z } = projectPoint(airport.position, scene.frame)
-    if (!isVisible(z)) continue
-    const [x, y] = point
-    ctx.globalAlpha = 1
-    if (airport.isCurrent) {
-      circle(ctx, x, y, CURRENT_RING_PX)
+    return isVisible(z) ? [{ airport, point }] : []
+  })
+  for (const {
+    airport,
+    point: [x, y]
+  } of visible) {
+    if (airport.isCurrent || airport.shared) {
+      circle(ctx, x, y, airport.isCurrent ? CURRENT_RING_PX : 5)
       ctx.strokeStyle = palette.ink
       ctx.lineWidth = 1.4
       ctx.stroke()
@@ -207,18 +231,83 @@ function drawAirports(ctx: CanvasRenderingContext2D, scene: GlobeScene, palette:
     ctx.strokeStyle = palette.labelHalo
     ctx.lineWidth = 1.2
     ctx.stroke()
-    if (airport.label) {
-      const lx = x + LABEL_OFFSET[0]
-      airport.label.split('\n').forEach((line, index) => {
-        const ly = y + LABEL_OFFSET[1] + index * LABEL_LINE_PX
-        ctx.strokeStyle = palette.labelHalo
-        ctx.lineWidth = LABEL_HALO_PX
-        ctx.strokeText(line, lx, ly)
-        ctx.fillStyle = palette.ink
-        ctx.fillText(line, lx, ly)
-      })
-    }
   }
+
+  const occupied = [...(scene.labelObstacles ?? [])]
+  const destination = scene.destinationOnly ? scene.highlight?.points.at(-1) : undefined
+  const byPriority = visible
+    .filter(({ airport }) => !destination || samePosition(destination, airport.position))
+    .sort((a, b) => Number(b.airport.isCurrent) - Number(a.airport.isCurrent))
+  for (const { airport, point } of byPriority) {
+    if (!airport.label || !insideGlobeBounds(point, bounds)) continue
+    const lines = airport.label.split('\n')
+    const width = Math.max(...lines.map((line) => ctx.measureText(line)?.width ?? line.length * 8))
+    const place = placeLabel(point, width, lines.length, bounds, occupied)
+    if (!place) continue
+    occupied.push(place)
+    lines.forEach((line, index) => {
+      const lx = place.left + 2
+      const ly = place.top + 12 + index * LABEL_LINE_PX
+      ctx.strokeStyle = palette.labelHalo
+      ctx.lineWidth = LABEL_HALO_PX
+      ctx.strokeText(line, lx, ly)
+      ctx.fillStyle = palette.ink
+      ctx.fillText(line, lx, ly)
+    })
+  }
+}
+
+/**
+ * @param a One airport position.
+ * @param b Another airport position.
+ * @returns Whether the positions represent the same dot.
+ */
+function samePosition(a: LonLat, b: LonLat): boolean {
+  return Math.abs(a[0] - b[0]) < 1e-6 && Math.abs(a[1] - b[1]) < 1e-6
+}
+
+/**
+ * @param point The airport's dot.
+ * @param width Measured label width.
+ * @param lines Number of lines.
+ * @param bounds Area clear of the glass panels and canvas edges.
+ * @param occupied Rectangles already reserved for text or panels.
+ * @returns The first usable label anchor, or null if none fits.
+ */
+export function placeLabel(
+  [x, y]: ScreenPoint,
+  width: number,
+  lines: number,
+  bounds: GlobeBounds,
+  occupied: readonly GlobeBounds[]
+): GlobeBounds | null {
+  const w = width + 4
+  const h = lines * LABEL_LINE_PX + 4
+  const anchors = [
+    [x + LABEL_GAP, y - h - 2],
+    [x - LABEL_GAP - w, y - h - 2],
+    [x + LABEL_GAP, y + 3],
+    [x - LABEL_GAP - w, y + 3]
+  ] as const
+  for (const [left, top] of anchors) {
+    const candidate = { left, top, right: left + w, bottom: top + h }
+    if (
+      !insideGlobeBounds([left, top], bounds) ||
+      !insideGlobeBounds([candidate.right, candidate.bottom], bounds)
+    )
+      continue
+    if (
+      !occupied.some(
+        (other) =>
+          left < other.right &&
+          candidate.right > other.left &&
+          top < other.bottom &&
+          candidate.bottom > other.top
+      )
+    )
+      return candidate
+  }
+  return null
 }
 
 /**

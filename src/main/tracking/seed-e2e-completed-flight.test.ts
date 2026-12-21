@@ -9,7 +9,8 @@
  * what flight-replay.test.ts already proves works, just written to a real file instead of
  * `:memory:` so e2e/logbook.spec.ts has something real to browse: a single-landing short
  * hop (EGLL -> EGCC), and the VHHH circuits flight with several real touchdowns
- * (winglog-backend's docs/plans/multiple-landings.md).
+ * (winglog-backend's docs/plans/multiple-landings.md). The Globe fixture also adds three imported routes
+ * when WINGLOG_E2E_GLOBE_ROUTES is set to 1.
  *
  * A no-op under a normal `npm test`/`npm run test:coverage` run (WINGLOG_E2E_SEED_DB_PATH
  * unset) — only does anything when e2e/logbook.spec.ts's beforeAll invokes vitest directly
@@ -19,7 +20,7 @@ import { describe, it } from 'vitest'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { createAircraft } from '../db/aircraft-repo'
 import { createDb } from '../db/client'
-import { createFlight } from '../db/flight-repo'
+import { createFlight, createHistoricalFlight } from '../db/flight-repo'
 import { ReplaySimConnectService } from '../sim/ReplaySimConnectService'
 import { TrackingController } from './TrackingController'
 import { dbFlightStore } from '../db/flight-store'
@@ -86,6 +87,22 @@ describe('e2e setup: seed completed flights (not a real test)', () => {
       circuitsController.finish()
       circuits.stop()
 
+      if (process.env.WINGLOG_E2E_GLOBE_ROUTES === '1') {
+        for (const [flightNumber, depIcao, arrIcao] of [
+          ['GL01', 'EGLL', 'KJFK'],
+          ['GL02', 'EGLL', 'WSSS'],
+          ['GL03', 'RJTT', 'KSFO']
+        ] as const) {
+          createHistoricalFlight(db, {
+            aircraftId: shortHopAircraft.id,
+            depIcao,
+            arrIcao,
+            flightNumber,
+            actualOutUtc: '2026-12-19T08:00:00.000Z',
+            actualInUtc: '2026-12-19T19:30:00.000Z'
+          })
+        }
+      }
       sqlite.close()
     },
     60_000

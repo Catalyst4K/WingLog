@@ -54,6 +54,8 @@ function runFrames(atMs: number): void {
 }
 
 beforeEach(() => {
+  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(600)
+  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(600)
   frames = []
   now = 0
   reduced = false

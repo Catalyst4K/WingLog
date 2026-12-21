@@ -359,6 +359,7 @@ function buildRawWinglog(overrides: Partial<WingLogApi> = {}): WingLogApi {
     logbookGetStats: vi.fn().mockResolvedValue({ totalFlights: 0, totalBlockMinutes: 0, totalNm: 0 }),
     logbookListFlightScores: vi.fn().mockResolvedValue([]),
     logbookGetRouteMap: vi.fn().mockResolvedValue({ routes: [], skippedRoutes: 0 }),
+    airportPositions: vi.fn().mockResolvedValue([]),
     // FlightDetail (opened from the list)
     trackPointList: vi.fn().mockResolvedValue([]),
     trackEstimateGet: vi.fn().mockResolvedValue([]),
@@ -428,6 +429,25 @@ describe('LogbookView list', () => {
       cleanup()
       window.matchMedia = matchMedia
     }
+  })
+
+  it('lets a diversion landing focus its own airport, outside the flight route map', async () => {
+    const airportPositions = vi.fn().mockResolvedValue([{ icao: 'EGCC', lon: -2.27, lat: 53.35 }])
+    setWinglog({
+      logbookListCompletedFlights: vi.fn().mockResolvedValue([makeFlight({ id: 1 })]),
+      logbookListAllLandings: vi
+        .fn()
+        .mockResolvedValue([makeLandingListRow({ id: 1, flightId: 1, icao: 'EGCC', flightNumber: 'TA100' })]),
+      airportPositions
+    })
+    render(<LogbookView weightUnit="kg" landingDistanceUnit="ft" />)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('tab', { name: 'Landings' }))
+    const row = await screen.findByRole('row', { name: /TA100.*EGCC/ })
+    await user.click(await within(row).findByRole('button', { name: 'Show on globe' }))
+    expect(airportPositions).toHaveBeenCalledWith(['EGCC'])
+    expect(row).toHaveAttribute('data-pinned', 'true')
+    expect(screen.getByRole('heading', { name: 'Logbook' })).toBeInTheDocument()
   })
 
   it('shows a Score column instead of Air, with the value from logbookListFlightScores', async () => {
