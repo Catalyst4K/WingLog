@@ -98,7 +98,8 @@ export function verifyMacDevApps(label, started, check = verify, launchable = ca
 }
 
 /**
- * Removes the apps `verifyMacDevApps` passed, except one that is running or has changed since.
+ * Removes the apps `verifyMacDevApps` passed, except one that is running or has changed since. The change time is no guide: macOS moves
+ * it by stamping the folder when the check starts the app.
  *
  * @param {ReturnType<typeof verifyMacDevApps>} verified The apps that passed.
  * @param {typeof inUse} running Whether an app is running.
@@ -109,7 +110,7 @@ export function removeMacDevApps(verified, running = inUse) {
     if (
       realpathSync(app) !== app ||
       current.ino !== bundle.ino ||
-      current.ctimeMs !== bundle.ctimeMs ||
+      current.mtimeMs !== bundle.mtimeMs ||
       running(app)
     ) {
       console.warn(`Keeping changed or running app: ${app}`)
