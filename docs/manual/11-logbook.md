@@ -3,6 +3,10 @@
 Every completed flight lands in the Logbook. The top of the page shows your totals: flights, flight
 hours and miles flown.
 
+If you run your own airlines ([Fleet](04-fleet.md)), choose **All**, **Personal** or an airline along the top. An airline's page lists
+the flights flown for it, from the date of its first flight, and its Stats cover only those flights. Home's totals always count every
+flight.
+
 ## Stats
 
 The **Stats** tab lists your records: most flown route, longest flight, favourite aircraft type, most
