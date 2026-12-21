@@ -77,6 +77,8 @@ export function RouteGlobe(props: {
   planned: { a: LonLat; b: LonLat } | null
   /** One route drawn bold over the others (the flight a list rests on); null or absent for none. */
   highlight?: { a: LonLat; b: LonLat } | null
+  /** True when that route is a scheduled one, drawn in the plan's magenta. */
+  highlightScheduled?: boolean
   airports: readonly GlobeAirport[]
   /** Where the view looks at the start, and after a double-click. */
   openingCentre: LonLat
@@ -136,7 +138,8 @@ export function RouteGlobe(props: {
     airports,
     dark,
     layout: props.layout,
-    quietRoutes: props.quietRoutes
+    quietRoutes: props.quietRoutes,
+    highlightScheduled: props.highlightScheduled
   })
   useEffect(() => {
     latest.current = {
@@ -146,7 +149,8 @@ export function RouteGlobe(props: {
       airports,
       dark,
       layout: props.layout,
-      quietRoutes: props.quietRoutes
+      quietRoutes: props.quietRoutes,
+      highlightScheduled: props.highlightScheduled
     }
   })
 
@@ -183,7 +187,7 @@ export function RouteGlobe(props: {
   }, [openingLon, openingLat])
   useEffect(
     () => requestDraw.current(),
-    [routes, planned, highlight, airports, dark, props.layout, props.quietRoutes]
+    [routes, planned, highlight, airports, dark, props.layout, props.quietRoutes, props.highlightScheduled]
   )
 
   // A turn to a place a page asked for: from the view as it is now (so a second turn mid-way bends from there), over 450 ms, easing out;
@@ -381,6 +385,7 @@ function prefersReducedMotion(): boolean {
  * @param latest.routes The routes, prepared.
  * @param latest.planned The planned arc, prepared.
  * @param latest.highlight The highlighted route, prepared.
+ * @param latest.highlightScheduled Whether that route is a scheduled one.
  * @param latest.airports The airports.
  * @param latest.dark Whether the dark theme is on.
  * @param latest.layout Where the globe sits.
@@ -396,6 +401,7 @@ function paint(
     airports: readonly DrawnAirport[]
     dark: boolean
     quietRoutes?: boolean
+    highlightScheduled?: boolean
     layout: (width: number, height: number) => GlobeLayout
   }
 ): void {
@@ -435,6 +441,7 @@ function paint(
       routes: latest.routes,
       planned: latest.planned,
       highlight: latest.highlight,
+      highlightScheduled: latest.highlightScheduled,
       airports: latest.airports
     },
     globePalette(latest.dark)

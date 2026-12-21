@@ -41,6 +41,8 @@ export interface GlobeScene {
   planned: PreparedArc | null
   /** One route drawn bold over the others: the row a list rests on (docs glass-lists.md, board 22); null for none. */
   highlight?: PreparedArc | null
+  /** True when that route is a scheduled one: drawn in the plan's colour rather than ink. */
+  highlightScheduled?: boolean
   airports: readonly DrawnAirport[]
   labelBounds?: GlobeBounds
   labelObstacles?: readonly GlobeBounds[]
@@ -69,6 +71,9 @@ const ROUTE_OPACITY = 0.85
 const ROUTE_EDGE_OPACITY = 0.7
 const PLANNED_WIDTH_PX = 2.4
 const PLANNED_DASH_PX = [7, 5]
+/** The scheduled routes' dashes, and how strongly they show under the one a row rests on (board 07). */
+const SCHEDULED_DASH_PX = [5, 4]
+const SCHEDULED_OPACITY = 0.75
 const HIGHLIGHT_WIDTH_PX = 2.6
 /** An airport's dot, a labelled one's, and the ring round the current location, in pixels. */
 const AIRPORT_DOT_PX = 2.2
@@ -189,11 +194,15 @@ function drawRoutes(ctx: CanvasRenderingContext2D, scene: GlobeScene, palette: G
   const scheduled = scene.routes
     .filter((route) => route.scheduled)
     .flatMap((route) => projectArc(route.arc, scene.frame))
-  if (scheduled.length) strokeParts(ctx, scheduled, palette.plan, ROUTE_WIDTH_PX, 1)
+  if (scheduled.length) {
+    ctx.setLineDash(SCHEDULED_DASH_PX)
+    strokeParts(ctx, scheduled, palette.plan, ROUTE_WIDTH_PX, SCHEDULED_OPACITY)
+    ctx.setLineDash([])
+  }
   if (scene.highlight) {
     const parts = projectArc(scene.highlight, scene.frame)
     strokeParts(ctx, parts, palette.routeEdge, HIGHLIGHT_WIDTH_PX + ROUTE_EDGE_EXTRA_PX, ROUTE_EDGE_OPACITY)
-    strokeParts(ctx, parts, palette.ink, HIGHLIGHT_WIDTH_PX, 1)
+    strokeParts(ctx, parts, scene.highlightScheduled ? palette.plan : palette.ink, HIGHLIGHT_WIDTH_PX, 1)
   }
   if (scene.planned) {
     ctx.setLineDash(PLANNED_DASH_PX)

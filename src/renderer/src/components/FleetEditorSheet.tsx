@@ -1,4 +1,4 @@
-/** A right-hand editor sheet that fills a narrow window. */
+/** A right-hand editor sheet under the app's header (56 px), as wide as the page in a narrow window. */
 import type { ComponentProps } from 'react'
 import { DialogContent } from '@/components/ui/dialog'
 import { cn } from '@/lib/utils'
@@ -13,7 +13,7 @@ export function FleetEditorSheet(props: ComponentProps<typeof DialogContent>): R
     <DialogContent
       {...rest}
       className={cn(
-        'inset-y-0 right-0 left-auto flex h-dvh max-w-none translate-x-0 translate-y-0 flex-col overflow-y-auto rounded-none p-5 sm:max-w-none min-[50rem]:max-w-md',
+        'top-0 right-0 bottom-auto left-auto flex h-dvh max-w-none translate-x-0 translate-y-0 flex-col overflow-y-auto rounded-none p-5 sm:top-14 sm:h-[calc(100dvh-3.5rem)] sm:max-w-none min-[50rem]:max-w-[480px] min-[50rem]:rounded-l-lg',
         className
       )}
     />
