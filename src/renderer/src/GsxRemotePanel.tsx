@@ -115,10 +115,15 @@ function GateHeader(props: { gate: GsxRemoteGateInfo | null; connected: boolean 
         )}
       </div>
       {props.connected && (
-        <span className="inline-flex items-center gap-2 pt-1.5 text-sm text-muted-foreground">
-          <StatusLight state="green" />
-          {t('gsxRemotePanel.connected')}
-        </span>
+        <>
+          <span className="inline-flex items-center gap-2 pt-1.5 text-sm text-muted-foreground">
+            <StatusLight state="green" />
+            {t('gsxRemotePanel.connected')}
+          </span>
+          <p className="basis-full text-sm text-muted-foreground group-has-[[data-slot=gsx-stand]]/apron:hidden">
+            {t('gsxRemotePanel.noStandPicture')}
+          </p>
+        </>
       )}
     </header>
   )
@@ -476,11 +481,6 @@ export function GsxRemotePanel(props: { canEditRoutines?: boolean; fullPage?: bo
           {(gate || status.state === 'connected') && (
             <div className="glass-panel relative z-10 p-4 order-1">
               <GateHeader gate={gate} connected={status.state === 'connected'} />
-              {status.state === 'connected' && (
-                <p className="mt-2 text-sm text-muted-foreground group-has-[[data-slot=gsx-stand]]/apron:hidden">
-                  {t('gsxRemotePanel.noStandPicture')}
-                </p>
-              )}
             </div>
           )}
           <ServicesList
