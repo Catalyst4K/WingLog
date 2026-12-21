@@ -12,7 +12,8 @@ import {
 } from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
-import type { MapLanguage, TrackPoint } from '@shared/ipc'
+import type { TrackPoint } from '@shared/ipc'
+import type { MapLabelLanguage } from '@shared/map-language'
 import { lazy } from '@shared/lazy'
 import { planLanguageChange, type StyleLayerLike } from '../map-labels'
 import type { Waypoint } from '@shared/route'
@@ -228,7 +229,7 @@ export function waypointFeatures(waypoints: Waypoint[], names?: ProcedureNames):
  * @param map The map.
  * @param language The map language.
  */
-export function applyLabelStyle(map: MapLibreMap, language: MapLanguage): void {
+export function applyLabelStyle(map: MapLibreMap, language: MapLabelLanguage): void {
   try {
     const layers = map.getStyle().layers as StyleLayerLike[]
     for (const change of planLanguageChange(layers, language)) {

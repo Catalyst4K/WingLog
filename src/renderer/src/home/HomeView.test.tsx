@@ -72,15 +72,16 @@ function setWinglog(overrides: Partial<WingLogApi> = {}): WingLogApi {
   return api as WingLogApi
 }
 
-function renderHome(capabilities?: AppCapabilities) {
+function renderHome(capabilities?: AppCapabilities, hasDraft = false) {
   const actions = {
     onOpenTrack: vi.fn(),
     onOpenDispatch: vi.fn(),
+    onPlanRoute: vi.fn(),
     onOpenFlight: vi.fn(),
     onOpenStats: vi.fn(),
     onConnect: vi.fn()
   }
-  const view = <HomeView {...actions} />
+  const view = <HomeView {...actions} hasDraft={hasDraft} />
   render(
     capabilities ? (
       <CapabilitiesContext.Provider value={capabilities}>{view}</CapabilitiesContext.Provider>
@@ -114,10 +115,22 @@ describe('HomeView', () => {
     expect(actions.onOpenStats).toHaveBeenCalledTimes(1)
   })
 
-  it('takes another fact on another visit', async () => {
-    vi.spyOn(Math, 'random').mockReturnValue(0.99)
+  it.each([
+    [0, 'Most flown EGLL'],
+    [1, 'Longest BAW31'],
+    [2, 'Favourite type A35K'],
+    [3, 'Most flown aircraft G-XWBS'],
+    [4, 'Most visited VHHH'],
+    [5, 'Countries visited 3'],
+    [6, 'First flight BAW224, Oct 19, 2026']
+  ])('shows rotating fact %i in the totals', async (index, fact) => {
+    vi.mocked(Math.random).mockReturnValue((index + 0.5) / 7)
     renderHome()
-    expect(await screen.findByText(/First flight/)).toHaveTextContent('First flight BAW224, Oct 19, 2026')
+    const totals = await screen.findByRole('button', { name: /flights/ })
+    expect(totals).toHaveTextContent(fact)
+    expect(screen.getByTestId('home-flight-pane')).toContainElement(
+      screen.getByRole('heading', { name: 'Last flight' })
+    )
   })
 
   it('shows the last flight with its aircraft, block time, last touchdown and score, and opens it in the Logbook', async () => {
@@ -132,7 +145,7 @@ describe('HomeView', () => {
     expect(window.winglog.logbookListLandings).toHaveBeenCalledWith(3)
   })
 
-  it('suggests where to fly from the current airport, most flown first, each opening Dispatch', async () => {
+  it('suggests where to fly from the current airport, most flown first, each planning its own route', async () => {
     const actions = renderHome()
     expect(await screen.findByRole('heading', { name: 'From Hong Kong · VHHH' })).toBeInTheDocument()
     expect(screen.getByText('most flown first')).toBeInTheDocument()
@@ -143,7 +156,23 @@ describe('HomeView', () => {
       'Ninoy Aquino International Airport'
     )
     await userEvent.click(singapore)
-    expect(actions.onOpenDispatch).toHaveBeenCalledTimes(1)
+    expect(actions.onPlanRoute).toHaveBeenLastCalledWith({ depIcao: 'VHHH', arrIcao: 'WSSS' })
+    await userEvent.click(screen.getByRole('button', { name: /RPLL/ }))
+    expect(actions.onPlanRoute).toHaveBeenLastCalledWith({ depIcao: 'VHHH', arrIcao: 'RPLL' })
+  })
+
+  it('asks before a suggestion replaces the draft in Dispatch', async () => {
+    const actions = renderHome(undefined, true)
+    await userEvent.click(await screen.findByRole('button', { name: /WSSS/ }))
+    const ask = within(screen.getByRole('alertdialog', { name: 'Replace the plan in Dispatch?' }))
+    expect(ask.getByText(/The flight to WSSS will replace/)).toBeInTheDocument()
+    await userEvent.click(ask.getByRole('button', { name: 'Back' }))
+    expect(actions.onPlanRoute).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: /WSSS/ }))
+    await userEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Replace plan' })
+    )
+    expect(actions.onPlanRoute).toHaveBeenCalledWith({ depIcao: 'VHHH', arrIcao: 'WSSS' })
   })
 
   it('says so when nothing has been flown from the current airport yet', async () => {

@@ -4,6 +4,7 @@
  * and IVAO feature: None shows none of them.
  */
 
+import { FeatureSwitch } from '@/components/FeatureSwitch'
 import { useEffect, useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { OnlineNetwork, OnlineNetworkSettings } from '@shared/ipc'
@@ -12,7 +13,7 @@ import { winglogApi } from '../data/winglog-api'
 import { asyncHandler, runAsync } from '../report-error'
 import { SegmentedRow } from '../SettingsFields'
 import { AtcAreasRow } from './AtcAreasRow'
-import { OnOffControl, SettingRow, SettingsCard } from './ui/SettingsCard'
+import { SettingRow, SettingsCard } from './ui/SettingsCard'
 
 type NetworkChoice = OnlineNetwork | 'none'
 
@@ -139,11 +140,9 @@ export function OnlineNetworkCard(props: OnlineNetworkCardProps): React.JSX.Elem
           label={t('settingsView.onlineNetwork.keepBeyondAtc')}
           note={t('settingsView.onlineNetwork.keepBeyondAtcHint')}
         >
-          <OnOffControl
+          <FeatureSwitch
             label={t('settingsView.onlineNetwork.keepBeyondAtc')}
             enabled={settings.keepBeyondAtcOnline}
-            onText={t('settingsView.beyondAtc.on')}
-            offText={t('settingsView.beyondAtc.off')}
             onChange={asyncHandler('OnlineNetworkCard keepBeyondAtc', (keep: boolean) =>
               save({ ...settings, keepBeyondAtcOnline: keep })
             )}
@@ -157,11 +156,9 @@ export function OnlineNetworkCard(props: OnlineNetworkCardProps): React.JSX.Elem
         label={t('settingsView.onlineNetwork.simTrafficButton')}
         note={t('settingsView.onlineNetwork.simTrafficButtonHint')}
       >
-        <OnOffControl
+        <FeatureSwitch
           label={t('settingsView.onlineNetwork.simTrafficButton')}
           enabled={settings.simTrafficButton}
-          onText={t('settingsView.beyondAtc.on')}
-          offText={t('settingsView.beyondAtc.off')}
           onChange={asyncHandler('OnlineNetworkCard simTrafficButton', (offered: boolean) =>
             save({ ...settings, simTrafficButton: offered })
           )}

@@ -16,7 +16,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { formatAltitude } from './units'
-import { SegmentButton, SegmentedGroup } from './settings/ui/SettingsCard'
+import { FeatureSwitch } from './components/FeatureSwitch'
 import { AutoTuneOnlineWarning } from './online/AutoTuneOnlineWarning'
 import { BeyondAtcHiddenNote } from './online/BeyondAtcHiddenNote'
 import { useBeyondAtcHidden } from './live/use-online-status'
@@ -54,7 +54,7 @@ export interface BeyondAtcActionsProps {
 export function BeyondAtcActions(props: BeyondAtcActionsProps): React.JSX.Element | null {
   if (props.actions.length === 0) return null
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-1.5">
       {props.actions.map((label) => {
         const pending = label === props.pendingLabel
         return (
@@ -62,7 +62,7 @@ export function BeyondAtcActions(props: BeyondAtcActionsProps): React.JSX.Elemen
             key={label}
             type="button"
             variant={pending ? 'secondary' : 'outline'}
-            className="font-medium"
+            className="min-h-11 font-medium pointer-fine:min-h-9"
             aria-busy={pending || undefined}
             onClick={() => props.onSelectAction(label)}
           >
@@ -267,18 +267,11 @@ function AutoToggle(props: {
   const { t } = useTranslation()
   return (
     <div className="flex items-center justify-between gap-3 py-2">
-      <span>{props.label}</span>
+      <span className="min-w-0">{props.label}</span>
       {props.value === null ? (
         <span className="text-sm text-muted-foreground">{t('beyondAtcPanel.settings.unknown')}</span>
       ) : (
-        <SegmentedGroup label={props.label}>
-          <SegmentButton small pressed={!props.value} onClick={() => props.onSet(false)}>
-            {t('beyondAtcPanel.settings.off')}
-          </SegmentButton>
-          <SegmentButton small pressed={props.value} onClick={() => props.onSet(true)}>
-            {t('beyondAtcPanel.settings.on')}
-          </SegmentButton>
-        </SegmentedGroup>
+        <FeatureSwitch label={props.label} enabled={props.value} compact onChange={props.onSet} />
       )}
     </div>
   )

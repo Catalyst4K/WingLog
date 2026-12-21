@@ -25,7 +25,7 @@ import { useLiveClient, useLiveTopic } from './live/LiveClient'
 import { Badge } from '@/components/ui/badge'
 import { StatusLight } from '@/components/StatusLight'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { useNarrowWindow } from './hooks/use-narrow-window'
+import { useNarrowWindow, useWindowMatches } from './hooks/use-narrow-window'
 import { useBeyondAtcHidden } from './live/use-online-status'
 import { asyncHandler, runAsync } from './report-error'
 
@@ -424,6 +424,8 @@ export function BeyondAtcPanel(props: { compact?: boolean } = {}): React.JSX.Ele
   const arrival = useLiveTopic('beyondAtcArrival', null)
   const hidden = useBeyondAtcHidden()
   const narrow = useNarrowWindow()
+  // The automation switches fold in a short window, so the actions under the radios stay in the first view.
+  const short = useWindowMatches('(max-height: 899px)')
   const latestInstruction = useMemo(() => latestAtcInstruction(transcript, state), [transcript, state])
   // The action just pressed, until BeyondATC transmits it: a press queued behind other traffic looked like it did nothing.
   const [pendingAction, setPendingAction] = useState<string | null>(null)
@@ -537,15 +539,15 @@ export function BeyondAtcPanel(props: { compact?: boolean } = {}): React.JSX.Ele
             <InfoCard state={state} statusLine={statusLine} />
           </div>
           <LatestInstructionCard instruction={latestInstruction} arrival={arrival} />
-          <ActionsCard {...actionsProps} />
           <Card role="group" aria-label={t('beyondAtcPanel.radios')} className={PANEL}>
             <CardHeader>
               <CardTitle className={PANEL_TITLE}>{t('beyondAtcPanel.radios')}</CardTitle>
             </CardHeader>
             <CardContent>
-              <BeyondAtcRadios {...radiosProps} strip compact={narrow} />
+              <BeyondAtcRadios {...radiosProps} strip compact={narrow || short} />
             </CardContent>
           </Card>
+          <ActionsCard {...actionsProps} />
         </div>
         {!hidden && <FrequencyList {...radiosProps} contact={contact} />}
         <div className="flex h-96 min-w-0 flex-col @4xl:sticky @4xl:top-0 @4xl:h-[calc(100dvh-9rem)]">

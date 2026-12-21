@@ -40,8 +40,8 @@ test('"Check now" finds a newer release, the banner offers it, and "Skip this ve
       const page = first.window
       await page.getByRole('tab', { name: 'Settings' }).click()
       await page.getByRole('tab', { name: 'About' }).click()
-      await expect(page.getByRole('button', { name: 'On', exact: true })).toHaveAttribute(
-        'aria-pressed',
+      await expect(page.getByRole('switch', { name: 'Check for updates automatically' })).toHaveAttribute(
+        'aria-checked',
         'true'
       )
       await page.getByRole('button', { name: 'Check now' }).click()

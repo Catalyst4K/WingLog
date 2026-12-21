@@ -36,7 +36,10 @@ export function listRowProps(options: {
   'data-turns-globe': boolean
 } {
   return {
-    ...options.focus,
+    onPointerEnter: options.focus?.onPointerEnter,
+    onPointerLeave: options.focus?.onPointerLeave,
+    onFocus: options.focus?.onFocus,
+    onBlur: options.focus?.onBlur,
     tabIndex: 0,
     onClick: options.onOpen,
     onKeyDown: (event) => {

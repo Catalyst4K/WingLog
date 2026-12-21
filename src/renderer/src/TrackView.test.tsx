@@ -138,7 +138,8 @@ const AIRCRAFT: Aircraft = {
   customPhoto: null,
   planespottersPhotoUrl: null,
   planespottersPhotographer: null,
-  planespottersPageUrl: null
+  planespottersPageUrl: null,
+  airlineId: null
 }
 
 function fullFlight(overrides: Partial<Flight> = {}): Flight {
@@ -187,6 +188,7 @@ function fullFlight(overrides: Partial<Flight> = {}): Flight {
     onlineNetwork: null,
     onlineCallsign: null,
     goAroundsJson: null,
+    airlineId: null,
     ...overrides
   }
 }
@@ -707,7 +709,12 @@ describe('TrackView', () => {
       const user = userEvent.setup()
       renderTrack()
       await user.click(await screen.findByRole('button', { name: 'Weather…' }))
-      expect(await screen.findByRole('tab', { name: 'Custom' })).toBeInTheDocument()
+      const dialog = await screen.findByRole('dialog', { name: 'Weather' })
+      expect(dialog.querySelector('[data-slot="card"]')).not.toBeInTheDocument()
+      await user.click(within(dialog).getByRole('tab', { name: 'Custom' }))
+      expect(within(dialog).getByPlaceholderText('Enter an ICAO code')).toBeVisible()
+      await user.keyboard('{Escape}')
+      expect(dialog).not.toBeInTheDocument()
     })
 
     it('hides the Procedures button while neither airport is known', async () => {
@@ -1768,15 +1775,14 @@ describe('Track as a map page (glass-map-pages.md step 1, board 09)', () => {
     expect(screen.queryByRole('button', { name: 'Profile' })).not.toBeInTheDocument()
   })
 
-  it('opens the layers as a panel of Off and On rows from one Layers button', async () => {
+  it('opens the layer switches from one Layers button', async () => {
     setWinglog()
     renderTrack({ telemetry: makeTelemetry() })
     await userEvent.click(await screen.findByRole('button', { name: 'Layers' }))
-    const vfr = await screen.findByRole('group', { name: 'VFR overlay' })
-    expect(within(vfr).getByRole('button', { name: 'Off' })).toHaveAttribute('aria-pressed', 'true')
-    const taxi = screen.getByRole('group', { name: 'Taxi chart' })
-    await userEvent.click(within(taxi).getByRole('button', { name: 'On' }))
-    expect(within(taxi).getByRole('button', { name: 'On' })).toHaveAttribute('aria-pressed', 'true')
-    expect(within(taxi).getByRole('button', { name: 'Off' })).toHaveAttribute('aria-pressed', 'false')
+    const vfr = await screen.findByRole('switch', { name: 'VFR overlay' })
+    expect(vfr).not.toBeChecked()
+    const taxi = screen.getByRole('switch', { name: 'Taxi chart' })
+    await userEvent.click(taxi)
+    expect(taxi).toBeChecked()
   })
 })

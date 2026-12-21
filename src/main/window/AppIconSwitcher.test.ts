@@ -53,3 +53,34 @@ describe('AppIconSwitcher', () => {
     expect(deps.setWindowIcon).toHaveBeenLastCalledWith('icon-dark.png')
   })
 })
+
+it('refreshes the running Dock icon after macOS settles, even without an Electron theme event', () => {
+  vi.useFakeTimers()
+  try {
+    const { deps, switcher, changeTo } = build('darwin', 'icon.png')
+    let notify = (): void => {}
+    const unsubscribeNotification = vi.fn()
+    const stop = switcher.watchMacAppearance({
+      subscribeNotification(name, callback) {
+        expect(name).toBe('AppleInterfaceThemeChangedNotification')
+        notify = () => callback(name!, {}, '')
+        return 42
+      },
+      unsubscribeNotification
+    })
+    for (const path of ['icon-dark.png', 'icon.png']) {
+      notify()
+      notify()
+      changeTo(path)
+      vi.advanceTimersByTime(500)
+      expect(deps.setDockIcon).toHaveBeenLastCalledWith(path)
+    }
+    notify()
+    stop()
+    vi.runAllTimers()
+    expect(unsubscribeNotification).toHaveBeenCalledWith(42)
+    expect(deps.setDockIcon).toHaveBeenCalledTimes(2)
+  } finally {
+    vi.useRealTimers()
+  }
+})

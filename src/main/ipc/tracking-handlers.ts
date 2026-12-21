@@ -5,6 +5,7 @@
  * its live output (points, phase) goes through LiveHub, not here. The flight channels change the
  * local database, stopping or arming tracking where the change affects it.
  */
+import { getScheduledFlightByUuid } from '../db/scheduled-flight-repo'
 import type { IpcMain } from 'electron'
 import { isRetired } from '@shared/aircraft'
 import { parseFreeFlightFields } from '@shared/free-flight-fields'
@@ -208,6 +209,21 @@ export function registerFlightHandlers(ipcMain: IpcMain, deps: TrackingHandlerDe
     const plannedAircraft = getLiveAircraftById(db, input.aircraftId)
     if (!plannedAircraft || isRetired(plannedAircraft)) {
       throw new Error(t('errors.aircraftNotFoundOrRetired', { id: input.aircraftId }))
+    }
+    if (input.scheduledFlightUuid !== undefined) {
+      const scheduled =
+        typeof input.scheduledFlightUuid === 'string'
+          ? getScheduledFlightByUuid(db, input.scheduledFlightUuid)
+          : undefined
+      if (
+        !scheduled ||
+        scheduled.state !== 'fly-now' ||
+        scheduled.aircraftId !== input.aircraftId ||
+        scheduled.depIcao !== input.depIcao ||
+        scheduled.arrIcao !== input.arrIcao
+      ) {
+        throw new Error('This scheduled flight is no longer available for this plan')
+      }
     }
     const { relay } = deps
     if (relay) return planOnClientAndFly(deps, relay, input)

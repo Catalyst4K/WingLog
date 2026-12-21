@@ -110,7 +110,7 @@ function FlightBanner({
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
       <span className="flex items-center gap-2.5">
-        <AirlineLogo iata={flight.operatorIata} size={22} />
+        <FlightAirlineMark flight={flight} />
         {flightNumber !== null ? (
           <span className="font-display text-[22px] leading-none font-bold tracking-[-0.02em] whitespace-nowrap">
             {flightNumber}
@@ -124,6 +124,32 @@ function FlightBanner({
         {phase && <PhaseLights phase={phase} pastLanding={pastLanding} compact />}
       </span>
     </div>
+  )
+}
+
+function FlightAirlineMark({ flight }: { flight: LanFlight }): React.JSX.Element {
+  const mark = flight.airlineMark
+  if (!mark) return <AirlineLogo iata={flight.operatorIata} size={22} />
+  const colour = mark.colour
+  const rgb =
+    colour && /^[#][a-fA-F0-9]{6}$/.test(colour)
+      ? [1, 3, 5].map((offset) => parseInt(colour.slice(offset, offset + 2), 16))
+      : null
+  const darkText = rgb && rgb[0] * 299 + rgb[1] * 587 + rgb[2] * 114 > 140000
+  return (
+    <span
+      role="img"
+      aria-label={mark.name}
+      title={mark.name}
+      className="inline-flex size-[22px] shrink-0 items-center justify-center overflow-hidden rounded bg-primary text-[10px] font-semibold text-primary-foreground"
+      style={rgb ? { backgroundColor: colour ?? undefined, color: darkText ? 'black' : 'white' } : undefined}
+    >
+      {mark.logo?.startsWith('data:image/png;base64,') ? (
+        <img src={mark.logo} alt="" className="size-full" />
+      ) : (
+        mark.iata || mark.name.slice(0, 2).toUpperCase()
+      )}
+    </span>
   )
 }
 

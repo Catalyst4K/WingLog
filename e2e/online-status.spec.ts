@@ -231,7 +231,7 @@ test("warns while BeyondATC's auto-tune is on and the pilot is online, and leave
       .filter({ hasText: 'BeyondATC' })
       .filter({ has: window.getByLabel('Host') })
     await beyondAtcCard.getByLabel('Host').fill('127.0.0.1')
-    await beyondAtcCard.getByRole('button', { name: 'On', exact: true }).click()
+    await beyondAtcCard.getByRole('switch').click()
     await beyondAtc.waitForConnection()
     await startOnlineFlight(window)
     const warning = window.getByRole('alert').filter({ hasText: "BeyondATC's auto-tune is on" })
@@ -257,9 +257,12 @@ test("warns while BeyondATC's auto-tune is on and the pilot is online, and leave
 
     await window.getByRole('tab', { name: 'BeyondATC' }).click()
     await expect(warning).toBeVisible()
-    await expect(
-      window.getByRole('group', { name: 'Auto-tune' }).getByRole('button', { name: 'On' })
-    ).toHaveAttribute('aria-pressed', 'true')
+    // Folded behind their one row in a window this short.
+    await window.getByRole('button', { name: /Automation/ }).click()
+    await expect(window.getByRole('switch', { name: 'Auto-tune', exact: true })).toHaveAttribute(
+      'aria-checked',
+      'true'
+    )
 
     // Switched off in BeyondATC, the warning goes.
     beyondAtc.sendLines('AutoTune: false')

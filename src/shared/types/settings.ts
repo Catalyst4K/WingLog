@@ -126,7 +126,7 @@ export type WindSpeedUnit = 'kt' | 'mps'
 
 /** Language of the base map's place names (winglog-backend docs/plans/
  *  map-language-and-declutter.md). 'local' is each place's own native name. */
-export type MapLanguage = 'local' | 'en' | 'de' | 'es' | 'fr' | 'it' | 'ru'
+export type { MapLanguage } from '../map-language'
 
 /**
  * The app's own UI display language (winglog-backend docs/plans/v1-2.md Part 3, decisions.md), distinct from
@@ -170,7 +170,8 @@ export type AppLanguage =
 export type LandingDistanceUnit = 'ft' | 'm'
 
 /** The app's tabs — also the native menu bar's top-level items, see main/menu.ts. */
-export type AppPage = 'home' | 'fleet' | 'dispatch' | 'track' | 'gsx' | 'beyondatc' | 'logbook' | 'settings'
+export type AppPage =
+  'home' | 'fleet' | 'schedule' | 'dispatch' | 'track' | 'gsx' | 'beyondatc' | 'logbook' | 'settings'
 
 /** Cloud sync's runtime status (winglog-backend/docs/plans/cloud-sync.md) — polled by
  *  Settings' "Cloud sync" section rather than pushed, since a sync is infrequent and

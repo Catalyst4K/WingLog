@@ -1,6 +1,6 @@
 # Fleet
 
-The Fleet page lists your aircraft. Sort it by registration, type, airline, location, hours or
+The Fleet page lists your aircraft. Sort it by registration, type, operator, location, hours or
 number of flights by clicking a column heading. **Active** and **Retired** aircraft have their own
 tabs.
 
@@ -64,3 +64,23 @@ saved to the aircraft yet, Dispatch offers **Save this airframe**.
 - **Delete** removes the aircraft for good.
 
 To bring in an existing fleet, use **Settings → Import and export → Fleet → Import**.
+
+## Your own airlines
+
+You can run your own airlines, each with its own fleet, schedule and logbook. Aircraft that belong to no airline are in your
+**Personal** fleet; every aircraft starts there.
+
+Along the top of Fleet, **All** shows every aircraft, **Personal** your own, and each airline has its own page with its mark and the
+number of aircraft in it.
+
+- **New airline** asks for a name, the ICAO and IATA codes, a callsign, a hub airport and a colour: one of eight, or your own with
+  **Custom colour**. Choose a picture for the airline's
+  mark, or use its IATA code on the colour. If a code is also a real airline's, WingLog tells you; you can still use it.
+- **Edit airline** on an airline's page changes any of these.
+- **Move aircraft here…** brings aircraft into the airline. You can also set an aircraft's **Fleet** on its edit page. Flights already
+  flown stay with the airline they were flown for.
+- **Delete airline** removes the airline and its scheduled flights. Its active aircraft go back to Personal, retired unless you tick
+  **Keep aircraft active in Personal**. Past flights keep the airline's name.
+
+The **Operator** on an aircraft is what SimBrief gets as the airline. It is separate from the airline the aircraft belongs to in
+WingLog.

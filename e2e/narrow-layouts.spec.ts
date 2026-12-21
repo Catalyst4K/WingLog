@@ -77,9 +77,9 @@ for (const [width, height] of [
       await page.reload()
       await setWidth(app, width, height)
 
-      // Below 800 px Home, Fleet, Dispatch, Track and Logbook stay in the bar and the rest (Ground services, BeyondATC, Settings) are behind
+      // Below 800 px Home, Fleet, Schedule, Dispatch, Track and Logbook stay in the bar and the rest (Ground services, BeyondATC, Settings) are behind
       // More: the whole bar fits, with nothing scrolled.
-      await expect(page.getByRole('tab')).toHaveCount(5)
+      await expect(page.getByRole('tab')).toHaveCount(6)
       await expect(page.locator('header button[aria-haspopup="dialog"]')).toBeInViewport({ ratio: 1 })
       await expectNoHorizontalScroll(page)
 
@@ -138,7 +138,7 @@ test('at the default window width every tab label sits on one line, under its un
     const heights = await page
       .getByRole('tab')
       .evaluateAll((tabs) => tabs.map((tab) => tab.getBoundingClientRect().height))
-    expect(heights.length).toBe(8)
+    expect(heights.length).toBe(9)
     expect(new Set(heights).size).toBe(1)
     // The tab's own text (v2: no icon and no inner span) stays on one line.
     const tab = page.getByRole('tab', { name: 'Ground services' })
@@ -180,6 +180,9 @@ test('the wrap rule: one width for the whole app, with the pages stacked in the 
     await expect(page.getByRole('region', { name: 'Services' })).toBeVisible()
     expect(await leftOf('Services')).toBeLessThan(await leftOf('Routines'))
     expect(await leftOf('Commands')).toBeGreaterThan(await leftOf('Services'))
+    await expect(page.getByText('Stand diagram unavailable at this position.')).toBeVisible()
+    const services = (await page.getByRole('region', { name: 'Services' }).boundingBox())!
+    expect((await leftOf('Routines')) - services.x - services.width).toBeLessThan(32)
 
     // Narrow: one column, Routines, then Services, then Commands.
     await setWidth(app, 760, 1100)
@@ -264,6 +267,38 @@ test('Track is a map page: the map fills the window under the header, and its ca
       expect(apart(cards, readout)).toBe(true)
       expect(apart(controls, readout)).toBe(true)
       await expectNoHorizontalScroll(page)
+    }
+  } finally {
+    await cleanup()
+  }
+})
+
+test('all nine tabs keep to one line at every width, in the longest languages too', async () => {
+  test.setTimeout(60_000)
+  const { app, window: page, cleanup } = await launchApp()
+  try {
+    await page.evaluate(async () => {
+      const api = (globalThis as unknown as Window).winglog
+      await api.settingsSetGsxRemote({ enabled: true, host: '127.0.0.1', port: 9 })
+      await api.settingsSetBeyondAtc({ enabled: true, host: '127.0.0.1' })
+    })
+    for (const language of ['en', 'de', 'fr', 'ru'] as const) {
+      await page.evaluate(
+        (value) => (globalThis as unknown as Window).winglog.settingsSetAppLanguage(value),
+        language
+      )
+      await page.reload()
+      for (const width of [760, 800, 852, 960, 1024, 1100, 1280, 852]) {
+        await setWidth(app, width, 740)
+        await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width)
+        await expect
+          .poll(
+            () => page.locator('header').evaluate((node) => Math.round(node.getBoundingClientRect().height)),
+            { message: `${language} at ${width} px` }
+          )
+          .toBeLessThan(60)
+        await expectNoHorizontalScroll(page)
+      }
     }
   } finally {
     await cleanup()

@@ -3,6 +3,7 @@
 import { useTranslation } from 'react-i18next'
 import { METRES_PER_NM } from '@shared/geo'
 import type { HomeStats } from '@shared/ipc'
+import { WingLogMark } from '../components/WingLogMark'
 import { cn } from '@/lib/utils'
 import { recordWords, type RecordKey } from './home-facts'
 
@@ -42,6 +43,13 @@ export function HomeTotals(props: {
         props.className
       )}
     >
+      <span
+        aria-hidden="true"
+        className="mb-1.5 flex items-center gap-2 border-b border-border pb-1.5 font-display text-base font-bold"
+      >
+        <WingLogMark />
+        WingLog
+      </span>
       <span className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
         {big.map(([value, label]) => (
           <span key={label} className="flex flex-col">

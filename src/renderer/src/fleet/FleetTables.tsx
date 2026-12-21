@@ -1,5 +1,8 @@
 /** The Fleet tab's two lists: active aircraft (sortable) and retired or replaced ones. */
 
+import { ShowOnGlobeButton } from '../components/ShowOnGlobeButton'
+import type { Airline } from '@shared/ipc'
+import { AirlineMark } from '../airlines/AirlineMark'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import type { Aircraft, AircraftLastParked, FleetStats } from '@shared/ipc'
@@ -35,6 +38,7 @@ function fleetSortColumns(t: TFunction): { key: FleetSortKey; label: string; cla
  * @returns The element.
  */
 export function ActiveFleetTable(props: {
+  airlines: Airline[]
   rows: Aircraft[]
   stats: FleetStats[]
   lastParked: AircraftLastParked[]
@@ -50,7 +54,7 @@ export function ActiveFleetTable(props: {
   const { t } = useTranslation()
   return (
     // As on board 03: quiet headings under the 3 px rule, rows divided by hairlines, the figures in the mono face.
-    <div className="border-t-[3px] border-foreground @3xl:border-t-0 @3xl:[&_tbody_tr]:h-[52px] [&_th]:text-[13px] [&_th]:font-normal [&_th]:text-muted-foreground [&_thead]:hidden @3xl:[&_thead]:table-header-group @3xl:[&_thead_tr]:border-t-[3px] @3xl:[&_thead_tr]:border-foreground">
+    <div className="border-t-[3px] border-foreground @3xl:border-t-0 @3xl:[&_tbody_tr]:h-11 [&_th]:text-[13px] [&_th]:font-normal [&_th]:text-muted-foreground [&_thead]:hidden @3xl:[&_thead]:table-header-group @3xl:[&_thead_tr]:border-t-[3px] @3xl:[&_thead_tr]:border-foreground">
       <Table>
         <TableHeader>
           <TableRow>
@@ -77,18 +81,21 @@ export function ActiveFleetTable(props: {
             )
             const hours = s ? s.totalHours.toFixed(1) : '0.0'
             const cycles = s?.totalCycles ?? 0
+            const focus = props.rowFocus?.(a)
             return (
               <TableRow
                 key={a.id}
                 {...listRowProps({
                   onOpen: () => props.onOpen(a.id),
-                  focus: props.rowFocus?.(a),
+                  focus,
                   pinned: props.pinnedId === a.id
                 })}
                 className={`${LIST_ROW_CLASS} flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-2 py-2.5 after:order-4 after:h-0 after:basis-full after:content-[''] @3xl:table-row @3xl:p-0 @3xl:after:hidden`}
               >
                 <TableCell className="order-1 p-0 font-display font-bold tracking-[-0.01em] @3xl:order-none @3xl:p-2">
-                  {a.registration}
+                  <AirlineMark airline={props.airlines.find((row) => row.id === a.airlineId)} />
+                  <span className="not-first:ml-2">{a.registration}</span>
+                  <ShowOnGlobeButton onShow={focus?.onShowOnGlobe} />
                 </TableCell>
                 <TableCell className="order-2 p-0 font-mono text-sm @3xl:order-none @3xl:p-2">
                   {a.icaoType}
@@ -183,6 +190,7 @@ function RetiredStatus(props: {
  * @returns The element.
  */
 export function RetiredFleetTable(props: {
+  airlines: Airline[]
   rows: Aircraft[]
   fleet: Aircraft[]
   onOpen: (id: number) => void
@@ -205,7 +213,10 @@ export function RetiredFleetTable(props: {
               {...listRowProps({ onOpen: () => props.onOpen(a.id), focus: undefined, pinned: false })}
               className={`${LIST_ROW_CLASS} text-muted-foreground`}
             >
-              <TableCell className="font-medium">{a.registration}</TableCell>
+              <TableCell className="font-medium">
+                <AirlineMark airline={props.airlines.find((row) => row.id === a.airlineId)} />
+                <span className="not-first:ml-2">{a.registration}</span>
+              </TableCell>
               <TableCell>{a.icaoType}</TableCell>
               <TableCell>
                 <RetiredStatus aircraft={a} fleet={props.fleet} onOpen={props.onOpen} />

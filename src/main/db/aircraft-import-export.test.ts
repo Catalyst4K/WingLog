@@ -61,7 +61,9 @@ describe('aircraft import/export', () => {
           operatorIcao: null,
           simbriefAirframeId: null,
           simbriefType: null,
-          currentIcao: null
+          currentIcao: null,
+          airlineName: null,
+          airlineIcao: null
         }
       ])
       expect(written[0]).not.toHaveProperty('id')
@@ -183,8 +185,8 @@ describe('aircraft CSV import/export (docs/plans/data-export-import.md)', () => 
       })
     )
     expect(readFileSync(filePath, 'utf-8')).toBe(
-      'registration,icaoType,operator,operatorIata,operatorIcao,simbriefAirframeId,simbriefType,currentIcao\r\n' +
-        'G-ABCD,A320,"Test, Air",,,,,\r\n'
+      'registration,icaoType,operator,operatorIata,operatorIcao,simbriefAirframeId,simbriefType,currentIcao,airlineName,airlineIcao\r\n' +
+        'G-ABCD,A320,"Test, Air",,,,,,,\r\n'
     )
   })
 

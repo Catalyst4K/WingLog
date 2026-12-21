@@ -33,7 +33,7 @@ test.describe('BeyondATC integration', () => {
         .filter({ hasText: 'BeyondATC' })
         .filter({ has: page.getByLabel('Host') })
       await beyondAtcCard.getByLabel('Host').fill('127.0.0.1')
-      await beyondAtcCard.getByRole('button', { name: 'On', exact: true }).click()
+      await beyondAtcCard.getByRole('switch').click()
 
       await server.waitForConnection()
       await expect(beyondAtcCard.getByText('Connected', { exact: true })).toBeVisible()
@@ -72,17 +72,20 @@ test.describe('BeyondATC integration', () => {
       await page.getByRole('button', { name: /COM1/ }).click()
       await expect.poll(() => server.receivedCommands.at(-1)).toBe('set_frequency: 124.050')
 
-      await page.getByRole('group', { name: 'Auto-tune' }).getByRole('button', { name: 'Off' }).click()
+      // Folded behind their one row in a window this short.
+      await page.getByRole('button', { name: /Automation/ }).click()
+      await page.getByRole('switch', { name: 'Auto-tune', exact: true }).click()
       await expect.poll(() => server.receivedCommands.at(-1)).toBe('set_autotune: false')
 
       // WingLog's own auto step climb (docs/plans/beyondatc-auto-step-climb.md) — a WingLog
       // toggle, not a BeyondATC setting, so nothing is sent to BeyondATC by switching it on;
       // the round trip is renderer → main StepClimbController → status event → renderer.
       const commandsBefore = server.receivedCommands.length
-      await page.getByRole('group', { name: 'Auto step climb' }).getByRole('button', { name: 'On' }).click()
-      await expect(
-        page.getByRole('group', { name: 'Auto step climb' }).getByRole('button', { name: 'On' })
-      ).toHaveAttribute('aria-pressed', 'true')
+      await page.getByRole('switch', { name: 'Auto step climb', exact: true }).click()
+      await expect(page.getByRole('switch', { name: 'Auto step climb', exact: true })).toHaveAttribute(
+        'aria-checked',
+        'true'
+      )
       await expect(page.getByText('Watching for a step climb (SimBrief plan or FCU).')).toBeVisible()
       expect(server.receivedCommands.length).toBe(commandsBefore)
     } finally {
@@ -106,7 +109,7 @@ test.describe('BeyondATC integration', () => {
         .filter({ hasText: 'BeyondATC' })
         .filter({ has: page.getByLabel('Host') })
       await beyondAtcCard.getByLabel('Host').fill('127.0.0.1')
-      await beyondAtcCard.getByRole('button', { name: 'On', exact: true }).click()
+      await beyondAtcCard.getByRole('switch').click()
       await server.waitForConnection()
 
       server.sendLines(...LARGE_REAL_SNAPSHOT)
@@ -140,7 +143,7 @@ test.describe('BeyondATC integration', () => {
         .filter({ hasText: 'BeyondATC' })
         .filter({ has: page.getByLabel('Host') })
       await beyondAtcCard.getByLabel('Host').fill('127.0.0.1')
-      await beyondAtcCard.getByRole('button', { name: 'On', exact: true }).click()
+      await beyondAtcCard.getByRole('switch').click()
       await server.waitForConnection()
       server.sendLines(...RADIO_CHECK_SNAPSHOT)
 

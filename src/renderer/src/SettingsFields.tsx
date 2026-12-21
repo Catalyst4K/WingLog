@@ -3,6 +3,7 @@
  * docs/plans/first-launch-setup.md), so the two can never drift apart.
  */
 
+import { FeatureSwitch } from './components/FeatureSwitch'
 import { winglogApi } from './data/winglog-api'
 import { useEffect, useState } from 'react'
 import { Info } from 'lucide-react'
@@ -17,7 +18,7 @@ import type {
   WindSpeedUnit
 } from '@shared/ipc'
 import { APP_LANGUAGE_OPTIONS } from '@shared/app-language'
-import { MAP_LANGUAGES } from './map-labels'
+import { MAP_LABEL_OPTIONS } from '@shared/map-language'
 import { trackingLabels } from './tracking-labels'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -65,6 +66,23 @@ export function SegmentedRow<T extends string>(props: {
           </SegmentButton>
         ))}
       </SegmentedGroup>
+    </SettingRow>
+  )
+}
+
+/**
+ * @param props A binary setting's label, state, optional help and setter.
+ * @returns The setting row with its switch.
+ */
+export function SwitchRow(
+  props: React.ComponentProps<typeof FeatureSwitch> & {
+    note?: string
+  }
+): React.JSX.Element {
+  const { note, ...control } = props
+  return (
+    <SettingRow label={props.label} note={note}>
+      <FeatureSwitch {...control} />
     </SettingRow>
   )
 }
@@ -153,7 +171,7 @@ export interface UnitsFieldsProps {
 export function UnitsFields(props: UnitsFieldsProps): React.JSX.Element {
   return (
     <>
-      <UnitRows {...props} />
+      <UnitRows {...props} showHybridHelp />
       <LanguageRows {...props} />
     </>
   )
@@ -162,10 +180,17 @@ export function UnitsFields(props: UnitsFieldsProps): React.JSX.Element {
 /**
  * The unit rows: weights, OFP altitudes, wind, landing distances.
  *
- * @param props Each unit setting and its change handler.
+ * @param props Unit settings, change handlers, and whether setup should explain Hybrid before selection.
  * @returns The element.
  */
-export function UnitRows(props: UnitsFieldsProps): React.JSX.Element {
+export function UnitRows(
+  props: Omit<
+    UnitsFieldsProps,
+    'appLanguage' | 'onAppLanguageChange' | 'mapLanguage' | 'onMapLanguageChange'
+  > & {
+    showHybridHelp?: boolean
+  }
+): React.JSX.Element {
   const { t } = useTranslation()
   return (
     <>
@@ -178,10 +203,6 @@ export function UnitRows(props: UnitsFieldsProps): React.JSX.Element {
         ]}
         onChange={props.onWeightUnitChange}
       />
-      {/* A note, not a popover, unlike the rows below — "Hybrid" isn't a self-explanatory
-       *  option the way Feet/Meters are, so its explanation is what the option
-       *  *means*, not a supplementary caveat. Hiding it behind a click was a
-       *  regression, not a decluttering win. */}
       <SegmentedRow
         label={t('settingsView.units.ofpAltitudes')}
         value={props.altitudeUnit}
@@ -191,7 +212,11 @@ export function UnitRows(props: UnitsFieldsProps): React.JSX.Element {
           { value: 'hybrid', label: t('settingsView.units.hybrid') }
         ]}
         onChange={props.onAltitudeUnitChange}
-        note={t('settingsView.units.hybridHint')}
+        note={
+          props.showHybridHelp || props.altitudeUnit === 'hybrid'
+            ? t('settingsView.units.hybridHint')
+            : undefined
+        }
       />
       <SegmentedRow
         label={t('settingsView.units.metarWindSpeed')}
@@ -244,7 +269,7 @@ export function LanguageRows(
       <SelectRow
         label={t('settingsView.units.mapLanguage')}
         value={props.mapLanguage}
-        options={MAP_LANGUAGES}
+        options={[...MAP_LABEL_OPTIONS, { value: 'app', label: t('settingsView.units.appLanguage') }]}
         onChange={props.onMapLanguageChange}
         hint={t('settingsView.units.mapLanguageHint')}
         hintAriaLabel={t('settingsView.units.moreInfoFor', { label: t('settingsView.units.mapLanguage') })}
@@ -294,16 +319,12 @@ export function TrackingFields(): React.JSX.Element {
   return (
     <>
       {(['autoStart', 'autoFinish'] as const).map((key) => (
-        <SegmentedRow
+        <SwitchRow
           key={key}
           label={t(`settingsView.tracking.${key}`)}
-          value={current[key] ? 'on' : 'off'}
-          options={[
-            { value: 'on', label: t('settingsView.tracking.on') },
-            { value: 'off', label: t('settingsView.tracking.off') }
-          ]}
-          onChange={(value) =>
-            runAsync('settings: change tracking', handleTrackingChange({ ...current, [key]: value === 'on' }))
+          enabled={current[key]}
+          onChange={(enabled) =>
+            runAsync('settings: change tracking', handleTrackingChange({ ...current, [key]: enabled }))
           }
           note={t(`settingsView.tracking.${key}Off`, labels)}
         />

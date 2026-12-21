@@ -1,5 +1,5 @@
 /**
- * The PC map's Layers button and the panel it opens: one row per layer, each with Off and On (glass-map-pages.md step 1, board 09). The
+ * The PC map's Layers button and the panel it opens: one row per layer, each with a switch (glass-map-pages.md step 1, board 09). The
  * phone keeps its own row of icon buttons (MapOverlays' LayersMenu).
  */
 
@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next'
 import type { NetworkAtc, NetworkTraffic, TrafficLayers } from '@shared/ipc'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { SegmentButton, SegmentedGroup } from '../settings/ui/SettingsCard'
+import { FeatureSwitch } from '@/components/FeatureSwitch'
 import { NETWORK_NAMES } from './network-names'
 
 /** What the layer controls need: whether the map is live, and each layer's state and switch. */
@@ -32,7 +32,7 @@ export interface LayerControlProps {
 }
 
 /**
- * One layer: its name, a quiet line under it when there is one, and Off and On. Pressing the side already chosen does nothing.
+ * One layer: its name, a quiet line under it when there is one, and a switch.
  *
  * @param props The layer's name, its hint, whether it is on, whether it can be switched, and the switch.
  * @returns The element.
@@ -44,24 +44,19 @@ function LayerRow(props: {
   disabled?: boolean
   onToggle: () => void
 }): React.JSX.Element {
-  const { t } = useTranslation()
-  const choose = (next: boolean): void => {
-    if (next !== props.on) props.onToggle()
-  }
   return (
-    <li className="flex items-center justify-between gap-4 border-t border-border py-1.5 first:border-t-0">
+    <li className="grid grid-cols-[minmax(0,1fr)_2.75rem] items-center gap-3 border-t border-border py-1.5 first:border-t-0">
       <span className="flex min-w-0 flex-col">
         <span className="text-sm text-foreground">{props.label}</span>
         {props.hint && <span className="text-xs text-muted-foreground">{props.hint}</span>}
       </span>
-      <SegmentedGroup label={props.label}>
-        <SegmentButton small pressed={!props.on} disabled={props.disabled} onClick={() => choose(false)}>
-          {t('flightMap.layer.off')}
-        </SegmentButton>
-        <SegmentButton small pressed={props.on} disabled={props.disabled} onClick={() => choose(true)}>
-          {t('flightMap.layer.on')}
-        </SegmentButton>
-      </SegmentedGroup>
+      <FeatureSwitch
+        label={props.label}
+        enabled={props.on}
+        disabled={props.disabled}
+        compact
+        onChange={props.onToggle}
+      />
     </li>
   )
 }
@@ -162,7 +157,11 @@ export function LayersPanel(props: LayerControlProps & { buttonClassName?: strin
           <Layers />
         </Button>
       </PopoverTrigger>
-      <PopoverContent side="left" align="start" className="w-80 p-3">
+      <PopoverContent
+        side="left"
+        align="start"
+        className="max-h-[var(--radix-popover-content-available-height)] w-80 max-w-[var(--radix-popover-content-available-width)] overflow-y-auto p-3"
+      >
         <h2 className="border-t-[3px] border-foreground pt-2 font-display text-[15px] font-bold">
           {t('flightMap.layers')}
         </h2>

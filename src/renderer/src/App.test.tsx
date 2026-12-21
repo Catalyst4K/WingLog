@@ -153,6 +153,7 @@ function makeAircraft(overrides: Partial<Aircraft> = {}): Aircraft {
     planespottersPhotoUrl: null,
     planespottersPhotographer: null,
     planespottersPageUrl: null,
+    airlineId: null,
     ...overrides
   }
 }
@@ -203,6 +204,7 @@ function makeFlight(overrides: Partial<Flight> = {}): Flight {
     onlineNetwork: null,
     onlineCallsign: null,
     goAroundsJson: null,
+    airlineId: null,
     ...overrides
   }
 }
@@ -319,6 +321,7 @@ function createWinglog(overrides: Partial<WingLogApi> = {}): WingLogApi {
     onSimConnectionStatus: vi.fn(() => () => {}),
     onSimTelemetry: vi.fn(() => () => {}),
     // FleetView (eager)
+    fleetAirlines: vi.fn().mockResolvedValue([]),
     aircraftList: vi.fn().mockResolvedValue([]),
     fleetListLastParked: vi.fn().mockResolvedValue([]),
     logbookFleetStats: vi.fn().mockResolvedValue([]),
@@ -602,6 +605,7 @@ describe('App', () => {
     expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
       'Home',
       'Fleet',
+      'Schedule',
       'Dispatch',
       'Track',
       'Ground services',
@@ -1032,7 +1036,11 @@ describe('App', () => {
 
     pointListener?.(makeTrackPoint({ phase: 'shutdown', flightId: inProgress.id }))
 
-    expect(await screen.findByText('Plan or fetch a flight to see its details here.')).toBeInTheDocument()
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('heading', { name: `${ofp.flightNumber} · ${ofp.depIcao} → ${ofp.arrIcao}` })
+      ).not.toBeInTheDocument()
+    )
     expect(
       screen.queryByText(`${ofp.flightNumber}: ${ofp.depIcao} → ${ofp.arrIcao} (altn ${ofp.altnIcao})`)
     ).not.toBeInTheDocument()

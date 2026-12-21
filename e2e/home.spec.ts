@@ -13,10 +13,24 @@ import { electronBinary } from './electron-binary'
  * on Track instead.
  */
 test('a fresh install opens on Home at zero, and its totals open the Stats tab', async () => {
-  const { window, cleanup } = await launchApp()
+  const { app, window, cleanup } = await launchApp()
   try {
     await expect(window.getByRole('tab', { name: 'Home' })).toHaveAttribute('aria-selected', 'true')
     const totals = window.getByRole('button', { name: /flights/ })
+    await expect(totals.getByText('WingLog', { exact: true })).toBeVisible()
+    const headerMark = window.locator('header [data-slot="winglog-mark"]')
+    for (const width of [760, 1280]) {
+      await app.evaluate(
+        ({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0]!.setContentSize(w, 740),
+        width
+      )
+      await expect.poll(() => window.evaluate(() => innerWidth)).toBe(width)
+      if (width === 760) await expect(headerMark).toBeHidden()
+      else await expect(headerMark).toBeInViewport({ ratio: 1 })
+      const tabs = window.locator('header [role="tab"]')
+      const tabTops = await tabs.evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().top))
+      expect(new Set(tabTops).size).toBe(1)
+    }
     await expect(totals).toContainText('Your records start with your first flight')
     await expect(window.getByRole('img', { name: '0 routes on the globe' })).toBeVisible()
     await expect(
@@ -102,7 +116,7 @@ test('a seeded logbook shows its totals on Home, and they open the Stats tab wit
         stdio: 'inherit'
       }
     )
-    const { window, cleanup } = await launchApp({ userDataDir })
+    const { app, window, cleanup } = await launchApp({ userDataDir })
     try {
       await expect(window.getByRole('tab', { name: 'Home' })).toHaveAttribute('aria-selected', 'true')
       const totals = window.getByRole('button', { name: /flights/ })
@@ -114,6 +128,24 @@ test('a seeded logbook shows its totals on Home, and they open the Stats tab wit
       await expect(window.getByRole('img', { name: '1 route on the globe' })).toBeVisible()
       await expect(window.getByRole('heading', { name: 'Last flight' })).toBeVisible()
       await expect(window.getByText('None yet. Plan your first flight in Dispatch')).toHaveCount(0)
+
+      for (const width of [1280, 960, 852, 801, 800, 799, 760]) {
+        await app.evaluate(
+          ({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0]!.setContentSize(width, 822),
+          width
+        )
+        await expect.poll(() => window.evaluate(() => innerWidth)).toBe(width)
+        await expect
+          .poll(async () => {
+            const [left, pane] = await Promise.all([
+              totals.boundingBox(),
+              window.getByTestId('home-flight-pane').boundingBox()
+            ])
+            if (!left || !pane) return false
+            return pane.x - left.x - left.width >= 16 || pane.y - left.y - left.height >= 16
+          })
+          .toBe(true)
+      }
 
       await totals.click()
       await expect(window.getByRole('tab', { name: 'Logbook' })).toHaveAttribute('aria-selected', 'true')
@@ -127,5 +159,36 @@ test('a seeded logbook shows its totals on Home, and they open the Stats tab wit
     }
   } finally {
     rmSync(userDataDir, { recursive: true, force: true })
+  }
+})
+
+test('each suggestion on Home opens Dispatch with its own two airports', async () => {
+  const { app, window, cleanup } = await launchApp()
+  try {
+    await app.evaluate(({ ipcMain }) => {
+      ipcMain.removeHandler('logbook:suggestions')
+      ipcMain.handle('logbook:suggestions', () => ({
+        from: 'EGLL',
+        fromPosition: { lat: 51.47, lon: -0.46 },
+        suggestions: ['EGCC', 'KJFK'].map((icao) => ({
+          icao,
+          flights: 2,
+          averageBlockMinutes: null,
+          lastFlownUtc: null
+        }))
+      }))
+    })
+    await window.reload()
+    for (const icao of ['EGCC', 'KJFK']) {
+      await window.getByRole('tab', { name: 'Home' }).click()
+      await window.getByTestId('home-flight-pane').getByRole('button', { name: icao }).click()
+      await expect(window.getByRole('tab', { name: 'Dispatch' })).toHaveAttribute('aria-selected', 'true')
+      const values = await window
+        .getByRole('textbox')
+        .evaluateAll((nodes) => nodes.map((node) => (node as HTMLInputElement).value))
+      expect(values).toEqual(expect.arrayContaining(['EGLL', icao]))
+    }
+  } finally {
+    await cleanup()
   }
 })

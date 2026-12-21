@@ -1,12 +1,13 @@
 /** Settings → Interface → Window: where the window goes when minimised (winglog-backend's docs/plans/tray.md). */
 
+import { FeatureSwitch } from '@/components/FeatureSwitch'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { WindowSettings, WindowSettingsPatch } from '@shared/ipc'
 import { winglogApi } from '../data/winglog-api'
 import { runAsync } from '../report-error'
 import { SegmentedRow } from '../SettingsFields'
-import { OnOffControl, SettingRow, SettingsCard } from './ui/SettingsCard'
+import { SettingRow, SettingsCard } from './ui/SettingsCard'
 
 type MinimizeChoice = 'taskbar' | 'tray'
 
@@ -54,11 +55,9 @@ export function WindowCard(): React.JSX.Element | null {
           label={t('settingsView.window.backgroundLabel')}
           note={t('settingsView.window.backgroundNote')}
         >
-          <OnOffControl
+          <FeatureSwitch
             label={t('settingsView.window.backgroundLabel')}
             enabled={settings.hostOnly}
-            onText={t('lan.settings.on')}
-            offText={t('lan.settings.off')}
             onChange={(hostOnly) => change({ hostOnly })}
           />
         </SettingRow>
@@ -68,11 +67,9 @@ export function WindowCard(): React.JSX.Element | null {
           label={t('settingsView.window.startWithWindowsLabel')}
           note={t('settingsView.window.startWithWindowsNote')}
         >
-          <OnOffControl
+          <FeatureSwitch
             label={t('settingsView.window.startWithWindowsLabel')}
             enabled={settings.startWithWindows}
-            onText={t('lan.settings.on')}
-            offText={t('lan.settings.off')}
             onChange={(startWithWindows) => change({ startWithWindows })}
           />
         </SettingRow>

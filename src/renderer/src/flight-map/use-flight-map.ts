@@ -6,7 +6,8 @@
 
 import { useContext, useEffect, useRef, useState, type RefObject } from 'react'
 import type { GeoJSONSource, Map as MapLibreMap, Marker } from 'maplibre-gl'
-import type { MapLanguage, TrackPoint } from '@shared/ipc'
+import type { TrackPoint } from '@shared/ipc'
+import type { MapLabelLanguage } from '@shared/map-language'
 import { followBand, zoomForBand, type FollowBand } from '../follow-zoom'
 import { mapInteraction } from '../map-interaction'
 import { updateSourceData } from '../map-source'
@@ -107,7 +108,7 @@ export interface MapInstance {
  */
 export function useMapInstance(
   live: boolean,
-  mapLanguage: MapLanguage,
+  mapLanguage: MapLabelLanguage,
   carriedRef: RefObject<MapCamera | null>
 ): MapInstance {
   const mapContainerRef = useRef<HTMLDivElement>(null)
@@ -248,7 +249,7 @@ export function useRouteLayers(
     live: boolean
     trackLoading: boolean
     followingAircraftRef: RefObject<boolean>
-    mapLanguage: MapLanguage
+    mapLanguage: MapLabelLanguage
     routeIsApproximate: boolean
   }
 ): void {

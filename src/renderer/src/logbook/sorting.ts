@@ -121,6 +121,13 @@ const LANDING_COMPARATORS: Record<LandingSortKey, (a: LandingListRow, b: Landing
 }
 
 /**
+ * @returns The comparators used by the Landings table and its parent view.
+ */
+export function landingComparators(): typeof LANDING_COMPARATORS {
+  return LANDING_COMPARATORS
+}
+
+/**
  * Orders two landings by one column.
  *
  * @param a The first landing.

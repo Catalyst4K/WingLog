@@ -42,7 +42,8 @@ const FULL_AIRCRAFT: Aircraft = {
   customPhoto: null,
   planespottersPhotoUrl: null,
   planespottersPhotographer: null,
-  planespottersPageUrl: null
+  planespottersPageUrl: null,
+  airlineId: null
 }
 
 const MINIMAL_AIRCRAFT: Aircraft = {
@@ -66,7 +67,8 @@ const MINIMAL_AIRCRAFT: Aircraft = {
   customPhoto: null,
   planespottersPhotoUrl: null,
   planespottersPhotographer: null,
-  planespottersPageUrl: null
+  planespottersPageUrl: null,
+  airlineId: null
 }
 
 function buildWinglog(overrides: Partial<WingLogApi> = {}): WingLogApi {

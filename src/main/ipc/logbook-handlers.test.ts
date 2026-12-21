@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import type { BrowserWindow } from 'electron'
 import { IpcChannels, type NewTrackPoint, type SimTelemetry } from '@shared/ipc'
-import { createAircraft } from '../db/aircraft-repo'
+import { createAirline, deleteAirline } from '../db/airline-repo'
+import { createAircraft, updateAircraft } from '../db/aircraft-repo'
 import { createDb, type WingLogDb } from '../db/client'
 import { completeFlight, createFlight, recordOff, recordOn, startFlight } from '../db/flight-repo'
 import { createLanding } from '../db/landing-repo'
@@ -87,6 +88,25 @@ describe('logbook IPC handlers', () => {
     const ipc = fakeIpc()
     invoke = ipc.invoke
     registerLogbookHandlers(ipc.ipcMain, { db, window, scheduleBackgroundSync: sync })
+  })
+
+  it('filters by historical airline, with tombstoned airlines still included under All', () => {
+    const airline = createAirline(db, { name: 'Kestrel Atlantic' })
+    const plane = createAircraft(db, { registration: 'G-WING', icaoType: 'A320', airlineId: airline.id })
+    const flight = createFlight(db, { aircraftId: plane.id, depIcao: 'EGLL', arrIcao: 'EGKK' })
+    startFlight(db, flight.id, 6000)
+    completeFlight(db, flight.id, 3000)
+    updateAircraft(db, { id: plane.id, airlineId: null })
+    expect(invoke(IpcChannels.logbookListCompletedFlights, airline.id)).toEqual([
+      expect.objectContaining({ id: flight.id })
+    ])
+    expect(invoke(IpcChannels.logbookGetStats, null)).toMatchObject({ totalFlights: 1 })
+    deleteAirline(db, airline.id, { keepAircraftActive: true })
+    expect(invoke(IpcChannels.logbookGetStats)).toMatchObject({ totalFlights: 2 })
+    expect(invoke(IpcChannels.logbookListCompletedFlights)).toEqual(
+      expect.arrayContaining([expect.objectContaining({ airlineId: airline.id })])
+    )
+    expect(() => invoke(IpcChannels.logbookGetStats, airline.id)).toThrow()
   })
 
   it('lists the points a client has from the sim PC for the flight being tracked there, and the database’s for any other', () => {

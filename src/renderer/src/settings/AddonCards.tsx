@@ -1,5 +1,6 @@
 /** Settings → SimBrief and Navigraph, GSX and ATC: the SimBrief credentials, GSX, GSX Remote and BeyondATC cards. */
 
+import { FeatureSwitch } from '@/components/FeatureSwitch'
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
@@ -8,7 +9,7 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { NavigraphLogo } from '../NavigraphLogo'
 import { asyncHandler, runAsync } from '../report-error'
-import { OnOffControl, SettingRow, SettingsCard, StatusBadge } from './ui/SettingsCard'
+import { SettingRow, SettingsCard, StatusBadge } from './ui/SettingsCard'
 import type {
   BeyondAtcSettingsState,
   GsxRemoteSettingsState,
@@ -116,11 +117,9 @@ export function GsxCard(props: { gsx: GsxSettingsState }): React.JSX.Element {
   return (
     <SettingsCard title={t('settingsView.gsx.cardTitle')} description={t('settingsView.gsx.description')}>
       <SettingRow label={t('settingsView.gsx.enabled')}>
-        <OnOffControl
+        <FeatureSwitch
           label={t('settingsView.gsx.enabled')}
           enabled={gsx.enabled}
-          onText={t('settingsView.gsx.on')}
-          offText={t('settingsView.gsx.off')}
           onChange={asyncHandler('SettingsView handleGsxToggle', props.gsx.toggle)}
         />
       </SettingRow>
@@ -214,11 +213,9 @@ export function GsxRemoteCard(props: { gsxRemote: GsxRemoteSettingsState }): Rea
       description={t('settingsView.gsxRemote.description')}
     >
       <SettingRow label={t('settingsView.gsxRemote.enabled')}>
-        <OnOffControl
+        <FeatureSwitch
           label={t('settingsView.gsxRemote.enabled')}
           enabled={r.settings.enabled}
-          onText={t('settingsView.gsxRemote.on')}
-          offText={t('settingsView.gsxRemote.off')}
           onChange={asyncHandler('SettingsView handleGsxRemoteToggle', r.toggle)}
         />
       </SettingRow>
@@ -278,11 +275,9 @@ export function BeyondAtcCard(props: { beyondAtc: BeyondAtcSettingsState }): Rea
       description={t('settingsView.beyondAtc.description')}
     >
       <SettingRow label={t('settingsView.beyondAtc.enabled')}>
-        <OnOffControl
+        <FeatureSwitch
           label={t('settingsView.beyondAtc.enabled')}
           enabled={b.settings.enabled}
-          onText={t('settingsView.beyondAtc.on')}
-          offText={t('settingsView.beyondAtc.off')}
           onChange={asyncHandler('SettingsView handleBeyondAtcToggle', b.toggle)}
         />
       </SettingRow>

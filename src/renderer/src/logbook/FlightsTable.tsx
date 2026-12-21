@@ -1,5 +1,9 @@
 /** The Logbook's flights tab. */
 
+import { ShowOnGlobeButton } from '../components/ShowOnGlobeButton'
+import { cn } from '@/lib/utils'
+import type { Airline } from '@shared/ipc'
+import { AirlineMark } from '../airlines/AirlineMark'
 import { useTranslation } from 'react-i18next'
 import type { LogbookFlight, WeightUnit } from '@shared/ipc'
 import { Badge } from '@/components/ui/badge'
@@ -36,6 +40,7 @@ export function FlightsTable(props: {
   onSort: (key: SortKey) => void
   registrationFor: (flight: LogbookFlight) => string
   /** The IATA code of the airline of the flight's fleet aircraft, for the logo before the flight number. */
+  airlineFor?: (flight: LogbookFlight) => Airline | undefined
   operatorIataFor: (flight: LogbookFlight) => string | null
   scoreFor: (flightId: number) => number | null
   landingCountFor: (flightId: number) => number
@@ -57,7 +62,12 @@ export function FlightsTable(props: {
         <TableHeader>
           <TableRow>
             {sortColumns(t).map((col) => (
-              <TableHead key={col.key} className={col.className}>
+              <TableHead
+                key={col.key}
+                className={
+                  col.key === 'fuel' ? cn(col.className, 'min-[1080px]:max-[1280px]:hidden') : col.className
+                }
+              >
                 {col.label}
               </TableHead>
             ))}
@@ -79,7 +89,7 @@ export function FlightsTable(props: {
   }
   return (
     // Board 12: quiet column headings under the 3 px rule, hairlines between taller rows, the figures in the mono face.
-    <div className="flex flex-col gap-6 border-t-[3px] border-foreground @3xl:border-t-0 @3xl:[&_tbody_tr]:h-12 [&_th]:text-[13px] [&_th]:font-normal [&_th]:text-muted-foreground [&_thead]:hidden @3xl:[&_thead]:table-header-group @3xl:[&_thead_tr]:border-t-[3px] @3xl:[&_thead_tr]:border-foreground">
+    <div className="flex flex-col gap-6 border-t-[3px] border-foreground @3xl:border-t-0 @3xl:[&_tbody_tr]:h-11 [&_th]:text-[13px] [&_th]:font-normal [&_th]:text-muted-foreground [&_thead]:hidden @3xl:[&_thead]:table-header-group @3xl:[&_thead_tr]:border-t-[3px] @3xl:[&_thead_tr]:border-foreground">
       <Table className="@3xl:table-fixed">
         <TableHeader>
           <TableRow>
@@ -91,20 +101,23 @@ export function FlightsTable(props: {
                 activeKey={props.sortKey}
                 dir={props.sortDir}
                 onSort={props.onSort}
-                className={col.className}
+                className={
+                  col.key === 'fuel' ? cn(col.className, 'min-[1080px]:max-[1280px]:hidden') : col.className
+                }
               />
             ))}
           </TableRow>
         </TableHeader>
         <TableBody>
           {props.flights.map((f) => {
+            const focus = props.rowFocus?.(f)
             const landingCount = props.landingCountFor(f.id)
             return (
               <TableRow
                 key={f.id}
                 {...listRowProps({
                   onOpen: () => props.onOpen(f.id),
-                  focus: props.rowFocus?.(f),
+                  focus,
                   pinned: props.pinnedId === f.id
                 })}
                 className={`${LIST_ROW_CLASS} flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-2 py-2.5 after:order-4 after:h-0 after:basis-full after:content-[''] @3xl:table-row @3xl:p-0 @3xl:after:hidden`}
@@ -114,7 +127,7 @@ export function FlightsTable(props: {
                 </TableCell>
                 <TableCell className="order-1 p-0 @3xl:order-none @3xl:p-2">
                   <span className="inline-flex items-center gap-2.5">
-                    <AirlineLogo iata={props.operatorIataFor(f)} size={20} />
+                    <FlightAirline airline={props.airlineFor?.(f)} operator={props.operatorIataFor(f)} />
                     <span className="font-display font-bold tracking-[-0.01em]">{f.flightNumber ?? '—'}</span>
                     {f.onlineNetwork && (
                       <Badge
@@ -134,6 +147,7 @@ export function FlightsTable(props: {
                 </TableCell>
                 <TableCell className="order-2 min-w-0 flex-1 p-0 @3xl:order-none @3xl:p-2">
                   {displayIcao(f.depIcao)} → {displayIcao(f.arrIcao)}
+                  <ShowOnGlobeButton onShow={focus?.onShowOnGlobe} />
                 </TableCell>
                 <TableCell className="order-5 p-0 text-[13px] text-muted-foreground @3xl:p-2 @3xl:text-[length:inherit] before:mr-2.5 before:content-['·'] @3xl:before:content-none">
                   {props.registrationFor(f)}
@@ -144,7 +158,7 @@ export function FlightsTable(props: {
                     words={(time) => t('logbookView.listRow.block', { time })}
                   />
                 </TableCell>
-                <TableCell className="order-5 p-0 text-[13px] text-muted-foreground @3xl:p-2 @3xl:text-[length:inherit] before:mr-2.5 before:content-['·'] @3xl:before:content-none font-mono @3xl:text-right @3xl:text-sm">
+                <TableCell className="min-[1080px]:max-[1280px]:hidden order-5 p-0 text-[13px] text-muted-foreground @3xl:p-2 @3xl:text-[length:inherit] before:mr-2.5 before:content-['·'] @3xl:before:content-none font-mono @3xl:text-right @3xl:text-sm">
                   {formatWeight(f.fuelBurnKg, props.weightUnit)}
                 </TableCell>
                 <TableCell className="order-3 p-0 @3xl:order-none @3xl:p-2 @3xl:text-right">
@@ -163,5 +177,15 @@ export function FlightsTable(props: {
         </TableBody>
       </Table>
     </div>
+  )
+}
+
+function FlightAirline(props: { airline?: Airline; operator: string | null }): React.JSX.Element {
+  return props.airline ? (
+    <span aria-label={props.airline.name} role="img">
+      <AirlineMark airline={props.airline} />
+    </span>
+  ) : (
+    <AirlineLogo iata={props.operator} size={20} />
   )
 }

@@ -77,7 +77,7 @@ describe('usePcSettings', () => {
       appLanguage: 'de',
       systemLocale: 'de-DE',
       theme: 'dark',
-      mapLanguage: 'fr'
+      mapLanguage: 'app'
     }
     const { link } = fakeLink({ ...ANSWERS, 'settings.display': () => Promise.resolve(looks) })
     const { result } = renderHook(() => usePcSettings(link))
@@ -86,7 +86,7 @@ describe('usePcSettings', () => {
       appLanguage: 'de',
       systemLocale: 'de-DE',
       theme: 'dark',
-      mapLanguage: 'fr'
+      mapLanguage: 'app'
     })
 
     const junk = { ...looks, appLanguage: 'klingon', systemLocale: 42, theme: 'neon', mapLanguage: 'xx' }

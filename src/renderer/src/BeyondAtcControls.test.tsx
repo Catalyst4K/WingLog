@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { BeyondAtcFrequencyOption } from '@shared/ipc'
 import { EMPTY_BEYONDATC_STATE } from '@shared/beyondatc-state'
@@ -75,9 +75,7 @@ describe('BeyondAtcRadios while the pilot is online', () => {
     const onSetAutoTune = vi.fn()
     render(<BeyondAtcRadios {...makeRadiosProps({ autoTune: true, onSetAutoTune })} />)
     expect(await screen.findByRole('alert')).toHaveTextContent("BeyondATC's auto-tune is on")
-    expect(
-      within(screen.getByRole('group', { name: 'Auto-tune' })).getByRole('button', { name: 'On' })
-    ).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('switch', { name: 'Auto-tune' })).toHaveAttribute('aria-checked', 'true')
     expect(onSetAutoTune).not.toHaveBeenCalled()
   })
 
@@ -89,7 +87,7 @@ describe('BeyondAtcRadios while the pilot is online', () => {
     ).toBeInTheDocument()
     expect(screen.queryByText('COM1')).not.toBeInTheDocument()
     expect(screen.queryByText('COM2')).not.toBeInTheDocument()
-    expect(screen.getByRole('group', { name: 'Auto-tune' })).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: 'Auto-tune' })).toBeInTheDocument()
   })
 
   it('shows COM1 and COM2 as usual when the pilot is offline', async () => {
@@ -128,12 +126,12 @@ describe('Desktop radio readings', () => {
     const automation = screen.getByRole('button', { name: /Automation/ })
     expect(automation).toHaveAttribute('aria-expanded', 'false')
     expect(automation).toHaveTextContent('Auto-tune on · Auto-respond off · Auto step climb off')
-    expect(screen.queryByRole('group', { name: 'Auto-tune' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('switch', { name: 'Auto-tune' })).not.toBeInTheDocument()
     await userEvent.click(automation)
     expect(automation).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByRole('group', { name: 'Auto-tune' })).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: 'Auto-respond' })).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: 'Auto step climb' })).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: 'Auto-tune' })).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: 'Auto-respond' })).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: 'Auto step climb' })).toBeInTheDocument()
   })
 })
 
@@ -403,19 +401,11 @@ describe('BeyondAtcRadios', () => {
       />
     )
 
-    expect(
-      within(screen.getByRole('group', { name: 'Auto-tune' })).getByRole('button', { name: 'On' })
-    ).toHaveAttribute('aria-pressed', 'true')
-    expect(
-      within(screen.getByRole('group', { name: 'Auto-respond' })).getByRole('button', { name: 'Off' })
-    ).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('switch', { name: 'Auto-tune' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('switch', { name: 'Auto-respond' })).toHaveAttribute('aria-checked', 'false')
 
-    await user.click(
-      within(screen.getByRole('group', { name: 'Auto-tune' })).getByRole('button', { name: 'Off' })
-    )
-    await user.click(
-      within(screen.getByRole('group', { name: 'Auto-respond' })).getByRole('button', { name: 'On' })
-    )
+    await user.click(screen.getByRole('switch', { name: 'Auto-tune' }))
+    await user.click(screen.getByRole('switch', { name: 'Auto-respond' }))
 
     expect(onSetAutoTune).toHaveBeenCalledWith(false)
     expect(onSetAutoRespond).toHaveBeenCalledWith(true)
@@ -437,11 +427,7 @@ describe('BeyondAtcRadios — auto step climb', () => {
     const onSetStepClimb = vi.fn()
     render(<BeyondAtcRadios {...makeRadiosProps({ stepClimb: OFF, onSetStepClimb })} />)
 
-    await userEvent
-      .setup()
-      .click(
-        within(screen.getByRole('group', { name: 'Auto step climb' })).getByRole('button', { name: 'On' })
-      )
+    await userEvent.setup().click(screen.getByRole('switch', { name: 'Auto step climb' }))
     expect(onSetStepClimb).toHaveBeenCalledWith(true)
   })
 
@@ -457,9 +443,7 @@ describe('BeyondAtcRadios — auto step climb', () => {
         })}
       />
     )
-    expect(
-      within(screen.getByRole('group', { name: 'Auto step climb' })).getByRole('button', { name: 'On' })
-    ).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('switch', { name: 'Auto step climb' })).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByText('Next step: FL350 at DENAK, 42 nm')).toBeInTheDocument()
   })
 

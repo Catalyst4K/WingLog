@@ -259,16 +259,6 @@
       "timeOfDay": "隨時間變化",
       "plain": "固定"
     },
-    "pageLede": {
-      "general": "單位、語言、WingLog 的外觀與記錄方式。",
-      "accounts": "你的 SimBrief 用戶名稱，以及用於程序的 Navigraph。",
-      "gsx": "在 WingLog 中使用地勤服務，並把 GSX 收據附到航班上。",
-      "beyondAtc": "在 WingLog 中讀取 BeyondATC 的指令。",
-      "online": "在 VATSIM 或 IVAO 上飛行：附近誰在線，以及提交飛行計劃。",
-      "navdata": "WingLog 為程序讀取的模擬器導航資料。",
-      "data": "匯入或匯出機隊和飛行紀錄冊。",
-      "about": "版本、手冊和更新。"
-    },
     "status": {
       "updateReady": "更新已就緒",
       "connected_other": "已連接 {{count}} 部"
@@ -380,6 +370,7 @@
   },
   "app": {
     "tabs": {
+      "schedule": "航班計劃",
       "home": "首頁",
       "fleet": "機隊",
       "dispatch": "簽派",
@@ -438,7 +429,77 @@
       "dismiss": "忽略"
     },
     "whatsNewTitle": "WingLog 2.0 新功能",
-    "whatsNewBody": "主頁、自建航空公司和時間表。完整列表請見「設定 → 關於和更新」。"
+    "whatsNewBody": "首頁、自建航空公司和航班計劃。完整列表請見「設定 → 關於和更新」。"
+  },
+  "lists": {
+    "collapse": "收起",
+    "showAll": "顯示全部（{{count}} 項）",
+    "viewGlobe": "查看地球儀",
+    "showOnGlobe": "在地球儀上顯示"
+  },
+  "schedule": {
+    "add": "新增航班",
+    "edit": "編輯計劃航班",
+    "delete": "刪除計劃航班",
+    "deleteHint": "從航班計劃中移除此航班？",
+    "aircraft": "飛機",
+    "to": "目的機場（ICAO）",
+    "number": "航班編號",
+    "out": "推出時間（UTC）",
+    "utc": "請輸入 UTC 出發日期與時間。",
+    "expected": "飛機預計位於 {{icao}}。",
+    "overdue": "已超過出發時間",
+    "fly": "立即飛行",
+    "inDispatch": "簽派準備中",
+    "flying": "飛行中",
+    "openDispatch": "開啟簽派",
+    "openTrack": "開啟追蹤",
+    "syncing": "正在等待航班同步",
+    "replace": "取代簽派中的計劃？",
+    "replaceHint": "此計劃航班將取代簽派中顯示的計劃。",
+    "empty": "此機隊沒有計劃航班。",
+    "actions": "計劃航班操作",
+    "loadError": "無法載入航班計劃。",
+    "next": "下一個計劃航班",
+    "from": "起飛機場（ICAO）"
+  },
+  "ownFleet": {
+    "since": "自 {{date}} 起",
+    "all": "全部",
+    "personal": "個人",
+    "new": "新增航空公司",
+    "edit": "編輯航空公司",
+    "move": "移入飛機…",
+    "delete": "刪除航空公司",
+    "save": "儲存",
+    "cancel": "取消",
+    "fleet": "機隊",
+    "hint": "選擇個人或自己的航空公司。SimBrief 使用營運商資料。",
+    "editHint": "航空公司標誌會顯示在「機隊」、「航班計劃」和「飛行紀錄冊」中。",
+    "history": "已完成的航班仍屬於原航空公司。",
+    "name": "名稱",
+    "icao": "ICAO",
+    "iata": "IATA",
+    "callsign": "呼號",
+    "hubIcao": "樞紐機場（ICAO）",
+    "colour": "顏色",
+    "choose": "選擇圖片…",
+    "replace": "更換圖片…",
+    "code": "使用 IATA 代碼",
+    "used": "已有真實航空公司使用 {{code}}。你仍可使用此代碼。",
+    "consequences": "刪除 {{name}} 及其計劃航班？現役飛機（{{total}} 架）將轉到個人機隊並退役。已完成的航班保留航空公司名稱。",
+    "keep": "轉到個人機隊後保持現役",
+    "colours": {
+      "teal": "藍綠色",
+      "navy": "海軍藍",
+      "brick": "磚紅色",
+      "green": "綠色",
+      "purple": "紫色",
+      "orange": "橙色",
+      "charcoal": "炭灰色",
+      "crimson": "緋紅色",
+      "custom": "自訂顏色"
+    }
   },
   "fleetView": {
     "globeLabel": "你的飛機所在位置",
@@ -456,7 +517,7 @@
     "sortColumns": {
       "registration": "登記標記",
       "type": "機型",
-      "airline": "航空公司",
+      "airline": "營運商",
       "location": "機場",
       "hours": "飛行時數",
       "flights": "航班數",
@@ -785,7 +846,6 @@
     "starting": "正在開始…",
     "fly": "開始飛行",
     "discardPlan": "放棄計劃",
-    "planOrFetchPrompt": "編製或擷取飛行計劃後，即可在此查看詳情。",
     "usedDefaultAirframe": "此計劃使用了 SimBrief 的預設機體，而不是 {{registration}} 已儲存的設定（{{airframeId}}）。已儲存的 ID 可能有誤。",
     "planGenerated": "計劃已產生。",
     "savedAirframeTo": "已將此機型設定檔儲存到 {{registration}}。",
@@ -1034,6 +1094,7 @@
     "title": "地面服務"
   },
   "gsxRemotePanel": {
+    "noStandPicture": "此位置沒有可用的停機位示意圖。",
     "atcStand": "停機位 {{stand}}（ATC 指定）",
     "loading": "載入中…",
     "notConfigured": "GSX 遙距控制已關閉。請在設定 → GSX中啟用並設定連接埠。",
@@ -1523,7 +1584,9 @@
       "mostFlownFirst": "飛得最多的在前",
       "empty": "由這裏出發的航線會在你的第一個航班之後顯示。",
       "none": "暫時沒有由這裏出發的航班。",
-      "openDispatch": "開啟簽派"
+      "openDispatch": "開啟簽派",
+      "replaceHint": "飛往 {{icao}} 的航班將取代簽派中顯示的計劃。",
+      "replace": "取代計劃"
     },
     "pair": {
       "title": "與模擬飛行電腦配對"

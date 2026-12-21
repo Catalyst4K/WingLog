@@ -14,6 +14,7 @@ export interface RowFocusHandlers {
   onPointerLeave: () => void
   onFocus: () => void
   onBlur: () => void
+  onShowOnGlobe?: () => void
 }
 
 /**
@@ -63,10 +64,31 @@ export function useListFocus(): {
       onPointerEnter: () => point(key, centre),
       onPointerLeave: leave,
       onFocus: () => point(key, centre),
-      onBlur: leave
+      onBlur: leave,
+      onShowOnGlobe: () => {
+        cancel()
+        tracker.select(key)
+        setTurnTo({ key, centre })
+      }
     }),
-    [point, leave]
+    [point, leave, cancel, tracker]
   )
   const onGlobeMoved = useCallback(() => tracker.release(), [tracker])
   return { turnTo, pinnedKey: turnTo?.key ?? null, rowHandlers, onGlobeMoved }
+}
+
+/**
+ * @param handlers The row's focus and explicit selection handlers.
+ * @param reveal Moves focus to the globe in a stacked layout.
+ * @returns The handlers with the explicit action also revealing the globe.
+ */
+export function withGlobeReveal(handlers: RowFocusHandlers, reveal?: () => void): RowFocusHandlers {
+  if (!reveal) return handlers
+  return {
+    ...handlers,
+    onShowOnGlobe: () => {
+      handlers.onShowOnGlobe?.()
+      reveal()
+    }
+  }
 }

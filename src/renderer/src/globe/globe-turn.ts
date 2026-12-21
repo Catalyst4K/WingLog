@@ -82,6 +82,8 @@ export interface RestTracker<Key> {
   settle: (nowMs: number) => Key | null
   /** The row the globe was last turned to, which the list keeps marked. Null before any row has been rested on. */
   pinned: () => Key | null
+  /** An explicit selection pins immediately and clears the pending rest. */
+  select: (key: Key) => void
   /** The pilot has moved the globe away from the pin: the pin stays marked, and a rest on it turns the globe back (L1). */
   release: () => void
 }
@@ -114,6 +116,11 @@ export function createRestTracker<Key>(restMs: number = REST_MS): RestTracker<Ke
       return pin
     },
     pinned: () => pin,
+    select: (key) => {
+      pointed = null
+      pin = key
+      onPin = true
+    },
     release: () => {
       onPin = false
     }

@@ -1,8 +1,12 @@
 /** What the second-screen server tells a device about the flight, read-only and assembled here so no database handle crosses. */
 
 import type { Flight, LanDeviceKind, LanFlightSnapshot, ProcedureSelection } from '@shared/ipc'
+import { eq } from 'drizzle-orm'
+import { airline } from '../db/schema'
 import { screenOfp } from '@shared/screen-ofp'
 import type { WingLogDb } from '../db/client'
+import { getAirlineById } from '../db/airline-repo'
+import { storedAirlineLogo } from '../airlines/stored-logo'
 import { getLiveAircraftById } from '../db/aircraft-repo'
 import { getFlightUuidById, getLiveFlight, listFlightSummaries } from '../db/flight-repo'
 import { listTrackPoints } from '../db/track-point-repo'
@@ -62,7 +66,8 @@ export function lanFlightKey(db: WingLogDb, activeFlightId: number | undefined):
         flight.flightNumber,
         flight.depIcao,
         flight.arrIcao,
-        flight.actualOnUtc
+        flight.actualOnUtc,
+        airlineRevision(db, flight.airlineId)
       ])
     : 'none'
 }
@@ -96,6 +101,7 @@ export function lanFlightSnapshot(
       registration: aircraft?.registration ?? null,
       icaoType: aircraft?.icaoType ?? null,
       operatorIata: aircraft?.operatorIata ?? null,
+      ...flightAirlineMark(db, flight.airlineId),
       ofpJson: flight.ofpJson,
       selection: chosen ?? {
         departureRunway: flight.selectedDepartureRunway,
@@ -110,4 +116,25 @@ export function lanFlightSnapshot(
     },
     trackPoints: listTrackPoints(db, flight.id)
   }
+}
+
+function flightAirlineMark(
+  db: WingLogDb,
+  id: number | null
+): Pick<LanFlightSnapshot['flight'], 'airlineMark'> {
+  const row = id === null ? undefined : getAirlineById(db, id)
+  if (!row || !row.name.trim() || row.name.length > 80 || /\p{Cc}/u.test(row.name)) return {}
+  return {
+    airlineMark: {
+      name: row.name,
+      iata: row.iata && /^[A-Z0-9]{2}$/.test(row.iata) ? row.iata : null,
+      colour: row.colour && /^#[0-9a-f]{6}$/i.test(row.colour) ? row.colour : null,
+      logo: storedAirlineLogo(row.logo) ? row.logo : null
+    }
+  }
+}
+
+function airlineRevision(db: WingLogDb, id: number | null): string | null {
+  if (id === null) return null
+  return db.select({ at: airline.updatedAt }).from(airline).where(eq(airline.id, id)).get()?.at ?? null
 }

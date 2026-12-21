@@ -4,11 +4,13 @@
  * every section, each saying what fills it. "Next on the schedule" joins it with the Schedule (`virtual-airline.md`).
  */
 
+import type { ScheduledFlight } from '@shared/ipc'
 import { ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { Aircraft, Flight, LogbookFlight } from '@shared/ipc'
 import { flightDate } from '@shared/flight-date'
 import { Button } from '@/components/ui/button'
+import type { DraftRoute } from '../app/use-app-state'
 import { SectionHeading } from '@/components/SectionHeading'
 import { cn } from '@/lib/utils'
 import { AirlineLogo } from '../AirlineLogo'
@@ -23,8 +25,11 @@ const MS_PER_MINUTE = 60_000
 
 /** Where the pane's sections lead. */
 export interface PaneActions {
+  onOpenSchedule?: () => void
   onOpenTrack: () => void
   onOpenDispatch: () => void
+  /** Opens Dispatch with a suggested flight's two airports filled in. */
+  onPlanRoute: (route: DraftRoute) => void
   onOpenFlight: (flightId: number) => void
 }
 
@@ -35,7 +40,7 @@ export interface PaneActions {
  * @returns The element.
  */
 export function HomePane(
-  props: { data: HomeData; layout: 'column' | 'sheet' } & PaneActions
+  props: { data: HomeData; layout: 'column' | 'sheet'; nextScheduled?: ScheduledFlight | null } & PaneActions
 ): React.JSX.Element {
   const { data } = props
   const empty = data.stats.totals.flights === 0
@@ -48,11 +53,15 @@ export function HomePane(
       onOpenFlight={props.onOpenFlight}
     />
   )
-  const from = <FromHereSection data={data} empty={empty} onOpenDispatch={props.onOpenDispatch} />
+  const from = <FromHereSection data={data} empty={empty} onPlanRoute={props.onPlanRoute} />
+  const next = props.nextScheduled && (
+    <NextScheduled row={props.nextScheduled} onOpen={props.onOpenSchedule} />
+  )
   if (props.layout === 'sheet') {
     return (
       <div className="flex flex-col gap-3.5">
         {data.flightNow && <FlightNowSection now={data.flightNow} sheet onOpenTrack={props.onOpenTrack} />}
+        {next}
         <div className="grid grid-cols-2 gap-5">
           {last}
           {from}
@@ -63,6 +72,7 @@ export function HomePane(
   return (
     <div className="flex flex-col gap-3.5">
       {data.flightNow && <FlightNowSection now={data.flightNow} onOpenTrack={props.onOpenTrack} />}
+      {next}
       {last}
       {from}
     </div>
@@ -166,7 +176,7 @@ function FlightNowSection(props: {
   const details = (
     <>
       <FlightName flight={flight} aircraft={aircraft} size="lg" />
-      <span className="block font-mono text-[15px]">
+      <span className="block font-mono text-[15px] font-semibold">
         {displayIcao(flight.depIcao)} → {displayIcao(flight.arrIcao)}
       </span>
       <span className="block text-sm text-muted-foreground">{aircraftLine(flight, aircraft)}</span>
@@ -267,15 +277,16 @@ function LastFlightSection(props: {
 }
 
 /**
- * Where to fly from the current airport: the places flown to from there before, most flown first, each opening Dispatch.
+ * Where to fly from the current airport: the places flown to from there before, most flown first, each opening Dispatch
+ * with the route filled in.
  *
- * @param props Home's data, whether the logbook is empty, and what opens Dispatch.
+ * @param props Home's data, whether the logbook is empty, and what plans a route.
  * @returns The element.
  */
 function FromHereSection(props: {
   data: HomeData
   empty: boolean
-  onOpenDispatch: () => void
+  onPlanRoute: (route: DraftRoute) => void
 }): React.JSX.Element {
   const { t } = useTranslation()
   const { from, suggestions } = props.data.suggestions
@@ -288,7 +299,7 @@ function FromHereSection(props: {
   return (
     <section className="min-w-0">
       <SectionHeading
-        title={title}
+        title={from ? <span className="text-lg">{title}</span> : title}
         aside={suggestions.length > 0 ? t('home.fromHere.mostFlownFirst') : undefined}
       />
       {suggestions.length === 0 ? (
@@ -302,7 +313,7 @@ function FromHereSection(props: {
               <button
                 type="button"
                 title={t('home.fromHere.openDispatch')}
-                onClick={props.onOpenDispatch}
+                onClick={() => from && props.onPlanRoute({ depIcao: from, arrIcao: suggestion.icao })}
                 className="flex min-h-[42px] w-full items-center gap-2 rounded-md text-left outline-none hover:bg-foreground/5 focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <b className="font-mono">{suggestion.icao}</b>
@@ -318,6 +329,31 @@ function FromHereSection(props: {
           ))}
         </ul>
       )}
+    </section>
+  )
+}
+
+function NextScheduled(props: { row: ScheduledFlight; onOpen?: () => void }): React.JSX.Element {
+  const { t, i18n } = useTranslation()
+  const row = props.row
+  const date = new Intl.DateTimeFormat(i18n.language, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'UTC'
+  }).format(new Date(row.scheduledOutUtc))
+  return (
+    <section>
+      <SectionHeading title={t('schedule.next')} />
+      <Button
+        variant="ghost"
+        className="h-auto w-full justify-between gap-2 whitespace-normal text-left"
+        onClick={props.onOpen}
+      >
+        <span>
+          {row.depIcao} → {row.arrIcao}
+        </span>
+        <span className="font-mono text-xs">{date} UTC</span>
+      </Button>
     </section>
   )
 }

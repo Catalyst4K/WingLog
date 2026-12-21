@@ -9,6 +9,8 @@ import {
   type ReactNode,
   type RefObject
 } from 'react'
+import { useTranslation } from 'react-i18next'
+import { resolveMapLabelLanguage } from '@shared/map-language'
 import type { FlightPhase, MapLanguage, SimTelemetry, TrackPoint } from '@shared/ipc'
 import { useFoldedAttribution } from './flight-map/use-folded-attribution'
 import { cn } from '@/lib/utils'
@@ -257,7 +259,9 @@ function FlightMapView({
   const trackPoints = useMemo(() => filterVisibleTrackPoints(rawTrackPoints), [rawTrackPoints])
   const hasAircraft = trackPoints.length > 0
   const { followEnabled, setFollowEnabled, followingAircraftRef } = useFollowToggle(live, hasAircraft)
-  const instance = useMapInstance(live, mapLanguage, carriedRef)
+  const { i18n } = useTranslation()
+  const labelLanguage = resolveMapLabelLanguage(mapLanguage, i18n.resolvedLanguage)
+  const instance = useMapInstance(live, labelLanguage, carriedRef)
   const { mapContainerRef, mapRef, mapReady, framed } = instance
   const underSheet = sheetLayout(sheet, page, routeIsApproximate)
   useFoldedAttribution(mapRef, mapReady, underSheet.foldAttribution)
@@ -268,7 +272,7 @@ function FlightMapView({
     live,
     trackLoading,
     followingAircraftRef,
-    mapLanguage,
+    mapLanguage: labelLanguage,
     routeIsApproximate
   })
   useTrailLayers(instance, { trackPoints, route, live, followEnabled, cover: underSheet.cover })

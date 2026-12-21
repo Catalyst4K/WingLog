@@ -23,6 +23,7 @@ export function ListGlobe(
   return (
     <RouteGlobe
       {...rest}
+      fitSelection
       layout={layout ?? (narrow ? listNarrowLayout : listWideLayout)}
       // In a narrow window the page scrolls past the globe: a plain wheel scrolls it, Ctrl with the wheel zooms (as on Home).
       zoomNeedsCtrl={rest.zoomNeedsCtrl ?? narrow}

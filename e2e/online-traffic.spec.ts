@@ -25,26 +25,16 @@ function layers(page: Page): Promise<{ networkOn: boolean; drawNetwork: boolean 
 }
 
 /**
- * The named layer's Off/On pair in the Track map's Layers panel (glass-map-pages.md step 1), opening the panel if it is shut.
+ * The named layer's switch in the Track map's Layers panel (glass-map-pages.md step 1), opening the panel if it is shut.
  * @param page The app's window, on Track.
  * @param name The layer's name, as its row says it ("VATSIM traffic", "Sim traffic", "Whole network"...).
- * @returns The row's group.
+ * @returns The switch.
  */
-async function layerRow(page: Page, name: string): Promise<Locator> {
+async function layerSwitch(page: Page, name: string): Promise<Locator> {
   if (!(await page.getByRole('heading', { name: 'Layers', exact: true }).isVisible())) {
     await page.getByRole('button', { name: 'Layers', exact: true }).click()
   }
-  return page.getByRole('group', { name, exact: true })
-}
-
-/**
- * @param page The app's window, on Track.
- * @param name The layer's name.
- * @param on Which side: On, or Off.
- * @returns That side's button in the layer's row.
- */
-async function layerSide(page: Page, name: string, on: boolean): Promise<Locator> {
-  return (await layerRow(page, name)).getByRole('button', { name: on ? 'On' : 'Off', exact: true })
+  return page.getByRole('switch', { name, exact: true })
 }
 
 /**
@@ -54,7 +44,7 @@ async function layerSide(page: Page, name: string, on: boolean): Promise<Locator
  * @param on Whether it should be on.
  */
 async function expectLayer(page: Page, name: string, on: boolean): Promise<void> {
-  await expect(await layerSide(page, name, on)).toHaveAttribute('aria-pressed', 'true')
+  await expect(await layerSwitch(page, name)).toHaveAttribute('aria-checked', String(on))
 }
 
 test.describe('Online network traffic', () => {
@@ -178,7 +168,7 @@ test.describe('Online network traffic', () => {
 
       // The button is offered while the layer draws, set to Nearby; pressing it changes this screen only.
       await page.getByRole('tab', { name: 'Track' }).click()
-      await (await layerSide(page, 'Whole network', true)).click()
+      await (await layerSwitch(page, 'Whole network')).click()
       await expectLayer(page, 'Whole network', true)
       await expect
         .poll(async () => (await whole()).aircraft.map((a) => a.callsign).sort())
@@ -187,7 +177,7 @@ test.describe('Online network traffic', () => {
       expect((await traffic(page)).aircraft).toHaveLength(2)
       expect(((latestTopic(phone, 'networkTraffic')?.aircraft ?? []) as unknown[]).length).toBe(2)
 
-      await (await layerSide(page, 'Whole network', false)).click()
+      await (await layerSwitch(page, 'Whole network')).click()
       await expectLayer(page, 'Whole network', false)
       phone.close()
     } finally {
@@ -224,7 +214,7 @@ test.describe('Online network traffic', () => {
 
       // With no network chosen the sim's button is still there. The test sim is never reachable, so the layer says so.
       await page.getByRole('tab', { name: 'Track' }).click()
-      await (await layerSide(page, 'Sim traffic', true)).click()
+      await (await layerSwitch(page, 'Sim traffic')).click()
       await expectLayer(page, 'Sim traffic', true)
       await expect.poll(() => latestTopic(phone, 'simTraffic')?.state).toBe('unavailable')
       await expect(page.getByText('Sim traffic unavailable')).toBeVisible()
@@ -251,7 +241,7 @@ test.describe('Online network traffic', () => {
       })
       await expectLayer(page, 'VATSIM traffic', true)
       await expectLayer(page, 'Sim traffic', false)
-      const simButton = await layerSide(page, 'Sim traffic', true)
+      const simButton = await layerSwitch(page, 'Sim traffic')
       await expect(simButton).toBeEnabled()
       await expect.poll(() => latestTopic(phone, 'simTraffic')?.state).toBe('off')
       await simButton.click()
@@ -276,7 +266,7 @@ test.describe('Online network traffic', () => {
           offered
         )
       await offerSim(false)
-      await expect(page.getByRole('group', { name: 'Sim traffic', exact: true })).toHaveCount(0)
+      await expect(page.getByRole('switch', { name: 'Sim traffic', exact: true })).toHaveCount(0)
       await expect
         .poll(() => latestTopic(phone, 'trafficLayers'))
         .toMatchObject({ simOn: true, simOffered: false, drawSim: false })
@@ -333,7 +323,7 @@ test.describe('Online network traffic', () => {
       await expectLayer(page, 'VATSIM ATC', false)
 
       // The map's button turns it on: the whole network's staffed areas and airports, on the PC and on the phone.
-      await (await layerSide(page, 'VATSIM ATC', true)).click()
+      await (await layerSwitch(page, 'VATSIM ATC')).click()
       await expectLayer(page, 'VATSIM ATC', true)
       await expect.poll(async () => (await atc()).areas.length, { timeout: 20_000 }).toBe(2)
       const layer = await atc()
@@ -349,7 +339,7 @@ test.describe('Online network traffic', () => {
 
       // It has a switch of its own: the traffic buttons are untouched, and traffic shows with it.
       await expectLayer(page, 'VATSIM traffic', false)
-      await (await layerSide(page, 'VATSIM traffic', true)).click()
+      await (await layerSwitch(page, 'VATSIM traffic')).click()
       await expectLayer(page, 'VATSIM ATC', true)
       expect((await layers(page)).networkOn).toBe(true)
       await expect.poll(async () => (await traffic(page)).state).toBe('shown')
@@ -390,14 +380,14 @@ test.describe('Online network traffic', () => {
       await choose(null)
       await page.evaluate(() => (globalThis as unknown as Window).winglog.trafficSetAtcOn(true))
       await page.getByRole('tab', { name: 'Track' }).click()
-      await expect(await layerSide(page, 'IVAO ATC', true)).toBeDisabled()
+      await expect(await layerSwitch(page, 'IVAO ATC')).toBeDisabled()
       await expect(page.getByText('Enter your IVAO VID in Settings to see IVAO ATC')).toBeVisible()
       await page.waitForTimeout(500)
       expect(feed.requests).toHaveLength(0)
 
       await choose('900001')
       await expectLayer(page, 'IVAO ATC', true)
-      await expect(await layerSide(page, 'IVAO ATC', true)).toBeEnabled()
+      await expect(await layerSwitch(page, 'IVAO ATC')).toBeEnabled()
       await expect
         .poll(
           async () =>
@@ -442,7 +432,7 @@ test.describe('Online network traffic', () => {
       expect((await layers(page)).drawNetwork).toBe(false)
 
       await page.getByRole('tab', { name: 'Track' }).click()
-      await expect(await layerSide(page, 'IVAO traffic', true)).toBeDisabled()
+      await expect(await layerSwitch(page, 'IVAO traffic')).toBeDisabled()
 
       await page.evaluate(() =>
         (globalThis as unknown as { winglog: Winglog }).winglog.settingsSetOnlineNetwork({
@@ -481,7 +471,7 @@ test.describe('Online network traffic', () => {
         })
       )
       await page.getByRole('tab', { name: 'Track' }).click()
-      await (await layerSide(page, 'VATSIM traffic', true)).click()
+      await (await layerSwitch(page, 'VATSIM traffic')).click()
       // Every pilot in the feed, Sydney's included, which the 250 nm around a position would leave out; and no waiting.
       await expect
         .poll(async () => (await traffic(page)).aircraft.map((a) => a.callsign).sort())

@@ -24,6 +24,7 @@ function withWinglog(
   aircraft: Aircraft[] = []
 ): void {
   window.winglog = {
+    fleetAirlines: vi.fn().mockResolvedValue([]),
     aircraftList: vi.fn().mockResolvedValue(aircraft),
     logbookFleetStats: vi.fn().mockResolvedValue([]),
     fleetListLastParked: vi.fn().mockResolvedValue([]),

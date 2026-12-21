@@ -27,6 +27,7 @@
     "../src/shared/ipc-channels.ts",
     "../src/shared/run-mode.ts",
     "../src/shared/types/*.ts",
+    "../src/shared/map-language.ts",
     "../src/shared/live.ts",
     "../src/shared/route.ts",
     "../src/shared/visual-approach.ts",

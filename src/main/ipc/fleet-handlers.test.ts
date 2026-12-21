@@ -3,7 +3,7 @@ import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import type { BrowserWindow } from 'electron'
 import { IpcChannels, type Aircraft } from '@shared/ipc'
 import { createDb, type WingLogDb } from '../db/client'
-import { completeFlight, createFlight, startFlight } from '../db/flight-repo'
+import { abandonFlight, completeFlight, createFlight, startFlight } from '../db/flight-repo'
 import { registerFleetHandlers } from './fleet-handlers'
 import { fakeIpc } from './fake-ipc'
 
@@ -37,6 +37,51 @@ describe('fleet IPC handlers', () => {
     const ipc = fakeIpc()
     invoke = ipc.invoke
     registerFleetHandlers(ipc.ipcMain, { db, window, scheduleBackgroundSync: sync, openExternal })
+  })
+
+  it('validates the Schedule and links a Dispatch flight until cancellation', () => {
+    const plane = invoke(IpcChannels.aircraftCreate, { registration: 'G-SCH', icaoType: 'A320' }) as Aircraft
+    const input = {
+      aircraftId: plane.id,
+      depIcao: 'EGLL',
+      arrIcao: 'EGCC',
+      scheduledOutUtc: '2031-04-05T07:30:00.000Z'
+    }
+    expect(() =>
+      invoke(IpcChannels.scheduleSave, { ...input, scheduledOutUtc: '2031-02-30T07:30:00.000Z' })
+    ).toThrow()
+    expect(() => invoke(IpcChannels.scheduleSave, { ...input, depIcao: '????' })).toThrow()
+    const row = invoke(IpcChannels.scheduleSave, input) as { id: number; uuid: string }
+    const saved = createFlight(db, { ...input, scheduledFlightUuid: row.uuid })
+    expect(invoke(IpcChannels.scheduleList)).toEqual([expect.objectContaining({ state: 'in-dispatch' })])
+    expect(() => invoke(IpcChannels.scheduleDelete, row.id)).toThrow()
+    expect(() => createFlight(db, { ...input, scheduledFlightUuid: row.uuid })).toThrow()
+    abandonFlight(db, saved.id)
+    expect(invoke(IpcChannels.scheduleList)).toEqual([expect.objectContaining({ state: 'fly-now' })])
+    invoke(IpcChannels.scheduleDelete, row.id)
+    expect(invoke(IpcChannels.scheduleList)).toEqual([])
+  })
+  it('checks airline codes, ids, pictures and the delete choice before writing', () => {
+    const save = IpcChannels.fleetAirlineSave
+    for (const bad of [
+      { name: ' ' },
+      { icao: 'AA1' },
+      { iata: 'ABC' },
+      { hubIcao: 'LHR' },
+      { colour: 'red' },
+      { logo: 'data:image/png;base64,AA==' }
+    ]) {
+      expect(() => invoke(save, { name: 'Atlantic', ...bad })).toThrow()
+    }
+    expect(invoke(IpcChannels.fleetAirlineCodes, 'SIA', 'SQ')).toEqual(['SIA', 'SQ'])
+    expect(sync).not.toHaveBeenCalled()
+    const row = invoke(save, { name: 'Atlantic', icao: 'SIA' }) as { id: number }
+    expect(() => invoke(save, { name: 'Other' }, 0)).toThrow()
+    expect(() => invoke(IpcChannels.fleetAirlineDelete, row.id, 'false')).toThrow()
+    expect(invoke(IpcChannels.fleetAirlines)).toEqual([row])
+    invoke(IpcChannels.fleetAirlineDelete, row.id, false)
+    expect(invoke(IpcChannels.fleetAirlines)).toEqual([])
+    expect(sync).toHaveBeenCalledTimes(2)
   })
 
   it('creates, updates and lists aircraft, syncing after each change', () => {

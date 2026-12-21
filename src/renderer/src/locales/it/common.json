@@ -268,16 +268,6 @@
       "timeOfDay": "Ora del giorno",
       "plain": "Semplice"
     },
-    "pageLede": {
-      "general": "Unità, lingua, aspetto di WingLog e come registra.",
-      "accounts": "Il tuo nome SimBrief e Navigraph per le procedure.",
-      "gsx": "Servizi a terra da WingLog e ricevute GSX sui voli.",
-      "beyondAtc": "Le istruzioni di BeyondATC, lette in WingLog.",
-      "online": "Vola su VATSIM o IVAO: chi è online intorno a te e il deposito del piano.",
-      "navdata": "I dati di navigazione del simulatore che WingLog legge per le procedure.",
-      "data": "Importa o esporta la flotta e il logbook.",
-      "about": "Versione, manuale e aggiornamenti."
-    },
     "status": {
       "updateReady": "Aggiornamento pronto",
       "connected_one": "{{count}} connesso",
@@ -390,6 +380,7 @@
   },
   "app": {
     "tabs": {
+      "schedule": "Orari",
       "home": "Home",
       "fleet": "Flotta",
       "dispatch": "Pianificazione",
@@ -448,7 +439,77 @@
       "dismiss": "Ignora"
     },
     "whatsNewTitle": "Novità di WingLog 2.0",
-    "whatsNewBody": "Home, le tue compagnie aeree e il Programma voli. L’elenco completo è in Impostazioni → Informazioni e aggiornamenti."
+    "whatsNewBody": "Home, le tue compagnie aeree e gli Orari. L’elenco completo è in Impostazioni → Informazioni e aggiornamenti."
+  },
+  "lists": {
+    "collapse": "Comprimi",
+    "showAll": "Mostra tutti ({{count}})",
+    "viewGlobe": "Visualizza il globo",
+    "showOnGlobe": "Mostra sul globo"
+  },
+  "schedule": {
+    "add": "Aggiungi volo",
+    "edit": "Modifica volo programmato",
+    "delete": "Elimina volo programmato",
+    "deleteHint": "Rimuovere questo volo dagli orari?",
+    "aircraft": "Aeromobile",
+    "to": "Destinazione (ICAO)",
+    "number": "Numero di volo",
+    "out": "Partenza (UTC)",
+    "utc": "Inserisci data e ora di partenza in UTC.",
+    "expected": "Aeromobile atteso a {{icao}}.",
+    "overdue": "In ritardo",
+    "fly": "Vola ora",
+    "inDispatch": "In Pianificazione",
+    "flying": "In volo",
+    "openDispatch": "Apri Pianificazione",
+    "openTrack": "Apri Monitoraggio",
+    "syncing": "In attesa della sincronizzazione del volo",
+    "replace": "Sostituire il piano in Pianificazione?",
+    "replaceHint": "Il volo programmato sostituirà il piano visualizzato in Pianificazione.",
+    "empty": "Nessun volo programmato per questa flotta.",
+    "actions": "Azioni del volo programmato",
+    "loadError": "Impossibile caricare gli orari.",
+    "next": "Prossimo volo programmato",
+    "from": "Origine (ICAO)"
+  },
+  "ownFleet": {
+    "since": "Dal {{date}}",
+    "all": "Tutte",
+    "personal": "Personale",
+    "new": "Nuova compagnia",
+    "edit": "Modifica compagnia",
+    "move": "Sposta aeromobile qui…",
+    "delete": "Elimina compagnia",
+    "save": "Salva",
+    "cancel": "Annulla",
+    "fleet": "Flotta",
+    "hint": "Scegli Personale o una delle tue compagnie. SimBrief usa l’operatore.",
+    "editHint": "Il logo della compagnia appare in Flotta, Orari e Libretto.",
+    "history": "I voli effettuati restano associati alla compagnia originale.",
+    "name": "Nome",
+    "icao": "ICAO",
+    "iata": "IATA",
+    "callsign": "Nominativo",
+    "hubIcao": "Base (ICAO)",
+    "colour": "Colore",
+    "choose": "Scegli immagine…",
+    "replace": "Sostituisci immagine…",
+    "code": "Usa codice IATA",
+    "used": "Anche una compagnia reale usa {{code}}. Puoi comunque usarlo.",
+    "consequences": "Eliminare {{name}} e i voli programmati? Gli aeromobili attivi ({{total}}) passeranno in Personale come ritirati. I voli effettuati mantengono il nome della compagnia.",
+    "keep": "Mantieni attivi gli aeromobili in Personale",
+    "colours": {
+      "teal": "Ottanio",
+      "navy": "Blu navy",
+      "brick": "Rosso mattone",
+      "green": "Verde",
+      "purple": "Viola",
+      "orange": "Arancione",
+      "charcoal": "Antracite",
+      "crimson": "Cremisi",
+      "custom": "Colore personalizzato"
+    }
   },
   "fleetView": {
     "globeLabel": "Dove si trovano i tuoi aeromobili",
@@ -466,7 +527,7 @@
     "sortColumns": {
       "registration": "Immatricolazione",
       "type": "Tipo",
-      "airline": "Compagnia",
+      "airline": "Operatore",
       "location": "Aeroporto",
       "hours": "Ore",
       "flights": "Voli",
@@ -798,7 +859,6 @@
     "starting": "Avvio…",
     "fly": "Vola",
     "discardPlan": "Scarta piano",
-    "planOrFetchPrompt": "Pianifica o recupera un volo per vederne qui i dettagli.",
     "usedDefaultAirframe": "Questo piano ha usato il velivolo predefinito di SimBrief, non il profilo salvato di {{registration}} ({{airframeId}}). L’ID salvato potrebbe essere sbagliato.",
     "planGenerated": "Piano generato.",
     "savedAirframeTo": "Questa cellula è stata salvata su {{registration}}.",
@@ -1048,6 +1108,7 @@
     "title": "Servizi di terra"
   },
   "gsxRemotePanel": {
+    "noStandPicture": "Schema della piazzola non disponibile in questa posizione.",
     "atcStand": "Piazzola {{stand}} (da ATC)",
     "loading": "Caricamento…",
     "notConfigured": "GSX Remote Control è disattivato. Attivalo e imposta una porta in Impostazioni → GSX.",
@@ -1419,7 +1480,7 @@
     "offline": "Impossibile raggiungere il PC. Nuovo tentativo…",
     "noFlight": "Sul PC non è ancora tracciato nessun volo.",
     "simGone": "Il simulatore non è collegato a WingLog sul PC.",
-    "noPlan": "Non c’è ancora un piano di volo sul PC. Pianifica un volo in Dispatch sul PC.",
+    "noPlan": "Non c’è ancora un piano di volo sul PC. Pianifica un volo in Pianificazione sul PC.",
     "sim": "Sim"
   },
   "lan": {
@@ -1558,7 +1619,9 @@
       "mostFlownFirst": "prima le più volate",
       "empty": "Le tue rotte da qui compariranno dopo il tuo primo volo.",
       "none": "Ancora nessun volo da qui.",
-      "openDispatch": "Apri Pianificazione"
+      "openDispatch": "Apri Pianificazione",
+      "replaceHint": "Il volo per {{icao}} sostituirà il piano visualizzato in Pianificazione.",
+      "replace": "Sostituisci piano"
     },
     "pair": {
       "title": "Associa al tuo PC del simulatore"

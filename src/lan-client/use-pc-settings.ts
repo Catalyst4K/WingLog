@@ -1,6 +1,7 @@
 /** What the page needs to know about the PC's own settings: its units, how it looks (language, theme, map language), and which add-ons are on. */
 
 import { useEffect, useState } from 'react'
+import { asMapLanguage } from '@shared/map-language'
 import { SUPPORTED_LANGUAGES } from '@shared/app-language'
 import type { AltitudeUnit, AppLanguage, MapLanguage, Theme, WeightUnit, WindSpeedUnit } from '@shared/ipc'
 import type { LanConnection } from '@shared/lan-connection'
@@ -27,7 +28,6 @@ const RETRY_MS = 1500
 const REFRESH_MS = 5_000
 
 const APP_LANGUAGES: readonly AppLanguage[] = ['system', ...SUPPORTED_LANGUAGES]
-const MAP_LANGUAGES: readonly MapLanguage[] = ['local', 'en', 'de', 'es', 'fr', 'it', 'ru']
 
 const DEFAULTS: PcSettings = {
   weightUnit: 'kg',
@@ -66,7 +66,7 @@ function unitsFrom(
         ? record.systemLocale
         : DEFAULTS.systemLocale,
     theme: record.theme === 'light' || record.theme === 'dark' ? record.theme : 'system',
-    mapLanguage: MAP_LANGUAGES.find((language) => language === record.mapLanguage) ?? DEFAULTS.mapLanguage
+    mapLanguage: asMapLanguage(record.mapLanguage) ?? DEFAULTS.mapLanguage
   }
 }
 

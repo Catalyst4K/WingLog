@@ -1,14 +1,17 @@
 /**
  * The fleet in the database: creating, editing, replacing, retiring and deleting aircraft, and the
- * sync helpers. Deleting is a soft delete, refused while the aircraft still has flights.
+ * sync helpers. Deleting is a soft delete, refused while the aircraft still has flights. An aircraft's scheduled flights
+ * (docs/plans/virtual-airline.md) follow it: they move with a replacement and leave the Schedule when it is retired or deleted.
  */
 import { randomUUID } from 'node:crypto'
 import { and, eq, isNull, or, isNotNull } from 'drizzle-orm'
 import type { Aircraft, AircraftUpdate, NewAircraft } from '@shared/ipc'
 import { t } from '../i18n'
-import { aircraft, flight } from './schema'
+import { aircraft, flight, scheduledFlight } from './schema'
+import { getLiveAirlineById } from './airline-repo'
 import type { WingLogDb } from './client'
 import { mergeUpsert, type MergeOutcome } from './merge-upsert'
+import { softDeleteScheduledFlightsOfAircraft } from './scheduled-flight-repo'
 
 /**
  * A database row as an Aircraft.
@@ -38,8 +41,19 @@ function toAircraft(row: typeof aircraft.$inferSelect): Aircraft {
     customPhoto: row.customPhoto,
     planespottersPhotoUrl: row.planespottersPhotoUrl,
     planespottersPhotographer: row.planespottersPhotographer,
-    planespottersPageUrl: row.planespottersPageUrl
+    planespottersPageUrl: row.planespottersPageUrl,
+    airlineId: row.airlineId
   }
+}
+
+/**
+ * @param db The database.
+ * @param airlineId The airline an aircraft is being put in, or null/undefined for the personal fleet or no change.
+ * @throws When it names an airline that doesn't exist or is deleted: the renderer's choice is checked here, not trusted.
+ */
+function checkAirlineExists(db: WingLogDb, airlineId: number | null | undefined): void {
+  if (airlineId != null && !getLiveAirlineById(db, airlineId))
+    throw new Error(`Airline ${airlineId} not found`)
 }
 
 /**
@@ -163,12 +177,14 @@ export function getAircraftUuidById(db: WingLogDb, id: number): string | null | 
  * @param options.imported True for a row read from a file: it then only fills what another computer's copy lacks, and never replaces a
  *   value recorded there (sync merges by field time, and an import's fields have none).
  * @returns The new aircraft.
+ * @throws When `input.airlineId` names an airline that doesn't exist or is deleted.
  */
 export function createAircraft(
   db: WingLogDb,
   input: NewAircraft,
   options: { imported?: boolean } = {}
 ): Aircraft {
+  checkAirlineExists(db, input.airlineId)
   const [row] = db
     .insert(aircraft)
     .values({
@@ -188,9 +204,11 @@ export function createAircraft(
  * @param db The database.
  * @param input The aircraft's id and its new values, already validated.
  * @returns The updated aircraft, or undefined when it doesn't exist.
+ * @throws When `input.airlineId` names an airline that doesn't exist or is deleted.
  */
 export function updateAircraft(db: WingLogDb, input: AircraftUpdate): Aircraft | undefined {
   const { id, ...values } = input
+  checkAirlineExists(db, values.airlineId)
   const [row] = db
     .update(aircraft)
     .set({ ...values, updatedAt: new Date().toISOString() })
@@ -239,10 +257,11 @@ export function deleteAircraft(db: WingLogDb, id: number): void {
   if (hasActiveFlights) {
     throw new Error(t('errors.aircraftHasFlights'))
   }
-  db.update(aircraft)
-    .set({ deletedAt: new Date().toISOString(), updatedAt: new Date().toISOString() })
-    .where(eq(aircraft.id, id))
-    .run()
+  const now = new Date().toISOString()
+  db.transaction((tx) => {
+    softDeleteScheduledFlightsOfAircraft(tx, id, now)
+    tx.update(aircraft).set({ deletedAt: now, updatedAt: now }).where(eq(aircraft.id, id)).run()
+  })
 }
 
 export interface ReplaceAircraftInput {
@@ -298,6 +317,10 @@ export function replaceAircraft(db: WingLogDb, input: ReplaceAircraftInput): Air
       .set({ aircraftId: replacementId, updatedAt: now })
       .where(eq(flight.aircraftId, retiredId))
       .run()
+    tx.update(scheduledFlight)
+      .set({ aircraftId: replacementId, updatedAt: now })
+      .where(and(eq(scheduledFlight.aircraftId, retiredId), isNull(scheduledFlight.deletedAt)))
+      .run()
     tx.update(aircraft)
       .set({ replacedByAircraftId: replacementId, updatedAt: now })
       .where(eq(aircraft.id, retiredId))
@@ -311,7 +334,7 @@ export function replaceAircraft(db: WingLogDb, input: ReplaceAircraftInput): Air
 
 /** Plain Retire (docs/plans/fleet-retire.md): the aircraft keeps its own flights and simply
  *  stops being selectable. Bumps updatedAt so cloud sync carries it. `currentIcao` is left
- *  as-is. Rejects a missing, soft-deleted or already-retired (retired *or* replaced) one.
+ *  as-is. Its scheduled flights are deleted with it. Rejects a missing, soft-deleted or already-retired (retired *or* replaced) one.
  *
  * @param db The database.
  * @param id The aircraft.
@@ -329,7 +352,10 @@ export function retireAircraft(db: WingLogDb, id: number): Aircraft {
     throw new Error(t('errors.aircraftAlreadyRetired', { registration: row.registration }))
   }
   const now = new Date().toISOString()
-  db.update(aircraft).set({ retiredAt: now, updatedAt: now }).where(eq(aircraft.id, id)).run()
+  db.transaction((tx) => {
+    softDeleteScheduledFlightsOfAircraft(tx, id, now)
+    tx.update(aircraft).set({ retiredAt: now, updatedAt: now }).where(eq(aircraft.id, id)).run()
+  })
   return toAircraft({ ...row, retiredAt: now, updatedAt: now })
 }
 

@@ -268,16 +268,6 @@
       "timeOfDay": "Heure du jour",
       "plain": "Fixe"
     },
-    "pageLede": {
-      "general": "Unités, langue, apparence de WingLog et suivi des vols.",
-      "accounts": "Votre nom SimBrief, et Navigraph pour les procédures.",
-      "gsx": "Services au sol depuis WingLog, et reçus GSX sur vos vols.",
-      "beyondAtc": "Les instructions de BeyondATC, lues dans WingLog.",
-      "online": "Voler sur VATSIM ou IVAO : qui est en ligne autour de vous, et le dépôt du plan.",
-      "navdata": "Les données de navigation du simulateur que WingLog lit pour les procédures.",
-      "data": "Importez ou exportez votre flotte et votre carnet de vol.",
-      "about": "Version, manuel et mises à jour."
-    },
     "status": {
       "updateReady": "Mise à jour prête",
       "connected_one": "{{count}} connecté",
@@ -390,6 +380,7 @@
   },
   "app": {
     "tabs": {
+      "schedule": "Programme",
       "home": "Accueil",
       "fleet": "Flotte",
       "dispatch": "Régulation",
@@ -448,7 +439,77 @@
       "dismiss": "Ignorer"
     },
     "whatsNewTitle": "Nouveau dans WingLog 2.0",
-    "whatsNewBody": "Accueil, vos propres compagnies aériennes et le Planning. La liste complète se trouve dans Paramètres → À propos et mises à jour."
+    "whatsNewBody": "Accueil, vos propres compagnies aériennes et le Programme. La liste complète se trouve dans Paramètres → À propos et mises à jour."
+  },
+  "lists": {
+    "collapse": "Réduire",
+    "showAll": "Tout afficher ({{count}})",
+    "viewGlobe": "Voir le globe",
+    "showOnGlobe": "Afficher sur le globe"
+  },
+  "schedule": {
+    "add": "Ajouter un vol",
+    "edit": "Modifier le vol programmé",
+    "delete": "Supprimer le vol programmé",
+    "deleteHint": "Retirer ce vol du programme ?",
+    "aircraft": "Appareil",
+    "to": "Destination (OACI)",
+    "number": "Numéro de vol",
+    "out": "Départ (UTC)",
+    "utc": "Saisissez la date et l’heure de départ en UTC.",
+    "expected": "Appareil attendu à {{icao}}.",
+    "overdue": "En retard",
+    "fly": "Voler maintenant",
+    "inDispatch": "Dans Régulation",
+    "flying": "En vol",
+    "openDispatch": "Ouvrir Régulation",
+    "openTrack": "Ouvrir Suivi",
+    "syncing": "En attente de synchronisation du vol",
+    "replace": "Remplacer le plan dans Régulation ?",
+    "replaceHint": "Le vol programmé remplacera le plan affiché dans Régulation.",
+    "empty": "Aucun vol programmé pour cette flotte.",
+    "actions": "Actions du vol programmé",
+    "loadError": "Impossible de charger le programme.",
+    "next": "Prochain vol programmé",
+    "from": "Origine (OACI)"
+  },
+  "ownFleet": {
+    "since": "Depuis le {{date}}",
+    "all": "Toutes",
+    "personal": "Personnelle",
+    "new": "Nouvelle compagnie",
+    "edit": "Modifier la compagnie",
+    "move": "Déplacer un appareil ici…",
+    "delete": "Supprimer la compagnie",
+    "save": "Enregistrer",
+    "cancel": "Annuler",
+    "fleet": "Flotte",
+    "hint": "Choisissez Personnel ou une de vos compagnies. SimBrief utilise l’exploitant.",
+    "editHint": "Son logo apparaît dans Flotte, Programme et Carnet.",
+    "history": "Les vols effectués restent associés à la compagnie d’origine.",
+    "name": "Nom",
+    "icao": "OACI",
+    "iata": "IATA",
+    "callsign": "Indicatif",
+    "hubIcao": "Base (OACI)",
+    "colour": "Couleur",
+    "choose": "Choisir une image…",
+    "replace": "Remplacer l’image…",
+    "code": "Utiliser le code IATA",
+    "used": "Une compagnie réelle utilise aussi {{code}}. Vous pouvez quand même utiliser ce code.",
+    "consequences": "Supprimer {{name}} et ses vols programmés ? Les appareils actifs ({{total}}) passeront dans la flotte personnelle et seront retirés du service. Les vols effectués conservent le nom de la compagnie.",
+    "keep": "Garder les appareils en service dans la flotte personnelle",
+    "colours": {
+      "teal": "Bleu canard",
+      "navy": "Bleu marine",
+      "brick": "Rouge brique",
+      "green": "Vert",
+      "purple": "Violet",
+      "orange": "Orange",
+      "charcoal": "Anthracite",
+      "crimson": "Cramoisi",
+      "custom": "Couleur personnalisée"
+    }
   },
   "fleetView": {
     "globeLabel": "Où se trouvent vos appareils",
@@ -466,7 +527,7 @@
     "sortColumns": {
       "registration": "Immatriculation",
       "type": "Type",
-      "airline": "Compagnie",
+      "airline": "Exploitant",
       "location": "Aéroport",
       "hours": "Heures",
       "flights": "Vols",
@@ -798,7 +859,6 @@
     "starting": "Démarrage…",
     "fly": "Voler",
     "discardPlan": "Abandonner le plan",
-    "planOrFetchPrompt": "Planifiez ou récupérez un vol pour en voir les détails ici.",
     "usedDefaultAirframe": "Ce plan a utilisé l’appareil par défaut de SimBrief, pas le profil enregistré de {{registration}} ({{airframeId}}). L’identifiant enregistré est peut-être erroné.",
     "planGenerated": "Plan généré.",
     "savedAirframeTo": "Cette cellule a été enregistrée sur {{registration}}.",
@@ -1048,6 +1108,7 @@
     "title": "Services au sol"
   },
   "gsxRemotePanel": {
+    "noStandPicture": "Le schéma du poste est indisponible à cet emplacement.",
     "atcStand": "Poste {{stand}} (ATC)",
     "loading": "Chargement…",
     "notConfigured": "GSX Remote Control est désactivé. Activez-le et définissez un port dans Paramètres → GSX.",
@@ -1419,7 +1480,7 @@
     "offline": "Impossible de joindre le PC. Nouvelle tentative…",
     "noFlight": "Aucun vol n'est encore suivi sur le PC.",
     "simGone": "Le simulateur n'est pas connecté à WingLog sur le PC.",
-    "noPlan": "Aucun plan de vol sur le PC pour l'instant. Planifiez un vol dans Dispatch sur le PC.",
+    "noPlan": "Aucun plan de vol sur le PC pour l'instant. Planifiez un vol dans Régulation sur le PC.",
     "sim": "Sim"
   },
   "lan": {
@@ -1558,7 +1619,9 @@
       "mostFlownFirst": "les plus fréquentes d’abord",
       "empty": "Vos routes depuis ici apparaîtront après votre premier vol.",
       "none": "Aucun vol depuis ici pour le moment.",
-      "openDispatch": "Ouvrir Régulation"
+      "openDispatch": "Ouvrir Régulation",
+      "replaceHint": "Le vol vers {{icao}} remplacera le plan affiché dans Régulation.",
+      "replace": "Remplacer le plan"
     },
     "pair": {
       "title": "Appairer avec votre PC du simulateur"

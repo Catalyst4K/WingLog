@@ -265,16 +265,6 @@
       "timeOfDay": "Time of day",
       "plain": "Plain"
     },
-    "pageLede": {
-      "general": "Units, language, how WingLog looks, and how it tracks.",
-      "accounts": "Your SimBrief name, and Navigraph for procedures.",
-      "gsx": "Ground services from WingLog, and GSX receipts on your flights.",
-      "beyondAtc": "BeyondATC’s instructions, read into WingLog.",
-      "online": "Fly on VATSIM or IVAO: who is online around you, and filing your plan.",
-      "navdata": "The sim’s navigation data that WingLog reads for procedures.",
-      "data": "Import or export your fleet and logbook.",
-      "about": "Version, the manual, and updates."
-    },
     "status": {
       "updateReady": "Update ready",
       "connected_one": "{{count}} connected",
@@ -387,6 +377,7 @@
   },
   "app": {
     "tabs": {
+      "schedule": "Schedule",
       "home": "Home",
       "fleet": "Fleet",
       "dispatch": "Dispatch",
@@ -447,6 +438,76 @@
     "whatsNewTitle": "New in WingLog 2.0",
     "whatsNewBody": "Home, your own airlines and the Schedule. The full list is in Settings → About and updates."
   },
+  "lists": {
+    "collapse": "Collapse",
+    "showAll": "Show all {{count}}",
+    "viewGlobe": "View globe",
+    "showOnGlobe": "Show on globe"
+  },
+  "schedule": {
+    "add": "Add a flight",
+    "edit": "Edit scheduled flight",
+    "delete": "Delete scheduled flight",
+    "deleteHint": "Remove this flight from the schedule?",
+    "aircraft": "Aircraft",
+    "to": "To (ICAO)",
+    "number": "Flight number",
+    "out": "Out (UTC)",
+    "utc": "Enter the departure date and time in UTC.",
+    "expected": "Aircraft expected at {{icao}}.",
+    "overdue": "Overdue",
+    "fly": "Fly now",
+    "inDispatch": "In Dispatch",
+    "flying": "Flying",
+    "openDispatch": "Open Dispatch",
+    "openTrack": "Open Track",
+    "syncing": "Waiting for flight to sync",
+    "replace": "Replace the plan in Dispatch?",
+    "replaceHint": "The scheduled flight will replace the plan shown in Dispatch.",
+    "empty": "No scheduled flights for this fleet.",
+    "actions": "Scheduled flight actions",
+    "loadError": "Could not load the schedule.",
+    "next": "Next on the schedule",
+    "from": "From (ICAO)"
+  },
+  "ownFleet": {
+    "since": "Since {{date}}",
+    "all": "All",
+    "personal": "Personal",
+    "new": "New airline",
+    "edit": "Edit airline",
+    "move": "Move aircraft here…",
+    "delete": "Delete airline",
+    "save": "Save",
+    "cancel": "Cancel",
+    "fleet": "Fleet",
+    "hint": "Choose Personal or one of your airlines. The operator is used for SimBrief.",
+    "editHint": "The airline's logo shows in Fleet, Schedule and the Logbook.",
+    "history": "Flights already flown stay with their original airline.",
+    "name": "Name",
+    "icao": "ICAO",
+    "iata": "IATA",
+    "callsign": "Callsign",
+    "hubIcao": "Hub (ICAO)",
+    "colour": "Colour",
+    "choose": "Choose a picture…",
+    "replace": "Replace picture…",
+    "code": "Use IATA code",
+    "used": "{{code}} is also a real airline’s code. You can still use it.",
+    "consequences": "Delete {{name}} and its scheduled flights? Its active aircraft ({{total}}) move to Personal and are retired. Past flights keep the airline name.",
+    "keep": "Keep aircraft active in Personal",
+    "colours": {
+      "teal": "Teal",
+      "navy": "Navy",
+      "brick": "Brick red",
+      "green": "Green",
+      "purple": "Purple",
+      "orange": "Orange",
+      "charcoal": "Charcoal",
+      "crimson": "Crimson",
+      "custom": "Custom colour"
+    }
+  },
   "fleetView": {
     "globeLabel": "Where your aircraft are",
     "atStand": "stand {{stand}}",
@@ -463,7 +524,7 @@
     "sortColumns": {
       "registration": "Registration",
       "type": "Type",
-      "airline": "Airline",
+      "airline": "Operator",
       "location": "Airport",
       "hours": "Hours",
       "flights": "Flights",
@@ -795,7 +856,6 @@
     "starting": "Starting…",
     "fly": "Fly",
     "discardPlan": "Discard plan",
-    "planOrFetchPrompt": "Plan or fetch a flight to see its details here.",
     "usedDefaultAirframe": "This plan used SimBrief’s default airframe, not {{registration}}’s saved profile ({{airframeId}}). The saved ID may be wrong.",
     "planGenerated": "Plan generated.",
     "savedAirframeTo": "Saved this airframe to {{registration}}.",
@@ -1045,6 +1105,7 @@
     "title": "Ground services"
   },
   "gsxRemotePanel": {
+    "noStandPicture": "Stand diagram unavailable at this position.",
     "atcStand": "Stand {{stand}} (from ATC)",
     "loading": "Loading…",
     "notConfigured": "GSX Remote Control is off. Enable it and set a port in Settings → GSX.",
@@ -1545,7 +1606,9 @@
       "mostFlownFirst": "most flown first",
       "empty": "Your routes from here show up after your first flight.",
       "none": "No flights from here yet.",
-      "openDispatch": "Open Dispatch"
+      "openDispatch": "Open Dispatch",
+      "replaceHint": "The flight to {{icao}} will replace the plan shown in Dispatch.",
+      "replace": "Replace plan"
     },
     "pair": {
       "title": "Pair with your sim PC"

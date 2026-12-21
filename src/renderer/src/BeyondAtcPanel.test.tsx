@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type {
   BeyondAtcConnectionStatus,
@@ -84,14 +84,14 @@ describe('BeyondAtcPanel on a phone (compact)', () => {
     expect(await screen.findByRole('textbox', { name: 'COM1 frequency' })).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Radios…' })).not.toBeInTheDocument()
     // The three switches sit behind one Automation row, which says how they are set.
-    expect(screen.queryByRole('group', { name: 'Auto-tune' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('switch', { name: 'Auto-tune' })).not.toBeInTheDocument()
     const automation = screen.getByRole('button', { name: /Automation/ })
     expect(automation).toHaveAttribute('aria-expanded', 'false')
     expect(automation).toHaveTextContent('Auto-tune on · Auto-respond off · Auto step climb off')
     await userEvent.click(automation)
-    expect(screen.getByRole('group', { name: 'Auto-tune' })).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: 'Auto-respond' })).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: 'Auto step climb' })).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: 'Auto-tune' })).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: 'Auto-respond' })).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: 'Auto step climb' })).toBeInTheDocument()
   })
 
   it('keeps everything else in one column that scrolls with the page: instruction, actions and the transcript', async () => {
@@ -543,15 +543,37 @@ describe('BeyondAtcPanel', () => {
     expect(screen.getByText('Transcript')).toBeInTheDocument()
   })
 
-  it('places the radios after actions and uses the visible station list', async () => {
+  it('folds the automation switches in a short window, so the actions stay in view', async () => {
+    const matchMedia = window.matchMedia
+    window.matchMedia = (query) =>
+      Object.assign(new EventTarget(), {
+        media: query,
+        matches: query.includes('max-height'),
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn()
+      })
+    try {
+      render(<BeyondAtcPanel />)
+      const radios = within(await screen.findByRole('group', { name: 'Radios' }))
+      const automation = radios.getByRole('button', { name: /Automation/ })
+      expect(radios.queryByRole('switch', { name: 'Auto step climb' })).not.toBeInTheDocument()
+      await userEvent.click(automation)
+      expect(await screen.findByRole('switch', { name: 'Auto step climb' })).toBeInTheDocument()
+    } finally {
+      cleanup()
+      window.matchMedia = matchMedia
+    }
+  })
+
+  it('keeps radios ahead of the action list and uses the visible station list', async () => {
     render(<BeyondAtcPanel />)
 
     const radios = await screen.findByRole('group', { name: 'Radios' })
     const instruction = screen.getByText('Latest instruction')
     const actions = screen.getByText('Actions')
-    // Stacked (a narrow window) the page keeps the phone's order: actions, then the radios. Wide, the strip goes first in its row.
-    expect(instruction.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(actions.compareDocumentPosition(radios) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(instruction.compareDocumentPosition(radios) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(radios.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Frequencies' })).not.toBeInTheDocument()
     expect(within(radios).getByRole('textbox', { name: 'COM1 frequency' })).toBeInTheDocument()
     expect(within(radios).getByText('COM2')).toBeInTheDocument()
@@ -659,9 +681,7 @@ describe('BeyondAtcPanel', () => {
     const user = userEvent.setup()
     render(<BeyondAtcPanel />)
 
-    await user.click(
-      within(await screen.findByRole('group', { name: 'Auto-tune' })).getByRole('button', { name: 'Off' })
-    )
+    await user.click(await screen.findByRole('switch', { name: 'Auto-tune' }))
 
     expect(beyondAtcSetAutoTune).toHaveBeenCalledWith(false)
   })

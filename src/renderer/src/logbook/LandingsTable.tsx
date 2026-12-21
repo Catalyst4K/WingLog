@@ -1,5 +1,6 @@
 /** The Logbook's landings tab: every touchdown across the fleet. */
 
+import { ShowOnGlobeButton } from '../components/ShowOnGlobeButton'
 import { winglogApi } from '../data/winglog-api'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -15,7 +16,7 @@ import { runAsync } from '../report-error'
 import { LIST_ROW_CLASS, listRowProps } from '../components/list-row'
 import { formatDay } from '../format-day'
 import type { RowFocusHandlers } from '../globe/use-list-focus'
-import { LANDING_SORT_KEYS, landingSortColumns, compareLandingRows, type LandingSortKey } from './sorting'
+import { landingComparators, landingSortColumns, type LandingSortKey } from './sorting'
 
 /**
  * Five placeholder rows of seven cells, shown in a table body while its rows load.
@@ -58,6 +59,9 @@ export function LandingsTable(props: {
   rowFocus?: (landing: LandingListRow) => RowFocusHandlers | undefined
   /** The landing the globe was last turned to, marked; null for none. */
   pinnedId?: number | null
+  /** Maximum rows in the stacked preview. */
+  rowLimit?: number
+  sort?: ReturnType<typeof useSortable<LandingListRow, LandingSortKey>>
 }): React.JSX.Element {
   const { t } = useTranslation()
   const [ownLandings, setOwnLandings] = useState<LandingListRow[] | undefined>(undefined)
@@ -68,18 +72,13 @@ export function LandingsTable(props: {
   }, [props.landings])
   const landings = props.landings ?? ownLandings
 
-  const comparators = Object.fromEntries(
-    LANDING_SORT_KEYS.map((key) => [
-      key,
-      (a: LandingListRow, b: LandingListRow) => compareLandingRows(a, b, key)
-    ])
-  ) as Record<LandingSortKey, (a: LandingListRow, b: LandingListRow) => number>
-  const {
-    sortKey,
-    sortDir,
-    sortedRows: sortedLandings,
-    handleSort
-  } = useSortable<LandingListRow, LandingSortKey>(landings ?? [], comparators, 'date', 'desc')
+  const localSort = useSortable<LandingListRow, LandingSortKey>(
+    props.sort ? [] : (landings ?? []),
+    landingComparators(),
+    'date',
+    'desc'
+  )
+  const { sortKey, sortDir, sortedRows: sortedLandings, handleSort } = props.sort ?? localSort
 
   if (landings === undefined) {
     return (
@@ -123,30 +122,34 @@ export function LandingsTable(props: {
         </TableRow>
       </TableHeader>
       <TableBody>
-        {sortedLandings.map((l) => (
-          <TableRow
-            key={l.id}
-            {...listRowProps({
-              onOpen: () => props.onOpenFlight(l.flightId),
-              focus: props.rowFocus?.(l),
-              pinned: props.pinnedId === l.id
-            })}
-            className={LIST_ROW_CLASS}
-          >
-            <TableCell className="font-mono text-sm">{formatDay(l.touchdownTsUtc)}</TableCell>
-            <TableCell>{l.flightNumber ?? '—'}</TableCell>
-            <TableCell>
-              {l.icao ? displayIcao(l.icao) : '—'}
-              {l.runwayIdent ? ` / ${l.runwayIdent}` : ''}
-            </TableCell>
-            <TableCell>{l.aircraftRegistration}</TableCell>
-            <TableCell className="font-mono">{Math.round(msToFpm(l.verticalSpeedMs))} fpm</TableCell>
-            <TableCell className="font-mono">{l.gForce.toFixed(2)}</TableCell>
-            <TableCell className="text-center">
-              <LandingScoreBadge score={l.score} />
-            </TableCell>
-          </TableRow>
-        ))}
+        {sortedLandings.slice(0, props.rowLimit).map((l) => {
+          const focus = props.rowFocus?.(l)
+          return (
+            <TableRow
+              key={l.id}
+              {...listRowProps({
+                onOpen: () => props.onOpenFlight(l.flightId),
+                focus,
+                pinned: props.pinnedId === l.id
+              })}
+              className={LIST_ROW_CLASS}
+            >
+              <TableCell className="font-mono text-sm">{formatDay(l.touchdownTsUtc)}</TableCell>
+              <TableCell>{l.flightNumber ?? '—'}</TableCell>
+              <TableCell>
+                {l.icao ? displayIcao(l.icao) : '—'}
+                {l.runwayIdent ? ` / ${l.runwayIdent}` : ''}
+                <ShowOnGlobeButton onShow={focus?.onShowOnGlobe} />
+              </TableCell>
+              <TableCell>{l.aircraftRegistration}</TableCell>
+              <TableCell className="font-mono">{Math.round(msToFpm(l.verticalSpeedMs))} fpm</TableCell>
+              <TableCell className="font-mono">{l.gForce.toFixed(2)}</TableCell>
+              <TableCell className="text-center">
+                <LandingScoreBadge score={l.score} />
+              </TableCell>
+            </TableRow>
+          )
+        })}
       </TableBody>
     </Table>
   )

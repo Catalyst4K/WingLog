@@ -24,6 +24,7 @@ export function SortableHead<TKey extends string>(props: {
   const active = props.sortKey === props.activeKey
   return (
     <TableHead
+      aria-sort={active ? (props.dir === 'asc' ? 'ascending' : 'descending') : undefined}
       onClick={() => props.onSort(props.sortKey)}
       className={cn('cursor-pointer select-none whitespace-nowrap', props.className)}
     >

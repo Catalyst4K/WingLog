@@ -139,7 +139,12 @@ function Shell({ link, offline }: { link: LanConnection; offline: boolean }): Re
         )}
       </main>
       <NavBar pages={pages} current={shown} onChange={setPage} />
-      <ImportantGsxMenuDialog menu={gsxMenu.menu} open={gsxMenu.open} onDismiss={gsxMenu.onDismiss} />
+      {/* Offline, no answer can reach GSX. The PC sends the menu again when the link is back. */}
+      <ImportantGsxMenuDialog
+        menu={gsxMenu.menu}
+        open={gsxMenu.open && !offline}
+        onDismiss={gsxMenu.onDismiss}
+      />
     </div>
   )
 }
