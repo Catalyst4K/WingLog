@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { PlanMark } from '@/components/PlanMark'
 import { realIcao } from '../display-icao'
-import { MetarPanel } from '../MetarPanel'
+import { MetarContent } from '../MetarPanel'
 import { NavdataCycleNote } from '../navdata/NavdataCycle'
 import { OnlineAtcButton } from '../online/OnlineAtc'
 import { ProcedureSelector } from '../ProcedureSelector'
@@ -83,11 +83,11 @@ export function FlightToolbar(props: {
               {t('trackView.weatherEllipsis')}
             </Button>
           </DialogTrigger>
-          <DialogContent className="sm:max-w-xl">
+          <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl">
             <DialogHeader>
               <DialogTitle>{t('trackView.weather')}</DialogTitle>
             </DialogHeader>
-            <MetarPanel
+            <MetarContent
               depIcao={realIcao(airports?.depIcao)}
               arrIcao={realIcao(airports?.arrIcao)}
               altnIcao={realIcao(airports?.altnIcao)}

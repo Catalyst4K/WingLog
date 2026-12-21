@@ -707,7 +707,12 @@ describe('TrackView', () => {
       const user = userEvent.setup()
       renderTrack()
       await user.click(await screen.findByRole('button', { name: 'Weather…' }))
-      expect(await screen.findByRole('tab', { name: 'Custom' })).toBeInTheDocument()
+      const dialog = await screen.findByRole('dialog', { name: 'Weather' })
+      expect(dialog.querySelector('[data-slot="card"]')).not.toBeInTheDocument()
+      await user.click(within(dialog).getByRole('tab', { name: 'Custom' }))
+      expect(within(dialog).getByPlaceholderText('Enter an ICAO code')).toBeVisible()
+      await user.keyboard('{Escape}')
+      expect(dialog).not.toBeInTheDocument()
     })
 
     it('hides the Procedures button while neither airport is known', async () => {
