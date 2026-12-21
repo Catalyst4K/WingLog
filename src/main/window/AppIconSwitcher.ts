@@ -6,6 +6,9 @@
 
 import type { Platform } from '../platform/platform'
 
+/** How long macOS is given to finish changing its appearance before the icon is chosen again. */
+const APPEARANCE_SETTLE_MS = 500
+
 /** What the switcher is built from. */
 export interface AppIconSwitcherDeps {
   /** This machine's platform: macOS has a Dock icon, the others a taskbar icon on the window. */
@@ -45,7 +48,7 @@ export class AppIconSwitcher {
     let pending: ReturnType<typeof setTimeout> | undefined
     const id = preferences.subscribeNotification('AppleInterfaceThemeChangedNotification', () => {
       clearTimeout(pending)
-      pending = setTimeout(() => this.apply(), 500)
+      pending = setTimeout(() => this.apply(), APPEARANCE_SETTLE_MS)
     })
     return () => {
       preferences.unsubscribeNotification(id)

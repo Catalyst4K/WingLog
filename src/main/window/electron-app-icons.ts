@@ -7,6 +7,15 @@ import { AppIconSwitcher } from './AppIconSwitcher'
 import type { TrayController } from './TrayController'
 
 /**
+ * @returns Whether the system is in dark mode. macOS is asked for its appearance right now, since Electron's own answer can be behind; it
+ *   is used only where macOS cannot say, and on the other platforms.
+ */
+export function isSystemDark(): boolean {
+  const appearance = currentPlatform() === 'darwin' ? systemPreferences.effectiveAppearance : 'unknown'
+  return appearance === 'unknown' ? nativeTheme.shouldUseDarkColors : appearance === 'dark'
+}
+
+/**
  * Keeps the tray icon, the window's taskbar icon and the Dock icon on the mark that suits the system's light or dark setting,
  * now and whenever it changes (winglog-backend's docs/plans/logo-v2.md). The icon the system draws before WingLog runs stays the light mark.
  *
