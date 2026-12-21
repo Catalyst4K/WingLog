@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type {
   BeyondAtcConnectionStatus,
@@ -541,6 +541,29 @@ describe('BeyondAtcPanel', () => {
     expect(screen.getByText('No actions available right now.')).toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'Radios' })).toBeInTheDocument()
     expect(screen.getByText('Transcript')).toBeInTheDocument()
+  })
+
+  it('folds the automation switches in a short window, so the actions stay in view', async () => {
+    const matchMedia = window.matchMedia
+    window.matchMedia = (query) =>
+      Object.assign(new EventTarget(), {
+        media: query,
+        matches: query.includes('max-height'),
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn()
+      })
+    try {
+      render(<BeyondAtcPanel />)
+      const radios = within(await screen.findByRole('group', { name: 'Radios' }))
+      const automation = radios.getByRole('button', { name: /Automation/ })
+      expect(radios.queryByRole('switch', { name: 'Auto step climb' })).not.toBeInTheDocument()
+      await userEvent.click(automation)
+      expect(await screen.findByRole('switch', { name: 'Auto step climb' })).toBeInTheDocument()
+    } finally {
+      cleanup()
+      window.matchMedia = matchMedia
+    }
   })
 
   it('keeps radios ahead of the action list and uses the visible station list', async () => {

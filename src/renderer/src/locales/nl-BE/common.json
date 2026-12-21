@@ -436,13 +436,13 @@
       "dismiss": "Negeren"
     },
     "whatsNewTitle": "Nieuw in WingLog 2.0",
-    "whatsNewBody": "Home, je eigen luchtvaartmaatschappijen en het Schema. De volledige lijst staat onder Instellingen → Over en updates."
+    "whatsNewBody": "Home, je eigen luchtvaartmaatschappijen en het Vluchtschema. De volledige lijst staat onder Instellingen → Over en updates."
   },
   "lists": {
     "collapse": "Inklappen",
     "showAll": "Alle {{count}} tonen",
-    "viewGlobe": "Globe bekijken",
-    "showOnGlobe": "Tonen op de globe"
+    "viewGlobe": "Wereldbol bekijken",
+    "showOnGlobe": "Op de wereldbol tonen"
   },
   "schedule": {
     "add": "Vlucht toevoegen",
@@ -482,7 +482,7 @@
     "cancel": "Annuleren",
     "fleet": "Vloot",
     "hint": "Kies Persoonlijk of een van je maatschappijen. SimBrief gebruikt de exploitant.",
-    "editHint": "Het logo staat in Vloot, Vluchtschema en Logboek.",
+    "editHint": "Het logo van de maatschappij staat in Vloot, Vluchtschema en Logboek.",
     "history": "Uitgevoerde vluchten blijven bij hun oorspronkelijke maatschappij.",
     "name": "Naam",
     "icao": "ICAO",

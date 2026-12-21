@@ -72,6 +72,8 @@ test.describe('BeyondATC integration', () => {
       await page.getByRole('button', { name: /COM1/ }).click()
       await expect.poll(() => server.receivedCommands.at(-1)).toBe('set_frequency: 124.050')
 
+      // Folded behind their one row in a window this short.
+      await page.getByRole('button', { name: /Automation/ }).click()
       await page.getByRole('switch', { name: 'Auto-tune', exact: true }).click()
       await expect.poll(() => server.receivedCommands.at(-1)).toBe('set_autotune: false')
 

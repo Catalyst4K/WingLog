@@ -439,7 +439,7 @@
       "dismiss": "Ignorer"
     },
     "whatsNewTitle": "Nouveau dans WingLog 2.0",
-    "whatsNewBody": "Accueil, vos propres compagnies aériennes et le Planning. La liste complète se trouve dans Paramètres → À propos et mises à jour."
+    "whatsNewBody": "Accueil, vos propres compagnies aériennes et le Programme. La liste complète se trouve dans Paramètres → À propos et mises à jour."
   },
   "lists": {
     "collapse": "Réduire",
@@ -1480,7 +1480,7 @@
     "offline": "Impossible de joindre le PC. Nouvelle tentative…",
     "noFlight": "Aucun vol n'est encore suivi sur le PC.",
     "simGone": "Le simulateur n'est pas connecté à WingLog sur le PC.",
-    "noPlan": "Aucun plan de vol sur le PC pour l'instant. Planifiez un vol dans Dispatch sur le PC.",
+    "noPlan": "Aucun plan de vol sur le PC pour l'instant. Planifiez un vol dans Régulation sur le PC.",
     "sim": "Sim"
   },
   "lan": {

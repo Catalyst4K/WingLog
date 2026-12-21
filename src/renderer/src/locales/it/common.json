@@ -439,7 +439,7 @@
       "dismiss": "Ignora"
     },
     "whatsNewTitle": "Novità di WingLog 2.0",
-    "whatsNewBody": "Home, le tue compagnie aeree e il Programma voli. L’elenco completo è in Impostazioni → Informazioni e aggiornamenti."
+    "whatsNewBody": "Home, le tue compagnie aeree e gli Orari. L’elenco completo è in Impostazioni → Informazioni e aggiornamenti."
   },
   "lists": {
     "collapse": "Comprimi",
@@ -485,7 +485,7 @@
     "cancel": "Annulla",
     "fleet": "Flotta",
     "hint": "Scegli Personale o una delle tue compagnie. SimBrief usa l’operatore.",
-    "editHint": "Il suo simbolo appare in Flotta, Orari e Libretto.",
+    "editHint": "Il logo della compagnia appare in Flotta, Orari e Libretto.",
     "history": "I voli effettuati restano associati alla compagnia originale.",
     "name": "Nome",
     "icao": "ICAO",
@@ -1480,7 +1480,7 @@
     "offline": "Impossibile raggiungere il PC. Nuovo tentativo…",
     "noFlight": "Sul PC non è ancora tracciato nessun volo.",
     "simGone": "Il simulatore non è collegato a WingLog sul PC.",
-    "noPlan": "Non c’è ancora un piano di volo sul PC. Pianifica un volo in Dispatch sul PC.",
+    "noPlan": "Non c’è ancora un piano di volo sul PC. Pianifica un volo in Pianificazione sul PC.",
     "sim": "Sim"
   },
   "lan": {

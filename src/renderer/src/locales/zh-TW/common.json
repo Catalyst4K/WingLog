@@ -430,7 +430,7 @@
       "dismiss": "忽略"
     },
     "whatsNewTitle": "WingLog 2.0 新功能",
-    "whatsNewBody": "首頁、自建航空公司和時刻表。完整清單請見「設定 → 關於和更新」。"
+    "whatsNewBody": "首頁、自建航空公司和航班計畫。完整清單請見「設定 → 關於和更新」。"
   },
   "lists": {
     "collapse": "收合",
@@ -476,7 +476,7 @@
     "cancel": "取消",
     "fleet": "機隊",
     "hint": "選擇個人或自己的航空公司。SimBrief 使用營運商資料。",
-    "editHint": "其標誌顯示於機隊、航班計畫和飛行日誌。",
+    "editHint": "航空公司標誌會顯示在「機隊」、「航班計畫」和「飛行日誌」中。",
     "history": "已完成的航班仍屬於原航空公司。",
     "name": "名稱",
     "icao": "ICAO",

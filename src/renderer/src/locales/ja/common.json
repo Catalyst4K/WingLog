@@ -475,7 +475,7 @@
     "cancel": "キャンセル",
     "fleet": "機材",
     "hint": "個人用または自分の航空会社を選択します。SimBrief には運航会社が使われます。",
-    "editHint": "マークは機材、スケジュール、ログブックに表示されます。",
+    "editHint": "航空会社のマークは「機材」「スケジュール」「ログブック」に表示されます。",
     "history": "過去のフライトは元の航空会社に残ります。",
     "name": "名称",
     "icao": "ICAO",
@@ -1094,7 +1094,7 @@
     "title": "地上支援"
   },
   "gsxRemotePanel": {
-    "noStandPicture": "この位置の駐機場図は利用できません。",
+    "noStandPicture": "このスポットの図は表示できません。",
     "atcStand": "スポット {{stand}}（ATC指定）",
     "loading": "読み込み中…",
     "notConfigured": "GSX Remote Controlがオフです。「設定 → GSX」で有効にし、ポートを指定してください。",

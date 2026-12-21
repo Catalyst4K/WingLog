@@ -482,7 +482,7 @@
     "cancel": "Cancel",
     "fleet": "Fleet",
     "hint": "Choose Personal or one of your airlines. The operator is used for SimBrief.",
-    "editHint": "Its mark shows in Fleet, Schedule and the Logbook.",
+    "editHint": "The airline's logo shows in Fleet, Schedule and the Logbook.",
     "history": "Flights already flown stay with their original airline.",
     "name": "Name",
     "icao": "ICAO",

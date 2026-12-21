@@ -485,7 +485,7 @@
     "cancel": "Cancelar",
     "fleet": "Flota",
     "hint": "Elige Personal o una de tus aerolíneas. SimBrief usa el operador.",
-    "editHint": "Su distintivo aparece en Flota, Programación y Bitácora.",
+    "editHint": "El logotipo de la aerolínea aparece en Flota, Programación y Bitácora.",
     "history": "Los vuelos realizados se quedan con su aerolínea original.",
     "name": "Nombre",
     "icao": "ICAO",

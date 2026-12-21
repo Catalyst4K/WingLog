@@ -482,7 +482,7 @@
     "cancel": "Abbrechen",
     "fleet": "Flotte",
     "hint": "Wähle Privat oder eine deiner Airlines. SimBrief verwendet den Betreiber.",
-    "editHint": "Ihr Zeichen erscheint unter Flotte, Flugprogramm und Logbuch.",
+    "editHint": "Das Logo der Airline erscheint unter Flotte, Flugprogramm und Logbuch.",
     "history": "Bisherige Flüge bleiben bei ihrer ursprünglichen Airline.",
     "name": "Name",
     "icao": "ICAO",
@@ -1105,7 +1105,7 @@
     "title": "Bodendienste"
   },
   "gsxRemotePanel": {
-    "noStandPicture": "Für diese Position ist keine Standgrafik verfügbar.",
+    "noStandPicture": "Für diese Position ist keine Grafik verfügbar.",
     "atcStand": "Position {{stand}} (von ATC)",
     "loading": "Wird geladen…",
     "notConfigured": "GSX Remote Control ist deaktiviert. Aktiviere es und lege einen Port fest unter Einstellungen → GSX.",
@@ -1477,7 +1477,7 @@
     "offline": "Der PC ist nicht erreichbar. Neuer Versuch…",
     "noFlight": "Auf dem PC wird noch kein Flug aufgezeichnet.",
     "simGone": "Der Simulator ist nicht mit WingLog auf dem PC verbunden.",
-    "noPlan": "Auf dem PC gibt es noch keinen Flugplan. Plane am PC einen Flug unter Dispatch.",
+    "noPlan": "Auf dem PC gibt es noch keinen Flugplan. Plane am PC einen Flug unter Flugplanung.",
     "sim": "Sim"
   },
   "lan": {

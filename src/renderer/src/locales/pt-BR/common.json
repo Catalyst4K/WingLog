@@ -443,7 +443,7 @@
       "dismiss": "Dispensar"
     },
     "whatsNewTitle": "Novidades do WingLog 2.0",
-    "whatsNewBody": "Início, suas próprias companhias aéreas e a Agenda. A lista completa está em Configurações → Sobre e atualizações."
+    "whatsNewBody": "Início, suas próprias companhias aéreas e a Programação. A lista completa está em Configurações → Sobre e atualizações."
   },
   "lists": {
     "collapse": "Recolher",
@@ -489,7 +489,7 @@
     "cancel": "Cancelar",
     "fleet": "Frota",
     "hint": "Escolha Pessoal ou uma das suas companhias. O SimBrief usa o operador.",
-    "editHint": "A marca dela aparece em Frota, Programação e Diário de bordo.",
+    "editHint": "O logo da companhia aparece em Frota, Programação e Diário de bordo.",
     "history": "Os voos realizados permanecem na companhia original.",
     "name": "Nome",
     "icao": "ICAO",
@@ -1116,7 +1116,7 @@
     "title": "Serviços de solo"
   },
   "gsxRemotePanel": {
-    "noStandPicture": "O diagrama da posição de estacionamento não está disponível neste local.",
+    "noStandPicture": "O diagrama desta posição não está disponível.",
     "atcStand": "Posição {{stand}} (via ATC)",
     "loading": "Carregando…",
     "notConfigured": "O controle remoto do GSX está desativado. Ative-o e defina uma porta em Configurações → GSX.",
