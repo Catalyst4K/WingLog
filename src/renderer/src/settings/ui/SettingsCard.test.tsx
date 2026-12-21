@@ -1,7 +1,6 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { render, screen, within } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
-import { OnOffControl, SettingRow, SettingsCard, SettingsSection, StatusBadge } from './SettingsCard'
+import { SettingRow, SettingsCard, SettingsSection, StatusBadge } from './SettingsCard'
 import { Input } from '@/components/ui/input'
 
 describe('SettingsCard', () => {
@@ -74,25 +73,6 @@ describe('SettingRow', () => {
       </SettingRow>
     )
     expect(screen.getByRole('status')).toHaveTextContent('Up to date')
-  })
-})
-
-describe('OnOffControl', () => {
-  it('shows which side is on, and reports the side that is pressed', async () => {
-    const onChange = vi.fn()
-    render(<OnOffControl label="Enabled" enabled={false} onText="On" offText="Off" onChange={onChange} />)
-    const group = screen.getByRole('group', { name: 'Enabled' })
-    expect(within(group).getByRole('button', { name: 'Off' })).toHaveAttribute('aria-pressed', 'true')
-    expect(within(group).getByRole('button', { name: 'On' })).toHaveAttribute('aria-pressed', 'false')
-    await userEvent.click(within(group).getByRole('button', { name: 'On' }))
-    expect(onChange).toHaveBeenCalledWith(true)
-    await userEvent.click(within(group).getByRole('button', { name: 'Off' }))
-    expect(onChange).toHaveBeenLastCalledWith(false)
-  })
-
-  it('cannot be pressed while disabled', () => {
-    render(<OnOffControl label="Enabled" enabled disabled onText="On" offText="Off" onChange={vi.fn()} />)
-    expect(screen.getByRole('button', { name: 'Off' })).toBeDisabled()
   })
 })
 

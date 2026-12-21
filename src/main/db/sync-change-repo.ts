@@ -11,7 +11,17 @@
 import { randomUUID } from 'node:crypto'
 import { and, asc, eq, gt, like, or, sql } from 'drizzle-orm'
 import type { WingLogDb } from './client'
-import { aircraft, appSetting, flight, flightInvoice, gsxRoutine, landing, syncChange } from './schema'
+import {
+  aircraft,
+  airline,
+  scheduledFlight,
+  appSetting,
+  flight,
+  flightInvoice,
+  gsxRoutine,
+  landing,
+  syncChange
+} from './schema'
 import { getSetting, setSetting } from './settings-repo'
 
 /** A counted change: which row, and where it came from (null: changed here). */
@@ -254,6 +264,14 @@ export function localUpdatedAt(db: WingLogDb, table: string, uuid: string): stri
       return db.select({ at: flight.updatedAt }).from(flight).where(eq(flight.uuid, uuid)).get()?.at
     case 'landing':
       return db.select({ at: landing.updatedAt }).from(landing).where(eq(landing.uuid, uuid)).get()?.at
+    case 'airline':
+      return db.select({ at: airline.updatedAt }).from(airline).where(eq(airline.uuid, uuid)).get()?.at
+    case 'scheduledFlight':
+      return db
+        .select({ at: scheduledFlight.updatedAt })
+        .from(scheduledFlight)
+        .where(eq(scheduledFlight.uuid, uuid))
+        .get()?.at
     case 'gsxRoutine':
       return db.select({ at: gsxRoutine.updatedAt }).from(gsxRoutine).where(eq(gsxRoutine.uuid, uuid)).get()
         ?.at

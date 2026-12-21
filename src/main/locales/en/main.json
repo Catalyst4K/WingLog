@@ -50,7 +50,7 @@
     "simPcDidNotAnswer": "The sim PC didn't answer in time. Try again in a moment.",
     "procedureChoiceOtherFlight": "The sim PC is showing a different flight now, so it didn't apply this choice. Check the flight and choose again.",
     "procedureChoiceNoFlight": "The sim PC has no flight to apply this choice to. Choose again once the sim PC shows a flight.",
-    "freeFlightOnSimPc": "Free flights are started on the sim PC.",
+    "invalidFreeFlight": "That free flight's details aren't valid. Check the aircraft, airports and flight number.",
     "credentialEncryptionUnavailable": "OS-level credential encryption is not available on this machine",
     "notLoggedIn": "Not logged in",
     "photoInvalid": "\"{{field}}\" is not a picture or link WingLog can keep",
@@ -63,7 +63,10 @@
       "not-planned": "That flight has already started, or was cancelled, on the sim PC.",
       "other-flight-tracking": "The sim PC is already tracking another flight.",
       "not-tracked": "That is not the flight the sim PC is tracking now.",
-      "invalid": "The sim PC didn't accept that request. Look at WingLog on the sim PC."
+      "invalid": "The sim PC didn't accept that request. Look at WingLog on the sim PC.",
+      "flight-planned": "A flight is planned on the sim PC. Start or cancel it there first.",
+      "no-aircraft": "The sim PC doesn't have that aircraft in its fleet, or it is retired.",
+      "sim-not-connected": "The sim isn't connected to the sim PC yet. Start the sim, then try again."
     }
   },
   "labels": {

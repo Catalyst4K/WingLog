@@ -3,7 +3,7 @@
     "title": "落地評分明細 — {{score}}/100",
     "whatsIdealFor": "{{label}}的理想值是多少？",
     "outOfTen": " / 10",
-    "dangerousBanner": "超出安全極限：{{list}} — 以上分數已包含 {{penalty}} 分的扣分。",
+    "dangerousBanner_other": "超出安全極限：{{list}} — 以上分數已包含 {{penalty}} 分的扣分。",
     "dangerousBadge": "危險（-{{penalty}}）"
   },
   "landingBadge": {
@@ -75,7 +75,6 @@
     },
     "theme": {
       "cardTitle": "主題",
-      "appearance": "外觀",
       "light": "淺色",
       "dark": "深色",
       "system": "跟隨系統"
@@ -231,7 +230,7 @@
       "simTrafficButton": "模擬器交通按鈕",
       "simTrafficButtonHint": "追蹤頁地圖上的青色飛機按鈕（模擬器和 AI 交通）。關閉後，電腦和手機上都不再顯示。",
       "atcAreas": "保持 ATC 區域為最新",
-      "atcAreasHint": "WingLog 大約每週向 GitHub 查詢一次社群專案 VAT-Spy 和 SimAware TRACON 的較新涵蓋區域，只傳送 WingLog 的版本號。",
+      "atcAreasHint": "WingLog 每週向 GitHub 查詢 ATC 區域更新，要求中會包含 WingLog 的版本號。",
       "atcAreasInUse": "使用中：VAT-Spy {{vatspy}}，TRACON {{tracon}}（{{source}}）。",
       "atcAreasBundled": "隨 WingLog 提供",
       "atcAreasDownloaded": "從 GitHub 下載",
@@ -252,17 +251,13 @@
       "cardTitle": "語言"
     },
     "appearance": {
-      "cardTitle": "外觀與視窗"
+      "cardTitle": "外觀"
     },
-    "pageLede": {
-      "general": "單位、語言、WingLog 的外觀與記錄方式。",
-      "accounts": "你的 SimBrief 使用者名稱，以及用於程序的 Navigraph。",
-      "gsx": "在 WingLog 中使用地勤服務，並把 GSX 收據附到航班上。",
-      "beyondAtc": "在 WingLog 中讀取 BeyondATC 的指令。",
-      "online": "在 VATSIM 或 IVAO 上飛行：附近誰在線，以及提交飛行計畫。",
-      "navdata": "WingLog 為程序讀取的模擬器導航資料。",
-      "data": "備份、遷移或清除機隊和飛行日誌。",
-      "about": "版本、手冊和更新。"
+    "background": {
+      "label": "背景",
+      "note": "天空會根據此電腦時鐘顯示的時間而變化。",
+      "timeOfDay": "隨時間變化",
+      "plain": "固定"
     },
     "status": {
       "updateReady": "更新已就緒",
@@ -346,7 +341,7 @@
       "computer": "另一台裝有 WingLog 的電腦",
       "computerHint": "它的飛行日誌與機隊會與這台電腦保持同步，並即時顯示這台電腦上的模擬器。",
       "useAnother": "使用另一台電腦的模擬器",
-      "useAnotherHint": "這台電腦不再執行模擬器，改為使用另一台電腦上的模擬器。",
+      "useAnotherHint": "WingLog 將改用另一台電腦上的模擬器。",
       "restartNeeded": "要使用另一台電腦的模擬器，需要重新啟動 WingLog。重新啟動後，輸入那台電腦的位址和代碼。",
       "restartNow": "立即重新啟動",
       "homeOnly": "僅限你的家用網路。",
@@ -371,11 +366,13 @@
       "connectedToSimPc": "已連線至模擬器電腦",
       "done": "完成",
       "close": "關閉",
-      "flightActive": "請先完成或停止航班：現在重新啟動會結束它。"
+      "flightActive": "重新啟動 WingLog 前，請結束並儲存航班，或取消航班。"
     }
   },
   "app": {
     "tabs": {
+      "schedule": "航班計畫",
+      "home": "首頁",
       "fleet": "機隊",
       "dispatch": "簽派",
       "track": "追蹤",
@@ -386,7 +383,7 @@
       "more": "更多"
     },
     "connection": {
-      "connected": "已連線（SimConnect {{version}}）",
+      "connected": "已連接模擬器",
       "connecting": "正在連線…",
       "disconnected": "已斷線 — 正在重試",
       "states": {
@@ -432,9 +429,81 @@
       "update": "更新",
       "dismiss": "忽略"
     },
-    "whatsNew": "WingLog 1.5 新功能：適用於手機或平板的第二螢幕、一鍵更新、磁碟空間不足提醒，以及更準確的滑行線。在「設定 → 裝置」中開啟第二螢幕。"
+    "whatsNewTitle": "WingLog 2.0 新功能",
+    "whatsNewBody": "首頁、自建航空公司和航班計畫。完整清單請見「設定 → 關於和更新」。"
+  },
+  "lists": {
+    "collapse": "收合",
+    "showAll": "顯示全部（{{count}} 項）",
+    "viewGlobe": "檢視地球儀",
+    "showOnGlobe": "在地球儀上顯示"
+  },
+  "schedule": {
+    "add": "新增航班",
+    "edit": "編輯計畫航班",
+    "delete": "刪除計畫航班",
+    "deleteHint": "從航班計畫中移除此航班？",
+    "aircraft": "飛機",
+    "to": "目的機場（ICAO）",
+    "number": "航班號",
+    "out": "推出時間（UTC）",
+    "utc": "請輸入 UTC 出發日期與時間。",
+    "expected": "飛機預計位於 {{icao}}。",
+    "overdue": "已超過出發時間",
+    "fly": "立即飛行",
+    "inDispatch": "簽派準備中",
+    "flying": "飛行中",
+    "openDispatch": "開啟簽派",
+    "openTrack": "開啟追蹤",
+    "syncing": "正在等待航班同步",
+    "replace": "取代簽派中的計畫？",
+    "replaceHint": "此計畫航班將取代簽派中顯示的計畫。",
+    "empty": "此機隊沒有計畫航班。",
+    "actions": "計畫航班操作",
+    "loadError": "無法載入航班計畫。",
+    "next": "下一個計畫航班",
+    "from": "起飛機場（ICAO）"
+  },
+  "ownFleet": {
+    "since": "自 {{date}} 起",
+    "all": "全部",
+    "personal": "個人",
+    "new": "新增航空公司",
+    "edit": "編輯航空公司",
+    "move": "移入飛機…",
+    "delete": "刪除航空公司",
+    "save": "儲存",
+    "cancel": "取消",
+    "fleet": "機隊",
+    "hint": "選擇個人或自己的航空公司。SimBrief 使用營運商資料。",
+    "editHint": "航空公司標誌會顯示在「機隊」、「航班計畫」和「飛行日誌」中。",
+    "history": "已完成的航班仍屬於原航空公司。",
+    "name": "名稱",
+    "icao": "ICAO",
+    "iata": "IATA",
+    "callsign": "呼號",
+    "hubIcao": "樞紐機場（ICAO）",
+    "colour": "顏色",
+    "choose": "選擇圖片…",
+    "replace": "更換圖片…",
+    "code": "使用 IATA 代碼",
+    "used": "已有真實航空公司使用 {{code}}。你仍可使用此代碼。",
+    "consequences": "刪除 {{name}} 及其計畫航班？現役飛機（{{total}} 架）將轉到個人機隊並除役。已完成的航班保留航空公司名稱。",
+    "keep": "轉到個人機隊後保持現役",
+    "colours": {
+      "teal": "藍綠色",
+      "navy": "海軍藍",
+      "brick": "磚紅色",
+      "green": "綠色",
+      "purple": "紫色",
+      "orange": "橙色",
+      "charcoal": "炭灰色",
+      "crimson": "緋紅色",
+      "custom": "自訂顏色"
+    }
   },
   "fleetView": {
+    "globeLabel": "你的飛機所在位置",
     "atStand": "機位 {{stand}}",
     "title": "機隊",
     "newAircraft": "新增飛機",
@@ -449,7 +518,7 @@
     "sortColumns": {
       "registration": "註冊號",
       "type": "機型",
-      "airline": "航空公司",
+      "airline": "營運商",
       "location": "機場",
       "hours": "飛行時數",
       "flights": "航班數",
@@ -522,7 +591,7 @@
       "unretired": "{{registration}} 已重新在役。",
       "replaced": "{{registration}} 已除役，由 {{replacement}} 取代。"
     },
-    "standNote": "機位是該飛機上次在該機場停放的位置，來自模擬器；未記錄或此後飛機已移動時留空。",
+    "standNote": "停機位：飛機上次在該機場停放的位置。之後已移動則留空。",
     "listRow": {
       "hours": "{{hours}} 小時",
       "flights_other": "{{figure}} 個航班"
@@ -661,9 +730,9 @@
     "description": "所有欄位皆為選填。留空則與以前完全一樣地規劃。",
     "loadFromPreviousFlight": "從歷史航班載入設定",
     "selectPastFlight": "— 選擇歷史航班 —",
-    "loadedFrom": "已從 {{loadedFrom}} 載入 — 未還原起飛日期／時間，因為這一直是最值得重新設定的一項。",
+    "loadedFrom": "已從 {{loadedFrom}} 載入。請重新設定出發日期和時間。",
     "tabs": {
-      "load": "載入",
+      "load": "載重",
       "fuel": "燃油",
       "cruise": "巡航",
       "route": "航路"
@@ -778,7 +847,6 @@
     "starting": "正在開始…",
     "fly": "起飛",
     "discardPlan": "放棄計畫",
-    "planOrFetchPrompt": "規劃或取得一個航班以在此查看詳細內容。",
     "usedDefaultAirframe": "此計畫使用了 SimBrief 的預設機體，而不是 {{registration}} 已儲存的設定（{{airframeId}}）。已儲存的 ID 可能有誤。",
     "planGenerated": "計畫已產生。",
     "savedAirframeTo": "已將此機型設定檔儲存到 {{registration}}。",
@@ -847,10 +915,18 @@
       "title": "航路剖面",
       "zoom": "縮放",
       "wholeRoute": "整條航路",
-      "stepClimb": "階梯爬升至 {{altitude}}"
+      "stepClimb": "階梯爬升至 {{altitude}}",
+      "show": "剖面"
     },
     "flightInProgress": "進行中的航班",
-    "change": "變更"
+    "change": "變更",
+    "details": "詳情",
+    "less": "收起",
+    "plannedTitle": "已規劃",
+    "startsByItself": "飛機一移動就會自動開始",
+    "noFlightOnSimPc": "模擬器電腦上沒有航班",
+    "noFlightOnSimPcBody": "在這台電腦或模擬器電腦的「簽派」中規劃航班，它就會顯示在這裡。",
+    "openDispatch": "開啟簽派"
   },
   "flightMap": {
     "stopCentering": "停止以飛機為中心",
@@ -869,7 +945,7 @@
     "nearest": "最近：",
     "hideTaxiChart": "隱藏滑行圖",
     "showTaxiChart": "顯示滑行圖",
-    "showTaxiChartTitle": "顯示滑行圖 — 出發/抵達機場的完整滑行道網路",
+    "showTaxiChartTitle": "顯示滑行圖",
     "loadingTaxiChart": "正在載入 {{icao}} 的滑行圖……大型機場可能需要幾分鐘",
     "approximateRoute": "近似航路 — 此航班沒有存檔的飛行計畫",
     "showNetworkTraffic": "顯示 {{network}} 交通",
@@ -902,7 +978,19 @@
       "fixApproach": "進場點"
     },
     "holdShort": "{{runway}} 前等待",
-    "holdAt": "在 {{point}} 等待"
+    "holdAt": "在 {{point}} 等待",
+    "layer": {
+      "vfr": "VFR 圖層",
+      "vfrHint": "機場、距離環、比例尺、近期航跡",
+      "networkTraffic": "{{network}} 交通",
+      "wholeNetwork": "整個網路",
+      "wholeNetworkHint": "關：僅顯示附近交通",
+      "simTraffic": "模擬器交通",
+      "atc": "{{network}} 管制",
+      "taxiChart": "滑行圖",
+      "on": "開",
+      "off": "關"
+    }
   },
   "logbookView": {
     "loading": "載入中…",
@@ -981,7 +1069,8 @@
     },
     "tabs": {
       "flights": "航班",
-      "landings": "落地"
+      "landings": "落地",
+      "stats": "統計"
     },
     "noCompletedFlights": "尚無已完成的航班 — 去追蹤一趟飛行，或從「設定 → 匯入和匯出」匯入 CSV 飛行日誌。",
     "flightNotFound": "找不到該航班。",
@@ -994,6 +1083,7 @@
     "route": "航路",
     "planned": "計畫",
     "flown": "實飛",
+    "estimated": "估算",
     "airportsTo": "{{dep}}至{{arr}}",
     "speedMode": "速度顯示為",
     "fuelPercentOfPlan": "計畫的 {{pct}}%",
@@ -1005,12 +1095,14 @@
     "title": "地面服務"
   },
   "gsxRemotePanel": {
+    "noStandPicture": "此位置沒有可用的停機位示意圖。",
     "atcStand": "機位 {{stand}}（ATC 指定）",
     "loading": "載入中…",
     "notConfigured": "GSX 遠端控制已關閉。請在設定 → GSX中啟用並設定連接埠。",
     "connecting": "正在連線至 GSX…",
     "disconnected": "未連線至 GSX。",
     "menuHeaderClosed": "GSX 選單",
+    "standDetails": "停機位詳情",
     "tapToOpen": "點擊開啟",
     "commands": "指令",
     "services": "服務",
@@ -1107,7 +1199,7 @@
       "newStage": "新階段",
       "relayNote": "勾選或取消勾選服務時，會重新排列各階段。",
       "answerGsxChoice": "替我採用 GSX 的預設選擇",
-      "answerGsxChoiceNote": "當 GSX 詢問要使用哪個地勤或配餐業者時，選擇 GSX 標記為其建議的那個。其他問題一律由你決定。",
+      "answerGsxChoiceNote": "WingLog 會自動選擇 GSX 建議的地勤或空廚公司。其他問題由你回答。",
       "yes": "是",
       "no": "否",
       "fuel": "加油量",
@@ -1251,6 +1343,10 @@
       "runways": "跑道 {{runways}}",
       "enroute": "航路"
     },
+    "otherFrequency": "其他頻率…",
+    "clearedRunway": "已許可 {{runway}}",
+    "plannedRunway": "計畫 {{runway}}",
+    "tuneStation": "調諧",
     "changeFrequency": "頻率",
     "automation": "自動化"
   },
@@ -1392,7 +1488,7 @@
   "online": {
     "fileOn": "在 {{network}} 提交",
     "noPrefileLink": "此計畫沒有 {{network}} 的提交連結。",
-    "beyondAtcHidden": "你在 {{network}} 線上時，BeyondATC 已隱藏。網路的管制員是唯一的聲音。",
+    "beyondAtcHidden": "連線至 {{network}} 期間，WingLog 會隱藏 BeyondATC 的提示。",
     "autoTuneWarning": "BeyondATC 的自動調頻已開啟，可能會把你的無線電調離 {{network}} 管制員的頻率。線上時請在 BeyondATC 頁面關閉自動調頻。",
     "badgeTitle": "在 {{network}} 線上，呼號 {{callsign}}。",
     "badgeProbably": "可能在 {{network}} 線上，呼號 {{callsign}}：一名起飛和到達機場與你的航班相同的飛行員距你不到 5 海里。在設定中輸入你的 CID 即可確認。",
@@ -1427,5 +1523,88 @@
     "navigraphValid": "Navigraph AIRAC {{cycle}}，修訂 {{revision}}，有效至 {{validTo}}",
     "simOwn": "模擬器自帶的資料。無法讀取其週期，因此 WingLog 以 AIRAC 日曆為準（目前週期 {{current}}）。",
     "statusCurrent": "已是目前週期（{{current}}）。"
+  },
+  "home": {
+    "globeLabel_other": "地球儀上的 {{count}} 條航線",
+    "totals": {
+      "openStats": "開啟統計",
+      "flights_other": "航班",
+      "blockHours_other": "輪擋小時",
+      "nm_other": "nm",
+      "airports_other": "個機場",
+      "countries_other": "個國家",
+      "aircraft_other": "架飛機",
+      "noRecords": "你的紀錄從第一個航班開始"
+    },
+    "records": {
+      "home": {
+        "mostFlownRoute": "飛得最多",
+        "longestFlight": "最長",
+        "favouriteType": "最愛機型",
+        "mostFlownAircraft": "飛得最多的飛機",
+        "mostVisitedAirport": "到訪最多",
+        "countriesVisited": "到訪國家",
+        "firstFlight": "首個航班",
+        "busiestMonth": "最忙的月份",
+        "smoothestLanding": "最平穩的落地"
+      },
+      "stats": {
+        "mostFlownRoute": "飛得最多的航線",
+        "longestFlight": "最長的航班",
+        "favouriteType": "最愛機型",
+        "mostFlownAircraft": "飛得最多的飛機",
+        "mostVisitedAirport": "到訪最多的機場",
+        "countriesVisited": "到訪國家",
+        "firstFlight": "首個航班",
+        "busiestMonth": "最忙的月份",
+        "smoothestLanding": "最平穩的落地"
+      },
+      "times_other": "{{count}} 次",
+      "flights_other": "{{count}} 個航班",
+      "visits_other": "起降 {{count}} 次",
+      "landingAt": "{{flight}}，{{icao}}"
+    },
+    "flightNow": {
+      "title": "目前航班",
+      "planned": "已計畫",
+      "openTrack": "開啟追蹤"
+    },
+    "lastFlight": {
+      "title": "上一個航班",
+      "empty": "還沒有。請先在簽派中計畫你的第一個航班，然後保持 WingLog 開啟並飛行。",
+      "openDispatch": "開啟簽派",
+      "open": "在飛行日誌中開啟",
+      "block": "輪擋時間 {{time}}",
+      "landing": "落地",
+      "score": "評分 {{score}}"
+    },
+    "fromHere": {
+      "title": "從 {{icao}} 出發",
+      "titleNamed": "從 {{place}} · {{icao}} 出發",
+      "noAirport": "從目前機場出發",
+      "mostFlownFirst": "飛得最多的在前",
+      "empty": "從這裡出發的航線會在你的第一個航班之後顯示。",
+      "none": "還沒有從這裡出發的航班。",
+      "openDispatch": "開啟簽派",
+      "replaceHint": "飛往 {{icao}} 的航班將取代簽派中顯示的計畫。",
+      "replace": "取代計畫"
+    },
+    "pair": {
+      "title": "與模擬器電腦配對"
+    },
+    "loadFailed": "無法讀取你的飛行日誌。",
+    "retry": "重試"
+  },
+  "logbookStats": {
+    "records": "紀錄",
+    "takesTurns": "輪流顯示在首頁",
+    "lastMonths": "最近 12 個月",
+    "flights": "航班",
+    "mostFlownRoutes": "飛得最多的航線",
+    "bothWays": "航班，雙向合計",
+    "aircraftTypes": "機型",
+    "topOf": "共 {{count}} 項，顯示前 {{shown}} 項",
+    "empty": "紀錄和圖表從你的第一個航班開始。",
+    "landingsRecorded_other": "{{count}} 個航班記錄了落地"
   }
 }

@@ -3,21 +3,14 @@
  * flights, the Logbook's lists and statistics, and the sync helpers. Deleting is a soft delete, so
  * anything user-facing filters `deletedAt`.
  */
+/* eslint max-lines: ["error", { "max": 510, "skipBlankLines": true, "skipComments": true }] -- Keep planned flight creation and schedule linking in one transaction. */
+import { linkScheduledFlightToFlight } from './scheduled-flight-repo'
 import { randomUUID } from 'node:crypto'
 import { and, desc, eq, getTableColumns, isNotNull, isNull, or, sql } from 'drizzle-orm'
 import type { NewFreeFlightInput, PausedInterval } from '@shared/ipc'
-import type {
-  AircraftLastParked,
-  Flight,
-  FleetStats,
-  LogbookFlight,
-  LogbookStats,
-  NewFlight,
-  ProcedureSelection
-} from '@shared/ipc'
-import { greatCircleDistanceNm } from '../airports/airport-search'
-import { rememberAircraftForTitle } from './settings-repo'
-import { aircraft, flight, flightInvoice, landing, trackPoint } from './schema'
+import type { AircraftLastParked, Flight, LogbookFlight, NewFlight, ProcedureSelection } from '@shared/ipc'
+import { getSetting, rememberAircraftForTitle } from './settings-repo'
+import { aircraft, flight, flightInvoice, landing, scheduledFlight, trackPoint } from './schema'
 
 // Live in src/shared so the host-side tracking code can use them without importing the database.
 export type { NewFreeFlightInput, PausedInterval } from '@shared/ipc'
@@ -75,8 +68,31 @@ function toFlight(row: typeof flight.$inferSelect): Flight {
     selectedArrivalIcao: row.selectedArrivalIcao,
     onlineNetwork: row.onlineNetwork,
     onlineCallsign: row.onlineCallsign,
+    airlineId: row.airlineId,
     goAroundsJson: row.goAroundsJson
   }
+}
+
+/**
+ * @param db The database.
+ * @param uuid A flight's uuid, as a pulled row or a scheduled flight names it.
+ * @returns The uuid the flight has here: another computer may know the same real flight by a different one, which sync remembers as an alias.
+ */
+export function resolveFlightUuid(db: WingLogDb, uuid: string): string {
+  return getSetting(db, `flightAlias:${uuid}`) ?? uuid
+}
+
+/**
+ * @param db The database.
+ * @param aircraftId The aircraft, or null for a flight with none.
+ * @returns The airline the aircraft is in, which a flight made for it is flown for (D5 of the plan); null for the personal fleet.
+ */
+function airlineIdOfAircraft(db: WingLogDb, aircraftId: number | null): number | null {
+  if (aircraftId === null) return null
+  return (
+    db.select({ airlineId: aircraft.airlineId }).from(aircraft).where(eq(aircraft.id, aircraftId)).get()
+      ?.airlineId ?? null
+  )
 }
 
 /**
@@ -241,12 +257,23 @@ export const isFlightInProgress = (db: WingLogDb): boolean => getInProgressFligh
  * @returns The new planned flight.
  */
 export function createFlight(db: WingLogDb, input: NewFlight): Flight {
-  const [row] = db
-    .insert(flight)
-    .values({ ...input, uuid: randomUUID(), updatedAt: new Date().toISOString() })
-    .returning()
-    .all()
-  return toFlight(row)
+  const { scheduledFlightUuid, ...fields } = input
+  return db.transaction((tx) => {
+    const [row] = tx
+      .insert(flight)
+      .values({
+        ...fields,
+        airlineId: airlineIdOfAircraft(tx, input.aircraftId),
+        uuid: randomUUID(),
+        updatedAt: new Date().toISOString()
+      })
+      .returning()
+      .all()
+    if (scheduledFlightUuid && !linkScheduledFlightToFlight(tx, scheduledFlightUuid, row.uuid ?? '')) {
+      throw new Error('This scheduled flight is no longer available')
+    }
+    return toFlight(row)
+  })
 }
 
 /**
@@ -279,6 +306,7 @@ export function createFreeFlight(db: WingLogDb, input: NewFreeFlightInput): Flig
     .insert(flight)
     .values({
       aircraftId: input.aircraftId,
+      airlineId: airlineIdOfAircraft(db, input.aircraftId),
       simRegistration: input.simRegistration ?? null,
       simIcaoType: input.simIcaoType ?? null,
       simTitle: input.simTitle ?? null,
@@ -289,7 +317,7 @@ export function createFreeFlight(db: WingLogDb, input: NewFreeFlightInput): Flig
       actualOutUtc: new Date().toISOString(),
       fuelOutKg: input.fuelOutKg,
       simVersion: input.simVersion,
-      uuid: randomUUID(),
+      uuid: input.uuid ?? randomUUID(),
       updatedAt: new Date().toISOString()
     })
     .returning()
@@ -348,6 +376,7 @@ export function linkAircraftToFlight(db: WingLogDb, id: number, aircraftId: numb
     .update(flight)
     .set({
       aircraftId,
+      airlineId: airlineIdOfAircraft(db, aircraftId),
       simRegistration: null,
       simIcaoType: null,
       simTitle: null,
@@ -376,6 +405,8 @@ export interface HistoricalFlightInput {
   fuelOutKg?: number | null
   fuelInKg?: number | null
   fuelBurnKg?: number | null
+  /** An airline here that the file's name and ICAO matched (logbook-import.ts); an id read from a file is never used. Null is the personal fleet. */
+  airlineId?: number | null
 }
 
 /**
@@ -394,6 +425,7 @@ export function createHistoricalFlight(db: WingLogDb, input: HistoricalFlightInp
     .insert(flight)
     .values({
       aircraftId: input.aircraftId,
+      airlineId: input.airlineId ?? null,
       status: 'completed',
       flightNumber: input.flightNumber,
       depIcao: input.depIcao,
@@ -523,29 +555,46 @@ export function completeFlight(
   if (!existing) return undefined
 
   const actualInUtc = new Date().toISOString()
-  const [row] = db
-    .update(flight)
-    .set({
-      status: 'completed',
-      actualInUtc,
-      fuelInKg,
-      blockMinutes: minutesBetweenExcludingPauses(existing.actualOutUtc, actualInUtc, pausedIntervals),
-      airMinutes: minutesBetweenExcludingPauses(existing.actualOffUtc, existing.actualOnUtc, pausedIntervals),
-      fuelBurnKg: existing.fuelOutKg != null ? existing.fuelOutKg - fuelInKg : null,
-      updatedAt: actualInUtc
-    })
-    .where(eq(flight.id, id))
-    .returning()
-    .all()
-
-  // Keeps the Dispatch "plan a flight" departure-airport autofill accurate over time —
-  // otherwise it'd only ever reflect wherever the aircraft was manually set to once.
-  // Only wired into the real-time completion path (TrackingController → completeFlight),
-  // not CSV-imported historical flights (logbook-import.ts's createHistoricalFlight),
-  // since an import isn't guaranteed to process rows in chronological order. Skipped
-  // entirely for a free flight tracked with no fleet aircraft (aircraftId null) — there's
-  // no aircraft record to update.
-  if (row && existing.aircraftId != null) setCurrentIcao(db, existing.aircraftId, existing.arrIcao)
+  // One transaction: the flight is finished, the aircraft is where it landed, and the scheduled flight it was flown for is gone from the
+  // Schedule together (decision 6 of docs/plans/virtual-airline.md), never one without the others.
+  const row = db.transaction((tx) => {
+    const [completed] = tx
+      .update(flight)
+      .set({
+        status: 'completed',
+        actualInUtc,
+        fuelInKg,
+        blockMinutes: minutesBetweenExcludingPauses(existing.actualOutUtc, actualInUtc, pausedIntervals),
+        airMinutes: minutesBetweenExcludingPauses(
+          existing.actualOffUtc,
+          existing.actualOnUtc,
+          pausedIntervals
+        ),
+        fuelBurnKg: existing.fuelOutKg != null ? existing.fuelOutKg - fuelInKg : null,
+        updatedAt: actualInUtc
+      })
+      .where(eq(flight.id, id))
+      .returning()
+      .all()
+    if (!completed) return undefined
+    // Keeps the Dispatch "plan a flight" departure-airport autofill accurate over time —
+    // otherwise it'd only ever reflect wherever the aircraft was manually set to once.
+    // Only wired into the real-time completion path (TrackingController → completeFlight),
+    // not CSV-imported historical flights (logbook-import.ts's createHistoricalFlight),
+    // since an import isn't guaranteed to process rows in chronological order. Skipped
+    // entirely for a free flight tracked with no fleet aircraft (aircraftId null) — there's
+    // no aircraft record to update.
+    if (existing.aircraftId != null) setCurrentIcao(tx, existing.aircraftId, existing.arrIcao)
+    // A row that names this flight through another computer's alias for it is hidden by its state on read (flown), so only the flight's own
+    // uuid is matched here.
+    if (completed.uuid) {
+      tx.update(scheduledFlight)
+        .set({ deletedAt: actualInUtc, updatedAt: actualInUtc })
+        .where(and(eq(scheduledFlight.flightUuid, completed.uuid), isNull(scheduledFlight.deletedAt)))
+        .run()
+    }
+    return completed
+  })
 
   return row ? toFlight(row) : undefined
 }
@@ -745,14 +794,25 @@ export function setSelectedProcedures(db: WingLogDb, id: number, selection: Proc
  *  the stats/score/fleet summaries built on top of this got the same saving for free.
  *
  * @param db The database.
+ * @param airlineId All when omitted, Personal when null, otherwise the historical airline ID.
  * @returns The flights, with `hasOfp` in place of the OFP.
  */
-export function listCompletedFlights(db: WingLogDb): LogbookFlight[] {
+export function listCompletedFlights(db: WingLogDb, airlineId?: number | null): LogbookFlight[] {
   const { ofpJson, ...columns } = getTableColumns(flight)
   return db
     .select({ ...columns, hasOfp: sql<number>`${ofpJson} is not null` })
     .from(flight)
-    .where(and(eq(flight.status, 'completed'), isNull(flight.deletedAt)))
+    .where(
+      and(
+        eq(flight.status, 'completed'),
+        isNull(flight.deletedAt),
+        airlineId === undefined
+          ? undefined
+          : airlineId === null
+            ? isNull(flight.airlineId)
+            : eq(flight.airlineId, airlineId)
+      )
+    )
     .orderBy(desc(flight.actualInUtc))
     .all()
     .map(({ hasOfp, ...row }) => {
@@ -760,63 +820,6 @@ export function listCompletedFlights(db: WingLogDb): LogbookFlight[] {
       const { ofpJson: _omitted, ...rest } = toFlight({ ...row, ofpJson: null })
       return { ...rest, hasOfp: hasOfp === 1 }
     })
-}
-
-/** Logbook's summary row above the flight table. totalNm is great-circle dep→arr
- *  distance (airport-search.ts), not the actual flown track — good enough for a summary
- *  total, and unlike a flown-route length, available for a CSV-imported flight too.
- *
- * @param db The database.
- * @returns The number of flights, total block minutes and total distance.
- */
-export function getLogbookStats(db: WingLogDb): LogbookStats {
-  const completed = listCompletedFlights(db)
-  const totalBlockMinutes = completed.reduce((sum, f) => sum + (f.blockMinutes ?? 0), 0)
-  const totalNm = completed.reduce((sum, f) => sum + (greatCircleDistanceNm(f.depIcao, f.arrIcao) ?? 0), 0)
-  return { totalFlights: completed.length, totalBlockMinutes, totalNm }
-}
-
-/**
- * One row per aircraft with a completed flight, derived live from `flight` rather than
- * `Aircraft.totalHours`/`totalCycles` — nothing currently writes to those columns, so
- * they can't be trusted as a running total. Aircraft with no completed flights are
- * omitted rather than shown with zeroes.
- *
- * @param db The database.
- * @returns One row per aircraft, by registration.
- */
-export function getFleetStats(db: WingLogDb): FleetStats[] {
-  const completed = listCompletedFlights(db) // newest first
-  const aircraftById = new Map(
-    db
-      .select()
-      .from(aircraft)
-      .all()
-      .map((row) => [row.id, row.registration])
-  )
-
-  const byAircraft = new Map<number, FleetStats>()
-  for (const f of completed) {
-    if (f.aircraftId == null) continue // free flight tracked with no fleet aircraft
-    const registration = aircraftById.get(f.aircraftId)
-    if (!registration) continue // orphaned flight row, e.g. its aircraft was deleted
-
-    const existing = byAircraft.get(f.aircraftId)
-    if (existing) {
-      existing.totalHours += (f.blockMinutes ?? 0) / 60
-      existing.totalCycles += 1
-    } else {
-      byAircraft.set(f.aircraftId, {
-        aircraftId: f.aircraftId,
-        registration,
-        totalHours: (f.blockMinutes ?? 0) / 60,
-        totalCycles: 1,
-        lastArrIcao: f.arrIcao,
-        lastFlightInUtc: f.actualInUtc
-      })
-    }
-  }
-  return [...byAircraft.values()].sort((a, b) => a.registration.localeCompare(b.registration))
 }
 
 /**

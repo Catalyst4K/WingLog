@@ -34,13 +34,13 @@ describe('BeyondAtcHiddenNote', () => {
   it('says why BeyondATC is hidden, naming the network', async () => {
     renderWith(base)
     expect(await screen.findByRole('status')).toHaveTextContent(
-      'BeyondATC is hidden while you are online on VATSIM.'
+      'WingLog hides BeyondATC prompts while you’re connected to VATSIM.'
     )
   })
 
   it('names IVAO for IVAO', async () => {
     renderWith({ ...base, network: 'ivao' })
-    expect(await screen.findByText(/online on IVAO/)).toBeInTheDocument()
+    expect(await screen.findByText(/connected to IVAO/)).toBeInTheDocument()
   })
 
   it('says nothing while BeyondATC is shown, and goes when the pilot goes offline', async () => {

@@ -174,6 +174,8 @@ describe('DevicesPage on the sim PC', () => {
     const dialog = await screen.findByRole('alertdialog')
     expect(within(dialog).getByText('Remove iPad?')).toBeInTheDocument()
     expect(within(dialog).getByText('It will need to pair again.')).toBeInTheDocument()
+    // It can pair again, so Remove is not red.
+    expect(within(dialog).getByRole('button', { name: 'Remove' })).not.toHaveClass('text-destructive')
     await user.click(within(dialog).getByRole('button', { name: 'Cancel' }))
     expect(api.lanRevokeDevice).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Remove iPad' }))
@@ -264,11 +266,11 @@ describe('DevicesPage on the sim PC', () => {
     const user = userEvent.setup()
     const { api } = setup({ lan: { ...ON, settings: { enabled: false, port: 5051, twinEnabled: false } } })
     renderPage()
-    const computers = await screen.findByRole('group', { name: 'Computers' })
-    await user.click(within(computers).getByRole('button', { name: 'On' }))
+    const computers = await screen.findByRole('switch', { name: 'Computers' })
+    await user.click(computers)
     expect(api.lanSetSettings).toHaveBeenLastCalledWith({ twinEnabled: true })
-    const phones = screen.getByRole('group', { name: 'Phones and tablets' })
-    await user.click(within(phones).getByRole('button', { name: 'On' }))
+    const phones = screen.getByRole('switch', { name: 'Phones and tablets' })
+    await user.click(phones)
     expect(api.lanSetSettings).toHaveBeenLastCalledWith({ enabled: true })
     const port = await screen.findByRole('textbox', { name: 'Port' })
     await user.clear(port)
@@ -308,7 +310,7 @@ describe('DevicesPage on the sim PC', () => {
       }
     })
     renderPage()
-    await screen.findByRole('group', { name: 'Phones and tablets' })
+    await screen.findByRole('switch', { name: 'Phones and tablets' })
     expect(screen.queryByRole('textbox', { name: 'Port' })).not.toBeInTheDocument()
   })
 
@@ -353,7 +355,7 @@ describe('DevicesPage on the sim PC', () => {
       await screen.findByText('Phones and tablets that show this PC’s flight. Each one is paired once.')
     ).toBeInTheDocument()
     await screen.findByText('iPad')
-    expect(screen.queryByRole('group', { name: 'Computers' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('switch', { name: 'Computers' })).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'This computer' })).not.toBeInTheDocument()
   })
 
@@ -408,6 +410,8 @@ describe('DevicesPage on a client', () => {
     const ask = await screen.findByRole('alertdialog')
     expect(within(ask).getByText('Forget the sim PC?')).toBeInTheDocument()
     expect(within(ask).getByText('This computer will need to pair again.')).toBeInTheDocument()
+    // It can pair again, so Forget is not red.
+    expect(within(ask).getByRole('button', { name: 'Forget' })).not.toHaveClass('text-destructive')
     await user.click(within(ask).getByRole('button', { name: 'Cancel' }))
     expect(api.hostLinkForget).not.toHaveBeenCalled()
     await user.click(within(list).getByRole('button', { name: 'Forget' }))

@@ -4,6 +4,7 @@
  * settings that restart a live connection (GSX Remote, BeyondATC) are with those connections.
  */
 import { app, type IpcMain } from 'electron'
+import { asBackground } from '@shared/background'
 import {
   IpcChannels,
   type WeightUnit,
@@ -13,6 +14,7 @@ import {
   type WindSpeedUnit,
   type LandingDistanceUnit,
   type Theme,
+  type Background,
   type TrackingSettings,
   type GsxSettings,
   type UpdateSettings,
@@ -39,6 +41,8 @@ import {
   setLandingDistanceUnit,
   getTheme,
   setTheme,
+  getBackground,
+  setBackground,
   getTrackingSettings,
   setTrackingSettings,
   getGsxSettings,
@@ -154,6 +158,14 @@ export function registerSettingsHandlers(
   ipcMain.handle(IpcChannels.settingsSetTheme, (_event, theme: Theme) => {
     setTheme(db, theme)
     onThemeChanged?.()
+  })
+
+  ipcMain.handle(IpcChannels.settingsGetBackground, () => getBackground(db))
+
+  // The renderer is not a security boundary: anything but the two choices is refused, not stored.
+  ipcMain.handle(IpcChannels.settingsSetBackground, (_event, background: Background) => {
+    const valid = asBackground(background)
+    if (valid) setBackground(db, valid)
   })
 
   ipcMain.handle(IpcChannels.settingsGetTracking, () => getTrackingSettings(db))

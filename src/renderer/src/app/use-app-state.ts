@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import type {
   AppPage,
+  ScheduleDispatch,
   DispatchOfp,
   Flight,
   ProcedureSelection,
@@ -17,6 +18,7 @@ import type {
   SimTelemetry
 } from '@shared/ipc'
 import i18n from '../i18n'
+import type { LogbookTab } from '../logbook/logbook-tabs'
 import {
   emptyProcedureSelection,
   seedProcedureSelectionFromOfp,
@@ -26,8 +28,26 @@ import { reportError, runAsync } from '../report-error'
 import { useDataChanged } from './use-data-changed'
 import { ATC_CLEARANCE_POPUP_MS, useAtcClearancePrompt, useImportantGsxMenu } from './use-prompts'
 
+/** The two airports of a suggested flight. */
+export interface DraftRoute {
+  depIcao: string
+  arrIcao: string
+}
+
+/** What a plan can start from: a flight on the Schedule, or a route suggested on Home. */
+type Draft = { scheduled: ScheduleDispatch } | { route: DraftRoute }
+
 /** The dispatched OFP and procedure selection Dispatch and Track share, and their handlers. */
 export interface FlightPlan {
+  /** True while Dispatch holds something of the pilot's a new draft would replace: a plan not yet flown, or a scheduled flight. */
+  hasDraft: boolean
+  /** Starts a plan from a scheduled flight or a route suggested on Home, replacing the draft. A flight in progress keeps its own plan. */
+  startDraft: (draft: Draft) => void
+  /** The suggested route Dispatch opens with. */
+  draftRoute: DraftRoute | null
+  clearDraftRoute: () => void
+  scheduled: ScheduleDispatch | null
+  setScheduled: (value: ScheduleDispatch | null) => void
   dispatchOfp: DispatchOfp | null
   /** The ofpId of the OFP that's already been turned into a flight. */
   dispatchedOfpId: string | null
@@ -97,6 +117,28 @@ function useHeldChoice(follow: (held: ProcedureSelection | null) => void): boole
 }
 
 /**
+ * What Dispatch's form opens with: one of the two at most.
+ *
+ * @returns The scheduled flight or the suggested route, and what sets and clears them.
+ */
+function useDraft(): Pick<FlightPlan, 'scheduled' | 'setScheduled' | 'draftRoute' | 'clearDraftRoute'> & {
+  openDraft: (draft: Draft) => void
+} {
+  const [scheduled, setScheduled] = useState<ScheduleDispatch | null>(null)
+  const [draftRoute, setDraftRoute] = useState<DraftRoute | null>(null)
+  return {
+    scheduled,
+    setScheduled,
+    draftRoute,
+    clearDraftRoute: () => setDraftRoute(null),
+    openDraft: (draft) => {
+      setScheduled('scheduled' in draft ? draft.scheduled : null)
+      setDraftRoute('route' in draft ? draft.route : null)
+    }
+  }
+}
+
+/**
  * The flight plan lifted out of Dispatch and Track: the fetched OFP, which one has been flown,
  * and the live procedure selection. Restored after a restart from the flight in progress, and
  * cleared when tracking auto-completes on whatever tab the user is on.
@@ -108,6 +150,7 @@ export function useFlightPlan(): FlightPlan {
   // needs to preview a fetched-but-not-yet-saved OFP, and Dispatch itself needs the OFP
   // to survive switching away to Track and back — Dispatch doubles as a weights/info
   // reference for whatever's currently dispatched, not just a one-shot planning form.
+  const { openDraft, ...draft } = useDraft()
   const [dispatchOfp, setDispatchOfp] = useState<DispatchOfp | null>(null)
   // ofpId of the OFP that's already been turned into a flight — lets Dispatch tell "still
   // planning this" from "already flying this, showing it for reference" apart, and that
@@ -225,6 +268,7 @@ export function useFlightPlan(): FlightPlan {
   const selectionRead = useHeldChoice(follow)
 
   function onDiscardPlan(): void {
+    draft.setScheduled(null)
     onDispatchOfpChange(null)
     // Forget which flight's plan this window has shown, so that the read below brings it back. The refs are set here too, since the
     // read can answer before the window has rendered again, and it leaves a plan not yet flown alone.
@@ -236,7 +280,15 @@ export function useFlightPlan(): FlightPlan {
     runAsync('App trackingGetProcedureSelection', winglogApi().trackingGetProcedureSelection().then(follow))
   }
 
+  function startDraft(next: Draft): void {
+    if (unsaved) onDiscardPlan()
+    openDraft(next)
+  }
+
   return {
+    ...draft,
+    hasDraft: unsaved || draft.scheduled !== null,
+    startDraft,
     dispatchOfp,
     dispatchedOfpId,
     setDispatchedOfpId,
@@ -260,11 +312,13 @@ export function useFlightPlan(): FlightPlan {
  *
  * @param plan The flight plan, which resuming or discarding updates.
  * @param onResumed Called after the flight is resumed, to show Track.
+ * @param onDiscarded Called after the flight is discarded: the app opened on Track for it, so it goes back to the first page.
  * @returns The flight (null when there's none or it's been answered), and the prompt's handlers.
  */
 export function useOrphanedFlight(
   plan: FlightPlan,
-  onResumed: () => void
+  onResumed: () => void,
+  onDiscarded: () => void = () => {}
 ): {
   orphanedFlight: Flight | null
   onClose: () => void
@@ -303,6 +357,7 @@ export function useOrphanedFlight(
         plan.onDispatchOfpChange(null)
         plan.setDispatchedOfpId(null)
       }
+      onDiscarded()
       setOrphanedFlight(null)
     }
   }
@@ -310,12 +365,17 @@ export function useOrphanedFlight(
 
 /** Which tab is showing, the cross-tab hand-offs, and the handlers that navigate. */
 export interface Navigation {
-  /** The tab showing — the chosen one, or Fleet when the chosen tab has since been hidden. */
+  /** The tab showing — the chosen one, or Home when the chosen tab has since been hidden. */
   effectivePage: AppPage
   setPage: (page: AppPage) => void
-  /** A flight Fleet asked Logbook to open, with the aircraft it came from. */
-  pendingLogbookFlight: { flightId: number; fromAircraftId: number } | null
+  /** Back to the first page from Track, for a launch that opened on Track for a flight since discarded. */
+  leaveStartTrack: () => void
+  /** A flight Fleet or Home asked Logbook to open, with the aircraft it came from (null from Home). */
+  pendingLogbookFlight: { flightId: number; fromAircraftId: number | null } | null
   clearPendingLogbookFlight: () => void
+  /** The Logbook tab Home's totals asked to open (its Stats). */
+  pendingLogbookTab: LogbookTab | null
+  clearPendingLogbookTab: () => void
   /** An aircraft Logbook's "Back" asked Fleet to open. */
   pendingFleetAircraftId: number | null
   clearPendingFleetAircraftId: () => void
@@ -330,9 +390,14 @@ export interface Navigation {
   clearOpenConnectOnStart: () => void
   openConnect: () => void
   goToTab: (page: AppPage) => void
-  openFlightInLogbook: (flightId: number, fromAircraftId: number) => void
+  openFlightInLogbook: (flightId: number, fromAircraftId: number | null) => void
+  /** Opens the Logbook on its Stats tab. */
+  openLogbookStats: () => void
   openFleetAircraft: (aircraftId: number) => void
 }
+
+/** The page the app opens on (docs home-page.md): Home, unless the main process says a flight is planned or in progress. */
+const FIRST_PAGE: AppPage = 'home'
 
 /**
  * Tab navigation, including the Fleet ↔ Logbook hand-offs and the "return to your default
@@ -343,7 +408,7 @@ export interface Navigation {
  * @returns The navigation state and handlers.
  */
 export function useNavigation(gsxRemoteEnabled: boolean, beyondAtcEnabled: boolean): Navigation {
-  const [page, setPage] = useState<AppPage>('fleet')
+  const [page, setPage] = useState<AppPage>(FIRST_PAGE)
   // Set when Fleet's per-aircraft flight list navigates to a specific flight's Logbook
   // detail. Lifted here (rather than local to LogbookView) because it has to survive the
   // page switch from Fleet to Logbook that triggers it. Carries the originating aircraft
@@ -351,8 +416,9 @@ export function useNavigation(gsxRemoteEnabled: boolean, beyondAtcEnabled: boole
   // landing on Logbook's own list — see openFleetAircraft below for the reverse trip.
   const [pendingLogbookFlight, setPendingLogbookFlight] = useState<{
     flightId: number
-    fromAircraftId: number
+    fromAircraftId: number | null
   } | null>(null)
+  const [pendingLogbookTab, setPendingLogbookTab] = useState<LogbookTab | null>(null)
   // Mirror of the above for the trip back — set when Logbook's "Back" returns to a
   // specific aircraft rather than the Fleet list.
   const [pendingFleetAircraftId, setPendingFleetAircraftId] = useState<number | null>(null)
@@ -365,6 +431,18 @@ export function useNavigation(gsxRemoteEnabled: boolean, beyondAtcEnabled: boole
   const [logbookResetSignal, setLogbookResetSignal] = useState(0)
   const [settingsResetSignal, setSettingsResetSignal] = useState(0)
   const [openConnectOnStart, setOpenConnectOnStart] = useState(false)
+  // The app opens on Track while a flight is planned or in progress. Asked of the main process, so a page the user has already moved to
+  // (or Settings, from a first-run pairing) is never taken from them; a failed question leaves the first page as it is.
+  useEffect(() => {
+    runAsync(
+      'useNavigation appGetStartPage',
+      winglogApi()
+        .appGetStartPage()
+        .then((start) => {
+          if (start === 'track') setPage((current) => (current === FIRST_PAGE ? 'track' : current))
+        })
+    )
+  }, [])
   useEffect(() => {
     runAsync(
       'useNavigation appTakeOpenConnectOnStart',
@@ -383,7 +461,7 @@ export function useNavigation(gsxRemoteEnabled: boolean, beyondAtcEnabled: boole
   // setPage, per this project's own "don't setState-in-effect what you can compute" rule
   // (winglog-backend's docs/decisions.md, the GSX command-bar SimBrief-loading fix).
   const effectivePage: AppPage =
-    (page === 'gsx' && !gsxRemoteEnabled) || (page === 'beyondatc' && !beyondAtcEnabled) ? 'fleet' : page
+    (page === 'gsx' && !gsxRemoteEnabled) || (page === 'beyondatc' && !beyondAtcEnabled) ? FIRST_PAGE : page
 
   /**
    * Always navigates to `targetPage` — including "return to its default view" when
@@ -409,8 +487,11 @@ export function useNavigation(gsxRemoteEnabled: boolean, beyondAtcEnabled: boole
   return {
     effectivePage,
     setPage,
+    leaveStartTrack: () => setPage((current) => (current === 'track' ? FIRST_PAGE : current)),
     pendingLogbookFlight,
     clearPendingLogbookFlight: () => setPendingLogbookFlight(null),
+    pendingLogbookTab,
+    clearPendingLogbookTab: () => setPendingLogbookTab(null),
     pendingFleetAircraftId,
     clearPendingFleetAircraftId: () => setPendingFleetAircraftId(null),
     fleetResetSignal,
@@ -425,6 +506,10 @@ export function useNavigation(gsxRemoteEnabled: boolean, beyondAtcEnabled: boole
     goToTab,
     openFlightInLogbook: (flightId, fromAircraftId) => {
       setPendingLogbookFlight({ flightId, fromAircraftId })
+      setPage('logbook')
+    },
+    openLogbookStats: () => {
+      setPendingLogbookTab('stats')
       setPage('logbook')
     },
     openFleetAircraft: (aircraftId) => {
@@ -478,7 +563,11 @@ export function useFirstLaunchSetup(): { setupOpen: boolean; setSetupOpen: (open
         .setupGetState()
         .then(async (setup) => {
           if (setup.show) setSetupOpen(true)
-          if (setup.whatsNew) toast.info(i18n.t('app.whatsNew'), { duration: 15_000 })
+          if (setup.whatsNew)
+            toast.info(i18n.t('app.whatsNewTitle'), {
+              description: i18n.t('app.whatsNewBody'),
+              duration: 15_000
+            })
           // A no-op (returns null) on every launch after the app's actual first-ever one —
           // see settingsCheckGsxFirstLaunch's doc comment.
           const result = await winglogApi().settingsCheckGsxFirstLaunch()

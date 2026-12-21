@@ -64,6 +64,8 @@ export const LAN_QUERY_KINDS: Record<string, LanQueryKind> = {
   'flight.finish': FAST,
   'flight.stop': FAST,
   'flight.cancel': FAST,
+  // A free flight started from a second computer: the sim PC answers with the new flight's uuid, or a refusal (glass-map-pages.md, step 1b).
+  'flight.startFree': FAST,
   // The airports of the free flight being tracked: flight data, not settings, so a twin may set them.
   'flight.setDestination': FAST,
   'flight.setDeparture': FAST,
@@ -87,6 +89,7 @@ export const TWIN_ONLY_QUERIES: readonly string[] = [
   'flight.finish',
   'flight.stop',
   'flight.cancel',
+  'flight.startFree',
   'flight.setDestination',
   'flight.setDeparture',
   'track.chooseProcedures'

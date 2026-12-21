@@ -265,3 +265,6 @@ into `develop` (CI runs only on release PRs), plus `test:e2e:multi` on every bra
 opening or updating a PR, merging a branch, running `npm run package:win`, or cutting a
 release. If genuinely unsure whether a change is small enough to skip the full battery,
 run it rather than guess wrong on something that gates a release.
+
+Run `npm run test:e2e:multi` on macOS or Windows. On macOS the suite launches an isolated replay host on loopback.
+See DevVault `Projects/WingLog/plans/multi-device.md` (Tests) for coverage and the live Windows checks.

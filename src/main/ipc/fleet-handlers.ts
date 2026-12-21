@@ -2,6 +2,8 @@
  * Fleet IPC: the aircraft list, its import and export, choosing an aircraft's photo, and each aircraft's flights, landings and
  * last stand. Every channel is a query (coding-standards.md §9): plain IPC to the local database.
  */
+import { registerScheduleHandlers } from './schedule-handlers'
+import { registerAirlineHandlers } from './airline-handlers'
 import type { BrowserWindow, IpcMain } from 'electron'
 import { IpcChannels, type AircraftUpdate } from '@shared/ipc'
 import { t } from '../i18n'
@@ -52,6 +54,8 @@ export function registerFleetHandlers(
     return id
   }
 
+  registerScheduleHandlers(ipcMain, db, scheduleBackgroundSync)
+  registerAirlineHandlers(ipcMain, { db, window, scheduleBackgroundSync, openExternal })
   ipcMain.handle(IpcChannels.aircraftList, () => listAircraft(db))
 
   ipcMain.handle(IpcChannels.aircraftCreate, (_event, input: unknown) => {

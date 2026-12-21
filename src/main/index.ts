@@ -9,7 +9,8 @@ import { onQuit, onQuitRequested } from './logging/on-quit'
 import { backfillAircraftPhotos } from './aircraft-lookup/photo-backfill'
 import { planespottersUserAgent } from './aircraft-lookup/planespotters-client'
 import { join } from 'node:path'
-import { canHostSim, canShowTray, currentPlatform, quitsWhenAllWindowsClose } from './platform/platform'
+import { canHostApp } from './e2e-replay-host'
+import { canShowTray, currentPlatform, quitsWhenAllWindowsClose } from './platform/platform'
 import { appCapabilities, type AppCapabilities } from '@shared/run-mode'
 import { registerInertHandlers, trackHandledChannels } from './client-mode'
 import { registerRunModeHandlers } from './ipc/run-mode-handlers'
@@ -27,9 +28,9 @@ import { registerWindowHandlers } from './ipc/window-handlers'
 import { TrayController } from './window/TrayController'
 import { createElectronTray } from './window/electron-tray'
 import { appIconPath } from './window/app-icon-path'
-import { AppIconSwitcher } from './window/AppIconSwitcher'
+import { isSystemDark, keepAppIconsInStep } from './window/electron-app-icons'
 import { E2E_DISPLAY_ENV, E2E_WINDOW_ENV, chooseDisplay, windowShow } from './e2e-window'
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, nativeTheme, screen, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, screen, shell } from 'electron'
 import { IpcChannels } from '@shared/ipc'
 import { initLogger, logger } from './logging/logger'
 import { installProcessGuards } from './logging/process-guards'
@@ -60,6 +61,7 @@ import { SimConnectService } from './sim/SimConnectService'
 import { ReplaySimConnectService } from './sim/ReplaySimConnectService'
 import { registerFleetHandlers } from './ipc/fleet-handlers'
 import { registerLogbookHandlers } from './ipc/logbook-handlers'
+import { registerHomeHandlers } from './ipc/home-handlers'
 import { registerLookupHandlers } from './ipc/lookup-handlers'
 import { registerAppHandlers } from './ipc/app-handlers'
 import { registerSettingsHandlers } from './ipc/settings-handlers'
@@ -302,7 +304,11 @@ function registerTrackingAreas(
   registerFlightHandlers(ipcMain, trackingDeps)
   rest.trackingController.setAutoFinish(getTrackingSettings(rest.db).autoFinish)
   // What a twin may make this computer do with a flight, built from the same pieces the window's buttons use.
-  return makeFlightControl({ ...trackingDeps, trackingController: rest.trackingController })
+  return makeFlightControl({
+    ...trackingDeps,
+    trackingController: rest.trackingController,
+    isSimConnected: () => sim.getStatus().state === 'connected'
+  })
 }
 
 /**
@@ -346,7 +352,7 @@ function startApp(cloudSession: StoredSession | null): void {
   const { db, sqlite, dbPath, backedUp } = openDatabase(app.getPath('userData'))
   // A client (multi-device builds only) is not the sim's host: it starts none of the host's services, and the channels they would have
   // owned are answered with nothing at the end of startup (client-mode.ts). Release builds are always the host they have always been.
-  const capabilities = appCapabilities(getRunMode(db), __WINGLOG_MULTI_DEVICE__, canHostSim())
+  const capabilities = appCapabilities(getRunMode(db), __WINGLOG_MULTI_DEVICE__, canHostApp())
   const [isClient, handledChannels] = [capabilities.runMode === 'client', trackHandledChannels(ipcMain)]
 
   // Main-process strings (native dialog titles, thrown validation messages that reach
@@ -378,6 +384,7 @@ function startApp(cloudSession: StoredSession | null): void {
     scheduleBackgroundSync,
     liveTrack: (flightId) => flightMirror.livePoints(flightId)
   })
+  registerHomeHandlers(ipcMain, { db })
   startFleetAndLookups(db, window, scheduleBackgroundSync)
   registerDispatchHandlers(ipcMain, { db })
 
@@ -492,13 +499,7 @@ function startWindowBehaviour(
   offer: BackgroundOffer
 ): TrayController {
   const currentIconPath = (): string =>
-    appIconPath(
-      app.isPackaged,
-      process.resourcesPath,
-      app.getAppPath(),
-      nativeTheme.shouldUseDarkColors,
-      currentPlatform()
-    )
+    appIconPath(app.isPackaged, process.resourcesPath, app.getAppPath(), isSystemDark(), currentPlatform())
   const controller = new TrayController({
     window,
     isTrayAvailable: canShowTray(),
@@ -535,32 +536,6 @@ function startWindowBehaviour(
   // macOS: closing hides the window and the Dock shows it again. After the guard, so a close the guard holds is not hidden first.
   const keeper = keepWindowWhenClosed(app, window)
   return controller
-}
-
-/**
- * Keeps the tray icon, the window's taskbar icon and the Dock icon on the mark that suits the system's light or dark setting,
- * now and whenever it changes (winglog-backend's docs/plans/logo-v2.md). The icon the system draws before WingLog runs stays the light mark.
- *
- * @param window The main window.
- * @param trayController Owns the tray icon.
- * @param currentIconPath The picture for the system's setting right now.
- */
-function keepAppIconsInStep(
-  window: BrowserWindow,
-  trayController: TrayController,
-  currentIconPath: () => string
-): void {
-  const switcher = new AppIconSwitcher({
-    platform: currentPlatform(),
-    currentIconPath,
-    setTrayIcon: (path) => trayController.setIcon(path),
-    setWindowIcon: (path) => {
-      if (!window.isDestroyed()) window.setIcon(nativeImage.createFromPath(path))
-    },
-    setDockIcon: (path) => app.dock?.setIcon(nativeImage.createFromPath(path))
-  })
-  switcher.apply()
-  nativeTheme.on('updated', () => switcher.apply())
 }
 
 /**

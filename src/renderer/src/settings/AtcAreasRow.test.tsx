@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { AtcAreasCheck, AtcAreasStatus } from '@shared/ipc'
 import { AtcAreasRow } from './AtcAreasRow'
@@ -31,13 +31,13 @@ describe('AtcAreasRow', () => {
   it('shows nothing until the status is read, then the switch, the releases in use and that it was never checked', async () => {
     setup()
     render(<AtcAreasRow />)
-    const group = await screen.findByRole('group', { name: 'Keep ATC areas up to date' })
-    expect(within(group).getByRole('button', { name: 'On' })).toHaveAttribute('aria-pressed', 'true')
+    const group = await screen.findByRole('switch', { name: 'Keep ATC areas up to date' })
+    expect(group).toHaveAttribute('aria-checked', 'true')
     expect(
       screen.getByText(/In use: VAT-Spy v2610\.1, TRACON v1\.2\.13 \(bundled with WingLog\)\./)
     ).toBeInTheDocument()
     expect(screen.getByText(/Not checked yet\./)).toBeInTheDocument()
-    expect(screen.getByText(/Nothing else is sent/)).toBeInTheDocument()
+    expect(screen.getByText(/The request includes the WingLog version/)).toBeInTheDocument()
   })
 
   it('says a downloaded copy came from GitHub, and when it was last checked', async () => {
@@ -59,12 +59,10 @@ describe('AtcAreasRow', () => {
   it('switches the automatic check off and shows the saved status', async () => {
     const api = setup()
     render(<AtcAreasRow />)
-    const group = await screen.findByRole('group', { name: 'Keep ATC areas up to date' })
-    await userEvent.click(within(group).getByRole('button', { name: 'Off' }))
+    const group = await screen.findByRole('switch', { name: 'Keep ATC areas up to date' })
+    await userEvent.click(group)
     expect(api.atcAreasSetAuto).toHaveBeenCalledWith(false)
-    await waitFor(() =>
-      expect(within(group).getByRole('button', { name: 'Off' })).toHaveAttribute('aria-pressed', 'true')
-    )
+    await waitFor(() => expect(group).toHaveAttribute('aria-checked', 'false'))
   })
 
   it('Check now asks, shows it is checking meanwhile, and says it is already the newest', async () => {

@@ -122,13 +122,18 @@ test('the ATC layer over London, zoomed out and in, light and dark, with and wit
     await snap(page, {
       file: '1-off.png',
       title: 'ATC off',
-      note: 'Heathrow, followed. The new radio-mast button is under the two traffic buttons at the top right; it reads "Show VATSIM ATC".'
+      note: 'Heathrow, followed. VATSIM ATC is a row in the Layers panel at the top right.'
     })
 
     // The map follows the aircraft, which would pull every zoom back to the airport: stop it, then step out from Heathrow.
     await page.getByRole('button', { name: 'Stop centering on aircraft' }).click()
-    await page.getByRole('button', { name: 'Show VATSIM ATC' }).click()
-    await expect(page.getByRole('button', { name: 'Hide VATSIM ATC' })).toBeVisible()
+    await page.getByRole('button', { name: 'Layers', exact: true }).click()
+    await page.getByRole('switch', { name: 'VATSIM ATC', exact: true }).click()
+    await expect(page.getByRole('switch', { name: 'VATSIM ATC', exact: true })).toHaveAttribute(
+      'aria-checked',
+      'true'
+    )
+    await page.keyboard.press('Escape')
     await expect
       .poll(
         async () =>
@@ -175,9 +180,17 @@ test('the ATC layer over London, zoomed out and in, light and dark, with and wit
       note: 'Zoomed out: only the centres, shaded and labelled, and the dots. Check it still reads as a map, not a purple wall.'
     })
 
-    await page.getByRole('button', { name: 'Show VATSIM traffic' }).click()
-    await expect(page.getByRole('button', { name: 'Hide VATSIM traffic' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Hide VATSIM ATC' })).toBeVisible()
+    await page.getByRole('button', { name: 'Layers', exact: true }).click()
+    await page.getByRole('switch', { name: 'VATSIM traffic', exact: true }).click()
+    await expect(page.getByRole('switch', { name: 'VATSIM traffic', exact: true })).toHaveAttribute(
+      'aria-checked',
+      'true'
+    )
+    await expect(page.getByRole('switch', { name: 'VATSIM ATC', exact: true })).toHaveAttribute(
+      'aria-checked',
+      'true'
+    )
+    await page.keyboard.press('Escape')
     await zoomIn(4)
     await snap(page, {
       file: '5-with-traffic.png',

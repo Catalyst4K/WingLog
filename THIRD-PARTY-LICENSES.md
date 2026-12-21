@@ -313,6 +313,7 @@ Library.
 | [d3-color](https://github.com/d3/d3-color) | 3.1.1 | ISC |
 | [d3-ease](https://github.com/d3/d3-ease) | 3.0.2 | BSD-3-Clause |
 | [d3-format](https://github.com/d3/d3-format) | 3.1.3 | ISC |
+| [d3-geo](https://github.com/d3/d3-geo) | 3.1.2 | ISC |
 | [d3-interpolate](https://github.com/d3/d3-interpolate) | 3.0.2 | ISC |
 | [d3-path](https://github.com/d3/d3-path) | 3.1.1 | ISC |
 | [d3-scale](https://github.com/d3/d3-scale) | 4.0.3 | ISC |
@@ -3814,6 +3815,45 @@ TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
 ```
 
+### d3-geo 3.1.2 — ISC
+
+```
+Copyright 2010-2026 Mike Bostock
+
+Permission to use, copy, modify, and/or distribute this software for any purpose
+with or without fee is hereby granted, provided that the above copyright notice
+and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
+OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+THIS SOFTWARE.
+
+This license applies to GeographicLib, versions 1.12 and later.
+
+Copyright 2008-2012 Charles Karney
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+```
+
 ### d3-interpolate 3.0.2 — ISC
 
 ```
@@ -6320,6 +6360,36 @@ Origin:  ICAO Doc 8643, Aircraft Type Designators
 
 Used in WingLog as a local reference list for the Fleet "search aircraft type"
 fallback (docs/decisions.md, 2026-09-01 entry). Not modified from the source file.
+```
+
+### Land outlines — Natural Earth
+
+```
+land-110m.json
+
+Source: Natural Earth 1:110m land, https://www.naturalearthdata.com/,
+        by way of the world-atlas 2.0.2 package's land-110m.json (TopoJSON, ISC)
+License: Public domain (Natural Earth). Credited on Home, beside the globe.
+
+Converted once from TopoJSON to a single GeoJSON MultiPolygon with topojson-client, and its
+coordinates rounded to 0.01 degrees, for Home's globe of logbook routes. 76 KB. Nothing else
+from Natural Earth or world-atlas is bundled.
+
+world-atlas's licence (ISC), reproduced since the file is converted from its land-110m.json:
+
+Copyright 2013-2019 Michael Bostock
+
+Permission to use, copy, modify, and/or distribute this software for any purpose
+with or without fee is hereby granted, provided that the above copyright notice
+and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND
+FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM LOSS
+OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER
+TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
+THIS SOFTWARE.
 ```
 
 ### Fonts — Fira Sans and Fira Mono (SIL OFL 1.1)

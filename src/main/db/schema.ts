@@ -14,6 +14,32 @@ import {
 } from 'drizzle-orm/sqlite-core'
 import { compressedText } from './compressed-text'
 
+/**
+ * An airline the pilot made up (winglog-backend's docs/plans/virtual-airline.md, step 1): its codes, callsign, hub, colour and a small logo.
+ * Aircraft and flights point at it by `airline_id`; null there means the personal fleet. Synced as a whole row (the newest copy wins), with
+ * `createdAt` carried so "Since <date>" reads the same on every computer. A deleted airline keeps its row with `deletedAt` set: its flights
+ * still show its name, and the deletion reaches the other computers.
+ */
+export const airline = sqliteTable('airline', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  /** The airline's identity on every computer; `id` is local. */
+  uuid: text('uuid').notNull().unique(),
+  name: text('name').notNull(),
+  /** The airline's own three-letter code, which may be one a real airline uses. */
+  icao: text('icao'),
+  iata: text('iata'),
+  /** The telephony callsign ("SPEEDBIRD"). */
+  callsign: text('callsign'),
+  /** The airline's colour, `#rrggbb`. */
+  colour: text('colour'),
+  hubIcao: text('hub_icao'),
+  /** The logo as a PNG data URL, a small square copy of the picture the pilot chose; null means the IATA code is drawn on the colour. */
+  logo: text('logo'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+  deletedAt: text('deleted_at')
+})
+
 // Identity + linkage only, per docs/decisions.md's Fleet-simplification entry:
 // all performance data (weights, equip, PBN, wake cat...) lives in the linked SimBrief
 // profile now, not duplicated here. Hours/cycles are computed live from flight history
@@ -100,7 +126,9 @@ export const aircraft = sqliteTable(
     // other field change — deletedAt/updatedAt just ride the existing last-write-wins upsert,
     // no special sync-engine handling needed. Never purged (see PLAN's "leaving them forever
     // is simplest and, at this data volume, entirely affordable").
-    deletedAt: text('deleted_at')
+    deletedAt: text('deleted_at'),
+    // The airline whose fleet this aircraft is in; null is the personal fleet. A local id, so sync sends the airline's uuid instead.
+    airlineId: integer('airline_id').references(() => airline.id)
   },
   (table) => [index('aircraft_uuid_idx').on(table.uuid)]
 )
@@ -214,7 +242,10 @@ export const flight = sqliteTable(
     // flight before this existed. Written by the sim PC while it tracks the flight (winglog-backend docs/plans/approach-phase.md, step 3).
     goAroundsJson: text('go_arounds_json'),
     // See aircraft.fieldTimes.
-    fieldTimes: text('field_times')
+    fieldTimes: text('field_times'),
+    // The airline the flight was flown for: copied from the aircraft when the flight is created, and kept if the aircraft moves
+    // (winglog-backend's docs/plans/virtual-airline.md, D5). Null is the personal fleet. A local id, like aircraft.airlineId.
+    airlineId: integer('airline_id').references(() => airline.id)
   },
   (table) => [
     index('flight_aircraft_id_idx').on(table.aircraftId),
@@ -640,5 +671,32 @@ export const gsxRoutine = sqliteTable('gsx_routine', {
   data: text('data').notNull(),
   updatedAt: text('updated_at').notNull(),
   /** Set when the routine is deleted; the row stays so the deletion reaches the other computers. */
+  deletedAt: text('deleted_at')
+})
+
+/**
+ * A flight planned ahead for an aircraft (docs/plans/virtual-airline.md, step 1): an intention that touches nothing until the pilot presses
+ * Fly now. It has no airline of its own: the airline is its aircraft's. Whether it is waiting, in Dispatch or flying is worked out when read
+ * from the flight `flightUuid` names, never stored. Synced field by field (field-units.ts).
+ */
+export const scheduledFlight = sqliteTable('scheduled_flight', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  uuid: text('uuid').notNull().unique(),
+  aircraftId: integer('aircraft_id')
+    .notNull()
+    .references(() => aircraft.id),
+  depIcao: text('dep_icao').notNull(),
+  arrIcao: text('arr_icao').notNull(),
+  /** The flight number alone, as Dispatch's field holds it ("02"), without the airline code. */
+  flightNumber: text('flight_number'),
+  /** When the flight is to leave the gate, ISO 8601 UTC. */
+  scheduledOutUtc: text('scheduled_out_utc').notNull(),
+  /** The uuid of the flight Dispatch saved for this row; null until then. A uuid, not an id, since ids differ between computers. */
+  flightUuid: text('flight_uuid'),
+  // See aircraft.fieldTimes.
+  fieldTimes: text('field_times'),
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+  /** Set when the flight is deleted, or flown: the row stays so that reaches the other computers. */
   deletedAt: text('deleted_at')
 })

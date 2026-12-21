@@ -58,9 +58,9 @@ export function PhotoField(props: {
         )}
       </div>
       {error ? (
-        <p className="text-xs text-destructive">{error}</p>
+        <p className="text-sm text-destructive">{error}</p>
       ) : (
-        <p className="text-xs text-muted-foreground">{t('aircraftForm.photo.hint')}</p>
+        <p className="text-sm text-muted-foreground">{t('aircraftForm.photo.hint')}</p>
       )}
     </div>
   )

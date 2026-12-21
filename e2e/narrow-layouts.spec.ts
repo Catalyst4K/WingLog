@@ -77,9 +77,9 @@ for (const [width, height] of [
       await page.reload()
       await setWidth(app, width, height)
 
-      // Below 800 px Fleet, Dispatch, Track and Logbook stay in the bar and the rest (Ground services, BeyondATC, Settings) are behind
+      // Below 800 px Home, Fleet, Schedule, Dispatch, Track and Logbook stay in the bar and the rest (Ground services, BeyondATC, Settings) are behind
       // More: the whole bar fits, with nothing scrolled.
-      await expect(page.getByRole('tab')).toHaveCount(4)
+      await expect(page.getByRole('tab')).toHaveCount(6)
       await expect(page.locator('header button[aria-haspopup="dialog"]')).toBeInViewport({ ratio: 1 })
       await expectNoHorizontalScroll(page)
 
@@ -94,6 +94,16 @@ for (const [width, height] of [
 
       await openFromMore(page, 'Ground services')
       await expect(page.getByText('GSX Menu')).toBeInViewport()
+      await expectNoHorizontalScroll(page)
+
+      // Dispatch and Settings in glass (glass-shell.md step 5): their panels fit too.
+      await page.getByRole('tab', { name: 'Dispatch' }).click()
+      await expect(page.getByRole('heading', { name: 'Plan a flight' })).toBeInViewport()
+      await expectNoHorizontalScroll(page)
+
+      await openFromMore(page, 'Settings')
+      await expect(page.getByRole('combobox', { name: 'Settings page' })).toBeInViewport()
+      await expect(page.getByRole('heading', { name: 'General' })).toBeInViewport()
       await expectNoHorizontalScroll(page)
 
       // The sim word and its lights are still in the window (whether the sim is running here doesn't matter).
@@ -128,13 +138,18 @@ test('at the default window width every tab label sits on one line, under its un
     const heights = await page
       .getByRole('tab')
       .evaluateAll((tabs) => tabs.map((tab) => tab.getBoundingClientRect().height))
-    expect(heights.length).toBe(7)
+    expect(heights.length).toBe(9)
     expect(new Set(heights).size).toBe(1)
     // The tab's own text (v2: no icon and no inner span) stays on one line.
     const tab = page.getByRole('tab', { name: 'Ground services' })
-    const lineHeight = await tab.evaluate((el) => parseFloat(getComputedStyle(el).lineHeight))
+    // The tab itself is the header's full 56 px (glass-shell.md step 3), so count the label's lines rather than measure the tab.
     expect(await tab.evaluate((el) => getComputedStyle(el).whiteSpace)).toBe('nowrap')
-    expect((await tab.boundingBox())!.height).toBeLessThanOrEqual(lineHeight * 2)
+    const lines = await tab.evaluate((el) => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size
+    })
+    expect(lines).toBe(1)
   } finally {
     await cleanup()
     await gsx.stop()
@@ -165,6 +180,9 @@ test('the wrap rule: one width for the whole app, with the pages stacked in the 
     await expect(page.getByRole('region', { name: 'Services' })).toBeVisible()
     expect(await leftOf('Services')).toBeLessThan(await leftOf('Routines'))
     expect(await leftOf('Commands')).toBeGreaterThan(await leftOf('Services'))
+    await expect(page.getByText('Stand diagram unavailable at this position.')).toBeVisible()
+    const services = (await page.getByRole('region', { name: 'Services' }).boundingBox())!
+    expect((await leftOf('Routines')) - services.x - services.width).toBeLessThan(32)
 
     // Narrow: one column, Routines, then Services, then Commands.
     await setWidth(app, 760, 1100)
@@ -184,5 +202,105 @@ test('the wrap rule: one width for the whole app, with the pages stacked in the 
   } finally {
     await cleanup()
     await gsx.stop()
+  }
+})
+
+test('at 760 px with no add-ons set up, Settings stays a tab and there is no More', async () => {
+  // glass-shell.md step 3, glass round 4 decision 2: More shows only when it would hold two or more pages.
+  const { app, window: page, cleanup } = await launchApp()
+  try {
+    await setWidth(app, 760, 900)
+    await expect(page.getByRole('tab', { name: 'Settings', exact: true })).toBeVisible()
+    await expect(page.locator('header button[aria-haspopup="dialog"]')).toHaveCount(0)
+    await expectNoHorizontalScroll(page)
+  } finally {
+    await cleanup()
+  }
+})
+
+test('Track is a map page: the map fills the window under the header, and its cards, buttons and readout never overlap', async () => {
+  // glass-map-pages.md step 1, board 09: the cards float over the map's top left (spanning it at 760), the map's buttons sit at the top
+  // right (below the cards at 760), the readout at the bottom left and Key at the bottom right.
+  const {
+    app,
+    window: page,
+    cleanup
+  } = await launchApp({
+    env: {
+      WINGLOG_E2E_FIXTURE: `${process.cwd()}/src/main/tracking/__fixtures__/tier2-vfr-no-ofp-short-hop.ndjson`,
+      WINGLOG_E2E_REPLAY_MODE: 'paced',
+      WINGLOG_E2E_REPLAY_SPEED: '1'
+    }
+  })
+  const box = async (testId: string): Promise<{ x: number; y: number; width: number; height: number }> => {
+    const rect = await page.getByTestId(testId).boundingBox()
+    if (!rect) throw new Error(`${testId} is not on screen`)
+    return rect
+  }
+  const apart = (
+    a: { x: number; y: number; width: number; height: number },
+    b: { x: number; y: number; width: number; height: number }
+  ): boolean => a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y
+  try {
+    await page.getByRole('tab', { name: 'Track' }).click()
+    await expect(page.getByText('Flying something already?')).toBeVisible()
+    for (const [width, height] of [
+      [1280, 800],
+      [760, 1000]
+    ] as const) {
+      await setWidth(app, width, height)
+      await expect(page.getByTestId('map-readout')).toBeVisible()
+      // Wait for the cards' height to reach the overlays (a ResizeObserver).
+      await page.waitForTimeout(300)
+      const header = await page.locator('header').first().boundingBox()
+      const map = await page.locator('.maplibregl-map').first().boundingBox()
+      expect(map && header).toBeTruthy()
+      expect(Math.abs(map!.y - (header!.y + header!.height))).toBeLessThanOrEqual(1)
+      // The window's real height: a screen smaller than the size asked for clamps it.
+      const innerHeight = await page.evaluate(() => window.innerHeight)
+      expect(Math.abs(map!.y + map!.height - innerHeight)).toBeLessThanOrEqual(1)
+      expect(map!.width).toBeGreaterThanOrEqual((await page.evaluate(() => window.innerWidth)) - 1)
+      const cards = await box('track-cards')
+      const controls = await box('map-controls')
+      const readout = await box('map-readout')
+      expect(apart(cards, controls)).toBe(true)
+      expect(apart(cards, readout)).toBe(true)
+      expect(apart(controls, readout)).toBe(true)
+      await expectNoHorizontalScroll(page)
+    }
+  } finally {
+    await cleanup()
+  }
+})
+
+test('all nine tabs keep to one line at every width, in the longest languages too', async () => {
+  test.setTimeout(60_000)
+  const { app, window: page, cleanup } = await launchApp()
+  try {
+    await page.evaluate(async () => {
+      const api = (globalThis as unknown as Window).winglog
+      await api.settingsSetGsxRemote({ enabled: true, host: '127.0.0.1', port: 9 })
+      await api.settingsSetBeyondAtc({ enabled: true, host: '127.0.0.1' })
+    })
+    for (const language of ['en', 'de', 'fr', 'ru'] as const) {
+      await page.evaluate(
+        (value) => (globalThis as unknown as Window).winglog.settingsSetAppLanguage(value),
+        language
+      )
+      await page.reload()
+      for (const width of [760, 800, 852, 960, 1024, 1100, 1280, 852]) {
+        await setWidth(app, width, 740)
+        await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width)
+        await expect
+          .poll(
+            () => page.locator('header').evaluate((node) => Math.round(node.getBoundingClientRect().height)),
+            { message: `${language} at ${width} px` }
+          )
+          .toBeLessThan(60)
+        await expectNoHorizontalScroll(page)
+      }
+    }
+  } finally {
+    await cleanup()
   }
 })

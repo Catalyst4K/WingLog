@@ -14,14 +14,14 @@ import { StatusLight, type LightState } from '@/components/StatusLight'
 import { cn } from '@/lib/utils'
 
 /**
- * A Settings page's title and one-line lede, with the page's one primary action on the right of the title where it has one.
+ * A Settings page title, with optional context and a primary action.
  *
- * @param props The title, the lede, and an optional action (a button).
+ * @param props The title, an optional lede, and an optional action (a button).
  * @returns The element.
  */
 export function SettingsPageHeader(props: {
   title: string
-  lede: string
+  lede?: string
   action?: ReactNode
 }): React.JSX.Element {
   return (
@@ -32,7 +32,7 @@ export function SettingsPageHeader(props: {
         </h2>
         {props.action}
       </div>
-      <p className="m-0 mt-1 text-sm text-muted-foreground">{props.lede}</p>
+      {props.lede && <p className="m-0 mt-1 text-sm text-muted-foreground">{props.lede}</p>}
     </header>
   )
 }
@@ -132,7 +132,8 @@ export function SettingRow(props: {
           )}
           {props.labelAddOn}
         </div>
-        {props.note && <p className="m-0 text-[13px] leading-snug text-muted-foreground">{props.note}</p>}
+        {/* 14 px: read from a second monitor (glass-shell.md step 5). */}
+        {props.note && <p className="m-0 text-sm leading-snug text-muted-foreground">{props.note}</p>}
       </div>
       <div
         className={cn(
@@ -201,36 +202,6 @@ export function SegmentButton(props: {
     >
       {props.children}
     </Button>
-  )
-}
-
-/**
- * The on/off control: a pair of buttons, the pressed one filled. The one way to switch a feature on or off.
- *
- * @param props What it switches, whether it is on, the two button texts and the change handler.
- * @returns The element.
- */
-export function OnOffControl(props: {
-  label: string
-  enabled: boolean
-  disabled?: boolean
-  onText: string
-  offText: string
-  onChange: (enabled: boolean) => void
-}): React.JSX.Element {
-  return (
-    <SegmentedGroup label={props.label}>
-      {[true, false].map((value) => (
-        <SegmentButton
-          key={String(value)}
-          pressed={props.enabled === value}
-          disabled={props.disabled}
-          onClick={() => props.onChange(value)}
-        >
-          {value ? props.onText : props.offText}
-        </SegmentButton>
-      ))}
-    </SegmentedGroup>
   )
 }
 

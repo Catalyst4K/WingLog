@@ -1,19 +1,23 @@
 /** The Fleet tab: the aircraft list, one aircraft's detail page, and the add / edit / replace flows. */
 
+import type { Airline } from '@shared/ipc'
+import { FleetAirlines, type FleetPage } from './airlines/FleetAirlines'
 import { winglogApi } from './data/winglog-api'
 import { useDataChanged } from './app/use-data-changed'
 import { useClientPairing } from './app/use-host-link'
 import { ClientEmpty } from './ClientEmpty'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useListFocus } from './globe/use-list-focus'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import { isRetired } from '@shared/aircraft'
 import type { Aircraft, AircraftLastParked, FleetStats, NewAircraft } from '@shared/ipc'
 import { Button } from '@/components/ui/button'
 import { AircraftForm } from './AircraftForm'
-import { FolderTabs, FolderTabsContent, FolderTabsList, FolderTabsTrigger } from './components/FolderTabs'
+import { PaddedPage } from './components/PaddedPage'
 import { AircraftDetail } from './fleet/AircraftDetail'
-import { ActiveFleetTable, RetiredFleetTable, type FleetSortKey } from './fleet/FleetTables'
+import { FleetList, type FleetTab } from './fleet/FleetList'
+import type { FleetSortKey } from './fleet/FleetTables'
 import { airportAndStand } from './fleet/fleet-format'
 import { ReplaceAircraftDialog } from './fleet/ReplaceAircraftDialog'
 import { useConfirm } from './hooks/use-confirm'
@@ -45,16 +49,27 @@ export function FleetView(props: {
 }): React.JSX.Element {
   const { t } = useTranslation()
   const pairing = useClientPairing()
+  const [airlines, setAirlines] = useState<Airline[]>([])
+  const [selected, setSelected] = useState<FleetPage>('all')
+  const page = typeof selected === 'number' && !airlines.some((a) => a.id === selected) ? 'all' : selected
+  const inPage = (a: Aircraft): boolean => page === 'all' || a.airlineId === page
   const [aircraft, setAircraft] = useState<Aircraft[]>([])
   const [stats, setStats] = useState<FleetStats[]>([])
   const [lastParked, setLastParked] = useState<AircraftLastParked[]>([])
   const [view, setView] = useState<View>(
     props.initialAircraftId != null ? { kind: 'detail', id: props.initialAircraftId } : { kind: 'list' }
   )
+  const [fleetTab, setFleetTab] = useState<FleetTab>('active')
+  const focus = useListFocus()
+  const savedScrollRef = useRef({ page: 0, table: 0 })
+  const [expanded, setExpanded] = useState(false)
   const [replaceTarget, setReplaceTarget] = useState<Aircraft | null>(null)
   const [confirm, confirmDialog] = useConfirm()
 
-  useResetSignal(props.resetSignal, () => setView({ kind: 'list' }))
+  useResetSignal(props.resetSignal, () => {
+    setSelected('all')
+    setView({ kind: 'list' })
+  })
 
   useEffect(() => {
     if (props.initialAircraftId != null) props.onInitialAircraftConsumed?.()
@@ -64,7 +79,7 @@ export function FleetView(props: {
   }, [])
 
   const activeAircraft = aircraft.filter((a) => !isRetired(a))
-  const retiredAircraft = aircraft.filter((a) => isRetired(a))
+  const retiredAircraft = aircraft.filter((a) => isRetired(a) && inPage(a))
 
   function statsFor(aircraftId: number): FleetStats | undefined {
     return stats.find((s) => s.aircraftId === aircraftId)
@@ -109,14 +124,16 @@ export function FleetView(props: {
     sortDir: activeSortDir,
     sortedRows: sortedActiveAircraft,
     handleSort: handleActiveSort
-  } = useSortable<Aircraft, FleetSortKey>(activeAircraft, fleetComparators, 'registration')
+  } = useSortable<Aircraft, FleetSortKey>(activeAircraft.filter(inPage), fleetComparators, 'registration')
 
   function reload(): Promise<void> {
     return Promise.all([
       winglogApi().aircraftList(),
       winglogApi().logbookFleetStats(),
-      winglogApi().fleetListLastParked()
-    ]).then(([aircraftList, fleetStats, parked]) => {
+      winglogApi().fleetListLastParked(),
+      winglogApi().fleetAirlines()
+    ]).then(([aircraftList, fleetStats, parked, rows]) => {
+      setAirlines(rows)
       setAircraft(aircraftList)
       setStats(fleetStats)
       setLastParked(parked)
@@ -130,12 +147,14 @@ export function FleetView(props: {
 
   async function handleCreate(data: NewAircraft): Promise<void> {
     await winglogApi().aircraftCreate(data)
+    if (page !== 'all') setSelected(data.airlineId ?? null)
     await reload()
     setView({ kind: 'list' })
   }
 
   async function handleUpdate(id: number, changes: Partial<NewAircraft>): Promise<void> {
     await winglogApi().aircraftUpdate({ id, ...changes })
+    if (page !== 'all' && changes.airlineId !== undefined) setSelected(changes.airlineId)
     await reload()
     setView({ kind: 'detail', id })
   }
@@ -220,10 +239,15 @@ export function FleetView(props: {
 
   if (view.kind === 'new') {
     return (
-      <div className="flex flex-col gap-6">
-        <h1 className="font-heading text-2xl font-semibold text-foreground">{t('fleetView.newAircraft')}</h1>
-        <AircraftForm onSubmit={handleCreate} onCancel={() => setView({ kind: 'list' })} />
-      </div>
+      <PaddedPage>
+        <AircraftForm
+          airlines={airlines}
+          defaultFleet={typeof page === 'number' ? page : null}
+          title={t('fleetView.newAircraft')}
+          onSubmit={handleCreate}
+          onCancel={() => setView({ kind: 'list' })}
+        />
+      </PaddedPage>
     )
   }
 
@@ -232,27 +256,26 @@ export function FleetView(props: {
     /* v8 ignore start -- defensive only: `view.id` is only ever set (via onEdit) to an id
      * that was just found in `aircraft` on the detail page a moment earlier, and nothing in
      * this component removes an aircraft out from under an open edit view. */
-    if (!existing) return <p className="text-sm text-muted-foreground">{t('fleetView.aircraftNotFound')}</p>
+    if (!existing) return <NotFound />
     /* v8 ignore stop */
     return (
-      <div className="flex flex-col gap-6">
-        <h1 className="font-heading text-2xl font-semibold text-foreground">
-          {t('fleetView.editAircraft', { registration: existing.registration })}
-        </h1>
+      <PaddedPage>
         <AircraftForm
+          title={t('fleetView.editAircraft', { registration: existing.registration })}
+          airlines={airlines}
           initial={existing}
           onSubmit={(data) => handleUpdate(view.id, data)}
           onCancel={() => setView({ kind: 'detail', id: view.id })}
         />
-      </div>
+      </PaddedPage>
     )
   }
 
   if (view.kind === 'detail') {
     const existing = aircraft.find((a) => a.id === view.id)
-    if (!existing) return <p className="text-sm text-muted-foreground">{t('fleetView.aircraftNotFound')}</p>
+    if (!existing) return <NotFound />
     return (
-      <>
+      <PaddedPage>
         <AircraftDetail
           aircraft={existing}
           stats={stats.find((s) => s.aircraftId === existing.id)}
@@ -277,7 +300,7 @@ export function FleetView(props: {
             onConfirm={handleConfirmReplace}
           />
         )}
-      </>
+      </PaddedPage>
     )
   }
 
@@ -287,66 +310,65 @@ export function FleetView(props: {
     ) : (
       <ClientEmpty pairing={pairing} pairedMessage={t('clientEmpty.fleet')} onConnect={props.onConnect} />
     )
-  const activeList =
-    activeAircraft.length === 0 ? (
-      emptyList
-    ) : (
-      <ActiveFleetTable
-        rows={sortedActiveAircraft}
-        stats={stats}
-        lastParked={lastParked}
-        sortKey={activeSortKey}
-        sortDir={activeSortDir}
-        onSort={handleActiveSort}
-        onOpen={(id) => setView({ kind: 'detail', id })}
-      />
-    )
-
-  const retiredList = (
-    <RetiredFleetTable
-      rows={retiredAircraft}
-      fleet={aircraft}
-      onOpen={(id) => setView({ kind: 'detail', id })}
-    />
-  )
 
   // A client with no sim PC yet adds nothing of its own: the sim PC's aircraft would arrive beside it with another id.
   const newAircraftButton = (pairing === 'host' || pairing === 'paired') && (
-    // The filled button as on the canvas (r3-fleet-list), like Fly and Finish and save: the words, semibold, no icon.
-    <Button type="button" className="font-semibold" onClick={() => setView({ kind: 'new' })}>
+    // The filled button as on board 03, like Fly and Finish and save: the words, semibold, no icon.
+    <Button
+      type="button"
+      size="sm"
+      className="font-semibold any-pointer-coarse:min-h-11"
+      onClick={() => setView({ kind: 'new' })}
+    >
       {t('fleetView.newAircraft')}
     </Button>
   )
 
   return (
-    <div className="@container flex flex-col gap-6">
-      <h1 className="sr-only">{t('fleetView.title')}</h1>
-      {retiredAircraft.length === 0 ? (
-        <>
-          {newAircraftButton && <div className="flex justify-end">{newAircraftButton}</div>}
-          {activeList}
-        </>
-      ) : (
-        <FolderTabs defaultValue="active" className="gap-0">
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-            <FolderTabsList className="w-auto">
-              <FolderTabsTrigger value="active">
-                {t('fleetView.activeTab', { count: activeAircraft.length })}
-              </FolderTabsTrigger>
-              <FolderTabsTrigger value="retired">
-                {t('fleetView.retiredTab', { count: retiredAircraft.length })}
-              </FolderTabsTrigger>
-            </FolderTabsList>
-            {newAircraftButton}
-          </div>
-          <FolderTabsContent value="active" className="pt-4">
-            {activeList}
-          </FolderTabsContent>
-          <FolderTabsContent value="retired" className="pt-4">
-            {retiredList}
-          </FolderTabsContent>
-        </FolderTabs>
-      )}
-    </div>
+    <FleetList
+      tab={fleetTab}
+      onTabChange={setFleetTab}
+      focus={focus}
+      savedScrollRef={savedScrollRef}
+      expanded={expanded}
+      onExpandedChange={setExpanded}
+      airlines={airlines}
+      pages={
+        <FleetAirlines
+          airlines={airlines}
+          page={page}
+          select={setSelected}
+          active={activeAircraft}
+          editable={!!newAircraftButton}
+          reload={reload}
+        />
+      }
+      fleet={aircraft}
+      active={sortedActiveAircraft}
+      retired={retiredAircraft}
+      stats={stats}
+      lastParked={lastParked}
+      airportOf={(a) => a.currentIcao ?? statsFor(a.id)?.lastArrIcao ?? null}
+      sortKey={activeSortKey}
+      sortDir={activeSortDir}
+      onSort={handleActiveSort}
+      empty={emptyList}
+      newAircraft={newAircraftButton || null}
+      onOpen={(id) => setView({ kind: 'detail', id })}
+    />
+  )
+}
+
+/**
+ * What the page says for an aircraft that is no longer in the fleet.
+ *
+ * @returns The element, in the padded frame.
+ */
+function NotFound(): React.JSX.Element {
+  const { t } = useTranslation()
+  return (
+    <PaddedPage>
+      <p className="text-sm text-muted-foreground">{t('fleetView.aircraftNotFound')}</p>
+    </PaddedPage>
   )
 }

@@ -50,7 +50,7 @@
     "simPcDidNotAnswer": "模拟器电脑未能及时响应。请稍后再试。",
     "procedureChoiceOtherFlight": "模拟器电脑当前显示的是另一个航班，因此没有采用此选择。请确认航班后重新选择。",
     "procedureChoiceNoFlight": "模拟器电脑没有可应用此选择的航班。请在其显示航班后重新选择。",
-    "freeFlightOnSimPc": "自由飞行需在模拟器电脑上开始。",
+    "invalidFreeFlight": "该自由飞行的信息无效。请检查飞机、机场和航班号。",
     "credentialEncryptionUnavailable": "此设备上无法使用操作系统级别的凭据加密",
     "notLoggedIn": "尚未登录",
     "photoInvalid": "“{{field}}”不是 WingLog 可以保存的图片或链接",
@@ -63,7 +63,10 @@
       "not-planned": "该航班在模拟器电脑上已经开始或已被取消。",
       "other-flight-tracking": "模拟器电脑正在跟踪另一个航班。",
       "not-tracked": "这不是模拟器电脑当前正在跟踪的航班。",
-      "invalid": "模拟器电脑未接受该请求。请查看模拟器电脑上的 WingLog。"
+      "invalid": "模拟器电脑未接受该请求。请查看模拟器电脑上的 WingLog。",
+      "flight-planned": "模拟器电脑上已有计划中的航班。请先在那边开始或取消它。",
+      "no-aircraft": "模拟器电脑的机队中没有该飞机，或它已退役。",
+      "sim-not-connected": "模拟器尚未连接到模拟器电脑。请先启动模拟器，然后再试。"
     }
   },
   "labels": {

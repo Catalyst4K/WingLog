@@ -62,7 +62,10 @@ test('the taxi line on both screens, and a phone that reloads', async () => {
     const phone = await phoneFor(world)
     await world.window.getByRole('tab', { name: 'Track' }).click()
     await world.start()
-    await world.window.getByRole('button', { name: 'Show taxi chart' }).click()
+    // The PC's layers are in the Layers panel (glass-map-pages.md step 1).
+    await world.window.getByRole('button', { name: 'Layers', exact: true }).click()
+    await world.window.getByRole('switch', { name: 'Taxi chart', exact: true }).click()
+    await world.window.keyboard.press('Escape')
     await phone.getByRole('button', { name: 'Layers' }).click()
     await phone.getByRole('button', { name: 'Show taxi chart' }).click()
     await phone.waitForTimeout(25_000)

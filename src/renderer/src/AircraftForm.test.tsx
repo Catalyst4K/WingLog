@@ -42,7 +42,8 @@ const FULL_AIRCRAFT: Aircraft = {
   customPhoto: null,
   planespottersPhotoUrl: null,
   planespottersPhotographer: null,
-  planespottersPageUrl: null
+  planespottersPageUrl: null,
+  airlineId: null
 }
 
 const MINIMAL_AIRCRAFT: Aircraft = {
@@ -66,7 +67,8 @@ const MINIMAL_AIRCRAFT: Aircraft = {
   customPhoto: null,
   planespottersPhotoUrl: null,
   planespottersPhotographer: null,
-  planespottersPageUrl: null
+  planespottersPageUrl: null,
+  airlineId: null
 }
 
 function buildWinglog(overrides: Partial<WingLogApi> = {}): WingLogApi {
@@ -149,7 +151,7 @@ describe('AircraftForm', () => {
 
   it('renders its labels and buttons in the active i18next language, not a hardcoded English string', async () => {
     await i18n.changeLanguage('de')
-    render(<AircraftForm onSubmit={vi.fn()} onCancel={vi.fn()} />)
+    render(<AircraftForm title="New aircraft" onSubmit={vi.fn()} onCancel={vi.fn()} />)
     expect(screen.getByText('Kennzeichen')).toBeInTheDocument()
     expect(screen.getByText('Nachschlagen')).toBeInTheDocument()
     expect(screen.getByText('Speichern')).toBeInTheDocument()
@@ -157,7 +159,7 @@ describe('AircraftForm', () => {
   })
 
   it('renders an empty form in create mode', () => {
-    const { container } = render(<AircraftForm onSubmit={vi.fn()} onCancel={vi.fn()} />)
+    const { container } = render(<AircraftForm title="New aircraft" onSubmit={vi.fn()} onCancel={vi.fn()} />)
     const inputs = textInputs(container)
     expect(inputs[0]).toHaveValue('') // registration
     expect(inputs[1]).toHaveValue('') // icaoType
@@ -171,7 +173,7 @@ describe('AircraftForm', () => {
         .mockResolvedValue([{ manufacturer: 'Airbus', model: 'A350-1000', icaoType: 'A35K', wakeCat: 'H' }])
     })
     const user = userEvent.setup()
-    const { container } = render(<AircraftForm onSubmit={vi.fn()} onCancel={vi.fn()} />)
+    const { container } = render(<AircraftForm title="New aircraft" onSubmit={vi.fn()} onCancel={vi.fn()} />)
     await user.type(textInputs(container)[1], 'A35')
     await user.click(await screen.findByText('Airbus — A350-1000 (A35K)'))
     expect(textInputs(container)[1]).toHaveValue('A35K')
@@ -179,7 +181,7 @@ describe('AircraftForm', () => {
 
   it('prefills every field from the given aircraft in edit mode', () => {
     const { container } = render(
-      <AircraftForm initial={FULL_AIRCRAFT} onSubmit={vi.fn()} onCancel={vi.fn()} />
+      <AircraftForm title="New aircraft" initial={FULL_AIRCRAFT} onSubmit={vi.fn()} onCancel={vi.fn()} />
     )
     const inputs = textInputs(container)
     expect(inputs[0]).toHaveValue('G-XWBS')
@@ -192,7 +194,7 @@ describe('AircraftForm', () => {
 
   it('prefills blank optional fields as empty strings when the aircraft has none set', () => {
     const { container } = render(
-      <AircraftForm initial={MINIMAL_AIRCRAFT} onSubmit={vi.fn()} onCancel={vi.fn()} />
+      <AircraftForm title="New aircraft" initial={MINIMAL_AIRCRAFT} onSubmit={vi.fn()} onCancel={vi.fn()} />
     )
     const inputs = textInputs(container)
     expect(inputs[0]).toHaveValue('N12345')
@@ -205,7 +207,7 @@ describe('AircraftForm', () => {
   it('calls onCancel when Cancel is clicked', async () => {
     const onCancel = vi.fn()
     const user = userEvent.setup()
-    render(<AircraftForm onSubmit={vi.fn()} onCancel={onCancel} />)
+    render(<AircraftForm title="New aircraft" onSubmit={vi.fn()} onCancel={onCancel} />)
     await user.click(screen.getByText('Cancel'))
     expect(onCancel).toHaveBeenCalled()
   })
@@ -213,7 +215,7 @@ describe('AircraftForm', () => {
   it('shows "Enter a registration first." when Look up is clicked with no registration', async () => {
     setWinglog()
     const user = userEvent.setup()
-    render(<AircraftForm onSubmit={vi.fn()} onCancel={vi.fn()} />)
+    render(<AircraftForm title="New aircraft" onSubmit={vi.fn()} onCancel={vi.fn()} />)
     await user.click(screen.getByText('Look up'))
     expect(await screen.findByText('Enter a registration first.')).toBeInTheDocument()
   })
@@ -221,7 +223,7 @@ describe('AircraftForm', () => {
   it('shows a not-found message when the lookup finds no match', async () => {
     setWinglog({ aircraftLookupByRegistration: vi.fn().mockResolvedValue(null) })
     const user = userEvent.setup()
-    const { container } = render(<AircraftForm onSubmit={vi.fn()} onCancel={vi.fn()} />)
+    const { container } = render(<AircraftForm title="New aircraft" onSubmit={vi.fn()} onCancel={vi.fn()} />)
     await user.type(textInputs(container)[0], 'G-TEST')
     await user.click(screen.getByText('Look up'))
     expect(await screen.findByText('No match for "G-TEST" — search for the type below.')).toBeInTheDocument()
@@ -242,7 +244,7 @@ describe('AircraftForm', () => {
     })
     const user = userEvent.setup()
     const onSubmit = vi.fn().mockResolvedValue(undefined)
-    const { container } = render(<AircraftForm onSubmit={onSubmit} onCancel={vi.fn()} />)
+    const { container } = render(<AircraftForm title="New aircraft" onSubmit={onSubmit} onCancel={vi.fn()} />)
     await user.type(textInputs(container)[0], 'B-HNL')
     await user.click(screen.getByText('Look up'))
 
@@ -279,7 +281,7 @@ describe('AircraftForm', () => {
       })
     })
     const user = userEvent.setup()
-    const { container } = render(<AircraftForm onSubmit={vi.fn()} onCancel={vi.fn()} />)
+    const { container } = render(<AircraftForm title="New aircraft" onSubmit={vi.fn()} onCancel={vi.fn()} />)
     await user.type(textInputs(container)[0], 'N999')
     await user.click(screen.getByText('Look up'))
     expect(await screen.findByText('Found: unknown operator, C172')).toBeInTheDocument()
@@ -298,7 +300,7 @@ describe('AircraftForm', () => {
     })
     const user = userEvent.setup()
     const { container } = render(
-      <AircraftForm initial={FULL_AIRCRAFT} onSubmit={vi.fn()} onCancel={vi.fn()} />
+      <AircraftForm title="New aircraft" initial={FULL_AIRCRAFT} onSubmit={vi.fn()} onCancel={vi.fn()} />
     )
     await user.click(screen.getByText('Look up'))
     await screen.findByText(/Found:/)
@@ -316,7 +318,9 @@ describe('AircraftForm', () => {
       })
     })
     const user = userEvent.setup()
-    render(<AircraftForm initial={FULL_AIRCRAFT} onSubmit={vi.fn()} onCancel={vi.fn()} />)
+    render(
+      <AircraftForm title="New aircraft" initial={FULL_AIRCRAFT} onSubmit={vi.fn()} onCancel={vi.fn()} />
+    )
     await user.click(screen.getByText('Look up'))
     await screen.findByText(/Found:/)
     expect(winglog.simbriefAirframesForType).not.toHaveBeenCalledWith('A35K')
@@ -339,7 +343,7 @@ describe('AircraftForm', () => {
       )
     })
     const user = userEvent.setup()
-    const { container } = render(<AircraftForm onSubmit={vi.fn()} onCancel={vi.fn()} />)
+    const { container } = render(<AircraftForm title="New aircraft" onSubmit={vi.fn()} onCancel={vi.fn()} />)
     await user.type(textInputs(container)[0], 'G-TEST')
     await user.click(screen.getByText('Look up'))
     await screen.findByText(/Found:/)
@@ -353,7 +357,7 @@ describe('AircraftForm', () => {
   it('shows the lookup error message when the lookup rejects with an Error', async () => {
     setWinglog({ aircraftLookupByRegistration: vi.fn().mockRejectedValue(new Error('adsbdb is down')) })
     const user = userEvent.setup()
-    const { container } = render(<AircraftForm onSubmit={vi.fn()} onCancel={vi.fn()} />)
+    const { container } = render(<AircraftForm title="New aircraft" onSubmit={vi.fn()} onCancel={vi.fn()} />)
     await user.type(textInputs(container)[0], 'G-TEST')
     await user.click(screen.getByText('Look up'))
     expect(await screen.findByText('adsbdb is down')).toBeInTheDocument()
@@ -362,7 +366,7 @@ describe('AircraftForm', () => {
   it('shows a stringified lookup error when the rejection is not an Error', async () => {
     setWinglog({ aircraftLookupByRegistration: vi.fn().mockRejectedValue('boom') })
     const user = userEvent.setup()
-    const { container } = render(<AircraftForm onSubmit={vi.fn()} onCancel={vi.fn()} />)
+    const { container } = render(<AircraftForm title="New aircraft" onSubmit={vi.fn()} onCancel={vi.fn()} />)
     await user.type(textInputs(container)[0], 'G-TEST')
     await user.click(screen.getByText('Look up'))
     expect(await screen.findByText('boom')).toBeInTheDocument()
@@ -379,7 +383,7 @@ describe('AircraftForm', () => {
       )
     })
     const user = userEvent.setup()
-    const { container } = render(<AircraftForm onSubmit={vi.fn()} onCancel={vi.fn()} />)
+    const { container } = render(<AircraftForm title="New aircraft" onSubmit={vi.fn()} onCancel={vi.fn()} />)
     expect(screen.getByText('Enter an ICAO type above first')).toBeInTheDocument()
 
     await user.type(textInputs(container)[1], 'A35')
@@ -401,7 +405,7 @@ describe('AircraftForm', () => {
       .mockResolvedValue([])
     setWinglog({ simbriefAirframesForType })
     const user = userEvent.setup()
-    const { container } = render(<AircraftForm onSubmit={vi.fn()} onCancel={vi.fn()} />)
+    const { container } = render(<AircraftForm title="New aircraft" onSubmit={vi.fn()} onCancel={vi.fn()} />)
     await user.type(textInputs(container)[1], 'A35')
     await waitFor(() => expect(simbriefAirframesForType).toHaveBeenCalledWith('A35'), { timeout: 2000 })
 
@@ -421,7 +425,7 @@ describe('AircraftForm', () => {
   it('shows "SimBrief doesn\'t recognise this type" when the search resolves empty', async () => {
     setWinglog({ simbriefAirframesForType: vi.fn().mockResolvedValue([]) })
     const user = userEvent.setup()
-    const { container } = render(<AircraftForm onSubmit={vi.fn()} onCancel={vi.fn()} />)
+    const { container } = render(<AircraftForm title="New aircraft" onSubmit={vi.fn()} onCancel={vi.fn()} />)
     await user.type(textInputs(container)[1], 'ZZZZ')
     expect(await screen.findByText('SimBrief doesn’t recognise this type')).toBeInTheDocument()
   }, 10000)
@@ -429,7 +433,7 @@ describe('AircraftForm', () => {
   it('picking a community airframe option fills type/developer/engines and shows the create-custom-airframe button', async () => {
     setWinglog({ simbriefAirframesForType: vi.fn().mockResolvedValue([COMMUNITY_OPTION]) })
     const user = userEvent.setup()
-    const { container } = render(<AircraftForm onSubmit={vi.fn()} onCancel={vi.fn()} />)
+    const { container } = render(<AircraftForm title="New aircraft" onSubmit={vi.fn()} onCancel={vi.fn()} />)
     await user.type(textInputs(container)[1], 'A35K')
     await screen.findByText('— choose —')
 
@@ -442,7 +446,7 @@ describe('AircraftForm', () => {
   it('picking a community option with no parsed developer falls back to the raw comment as its label', async () => {
     setWinglog({ simbriefAirframesForType: vi.fn().mockResolvedValue([COMMUNITY_OPTION_NO_DEVELOPER]) })
     const user = userEvent.setup()
-    const { container } = render(<AircraftForm onSubmit={vi.fn()} onCancel={vi.fn()} />)
+    const { container } = render(<AircraftForm title="New aircraft" onSubmit={vi.fn()} onCancel={vi.fn()} />)
     await user.type(textInputs(container)[1], 'A320')
     await screen.findByText('— choose —')
     await user.click(screen.getByRole('combobox'))
@@ -465,7 +469,7 @@ describe('AircraftForm', () => {
   it('shows a parsed variant alongside the developer, in both the dropdown row and the collapsed trigger', async () => {
     setWinglog({ simbriefAirframesForType: vi.fn().mockResolvedValue([COMMUNITY_OPTION_WITH_VARIANT]) })
     const user = userEvent.setup()
-    render(<AircraftForm onSubmit={vi.fn()} onCancel={vi.fn()} />)
+    render(<AircraftForm title="New aircraft" onSubmit={vi.fn()} onCancel={vi.fn()} />)
     const inputs = textInputs(document.body)
     await user.type(inputs[1], 'B738')
     await screen.findByText('— choose —')
@@ -477,7 +481,7 @@ describe('AircraftForm', () => {
     setWinglog({ simbriefAirframesForType: vi.fn().mockResolvedValue([DEFAULT_OPTION, COMMUNITY_OPTION]) })
     const user = userEvent.setup()
     const { container } = render(
-      <AircraftForm initial={FULL_AIRCRAFT} onSubmit={vi.fn()} onCancel={vi.fn()} />
+      <AircraftForm title="New aircraft" initial={FULL_AIRCRAFT} onSubmit={vi.fn()} onCancel={vi.fn()} />
     )
     await screen.findByText('— choose —')
     await pickSelectOption(user, `SimBrief default (${DEFAULT_OPTION.engines})`)
@@ -490,7 +494,7 @@ describe('AircraftForm', () => {
   it('changing the ICAO type after picking an option clears the selection', async () => {
     setWinglog({ simbriefAirframesForType: vi.fn().mockResolvedValue([COMMUNITY_OPTION]) })
     const user = userEvent.setup()
-    const { container } = render(<AircraftForm onSubmit={vi.fn()} onCancel={vi.fn()} />)
+    const { container } = render(<AircraftForm title="New aircraft" onSubmit={vi.fn()} onCancel={vi.fn()} />)
     await user.type(textInputs(container)[1], 'A35K')
     await screen.findByText('— choose —')
     await pickSelectOption(user, 'FlyByWire — Trent XWB')
@@ -509,7 +513,7 @@ describe('AircraftForm', () => {
       simbriefCreateCustomAirframe: vi.fn().mockResolvedValue('999999_1111111111')
     })
     const user = userEvent.setup()
-    const { container } = render(<AircraftForm onSubmit={vi.fn()} onCancel={vi.fn()} />)
+    const { container } = render(<AircraftForm title="New aircraft" onSubmit={vi.fn()} onCancel={vi.fn()} />)
     await user.type(textInputs(container)[1], 'A35K')
     await screen.findByText('— choose —')
     await pickSelectOption(user, 'FlyByWire — Trent XWB')
@@ -526,7 +530,7 @@ describe('AircraftForm', () => {
       simbriefCreateCustomAirframe: vi.fn().mockResolvedValue(null)
     })
     const user = userEvent.setup()
-    const { container } = render(<AircraftForm onSubmit={vi.fn()} onCancel={vi.fn()} />)
+    const { container } = render(<AircraftForm title="New aircraft" onSubmit={vi.fn()} onCancel={vi.fn()} />)
     await user.type(textInputs(container)[1], 'A35K')
     await screen.findByText('— choose —')
     await pickSelectOption(user, 'FlyByWire — Trent XWB')
@@ -541,7 +545,7 @@ describe('AircraftForm', () => {
       simbriefAirframesForType: vi.fn().mockResolvedValue([COMMUNITY_OPTION_NO_SHARE])
     })
     const user = userEvent.setup()
-    render(<AircraftForm onSubmit={vi.fn()} onCancel={vi.fn()} />)
+    render(<AircraftForm title="New aircraft" onSubmit={vi.fn()} onCancel={vi.fn()} />)
     const inputs = textInputs(document.body)
     await user.type(inputs[1], 'A35K')
     await screen.findByText('— choose —')
@@ -552,7 +556,7 @@ describe('AircraftForm', () => {
 
   it('typing directly into the SimBrief type field clears the cached developer/engine label', async () => {
     const { container } = render(
-      <AircraftForm initial={FULL_AIRCRAFT} onSubmit={vi.fn()} onCancel={vi.fn()} />
+      <AircraftForm title="New aircraft" initial={FULL_AIRCRAFT} onSubmit={vi.fn()} onCancel={vi.fn()} />
     )
     await userEvent.setup().type(textInputs(container)[3], 'x')
     expect(textInputs(container)[3]).toHaveValue('A35Kx'.toUpperCase())
@@ -561,7 +565,7 @@ describe('AircraftForm', () => {
   it('typing directly into the custom airframe id field clears the cached label and shows a format warning for an odd value', async () => {
     const user = userEvent.setup()
     const { container } = render(
-      <AircraftForm initial={FULL_AIRCRAFT} onSubmit={vi.fn()} onCancel={vi.fn()} />
+      <AircraftForm title="New aircraft" initial={FULL_AIRCRAFT} onSubmit={vi.fn()} onCancel={vi.fn()} />
     )
     expect(screen.queryByText(/Check it against SimBrief/)).not.toBeInTheDocument()
 
@@ -573,7 +577,7 @@ describe('AircraftForm', () => {
   it('shows no format warning once cleared back to blank', async () => {
     const user = userEvent.setup()
     const { container } = render(
-      <AircraftForm initial={FULL_AIRCRAFT} onSubmit={vi.fn()} onCancel={vi.fn()} />
+      <AircraftForm title="New aircraft" initial={FULL_AIRCRAFT} onSubmit={vi.fn()} onCancel={vi.fn()} />
     )
     await user.clear(textInputs(container)[4])
     expect(screen.queryByText(/Check it against SimBrief/)).not.toBeInTheDocument()
@@ -582,7 +586,7 @@ describe('AircraftForm', () => {
   it('opens the SimBrief airframes page with the trimmed id, or null when blank', async () => {
     const winglog = setWinglog()
     const user = userEvent.setup()
-    const { container } = render(<AircraftForm onSubmit={vi.fn()} onCancel={vi.fn()} />)
+    const { container } = render(<AircraftForm title="New aircraft" onSubmit={vi.fn()} onCancel={vi.fn()} />)
     await user.click(screen.getByText('Open airframes page'))
     expect(winglog.dispatchOpenSimBriefAirframes).toHaveBeenCalledWith(null)
 
@@ -596,7 +600,7 @@ describe('AircraftForm', () => {
       airlineSearch: vi.fn().mockResolvedValue([{ name: 'British Airways', icao: 'BAW', iata: 'BA' }])
     })
     const user = userEvent.setup()
-    const { container } = render(<AircraftForm onSubmit={vi.fn()} onCancel={vi.fn()} />)
+    const { container } = render(<AircraftForm title="New aircraft" onSubmit={vi.fn()} onCancel={vi.fn()} />)
     await user.type(textInputs(container)[2], 'Brit')
     await user.click(await screen.findByText('British Airways (BAW/BA)'))
     expect(textInputs(container)[2]).toHaveValue('British Airways')
@@ -611,7 +615,7 @@ describe('AircraftForm', () => {
       airlineSearch: vi.fn().mockResolvedValue([{ name: 'Cargo Carrier', icao: 'CGO', iata: '' }])
     })
     const user = userEvent.setup()
-    const { container } = render(<AircraftForm onSubmit={vi.fn()} onCancel={vi.fn()} />)
+    const { container } = render(<AircraftForm title="New aircraft" onSubmit={vi.fn()} onCancel={vi.fn()} />)
     await user.type(textInputs(container)[2], 'Cargo')
     expect(await screen.findByText('Cargo Carrier (CGO)')).toBeInTheDocument()
   }, 10000)
@@ -622,7 +626,7 @@ describe('AircraftForm', () => {
     })
     const user = userEvent.setup()
     const onSubmit = vi.fn().mockResolvedValue(undefined)
-    const { container } = render(<AircraftForm onSubmit={onSubmit} onCancel={vi.fn()} />)
+    const { container } = render(<AircraftForm title="New aircraft" onSubmit={onSubmit} onCancel={vi.fn()} />)
     await user.type(textInputs(container)[2], 'Brit')
     await user.click(await screen.findByText('British Airways (BAW/BA)'))
     await user.type(textInputs(container)[2], 'x')
@@ -643,7 +647,7 @@ describe('AircraftForm', () => {
         .mockResolvedValue([{ icao: 'EGLL', name: 'Heathrow', municipality: 'London', isoCountry: 'GB' }])
     })
     const user = userEvent.setup()
-    const { container } = render(<AircraftForm onSubmit={vi.fn()} onCancel={vi.fn()} />)
+    const { container } = render(<AircraftForm title="New aircraft" onSubmit={vi.fn()} onCancel={vi.fn()} />)
     await user.type(textInputs(container)[5], 'heath')
     await user.click(await screen.findByText('EGLL — Heathrow (London, GB)'))
     expect(textInputs(container)[5]).toHaveValue('EGLL')
@@ -653,7 +657,7 @@ describe('AircraftForm', () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined)
     setWinglog()
     const user = userEvent.setup()
-    const { container } = render(<AircraftForm onSubmit={onSubmit} onCancel={vi.fn()} />)
+    const { container } = render(<AircraftForm title="New aircraft" onSubmit={onSubmit} onCancel={vi.fn()} />)
     const inputs = textInputs(container)
     await user.type(inputs[0], '  G-NEWW  ')
     await user.type(inputs[1], 'a320')
@@ -687,7 +691,7 @@ describe('AircraftForm', () => {
     it('shows the aircraft’s looked-up photo as the preview, with a way to choose your own', () => {
       setWinglog()
       const { container } = render(
-        <AircraftForm initial={FULL_AIRCRAFT} onSubmit={vi.fn()} onCancel={vi.fn()} />
+        <AircraftForm title="New aircraft" initial={FULL_AIRCRAFT} onSubmit={vi.fn()} onCancel={vi.fn()} />
       )
       expect(container.querySelector('img')).toHaveAttribute('src', FULL_AIRCRAFT.photoUrl)
       expect(screen.getByRole('button', { name: 'Choose your own photo…' })).toBeInTheDocument()
@@ -699,7 +703,7 @@ describe('AircraftForm', () => {
       const user = userEvent.setup()
       const onSubmit = vi.fn().mockResolvedValue(undefined)
       const { container } = render(
-        <AircraftForm initial={FULL_AIRCRAFT} onSubmit={onSubmit} onCancel={vi.fn()} />
+        <AircraftForm title="New aircraft" initial={FULL_AIRCRAFT} onSubmit={onSubmit} onCancel={vi.fn()} />
       )
       await user.click(screen.getByRole('button', { name: 'Choose your own photo…' }))
       await waitFor(() => expect(container.querySelector('img')).toHaveAttribute('src', OWN))
@@ -716,6 +720,7 @@ describe('AircraftForm', () => {
       const onSubmit = vi.fn().mockResolvedValue(undefined)
       const { container } = render(
         <AircraftForm
+          title="New aircraft"
           initial={{ ...FULL_AIRCRAFT, customPhoto: OWN }}
           onSubmit={onSubmit}
           onCancel={vi.fn()}
@@ -737,7 +742,7 @@ describe('AircraftForm', () => {
       })
       const user = userEvent.setup()
       const { container } = render(
-        <AircraftForm initial={FULL_AIRCRAFT} onSubmit={vi.fn()} onCancel={vi.fn()} />
+        <AircraftForm title="New aircraft" initial={FULL_AIRCRAFT} onSubmit={vi.fn()} onCancel={vi.fn()} />
       )
       await user.click(screen.getByRole('button', { name: 'Choose your own photo…' }))
       expect(await screen.findByText('That file is too large to be a photo')).toBeInTheDocument()
@@ -748,7 +753,7 @@ describe('AircraftForm', () => {
       setWinglog({ aircraftPickPhoto: vi.fn().mockResolvedValue(null) })
       const user = userEvent.setup()
       const { container } = render(
-        <AircraftForm initial={FULL_AIRCRAFT} onSubmit={vi.fn()} onCancel={vi.fn()} />
+        <AircraftForm title="New aircraft" initial={FULL_AIRCRAFT} onSubmit={vi.fn()} onCancel={vi.fn()} />
       )
       await user.click(screen.getByRole('button', { name: 'Choose your own photo…' }))
       await waitFor(() =>
@@ -775,7 +780,7 @@ describe('AircraftForm', () => {
       const user = userEvent.setup()
       const onSubmit = vi.fn().mockResolvedValue(undefined)
       const { container } = render(
-        <AircraftForm initial={FULL_AIRCRAFT} onSubmit={onSubmit} onCancel={vi.fn()} />
+        <AircraftForm title="New aircraft" initial={FULL_AIRCRAFT} onSubmit={onSubmit} onCancel={vi.fn()} />
       )
       expect(container.querySelector('img')).toHaveAttribute('src', FULL_AIRCRAFT.photoUrl)
       await user.click(screen.getByText('Look up'))
@@ -823,7 +828,12 @@ describe('AircraftForm', () => {
       const user = userEvent.setup()
       const onSubmit = vi.fn().mockResolvedValue(undefined)
       const { container } = render(
-        <AircraftForm initial={{ ...FULL_AIRCRAFT, photoUrl: null }} onSubmit={onSubmit} onCancel={vi.fn()} />
+        <AircraftForm
+          title="New aircraft"
+          initial={{ ...FULL_AIRCRAFT, photoUrl: null }}
+          onSubmit={onSubmit}
+          onCancel={vi.fn()}
+        />
       )
       expect(container.querySelector('img')).toHaveAttribute('src', FULL_AIRCRAFT.photoThumbnailUrl)
       await user.click(screen.getByText('Look up'))
@@ -842,7 +852,7 @@ describe('AircraftForm', () => {
     let resolveSubmit: () => void = () => {}
     const onSubmit = vi.fn(() => new Promise<void>((resolve) => (resolveSubmit = resolve)))
     const user = userEvent.setup()
-    const { container } = render(<AircraftForm onSubmit={onSubmit} onCancel={vi.fn()} />)
+    const { container } = render(<AircraftForm title="New aircraft" onSubmit={onSubmit} onCancel={vi.fn()} />)
     await user.type(textInputs(container)[0], 'G-X')
     await user.type(textInputs(container)[1], 'A320')
     await user.click(screen.getByText('Save'))
@@ -854,7 +864,7 @@ describe('AircraftForm', () => {
   it('shows the submit error message when onSubmit rejects with an Error', async () => {
     const onSubmit = vi.fn().mockRejectedValue(new Error('save failed'))
     const user = userEvent.setup()
-    const { container } = render(<AircraftForm onSubmit={onSubmit} onCancel={vi.fn()} />)
+    const { container } = render(<AircraftForm title="New aircraft" onSubmit={onSubmit} onCancel={vi.fn()} />)
     await user.type(textInputs(container)[0], 'G-X')
     await user.type(textInputs(container)[1], 'A320')
     await user.click(screen.getByText('Save'))
@@ -864,7 +874,7 @@ describe('AircraftForm', () => {
   it('shows a stringified submit error when the rejection is not an Error', async () => {
     const onSubmit = vi.fn().mockRejectedValue('nope')
     const user = userEvent.setup()
-    const { container } = render(<AircraftForm onSubmit={onSubmit} onCancel={vi.fn()} />)
+    const { container } = render(<AircraftForm title="New aircraft" onSubmit={onSubmit} onCancel={vi.fn()} />)
     await user.type(textInputs(container)[0], 'G-X')
     await user.type(textInputs(container)[1], 'A320')
     await user.click(screen.getByText('Save'))
@@ -875,7 +885,7 @@ describe('AircraftForm', () => {
     let resolveSubmit: () => void = () => {}
     const onSubmit = vi.fn(() => new Promise<void>((resolve) => (resolveSubmit = resolve)))
     const user = userEvent.setup()
-    const { container } = render(<AircraftForm onSubmit={onSubmit} onCancel={vi.fn()} />)
+    const { container } = render(<AircraftForm title="New aircraft" onSubmit={onSubmit} onCancel={vi.fn()} />)
     await user.type(textInputs(container)[0], 'G-X')
     await user.type(textInputs(container)[1], 'A320')
     await user.click(screen.getByText('Save'))
@@ -891,9 +901,13 @@ describe('AircraftForm: what an edit sends', () => {
   async function save(current: Aircraft, edit: (inputs: HTMLElement[]) => Promise<void>): Promise<unknown> {
     window.winglog = buildWinglog()
     const onSubmit = vi.fn().mockResolvedValue(undefined)
-    const view = render(<AircraftForm initial={FULL_AIRCRAFT} onSubmit={onSubmit} onCancel={vi.fn()} />)
+    const view = render(
+      <AircraftForm title="New aircraft" initial={FULL_AIRCRAFT} onSubmit={onSubmit} onCancel={vi.fn()} />
+    )
     // Sync changes the aircraft while the form is open.
-    view.rerender(<AircraftForm initial={current} onSubmit={onSubmit} onCancel={vi.fn()} />)
+    view.rerender(
+      <AircraftForm title="New aircraft" initial={current} onSubmit={onSubmit} onCancel={vi.fn()} />
+    )
     await edit(textInputs(view.container))
     await userEvent.setup().click(screen.getByText('Save'))
     await waitFor(() => expect(onSubmit).toHaveBeenCalled())

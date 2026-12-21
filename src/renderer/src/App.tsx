@@ -9,7 +9,7 @@ import { StorageBanner } from './StorageBanner'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs } from '@/components/ui/tabs'
 import { Toaster } from '@/components/ui/sonner'
-import { FleetView } from './FleetView'
+import { HomeView } from './home/HomeView'
 import { asyncHandler, runAsync } from './report-error'
 import { AppHeader } from './app/AppHeader'
 import { AtcClearanceDialog, ImportantGsxMenuDialog, OrphanedFlightDialog } from './app/AppDialogs'
@@ -28,24 +28,33 @@ import {
 } from './app/use-app-state'
 import { lazyView } from './app/lazy-view'
 import { ErrorBoundary } from './ErrorBoundary'
+import { SkyGround } from './sky/SkyGround'
+import { cn } from '@/lib/utils'
+import { PADDED_PAGE_CLASS } from './components/PaddedPage'
 import { useDisplaySettings, type DisplaySettings } from './app/use-display-settings'
 
-// Fleet is the default/first tab, so it's the one view kept eager — every other tab is
+// Home is the default/first tab, so it's the one view kept eager — every other tab is
 // lazy so its JS (and, for Track/Logbook, the maplibre-gl and recharts they pull in —
 // together the two heaviest dependencies in the app) doesn't get parsed and evaluated
 // until the user actually visits it. docs/decisions.md, memory-usage entry.
+const loadScheduleView = () => import('./ScheduleView').then((m) => ({ default: m.ScheduleView }))
+const scheduleView = lazyView(loadScheduleView)
+const ScheduleView = scheduleView.View
+const loadFleetView = () => import('./FleetView').then((m) => ({ default: m.FleetView }))
 const loadDispatchView = () => import('./DispatchView').then((m) => ({ default: m.DispatchView }))
 const loadTrackView = () => import('./TrackView').then((m) => ({ default: m.TrackView }))
 const loadGsxRemoteView = () => import('./GsxRemoteView').then((m) => ({ default: m.GsxRemoteView }))
 const loadBeyondAtcView = () => import('./BeyondAtcView').then((m) => ({ default: m.BeyondAtcView }))
 const loadLogbookView = () => import('./LogbookView').then((m) => ({ default: m.LogbookView }))
 const loadSettingsView = () => import('./SettingsView').then((m) => ({ default: m.SettingsView }))
+const fleetView = lazyView(loadFleetView)
 const dispatchView = lazyView(loadDispatchView)
 const trackView = lazyView(loadTrackView)
 const gsxRemoteView = lazyView(loadGsxRemoteView)
 const beyondAtcView = lazyView(loadBeyondAtcView)
 const logbookView = lazyView(loadLogbookView)
 const settingsView = lazyView(loadSettingsView)
+const FleetView = fleetView.View
 const DispatchView = dispatchView.View
 const TrackView = trackView.View
 const GsxRemoteView = gsxRemoteView.View
@@ -53,17 +62,30 @@ const BeyondAtcView = beyondAtcView.View
 const LogbookView = logbookView.View
 const SettingsView = settingsView.View
 
+/** Pages that provide their own framing or scroll area. */
+const SELF_FRAMED_PAGES: ReadonlySet<AppPageId> = new Set<AppPageId>([
+  'home',
+  'fleet',
+  'schedule',
+  'track',
+  'logbook',
+  'settings'
+])
+
 /**
  * Suspense's fallback for a lazy view's first render (docs/plans/navigation-tab-
  * behaviour.md) — belt-and-braces alongside the idle prefetch below, not the primary fix:
  * prefetching makes the cold-click delay go away, this just means a slow one (prefetch
  * hadn't finished yet) shows the page frame rather than nothing at all.
  *
+ * @param props Whether it pads itself (on a globe page).
+ * @param props.padded True on a globe page.
  * @returns The element.
  */
-function PageSkeleton(): React.JSX.Element {
+function PageSkeleton(props: { padded: boolean }): React.JSX.Element {
   return (
-    <div className="flex flex-col gap-4">
+    // A globe page's frame is full-bleed, so the skeleton brings the padding the other pages' frame gives it.
+    <div className={cn('flex flex-col gap-4', props.padded && PADDED_PAGE_CLASS)}>
       <Skeleton className="h-8 w-40" />
       <Skeleton className="h-32 w-full" />
       <Skeleton className="h-32 w-full" />
@@ -88,6 +110,8 @@ function usePrefetchViews(): void {
     const cancelIdle: (handle: number) => void =
       typeof window.cancelIdleCallback === 'function' ? window.cancelIdleCallback : window.clearTimeout
     const handle = idle(() => {
+      runAsync('preload Schedule view', scheduleView.preload())
+      runAsync('preload Fleet view', fleetView.preload())
       runAsync('preload Dispatch view', dispatchView.preload())
       runAsync('preload Track view', trackView.preload())
       runAsync('preload GsxRemote view', gsxRemoteView.preload())
@@ -131,7 +155,7 @@ function displaySettingsProps(
 }
 
 /**
- * The page for the current tab. Fleet renders straight away; the lazy views wait in Suspense.
+ * The page for the current tab. Home renders straight away; the lazy views wait in Suspense.
  *
  * @param props The navigation state, display settings, flight plan, live telemetry, and the
  *   handler that reopens first-launch setup.
@@ -148,18 +172,48 @@ function CurrentPage(props: {
   const page = nav.effectivePage
   return (
     <>
-      {page === 'fleet' && (
-        <FleetView
-          onOpenFlightInLogbook={nav.openFlightInLogbook}
-          initialAircraftId={nav.pendingFleetAircraftId}
-          onInitialAircraftConsumed={nav.clearPendingFleetAircraftId}
-          resetSignal={nav.fleetResetSignal}
+      {page === 'home' && (
+        <HomeView
+          onOpenSchedule={() => nav.setPage('schedule')}
+          onOpenTrack={() => nav.setPage('track')}
+          onOpenDispatch={() => nav.setPage('dispatch')}
+          hasDraft={plan.hasDraft}
+          onPlanRoute={(route) => {
+            plan.startDraft({ route })
+            nav.setPage('dispatch')
+          }}
+          onOpenFlight={(flightId) => nav.openFlightInLogbook(flightId, null)}
+          onOpenStats={nav.openLogbookStats}
           onConnect={nav.openConnect}
         />
       )}
-      <Suspense fallback={<PageSkeleton />}>
+      <Suspense fallback={<PageSkeleton padded={SELF_FRAMED_PAGES.has(page)} />}>
+        {page === 'fleet' && (
+          <FleetView
+            onOpenFlightInLogbook={nav.openFlightInLogbook}
+            initialAircraftId={nav.pendingFleetAircraftId}
+            onInitialAircraftConsumed={nav.clearPendingFleetAircraftId}
+            resetSignal={nav.fleetResetSignal}
+            onConnect={nav.openConnect}
+          />
+        )}
+        {page === 'schedule' && (
+          <ScheduleView
+            hasPlan={plan.hasDraft}
+            onDispatch={() => nav.setPage('dispatch')}
+            onTrack={() => nav.setPage('track')}
+            onFly={(scheduled) => {
+              plan.startDraft({ scheduled })
+              nav.setPage('dispatch')
+            }}
+          />
+        )}
         {page === 'dispatch' && (
           <DispatchView
+            scheduled={plan.scheduled}
+            clearScheduled={() => plan.setScheduled(null)}
+            draftRoute={plan.draftRoute}
+            onDraftRouteTaken={plan.clearDraftRoute}
             weightUnit={settings.weightUnit}
             altitudeUnit={settings.altitudeUnit}
             windSpeedUnit={settings.windSpeedUnit}
@@ -183,6 +237,7 @@ function CurrentPage(props: {
             selection={plan.procedureSelection}
             onSelectionChange={plan.setProcedureSelection}
             onFlightEnded={plan.onFlightEnded}
+            onOpenDispatch={() => nav.setPage('dispatch')}
           />
         )}
         {page === 'gsx' && <GsxRemoteView />}
@@ -195,6 +250,8 @@ function CurrentPage(props: {
             initialFlightId={nav.pendingLogbookFlight?.flightId ?? null}
             initialFlightOriginAircraftId={nav.pendingLogbookFlight?.fromAircraftId ?? null}
             onInitialFlightConsumed={nav.clearPendingLogbookFlight}
+            initialTab={nav.pendingLogbookTab}
+            onInitialTabConsumed={nav.clearPendingLogbookTab}
             onBackToAircraft={nav.openFleetAircraft}
             resetSignal={nav.logbookResetSignal}
             onConnect={nav.openConnect}
@@ -205,6 +262,8 @@ function CurrentPage(props: {
             {...displaySettingsProps(settings)}
             theme={settings.theme}
             onThemeChange={asyncHandler('App handleThemeChange', settings.onThemeChange)}
+            background={settings.background}
+            onBackgroundChange={asyncHandler('App handleBackgroundChange', settings.onBackgroundChange)}
             onRunSetup={props.onRunSetup}
             resetSignal={nav.settingsResetSignal}
             openConnect={nav.openConnectOnStart}
@@ -225,7 +284,11 @@ export default function App(): React.JSX.Element {
   const settings = useDisplaySettings()
   const plan = useFlightPlan()
   const nav = useNavigation(settings.gsxRemoteEnabled, settings.beyondAtcEnabled)
-  const orphaned = useOrphanedFlight(plan, () => nav.setPage('track'))
+  const orphaned = useOrphanedFlight(
+    plan,
+    () => nav.setPage('track'),
+    () => nav.leaveStartTrack()
+  )
   // Accepting a clearance changes the choice like any other change: sent to the main process, which tells every screen.
   const atcClearance = useAtcClearancePrompt(
     plan.procedureSelection,
@@ -248,7 +311,8 @@ export default function App(): React.JSX.Element {
   const { simStatus, telemetry } = useSimConnection()
 
   return (
-    <main className="flex h-screen flex-col">
+    <main className="relative isolate flex h-screen flex-col">
+      <SkyGround background={settings.background} dark={settings.dark} />
       <CloseConfirm />
       <StorageBanner />
       <UpdateBanner airborne={telemetry !== null && !telemetry.onGround} />
@@ -271,7 +335,14 @@ export default function App(): React.JSX.Element {
             the header above away with it) instead of just this div
             (flight-test-findings-2026-09-06.md #7 — confirmed live: the outer <main> was
             measurably taller than the viewport, not this div). */}
-        <div className="min-h-0 flex-1 overflow-auto p-4 sm:p-8">
+        {/* Map views can fill this frame. Settings provides its own padded scroll area so it can reset it on category changes. */}
+        <div
+          className={
+            SELF_FRAMED_PAGES.has(nav.effectivePage)
+              ? 'relative min-h-0 flex-1 overflow-hidden'
+              : `flex-1 ${PADDED_PAGE_CLASS}`
+          }
+        >
           <ErrorBoundary name={nav.effectivePage} resetKey={nav.effectivePage}>
             <AtcClearanceBackupContext.Provider value={clearanceBackup}>
               <CurrentPage

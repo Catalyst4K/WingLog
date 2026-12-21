@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { WindowSettings } from '@shared/ipc'
 import { WindowCard } from './WindowCard'
@@ -45,15 +45,12 @@ describe('WindowCard', () => {
   it('offers running in the background and starting with Windows, and saves each on its own', async () => {
     const api = setup(background)
     render(<WindowCard />)
-    const runInBackground = await screen.findByRole('group', { name: 'Run in the background' })
-    await userEvent.click(within(runInBackground).getByRole('button', { name: 'On' }))
+    const runInBackground = await screen.findByRole('switch', { name: 'Run in the background' })
+    await userEvent.click(runInBackground)
     expect(api.settingsSetWindow).toHaveBeenLastCalledWith({ hostOnly: true })
-    expect(within(runInBackground).getByRole('button', { name: 'On' })).toHaveAttribute(
-      'aria-pressed',
-      'true'
-    )
-    const startWithWindows = screen.getByRole('group', { name: 'Start with Windows' })
-    await userEvent.click(within(startWithWindows).getByRole('button', { name: 'On' }))
+    expect(runInBackground).toHaveAttribute('aria-checked', 'true')
+    const startWithWindows = screen.getByRole('switch', { name: 'Start with Windows' })
+    await userEvent.click(startWithWindows)
     expect(api.settingsSetWindow).toHaveBeenLastCalledWith({ startWithWindows: true })
   })
 
@@ -65,7 +62,7 @@ describe('WindowCard', () => {
     unmount()
     setup({ ...background, startWithWindowsAvailable: false })
     render(<WindowCard />)
-    await screen.findByRole('group', { name: 'Run in the background' })
+    await screen.findByRole('switch', { name: 'Run in the background' })
     expect(screen.queryByText('Start with Windows')).not.toBeInTheDocument()
   })
 

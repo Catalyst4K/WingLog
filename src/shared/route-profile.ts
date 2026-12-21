@@ -75,6 +75,16 @@ export function routeProfile(waypoints: Waypoint[]): RouteProfile | null {
 }
 
 /**
+ * Whether a profile has anything to draw: some altitude and some length. Track leaves out its Profile button when it hasn't.
+ *
+ * @param profile A route's profile, or null.
+ * @returns True when there is a profile to draw.
+ */
+export function isDrawableProfile(profile: RouteProfile | null): profile is RouteProfile {
+  return profile !== null && profile.maxAltitudeFt > 0 && profile.totalNm > 0
+}
+
+/**
  * @param waypoints The planned route's waypoints.
  * @param cumulativeNm Their distances along the route (RouteProfile.cumulativeNm).
  * @param position [longitude, latitude] of the aircraft.

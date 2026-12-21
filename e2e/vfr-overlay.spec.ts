@@ -15,10 +15,12 @@ test('the VFR overlay loads the real airfield list and toggles on and off', asyn
     await window.getByRole('tab', { name: 'Track' }).click()
     await expect(window.getByRole('heading', { name: 'Track' })).toBeVisible()
 
-    const toggle = window.getByRole('button', { name: /VFR overlay/ })
-    await expect(toggle).toHaveAttribute('aria-pressed', 'false')
-    await toggle.click()
-    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    await window.getByRole('button', { name: 'Layers', exact: true }).click()
+    const overlay = window.getByRole('switch', { name: 'VFR overlay', exact: true })
+    await expect(overlay).toHaveAttribute('aria-checked', 'false')
+    await overlay.focus()
+    await overlay.press('Space')
+    await expect(overlay).toHaveAttribute('aria-checked', 'true')
 
     // The real channel, real ~43k-row vendored list, with a known large airport in it.
     const summary = await window.evaluate(async () => {
@@ -33,8 +35,8 @@ test('the VFR overlay loads the real airfield list and toggles on and off', asyn
     expect(summary.count).toBeGreaterThan(40_000)
     expect(summary.egll).toBe('large_airport')
 
-    await toggle.click()
-    await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    await overlay.press('Space')
+    await expect(overlay).toHaveAttribute('aria-checked', 'false')
     expect(pageErrors).toEqual([])
   } finally {
     await cleanup()

@@ -9,6 +9,7 @@
  * in schema.ts already says what every field must be, so this reads it from there rather than
  * keeping a second list that could drift.
  */
+import { AIRLINE_LOGO_MAX_CHARS, storedAirlineLogo } from '../airlines/stored-logo'
 import type { SQLiteTable } from 'drizzle-orm/sqlite-core'
 import { getTableColumns, getTableName } from 'drizzle-orm'
 
@@ -20,7 +21,8 @@ const LARGE_TEXT_LIMITS: Record<string, number> = {
   ofpJson: 16 * 1024 * 1024,
   flownRouteJson: 1024 * 1024,
   estimatedTrackJson: 1024 * 1024,
-  receiptJson: 1024 * 1024
+  receiptJson: 1024 * 1024,
+  logo: AIRLINE_LOGO_MAX_CHARS
 }
 
 /** Columns the sync engine sets itself, so a pulled row's own value for them is ignored. */
@@ -55,7 +57,8 @@ function fieldProblem(
       const allowed = column.enumValues as readonly string[] | undefined
       if (allowed && !allowed.includes(value)) return `${key} is not one of the allowed values`
       const limit = LARGE_TEXT_LIMITS[key] ?? DEFAULT_MAX_TEXT_LENGTH
-      return value.length > limit ? `${key} is too long` : null
+      if (value.length > limit) return `${key} is too long`
+      return key === 'logo' && !storedAirlineLogo(value) ? 'logo must be a small PNG image' : null
     }
   }
 }

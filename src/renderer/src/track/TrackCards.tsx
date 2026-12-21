@@ -1,14 +1,9 @@
-/** The Track tab's cards: the tracked flight, the cards shown when nothing is tracked, the toolbar and the end dialog. */
+/** The Track tab's flying card (board 09: the flight, the phase, the ETA, Details) and the end dialog. */
 
+import { ChevronDown, ChevronUp } from 'lucide-react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import type {
-  ActiveTracking,
-  Aircraft,
-  LogbookFlight,
-  ProcedureSelection,
-  SimTelemetry,
-  WindSpeedUnit
-} from '@shared/ipc'
+import type { ActiveTracking, Aircraft, LogbookFlight } from '@shared/ipc'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,89 +14,94 @@ import {
   AlertDialogTitle
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { AirlineLogo } from '../AirlineLogo'
-import { PlanMark } from '@/components/PlanMark'
-import { displayIcao, realIcao } from '../display-icao'
-import { flightLabel } from '../flight-label'
+import { displayIcao } from '../display-icao'
 import { FreeFlightAirport } from '../FreeFlightAirport'
-import { MetarPanel } from '../MetarPanel'
-import { OnlineAtcButton } from '../online/OnlineAtc'
 import { PrefileButtons } from '../online/PrefileButtons'
 import { winglogApi } from '../data/winglog-api'
-import type { ProcedureAirports } from '@shared/procedure-selection'
-import { NavdataCycleNote } from '../navdata/NavdataCycle'
-import { ProcedureSelector } from '../ProcedureSelector'
 import { asyncHandler } from '../report-error'
 import { formatDuration, formatElapsed, formatUtcTime, type TrackTimes } from '../track-times'
-import type { FreeFlightBanner } from './use-track-state'
+import { uiMemory } from '../ui-memory'
 import { PhaseLights } from './PhaseLights'
 
 /**
- * The flight's identity as on the canvas (r3-track): its number large, the aircraft's type and registration quiet beside it and, for a
- * flight with a plan, the route. Falls back to simIcaoType/simRegistration (a free flight tracked with no fleet aircraft —
- * free-flight-tracking.md's "don't add to fleet" option) when there's no linked Aircraft to read type/registration from.
+ * The flight's identity as board 09 draws it: the airline's logo, the flight number large and, for a flight with a plan, the route; a
+ * free flight carries a "Free flight" tag instead.
  *
- * @param props The flight number, the fleet aircraft, what the sim reports, and the route to show.
+ * @param props The flight number, the fleet aircraft (for the logo), the route, and whether it is a free flight.
  * @returns The element.
  */
-function FlightIdentity(props: {
+export function FlightIdentity(props: {
   flightNumber: string
   aircraft: Aircraft | undefined
-  simIcaoType?: string | null
-  simRegistration?: string | null
   route?: string
+  isFreeFlight?: boolean
 }): React.JSX.Element {
-  const icaoType = props.aircraft?.icaoType ?? props.simIcaoType
-  const registration = props.aircraft?.registration ?? props.simRegistration
+  const { t } = useTranslation()
   return (
-    <div className="flex flex-wrap items-center gap-x-7 gap-y-2">
-      <span className="flex items-center gap-3">
-        <AirlineLogo iata={props.aircraft?.operatorIata ?? null} size={30} />
-        <h2 className="m-0 font-display text-[32px] leading-[1.1] font-bold tracking-[-0.02em]">
-          {props.flightNumber}
-        </h2>
-      </span>
-      {(icaoType || registration) && (
-        <span className="text-muted-foreground">{[icaoType, registration].filter(Boolean).join(' · ')}</span>
+    <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+      <AirlineLogo iata={props.aircraft?.operatorIata ?? null} size={30} />
+      <h2 className="m-0 font-display text-[32px] leading-[1.1] font-bold tracking-[-0.02em]">
+        {props.flightNumber}
+      </h2>
+      {props.route && <span className="font-mono text-[15px]">{props.route}</span>}
+      {props.isFreeFlight && (
+        <span className="rounded-full border border-input px-2 py-0.5 text-xs">
+          {t('trackView.freeFlight')}
+        </span>
       )}
-      {props.route && <span className="text-[17px]">{props.route}</span>}
-    </div>
+    </span>
   )
 }
 
 /**
- * The ETA large in Golos (the one figure in it) and, beside it quietly, the plan's time for the same moment; how far the estimate is off
- * the schedule follows it (track-times.ts).
+ * The aircraft's type and registration, quiet: the fleet aircraft's, else what the sim reported for a flight tracked with no fleet
+ * aircraft (free-flight-tracking.md's "don't add to fleet" option).
  *
- * @param props ETA and the offset from the schedule.
+ * @param aircraft The fleet aircraft, if any.
+ * @param flight The flight, for what the sim reported.
+ * @returns The text, or null when neither is known.
+ */
+function aircraftText(aircraft: Aircraft | undefined, flight: LogbookFlight | undefined): string | null {
+  const icaoType = aircraft?.icaoType ?? flight?.simIcaoType
+  const registration = aircraft?.registration ?? flight?.simRegistration
+  const parts = [icaoType, registration].filter(Boolean)
+  return parts.length > 0 ? parts.join(' · ') : null
+}
+
+/**
+ * The ETA large in Golos, and with `withPlan` the plan's time for the same moment and how far the estimate is off the schedule
+ * (track-times.ts) beside it.
+ *
+ * @param props The times, and whether to show the plan's time.
  * @returns The element.
  */
-function EtaReadout(props: { times: TrackTimes }): React.JSX.Element {
+function EtaReadout(props: { times: TrackTimes; withPlan: boolean }): React.JSX.Element {
   const { t } = useTranslation()
   const { times } = props
   const vs = times.vsScheduleMin
   // The plan's time is the estimate less how far it is after the schedule.
   const planMs = times.etaMs !== null && vs !== null ? times.etaMs - vs * 60_000 : null
   return (
-    <div className="text-sm text-muted-foreground">
-      {t(times.etaIsPlanned ? 'trackView.times.etaPlanned' : 'trackView.times.eta')}{' '}
-      <span className="ml-1 font-display text-2xl font-bold tracking-[-0.02em] text-foreground">
-        {formatUtcTime(times.etaMs)}
-      </span>
-      {planMs !== null && !times.etaIsPlanned && (
-        <span className="ml-2.5 font-mono">
-          {t('trackView.times.plan')} {formatUtcTime(planMs)}
+    <div className="flex flex-wrap items-baseline gap-x-2.5 text-sm text-muted-foreground">
+      <span>
+        {t(times.etaIsPlanned ? 'trackView.times.etaPlanned' : 'trackView.times.eta')}{' '}
+        <span className="ml-1 font-display text-[28px] font-bold tracking-[-0.02em] text-foreground">
+          {formatUtcTime(times.etaMs)}
         </span>
-      )}
-      {vs !== null && !times.etaIsPlanned && (
-        <span className="ml-2">
-          (
-          {vs === 0
-            ? t('trackView.times.onTime')
-            : t('trackView.times.vsSchedule', { value: `${vs > 0 ? '+' : '−'}${Math.abs(vs)}` })}
-          )
+      </span>
+      {props.withPlan && planMs !== null && !times.etaIsPlanned && (
+        <span className="font-mono">
+          {t('trackView.times.plan')} {formatUtcTime(planMs)}
+          {vs !== null && (
+            <span className="ml-2 font-sans">
+              (
+              {vs === 0
+                ? t('trackView.times.onTime')
+                : t('trackView.times.vsSchedule', { value: `${vs > 0 ? '+' : '−'}${Math.abs(vs)}` })}
+              )
+            </span>
+          )}
         </span>
       )}
     </div>
@@ -109,32 +109,59 @@ function EtaReadout(props: { times: TrackTimes }): React.JSX.Element {
 }
 
 /**
- * How long the flight has run and how long is left, under the plan's procedures.
+ * The quiet line of facts under the flight: the aircraft, how long it has flown, how long is left and how far.
  *
- * @param props ET and time remaining.
+ * @param props The aircraft's text and the times.
  * @returns The element.
  */
-function FlownReadout(props: { times: TrackTimes }): React.JSX.Element {
-  const { t } = useTranslation()
+function FlightFacts(props: { aircraft: string | null; times: TrackTimes }): React.JSX.Element {
+  const { t, i18n } = useTranslation()
   const { times } = props
+  const remainingNm = times.remainingNm === null ? null : Math.round(times.remainingNm)
   return (
-    <div className="text-sm text-muted-foreground">
-      <span>{t('trackView.times.flown')}</span>{' '}
-      <span className="font-mono text-foreground">{formatElapsed(times.elapsedMs)}</span>
-      <span aria-hidden="true" className="mx-2">
-        ·
+    <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1 text-sm text-muted-foreground">
+      {props.aircraft && <span className="font-mono">{props.aircraft}</span>}
+      <span>
+        {t('trackView.times.flown')}{' '}
+        <span className="font-mono text-foreground">{formatElapsed(times.elapsedMs)}</span>
       </span>
-      <span>{t('trackView.times.toGo')}</span>{' '}
-      <span className="font-mono text-foreground">{formatDuration(times.remainingMs)}</span>
+      <span>
+        {t('trackView.times.toGo')}{' '}
+        <span className="font-mono text-foreground">{formatDuration(times.remainingMs)}</span>
+      </span>
+      {remainingNm !== null && (
+        <span className="font-mono text-foreground">
+          {new Intl.NumberFormat(i18n.language).format(remainingNm)}{' '}
+          {t('home.totals.nm', { count: remainingNm })}
+        </span>
+      )}
     </div>
   )
 }
 
 /**
- * The flight being tracked, as the canvas draws it: who, the phase, the ETA beside the plan's, Cancel and Finish, and a free flight's
- * editable airports.
+ * Details, or Less once open: shows and hides the flight's facts and its Cancel, File and Finish buttons.
  *
- * @param props The tracking state, the flight and its aircraft, the times, and the handlers.
+ * @param props Whether the details are open, and the handler.
+ * @returns The element.
+ */
+function DetailsToggle(props: { open: boolean; onToggle: () => void }): React.JSX.Element {
+  const { t } = useTranslation()
+  return (
+    <Button type="button" variant="ghost" size="sm" aria-expanded={props.open} onClick={props.onToggle}>
+      {props.open ? t('trackView.less') : t('trackView.details')}
+      {props.open ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
+    </Button>
+  )
+}
+
+/**
+ * The flight being tracked, as board 09 draws it: the flight, its phase, the ETA and Details; then the procedures row (`toolbar`). Details
+ * opens the plan's time, the aircraft, Flown, To go, and Cancel flight set apart from File and Finish & save; whether it is open is
+ * remembered (ui-memory.ts). A free flight has no Details: its facts, its airports and its buttons always show.
+ *
+ * @param props The tracking state, the flight and its aircraft, the times, the procedures row, whether the window is narrow, and the
+ *   handlers.
  * @returns The element.
  */
 export function ActiveFlightCard(props: {
@@ -143,55 +170,59 @@ export function ActiveFlightCard(props: {
   label: string
   aircraft: Aircraft | undefined
   times: TrackTimes
+  toolbar: React.ReactNode
+  narrow: boolean
   onCancel: () => Promise<void>
   onFinish: () => Promise<void>
   onAirportChanged: () => Promise<void>
 }): React.JSX.Element {
   const { t } = useTranslation()
   const flight = props.flight
+  const isFreeFlight = flight !== undefined && !flight.hasOfp
+  const [detailsOpen, setDetailsOpen] = useState(uiMemory().trackDetailsOpen)
+  const toggleDetails = (): void => {
+    uiMemory().trackDetailsOpen = !detailsOpen
+    setDetailsOpen(!detailsOpen)
+  }
+  const showAll = isFreeFlight || detailsOpen
+  const identity = (
+    <FlightIdentity
+      flightNumber={props.label}
+      aircraft={props.aircraft}
+      isFreeFlight={isFreeFlight}
+      route={flight?.hasOfp ? `${displayIcao(flight.depIcao)} → ${displayIcao(flight.arrIcao)}` : undefined}
+    />
+  )
+  const phase = <PhaseLights phase={props.active.phase} pastLanding={flight?.actualOnUtc != null} />
+  const eta = <EtaReadout times={props.times} withPlan={showAll} />
+  const toggle = isFreeFlight ? null : <DetailsToggle open={detailsOpen} onToggle={toggleDetails} />
   return (
-    <section
-      className="flex flex-col gap-3 border-b border-border pb-4"
-      aria-label={t('trackView.flightInProgress')}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3.5 pt-2">
-        <div className="flex flex-wrap items-center gap-x-7 gap-y-2">
-          <FlightIdentity
-            flightNumber={props.label}
-            aircraft={props.aircraft}
-            simIcaoType={flight?.simIcaoType}
-            simRegistration={flight?.simRegistration}
-            route={
-              flight?.hasOfp ? `${displayIcao(flight.depIcao)} → ${displayIcao(flight.arrIcao)}` : undefined
-            }
-          />
-          <PhaseLights phase={props.active.phase} pastLanding={flight?.actualOnUtc != null} />
-        </div>
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-3.5">
-          <EtaReadout times={props.times} />
-          <div className="flex gap-2">
-            {flight?.hasOfp && (
-              <PrefileButtons file={(network) => winglogApi().onlinePrefileForFlight(flight.id, network)} />
-            )}
-            <Button
-              type="button"
-              variant="destructive"
-              onClick={asyncHandler('TrackView handleCancelActive', props.onCancel)}
-            >
-              {t('trackView.cancelFlight')}
-            </Button>
-            <Button
-              type="button"
-              className="font-semibold"
-              onClick={asyncHandler('TrackView handleFinish', props.onFinish)}
-            >
-              {t('trackView.finishAndSave')}
-            </Button>
+    <section className="glass-panel flex flex-col gap-3 p-4" aria-label={t('trackView.flightInProgress')}>
+      {props.narrow ? (
+        // At 760 the flight and the ETA, then the phase and Details (board 09).
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+            {identity}
+            {eta}
           </div>
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+            {phase}
+            {toggle}
+          </div>
+        </>
+      ) : (
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          {identity}
+          {phase}
+          <span className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            {eta}
+            {toggle}
+          </span>
         </div>
-      </div>
-      {flight && !flight.hasOfp && (
-        <div className="flex flex-wrap gap-x-6 gap-y-2">
+      )}
+      {showAll && <FlightFacts aircraft={aircraftText(props.aircraft, flight)} times={props.times} />}
+      {isFreeFlight && flight && (
+        <div className="flex flex-wrap gap-x-6 gap-y-2 border-t border-border pt-3">
           <FreeFlightAirport
             key={`dep-${flight.depIcao}`}
             kind="departure"
@@ -206,190 +237,32 @@ export function ActiveFlightCard(props: {
           />
         </div>
       )}
-    </section>
-  )
-}
-
-/**
- * Nothing tracked: the free-flight banner, the free-flight card when nothing is planned, and
- * each planned flight with Start and Cancel.
- *
- * @param props The banner, the telemetry it describes, the planned flights and fleet, and the handlers.
- * @returns The element.
- */
-export function NotTrackingCards(props: {
-  banner: FreeFlightBanner
-  telemetry: SimTelemetry | null | undefined
-  plannedFlights: LogbookFlight[]
-  aircraft: Aircraft[]
-  starting: boolean
-  /** False on a client: a free flight is the sim's own aircraft as it is, so it is started on the sim PC, and no way to start one is offered. */
-  canStartFreeFlight: boolean
-  onOpenFreeFlight: () => void
-  onStart: (flightId: number) => Promise<void>
-  onCancelPlanned: (flightId: number, label: string) => Promise<void>
-}): React.JSX.Element {
-  const { t } = useTranslation()
-  const aircraftName = props.telemetry?.atcId || t('trackView.anAircraft')
-  return (
-    <div className="flex flex-col gap-2">
-      {props.canStartFreeFlight && props.banner.show && !props.banner.dismissed && (
-        <Card className="border-primary/50 bg-primary/5">
-          <CardContent className="flex items-center justify-between gap-4">
-            <p className="text-sm text-foreground">
-              {props.telemetry?.onGround
-                ? t('trackView.movingOnGroundBanner', { aircraft: aircraftName })
-                : t('trackView.airborneBanner', { aircraft: aircraftName })}
-            </p>
-            <div className="flex gap-2">
-              <Button type="button" size="sm" onClick={props.onOpenFreeFlight}>
-                {t('trackView.startTracking')}
-              </Button>
-              <Button type="button" variant="ghost" size="sm" onClick={props.banner.dismiss}>
-                {t('trackView.notNow')}
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {props.canStartFreeFlight && props.plannedFlights.length === 0 && (
-        <Card>
-          <CardContent className="flex items-center justify-between gap-4">
-            <div>
-              <p className="text-sm font-medium text-foreground">{t('trackView.flyingSomethingAlready')}</p>
-              <p className="text-sm text-muted-foreground">{t('trackView.startTrackingNoPlanNeeded')}</p>
-            </div>
-            <Button type="button" variant="outline" size="sm" onClick={props.onOpenFreeFlight}>
-              {t('trackView.freeFlight')}
-            </Button>
-          </CardContent>
-        </Card>
-      )}
-
-      {props.plannedFlights.map((f) => {
-        const label = flightLabel(f)
-        return (
-          <Card key={f.id}>
-            <CardContent className="flex items-center justify-between gap-4">
-              <FlightIdentity
-                flightNumber={label}
-                aircraft={props.aircraft.find((a) => a.id === f.aircraftId)}
-              />
-              <div className="flex gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={props.starting}
-                  onClick={asyncHandler('TrackView handleStart', () => props.onStart(f.id))}
-                >
-                  {t('trackView.startTracking')}
-                </Button>
-                <Button
-                  type="button"
-                  variant="destructive"
-                  size="sm"
-                  onClick={asyncHandler('TrackView handleCancelPlanned', () =>
-                    props.onCancelPlanned(f.id, label)
-                  )}
-                >
-                  {t('trackView.cancelFlight')}
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        )
-      })}
-    </div>
-  )
-}
-
-/**
- * The procedures chosen so far with a Change button (the Procedures dialog), the Weather and online ATC dialogs beside them, and, while a
- * flight is tracked, how long it has flown and how long is left.
- *
- * @param props The flight's airports, the procedure selection and its change handler, the wind unit, and the times.
- * @returns The element.
- */
-export function FlightToolbar(props: {
-  airports: ProcedureAirports | null
-  selection: ProcedureSelection
-  onSelectionChange: (next: ProcedureSelection) => void
-  windSpeedUnit: WindSpeedUnit
-  /** The flight's times, shown once it is tracked. */
-  times?: TrackTimes
-  tracking?: boolean
-}): React.JSX.Element {
-  const { t } = useTranslation()
-  const { airports, selection } = props
-  const chosen = [
-    selection.arrivalIcao ? t('trackView.alternateIcao', { icao: selection.arrivalIcao }) : null,
-    selection.sidIdent,
-    selection.starIdent,
-    selection.approachIdent
-  ].filter((v): v is string => v !== null)
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
-      <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
-        {airports && !(airports.depIcao === 'ZZZZ' && airports.arrIcao === 'ZZZZ') && (
-          <>
-            <span className="text-sm text-muted-foreground">{t('trackView.procedures')}</span>
-            {/* The chosen procedures are the plan: plain text with the plan's rule (winglog-backend docs/plans/v2-design.md); none chosen is quiet text. */}
-            {chosen.length > 0 ? (
-              <PlanMark>{chosen.join(' · ')}</PlanMark>
-            ) : (
-              <span className="text-sm text-muted-foreground">{t('trackView.nothingSelectedYet')}</span>
+      <div className="border-t border-border pt-3">{props.toolbar}</div>
+      {showAll && (
+        // Cancel flight can't be undone, so it sits apart, at the left (glass-shell.md step 4).
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+          <Button
+            type="button"
+            variant="destructive"
+            onClick={asyncHandler('TrackView handleCancelActive', props.onCancel)}
+          >
+            {t('trackView.cancelFlight')}
+          </Button>
+          <div className="flex flex-wrap gap-2">
+            {flight?.hasOfp && (
+              <PrefileButtons file={(network) => winglogApi().onlinePrefileForFlight(flight.id, network)} />
             )}
-            <Dialog>
-              <DialogTrigger asChild>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  aria-label={t('trackView.proceduresEllipsis')}
-                >
-                  {t('trackView.change')}
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="sm:max-w-2xl">
-                <DialogHeader>
-                  <DialogTitle>{t('trackView.procedures')}</DialogTitle>
-                </DialogHeader>
-                <NavdataCycleNote />
-                <ProcedureSelector
-                  airports={airports}
-                  selection={selection}
-                  onSelectionChange={props.onSelectionChange}
-                />
-              </DialogContent>
-            </Dialog>
-          </>
-        )}
-        {/* Weather for the departure, destination and alternate of whatever is being flown —
-         *  for a free flight, whatever was set in the card above — plus a Custom airport. */}
-        <Dialog>
-          <DialogTrigger asChild>
-            <Button type="button" variant="outline" size="sm">
-              {t('trackView.weatherEllipsis')}
+            <Button
+              type="button"
+              className="font-semibold"
+              onClick={asyncHandler('TrackView handleFinish', props.onFinish)}
+            >
+              {t('trackView.finishAndSave')}
             </Button>
-          </DialogTrigger>
-          <DialogContent className="sm:max-w-xl">
-            <DialogHeader>
-              <DialogTitle>{t('trackView.weather')}</DialogTitle>
-            </DialogHeader>
-            <MetarPanel
-              depIcao={realIcao(airports?.depIcao)}
-              arrIcao={realIcao(airports?.arrIcao)}
-              altnIcao={realIcao(airports?.altnIcao)}
-              windSpeedUnit={props.windSpeedUnit}
-            />
-          </DialogContent>
-        </Dialog>
-        {/* Who is online at the flight's airports, while a network is chosen and a flight is tracked. */}
-        <OnlineAtcButton />
-      </div>
-      {props.tracking && props.times && <FlownReadout times={props.times} />}
-    </div>
+          </div>
+        </div>
+      )}
+    </section>
   )
 }
 

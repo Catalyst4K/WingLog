@@ -2,12 +2,15 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { createDb, type WingLogDb } from './client'
 import { appSetting } from './schema'
+import { MAP_LABEL_OPTIONS } from '@shared/map-language'
 import { APP_LANGUAGE_OPTIONS } from '@shared/app-language'
 import {
   deleteSetting,
   getAircraftIdForTitle,
   getAltitudeUnit,
   getAppLanguage,
+  getBackground,
+  setBackground,
   getBeyondAtcSettings,
   getSkippedUpdateVersion,
   getUpdateSettings,
@@ -103,7 +106,7 @@ describe('settings repo', () => {
 
   it('defaults the map language to English, and round-trips every supported language', () => {
     expect(getMapLanguage(db)).toBe('en')
-    for (const language of ['local', 'de', 'es', 'fr', 'it', 'ru', 'en'] as const) {
+    for (const language of ['app', ...MAP_LABEL_OPTIONS.map((option) => option.value)] as const) {
       setMapLanguage(db, language)
       expect(getMapLanguage(db)).toBe(language)
     }
@@ -131,6 +134,13 @@ describe('settings repo', () => {
       'fr',
       'it',
       'ru',
+      'nl-NL',
+      'nl-BE',
+      'pt-BR',
+      'uk',
+      'ja',
+      'ko',
+      'zh-HK',
       'zh-CN',
       'zh-TW'
     ])
@@ -184,6 +194,22 @@ describe('settings repo', () => {
     expect(getTheme(db)).toBe('light')
     setTheme(db, 'system')
     expect(getTheme(db)).toBe('system')
+  })
+
+  it('defaults the background to the time of day when never set', () => {
+    expect(getBackground(db)).toBe('timeOfDay')
+  })
+
+  it('round-trips the background', () => {
+    setBackground(db, 'plain')
+    expect(getBackground(db)).toBe('plain')
+    setBackground(db, 'timeOfDay')
+    expect(getBackground(db)).toBe('timeOfDay')
+  })
+
+  it('reads anything else stored under the background key as the time of day', () => {
+    setSetting(db, 'background', 'midnight')
+    expect(getBackground(db)).toBe('timeOfDay')
   })
 
   it('defaults automatic tracking start and finish to on (tracking-auto-toggles.md)', () => {

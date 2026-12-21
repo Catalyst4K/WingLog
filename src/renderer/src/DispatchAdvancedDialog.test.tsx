@@ -53,6 +53,7 @@ function flight(overrides: Partial<Flight> = {}): Flight {
     onlineNetwork: null,
     onlineCallsign: null,
     goAroundsJson: null,
+    airlineId: null,
     ...overrides
   }
 }
@@ -184,9 +185,7 @@ describe('DispatchAdvancedDialog', () => {
     await user.click(screen.getByText('EGLL → KJFK'))
 
     expect(
-      await screen.findByText(
-        "Loaded from EGLL → KJFK — departure date/time was not restored, since it's always the one thing worth setting fresh."
-      )
+      await screen.findByText('Loaded from EGLL → KJFK. Set the departure date and time again.')
     ).toBeInTheDocument()
   })
 
@@ -228,7 +227,7 @@ describe('DispatchAdvancedDialog', () => {
   })
 
   it('accepts the literal "auto" for an auto-eligible field, and shows its placeholder', () => {
-    // The Load tab (active by default) has three autoEligible fields (Passengers, Manual
+    // The Payload tab (active by default) has three autoEligible fields (Passengers, Manual
     // ZFW, Manual payload) sharing this placeholder.
     render(<Harness flights={[]} />)
     expect(screen.getAllByPlaceholderText('blank = default, or "auto"').length).toBe(3)
@@ -254,10 +253,11 @@ describe('DispatchAdvancedDialog', () => {
     expect(screen.getByPlaceholderText('leave blank to let SimBrief plan it')).toBeInTheDocument()
   })
 
-  it('switches between the Load/Fuel/Cruise/Route tabs', async () => {
+  it('switches between the Payload/Fuel/Cruise/Route tabs', async () => {
     const user = userEvent.setup()
     render(<Harness flights={[]} />)
 
+    expect(screen.getByRole('tab', { name: 'Payload' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.getByLabelText('Passengers')).toBeVisible()
 
     await user.click(screen.getByRole('tab', { name: 'Fuel' }))
@@ -294,7 +294,7 @@ describe('DispatchAdvancedDialog', () => {
     const user = userEvent.setup()
     render(<Harness flights={[]} />)
 
-    // Load tab (active by default).
+    // Payload tab (active by default).
     await user.type(screen.getByLabelText('Cargo (kg)'), '500')
     expect(screen.getByLabelText('Cargo (kg)')).toHaveValue('500')
     await user.type(screen.getByLabelText('Manual ZFW'), '60000')

@@ -191,6 +191,8 @@ function settingsElement(props: Partial<React.ComponentProps<typeof SettingsView
         onAppLanguageChange={props.onAppLanguageChange ?? vi.fn()}
         theme={props.theme ?? 'system'}
         onThemeChange={props.onThemeChange ?? vi.fn()}
+        background={props.background ?? 'timeOfDay'}
+        onBackgroundChange={props.onBackgroundChange ?? vi.fn()}
         onGsxRemoteEnabledChange={props.onGsxRemoteEnabledChange ?? vi.fn()}
         onBeyondAtcEnabledChange={props.onBeyondAtcEnabledChange ?? vi.fn()}
         resetSignal={props.resetSignal}
@@ -296,10 +298,12 @@ describe('SettingsView', () => {
     it('lists the pages in three groups, and shows General (Units, Theme) by default', async () => {
       renderSettings()
       expect(await screen.findByText('Units')).toBeInTheDocument()
-      expect(screen.getByText('Appearance and window')).toBeInTheDocument()
-      // The page names itself and says what it is for.
+      expect(screen.getByRole('heading', { name: 'Appearance' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Window' })).toBeInTheDocument()
       expect(screen.getByRole('heading', { name: 'General' })).toBeInTheDocument()
-      expect(screen.getByText('Units, language, how WingLog looks, and how it tracks.')).toBeInTheDocument()
+      expect(
+        screen.queryByText('Units, language, how WingLog looks, and how it tracks.')
+      ).not.toBeInTheDocument()
       expect(screen.queryByText('Credentials')).not.toBeInTheDocument()
       expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
         'General',
@@ -384,7 +388,7 @@ describe('SettingsView', () => {
           )
         ).toBeInTheDocument()
         // No switch to press and no "what off means" note: the Mac cannot change either.
-        expect(screen.queryByRole('group', { name: 'Start tracking automatically' })).not.toBeInTheDocument()
+        expect(screen.queryByRole('switch', { name: 'Start tracking automatically' })).not.toBeInTheDocument()
         expect(screen.queryByText(/press Start tracking on Track yourself/)).not.toBeInTheDocument()
         expect(winglog.settingsSetTracking).not.toHaveBeenCalled()
       })
@@ -605,6 +609,8 @@ describe('SettingsView', () => {
           onAppLanguageChange={vi.fn()}
           theme="system"
           onThemeChange={vi.fn()}
+          background="timeOfDay"
+          onBackgroundChange={vi.fn()}
           onGsxRemoteEnabledChange={vi.fn()}
           onBeyondAtcEnabledChange={vi.fn()}
           resetSignal={1}
@@ -629,6 +635,8 @@ describe('SettingsView', () => {
           onAppLanguageChange={vi.fn()}
           theme="system"
           onThemeChange={vi.fn()}
+          background="timeOfDay"
+          onBackgroundChange={vi.fn()}
           onGsxRemoteEnabledChange={vi.fn()}
           onBeyondAtcEnabledChange={vi.fn()}
           resetSignal={2}
@@ -733,6 +741,17 @@ describe('SettingsView', () => {
       expect(onAltitudeUnitChange).toHaveBeenCalledWith('hybrid')
     })
 
+    it('shows the Hybrid explanation only while Hybrid is selected', async () => {
+      const { rerender } = renderSettings({ altitudeUnit: 'ft' })
+      expect(screen.queryByText(/shows each step climb/)).not.toBeInTheDocument()
+
+      rerender(settingsElement({ altitudeUnit: 'hybrid' }))
+      expect(await screen.findByText(/shows each step climb/)).toBeInTheDocument()
+
+      rerender(settingsElement({ altitudeUnit: 'm' }))
+      expect(screen.queryByText(/shows each step climb/)).not.toBeInTheDocument()
+    })
+
     it('calls onWindSpeedUnitChange with the clicked option', async () => {
       const user = userEvent.setup()
       const onWindSpeedUnitChange = vi.fn()
@@ -759,10 +778,8 @@ describe('SettingsView', () => {
       const user = userEvent.setup()
       renderSettings()
 
-      const finishRow = await screen.findByRole('group', { name: 'Finish flights automatically' })
-      await waitFor(() =>
-        expect(within(finishRow).getByRole('button', { name: 'Off' })).toHaveAttribute('aria-pressed', 'true')
-      )
+      const finishRow = await screen.findByRole('switch', { name: 'Finish flights automatically' })
+      await waitFor(() => expect(finishRow).toHaveAttribute('aria-checked', 'false'))
       expect(
         screen.getByText(
           'Off: the flight stays open after you park and shut down, until you press Finish & save.'
@@ -772,8 +789,8 @@ describe('SettingsView', () => {
         screen.getByText('Off: after Fly in Dispatch, press Start tracking on Track yourself.')
       ).toBeInTheDocument()
 
-      const startRow = screen.getByRole('group', { name: 'Start tracking automatically' })
-      await user.click(within(startRow).getByRole('button', { name: 'Off' }))
+      const startRow = screen.getByRole('switch', { name: 'Start tracking automatically' })
+      await user.click(startRow)
       expect(winglog.settingsSetTracking).toHaveBeenCalledWith({ autoStart: false, autoFinish: false })
     })
 
@@ -783,6 +800,41 @@ describe('SettingsView', () => {
       renderSettings({ theme: 'system', onThemeChange })
       await user.click(screen.getByRole('button', { name: 'Dark' }))
       expect(onThemeChange).toHaveBeenCalledWith('dark')
+    })
+
+    it('puts Theme and Background together under Appearance, with the Window rows in their own section', async () => {
+      renderSettings({ background: 'plain' })
+      const appearance = (await screen.findByRole('heading', { name: 'Appearance' })).closest(
+        'section'
+      ) as HTMLElement
+      expect(within(appearance).getByRole('group', { name: 'Theme' })).toBeInTheDocument()
+      const background = within(appearance).getByRole('group', { name: 'Background' })
+      expect(within(background).getByRole('button', { name: 'Plain', pressed: true })).toBeInTheDocument()
+      expect(
+        within(appearance).getByText(/The sky follows the time of day on this computer/)
+      ).toBeInTheDocument()
+      // Run in the background is a different row, in the Window section, so the two never sit together.
+      expect(within(appearance).queryByText('Run in the background')).not.toBeInTheDocument()
+      const window = screen.getByRole('heading', { name: 'Window' }).closest('section') as HTMLElement
+      expect(within(window).getByRole('group', { name: 'When I minimise the window' })).toBeInTheDocument()
+    })
+
+    it('calls onBackgroundChange with the clicked option', async () => {
+      const user = userEvent.setup()
+      const onBackgroundChange = vi.fn()
+      renderSettings({ background: 'timeOfDay', onBackgroundChange })
+      const group = await screen.findByRole('group', { name: 'Background' })
+      await user.click(within(group).getByRole('button', { name: 'Plain' }))
+      expect(onBackgroundChange).toHaveBeenCalledWith('plain')
+    })
+
+    it('leaves out the Window section where there is no tray, and keeps Appearance', async () => {
+      setWinglog({
+        settingsGetWindow: vi.fn().mockResolvedValue({ minimizeToTray: false, trayAvailable: false })
+      })
+      renderSettings()
+      expect(await screen.findByRole('group', { name: 'Background' })).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: 'Window' })).not.toBeInTheDocument()
     })
 
     it("keeps most unit rows' explanations out of sight until their info button is clicked", async () => {
@@ -796,14 +848,6 @@ describe('SettingsView', () => {
 
       await user.click(screen.getByRole('button', { name: 'More info about App language' }))
       expect(await screen.findByText(/System follows Windows/)).toBeInTheDocument()
-    })
-
-    it("keeps the OFP altitudes row's Hybrid explanation always visible, not behind a popover", async () => {
-      // "Hybrid" isn't self-explanatory the way Feet/Meters are — hiding what it means
-      // behind a click was a real regression, not a decluttering win (Callum).
-      renderSettings()
-      expect(await screen.findByText(/in the unit it was planned in/)).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'More info about OFP altitudes' })).not.toBeInTheDocument()
     })
   })
 
@@ -920,18 +964,14 @@ describe('SettingsView', () => {
       const card = within(
         (await screen.findByText('GSX ground services')).closest('[data-slot="card"]') as HTMLElement
       )
-      const toggle = await card.findByRole('button', { name: 'On' })
+      const toggle = await card.findByRole('switch')
 
       await user.click(toggle)
-      await waitFor(() =>
-        expect(card.getByRole('button', { name: 'On' })).toHaveAttribute('aria-pressed', 'true')
-      )
+      await waitFor(() => expect(card.getByRole('switch')).toHaveAttribute('aria-checked', 'true'))
       expect(winglog.settingsSetGsx).toHaveBeenCalledWith(expect.objectContaining({ enabled: true }))
 
-      await user.click(card.getByRole('button', { name: 'Off' }))
-      await waitFor(() =>
-        expect(card.getByRole('button', { name: 'Off' })).toHaveAttribute('aria-pressed', 'true')
-      )
+      await user.click(card.getByRole('switch'))
+      await waitFor(() => expect(card.getByRole('switch')).toHaveAttribute('aria-checked', 'false'))
       expect(winglog.settingsSetGsx).toHaveBeenLastCalledWith(expect.objectContaining({ enabled: false }))
     })
 
@@ -990,18 +1030,14 @@ describe('SettingsView', () => {
       renderSettings()
       await user.click(screen.getByRole('tab', { name: 'GSX' }))
       const card = within(await findCard())
-      const toggle = await card.findByRole('button', { name: 'On' })
+      const toggle = await card.findByRole('switch')
 
       await user.click(toggle)
-      await waitFor(() =>
-        expect(card.getByRole('button', { name: 'On' })).toHaveAttribute('aria-pressed', 'true')
-      )
+      await waitFor(() => expect(card.getByRole('switch')).toHaveAttribute('aria-checked', 'true'))
       expect(winglog.settingsSetGsxRemote).toHaveBeenCalledWith(expect.objectContaining({ enabled: true }))
 
-      await user.click(card.getByRole('button', { name: 'Off' }))
-      await waitFor(() =>
-        expect(card.getByRole('button', { name: 'Off' })).toHaveAttribute('aria-pressed', 'true')
-      )
+      await user.click(card.getByRole('switch'))
+      await waitFor(() => expect(card.getByRole('switch')).toHaveAttribute('aria-checked', 'false'))
       expect(winglog.settingsSetGsxRemote).toHaveBeenLastCalledWith(
         expect.objectContaining({ enabled: false })
       )
@@ -1142,7 +1178,14 @@ describe('SettingsView', () => {
         'Italiano',
         'Русский',
         '简体中文',
-        '繁體中文'
+        '繁體中文（台灣）',
+        '繁體中文（香港）',
+        '日本語',
+        '한국어',
+        'Nederlands (Nederland)',
+        'Nederlands (België)',
+        'Português (Brasil)',
+        'Українська'
       ]) {
         expect(list.getByRole('option', { name: label })).toBeInTheDocument()
       }

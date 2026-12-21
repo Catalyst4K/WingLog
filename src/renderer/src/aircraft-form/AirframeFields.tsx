@@ -138,7 +138,7 @@ export function AirframeProfileField(props: {
             : t('aircraftForm.createCustomAirframe')}
         </Button>
       )}
-      <p className="text-xs text-muted-foreground">{t('aircraftForm.profileHint')}</p>
+      <p className="text-sm text-muted-foreground">{t('aircraftForm.profileHint')}</p>
     </div>
   )
 }
@@ -163,7 +163,7 @@ export function CustomAirframeField(props: {
         <Input type="text" value={props.value} onChange={(e) => props.onChange(e.target.value)} />
       </Label>
       {trimmed !== '' && !/^\d+_\d+$/.test(trimmed) && (
-        <p className="text-xs text-amber-600 dark:text-amber-500">{t('aircraftForm.airframeIdWarning')}</p>
+        <p className="text-sm text-amber-600 dark:text-amber-500">{t('aircraftForm.airframeIdWarning')}</p>
       )}
       <Button
         type="button"
@@ -179,7 +179,7 @@ export function CustomAirframeField(props: {
       >
         {t('aircraftForm.openAirframesPage')}
       </Button>
-      <p className="text-xs text-muted-foreground">{t('aircraftForm.customAirframeHint')}</p>
+      <p className="text-sm text-muted-foreground">{t('aircraftForm.customAirframeHint')}</p>
     </div>
   )
 }

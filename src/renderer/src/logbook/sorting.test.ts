@@ -53,6 +53,7 @@ const baseFlight: LogbookFlight = {
   onlineNetwork: null,
   onlineCallsign: null,
   goAroundsJson: null,
+  airlineId: null,
   hasOfp: true
 }
 

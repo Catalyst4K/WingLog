@@ -45,6 +45,7 @@ function makeAircraft(overrides: Partial<Aircraft> = {}): Aircraft {
     planespottersPhotoUrl: null,
     planespottersPhotographer: null,
     planespottersPageUrl: null,
+    airlineId: null,
     ...overrides
   }
 }
@@ -95,6 +96,7 @@ function makeFlight(overrides: Partial<Flight> = {}): Flight {
     onlineNetwork: null,
     onlineCallsign: null,
     goAroundsJson: null,
+    airlineId: null,
     ...overrides
   }
 }
@@ -186,6 +188,9 @@ afterEach(() => {
 })
 
 function Harness(props: {
+  scheduled?: import('@shared/ipc').ScheduleDispatch
+  draftRoute?: { depIcao: string; arrIcao: string }
+  onDraftRouteTaken?: () => void
   aircraft?: Aircraft[]
   weightUnit?: 'kg' | 'lb'
   altitudeUnit?: 'ft' | 'm' | 'hybrid'
@@ -201,6 +206,9 @@ function Harness(props: {
   const [selection, setSelection] = useState<ProcedureSelection>(emptyProcedureSelection())
   return (
     <DispatchView
+      scheduled={props.scheduled}
+      draftRoute={props.draftRoute}
+      onDraftRouteTaken={props.onDraftRouteTaken}
       weightUnit={props.weightUnit ?? 'kg'}
       altitudeUnit={props.altitudeUnit ?? 'ft'}
       windSpeedUnit={props.windSpeedUnit ?? 'kt'}
@@ -261,9 +269,7 @@ describe('DispatchView', () => {
     render(<Harness />)
     expect(screen.getByText('Flugplanung')).toBeInTheDocument()
     expect(screen.getByText('Flug planen')).toBeInTheDocument()
-    expect(
-      screen.getByText('Plane oder rufe einen Flug ab, um hier die Details zu sehen.')
-    ).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Eigener' })).toBeInTheDocument()
   })
 
   it('loads aircraft (filtering retired ones), fleet stats and past flights on mount', async () => {
@@ -293,9 +299,11 @@ describe('DispatchView', () => {
     expect(screen.getByText('No airport set.')).toBeInTheDocument()
   })
 
-  it('shows the placeholder message when no plan is loaded', () => {
+  it('keeps planning and custom weather accessible when no plan is loaded', () => {
     render(<Harness />)
-    expect(screen.getByText('Plan or fetch a flight to see its details here.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Plan a flight' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Custom' })).toBeInTheDocument()
+    expect(screen.queryByText('Plan or fetch a flight to see its details here.')).not.toBeInTheDocument()
   })
 
   describe('selecting an aircraft to plan with', () => {
@@ -359,6 +367,25 @@ describe('DispatchView', () => {
         screen.getByText('Departure', { selector: 'label' }).parentElement as HTMLElement
       ).getByRole('textbox')
       expect(depInput).toHaveValue('')
+    })
+
+    it('opens with a suggested route, and keeps its departure for an aircraft in an unknown place', async () => {
+      const bare = makeAircraft({ id: 3, registration: 'G-BARE', currentIcao: null })
+      window.winglog = createWinglog({ aircraftList: vi.fn().mockResolvedValue([bare]) })
+      const taken = vi.fn()
+      const user = userEvent.setup()
+      render(<Harness draftRoute={{ depIcao: 'VHHH', arrIcao: 'WSSS' }} onDraftRouteTaken={taken} />)
+      const field = (label: string): HTMLElement =>
+        within(screen.getByText(label, { selector: 'label' }).parentElement as HTMLElement).getByRole(
+          'textbox'
+        )
+      expect(field('Departure')).toHaveValue('VHHH')
+      expect(field('Destination')).toHaveValue('WSSS')
+      expect(taken).toHaveBeenCalledOnce()
+      await user.click(selectTriggerNear('Aircraft'))
+      await user.click(await screen.findByRole('option', { name: /G-BARE/ }))
+      expect(field('Departure')).toHaveValue('VHHH')
+      expect(field('Destination')).toHaveValue('WSSS')
     })
 
     it('sets a non-empty default departure time once an aircraft is chosen', async () => {
@@ -601,6 +628,48 @@ describe('DispatchView', () => {
   })
 
   describe('generating a plan', () => {
+    it('prefills a scheduled departure and attaches its UUID when Fly saves the generated OFP', async () => {
+      const departure = '2031-04-05T07:30:00.000Z'
+      const api = createWinglog({ aircraftList: vi.fn().mockResolvedValue([makeAircraft()]) })
+      window.winglog = api
+      const user = userEvent.setup()
+      render(
+        <Harness
+          scheduled={{
+            operatorIcao: 'TAX',
+            flight: {
+              id: 123,
+              uuid: 'scheduled-uuid',
+              aircraftId: 1,
+              depIcao: 'EGLL',
+              arrIcao: 'EDDF',
+              flightNumber: '02',
+              scheduledOutUtc: departure,
+              flightUuid: null,
+              state: 'fly-now'
+            }
+          }}
+        />
+      )
+      const generate = await screen.findByRole('button', { name: 'Generate…' })
+      await waitFor(() => expect(generate).toBeEnabled())
+      await user.click(generate)
+      expect(api.dispatchGenerateOfp).toHaveBeenCalledWith(
+        expect.objectContaining({
+          origIcao: 'EGLL',
+          destIcao: 'EDDF',
+          flightNumber: '02',
+          airlineIcao: 'TAX'
+        })
+      )
+      await user.click(await screen.findByRole('button', { name: 'Fly' }))
+      await waitFor(() =>
+        expect(api.flightCreate).toHaveBeenCalledWith(
+          expect.objectContaining({ scheduledFlightUuid: 'scheduled-uuid', aircraftId: 1 })
+        )
+      )
+    })
+
     it('generates a plan, shows a success toast, and toggles the loading label', async () => {
       let resolveGenerate: (v: DispatchOfp) => void = () => {}
       const dispatchGenerateOfp = vi.fn(
@@ -786,7 +855,25 @@ describe('DispatchView', () => {
       expect(within(dialog).getByText('You can fetch it again from SimBrief.')).toBeInTheDocument()
       await user.click(within(dialog).getByText('Discard plan'))
 
-      expect(screen.getByText('Plan or fetch a flight to see its details here.')).toBeInTheDocument()
+      expect(screen.queryByRole('heading', { name: 'TA100 · EGLL → EDDF' })).not.toBeInTheDocument()
+    })
+
+    it('sets Discard plan apart from Fly and keeps it plain, in its button and its confirmation (glass round 4, decision 8)', async () => {
+      window.winglog = createWinglog({ dispatchFetchOfp: vi.fn().mockResolvedValue(makeOfp()) })
+      const user = userEvent.setup()
+      render(<Harness />)
+      await user.click(screen.getByRole('button', { name: 'Fetch latest OFP' }))
+      await screen.findByRole('heading', { name: 'TA100 · EGLL → EDDF' })
+
+      const actions = screen.getByTestId('ofp-actions')
+      const buttons = within(actions).getAllByRole('button')
+      expect(buttons.map((b) => b.textContent)).toEqual(['Discard plan', 'Fly'])
+      expect(buttons[0]).not.toHaveClass('text-destructive')
+      expect(buttons[1]).toHaveClass('ml-auto')
+
+      await user.click(buttons[0]!)
+      const confirm = within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Discard plan' })
+      expect(confirm).not.toHaveClass('text-destructive')
     })
 
     it('keeps the plan when discard is cancelled', async () => {

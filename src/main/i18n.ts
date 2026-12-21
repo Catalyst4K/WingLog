@@ -19,6 +19,13 @@ import es from './locales/es/main.json'
 import fr from './locales/fr/main.json'
 import it from './locales/it/main.json'
 import ru from './locales/ru/main.json'
+import nlNL from './locales/nl-NL/main.json'
+import nlBE from './locales/nl-BE/main.json'
+import ptBR from './locales/pt-BR/main.json'
+import uk from './locales/uk/main.json'
+import ja from './locales/ja/main.json'
+import ko from './locales/ko/main.json'
+import zhHK from './locales/zh-HK/main.json'
 import zhCN from './locales/zh-CN/main.json'
 import zhTW from './locales/zh-TW/main.json'
 
@@ -32,6 +39,13 @@ instance
       fr: { main: fr },
       it: { main: it },
       ru: { main: ru },
+      'nl-NL': { main: nlNL },
+      'nl-BE': { main: nlBE },
+      'pt-BR': { main: ptBR },
+      uk: { main: uk },
+      ja: { main: ja },
+      ko: { main: ko },
+      'zh-HK': { main: zhHK },
       'zh-CN': { main: zhCN },
       'zh-TW': { main: zhTW }
     },

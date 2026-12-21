@@ -3,6 +3,7 @@
  * an important GSX menu, and a BeyondATC clearance.
  */
 
+import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import type { Flight, GsxRemoteMenuState, ProcedureSelection } from '@shared/ipc'
@@ -69,20 +70,34 @@ export function OrphanedFlightDialog(props: {
 }): React.JSX.Element {
   const { t } = useTranslation()
   const { flight } = props
+  const resumeRef = useRef<HTMLButtonElement>(null)
   return (
     <AlertDialog open={flight !== null} onOpenChange={(open) => !open && props.onClose()}>
-      <AlertDialogContent>
+      <AlertDialogContent
+        onOpenAutoFocus={(event) => {
+          // Radix focuses the Cancel button, which here is the red Discard; Enter must not delete the flight.
+          event.preventDefault()
+          resumeRef.current?.focus()
+        }}
+      >
         {flight && (
           <>
             <AlertDialogHeader>
               <AlertDialogTitle>{orphanedFlightCopy(flight, t).title}</AlertDialogTitle>
               <AlertDialogDescription>{orphanedFlightCopy(flight, t).description}</AlertDialogDescription>
             </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel onClick={asyncHandler('App handleDiscardOrphaned', props.onDiscard)}>
+            {/* Discard deletes the flight, so it is red and set apart on the left (board 21). */}
+            <AlertDialogFooter className="sm:justify-between">
+              <AlertDialogCancel
+                variant="destructive"
+                onClick={asyncHandler('App handleDiscardOrphaned', props.onDiscard)}
+              >
                 {t('app.orphanedFlight.discard')}
               </AlertDialogCancel>
-              <AlertDialogAction onClick={asyncHandler('App handleResumeOrphaned', props.onResume)}>
+              <AlertDialogAction
+                ref={resumeRef}
+                onClick={asyncHandler('App handleResumeOrphaned', props.onResume)}
+              >
                 {orphanedFlightCopy(flight, t).confirmLabel}
               </AlertDialogAction>
             </AlertDialogFooter>

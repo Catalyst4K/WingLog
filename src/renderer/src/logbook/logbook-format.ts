@@ -17,14 +17,6 @@ export function formatFlightDate(iso: string | null): string {
 }
 
 /**
- * @param iso An ISO timestamp, or null.
- * @returns The date and time in the user's own format, or a dash when there is none.
- */
-export function formatDate(iso: string | null): string {
-  return iso ? new Date(iso).toLocaleString() : '—'
-}
-
-/**
  * A flight actually tracked live through free-flight-tracking.md, not a dispatched one and
  * not a CSV import — neither of those two other origins is directly recorded on the row, so
  * this infers it from the two things that are: no OFP (`hasOfp` false, same as a CSV import)

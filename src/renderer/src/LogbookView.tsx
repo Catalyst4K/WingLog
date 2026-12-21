@@ -1,9 +1,13 @@
-/** The Logbook tab: the flight list, each flight's detail, and the landings list. */
+/** The Logbook tab: the flight and landing lists over the globe (`LogbookList`), Stats, and each flight's detail. */
 
+import { AirlineChips } from './airlines/FleetAirlines'
+import { AirlineMark } from './airlines/AirlineMark'
+import { useClientPairing } from './app/use-host-link'
+import { useAirlineLogbook } from './logbook/use-airline-logbook'
 import { winglogApi } from './data/winglog-api'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useListFocus } from './globe/use-list-focus'
 import { useDataChanged } from './app/use-data-changed'
-import { Button } from '@/components/ui/button'
 import { useTranslation } from 'react-i18next'
 import type {
   Aircraft,
@@ -13,17 +17,25 @@ import type {
   LandingListRow,
   LandingScoreSummary,
   LogbookStats,
+  RouteMap,
   WeightUnit
 } from '@shared/ipc'
-import { FolderTabs, FolderTabsContent, FolderTabsList, FolderTabsTrigger } from './components/FolderTabs'
 import { useResetSignal } from './hooks/use-reset-signal'
 import { useSortable } from './hooks/use-sortable'
 import { asyncHandler, runAsync } from './report-error'
 import { FlightDetailLoader } from './logbook/FlightDetail'
-import { SORT_KEYS, compareFlights, type SortKey } from './logbook/sorting'
-import { filterByOnline, hasOnlineFlights, ONLINE_FILTERS, type OnlineFilter } from './logbook/online-filter'
-import { FlightsTable, LogbookStatsStrip } from './logbook/FlightsTable'
-import { LandingsTable } from './logbook/LandingsTable'
+import {
+  landingComparators,
+  SORT_KEYS,
+  compareFlights,
+  type LandingSortKey,
+  type SortKey
+} from './logbook/sorting'
+import { filterByOnline, type OnlineFilter } from './logbook/online-filter'
+import { FlightsTable } from './logbook/FlightsTable'
+import { LogbookList } from './logbook/LogbookList'
+import { PaddedPage } from './components/PaddedPage'
+import type { LogbookTab } from './logbook/logbook-tabs'
 
 type View = { kind: 'list' } | { kind: 'detail'; id: number }
 
@@ -57,8 +69,13 @@ export function LogbookView(props: {
   resetSignal?: number
   /** Opens Connect to a sim PC, offered by a client that has none while its logbook is empty. */
   onConnect?: () => void
+  /** The tab to open on, set when Home's totals opened the Stats tab; Flights when not set. */
+  initialTab?: LogbookTab | null
+  /** Called once initialTab has been taken, as onInitialFlightConsumed is. */
+  onInitialTabConsumed?: () => void
 }): React.JSX.Element {
   const { t } = useTranslation()
+  const airline = useAirlineLogbook()
   const [flights, setFlights] = useState<LogbookFlight[]>([])
   const [aircraft, setAircraft] = useState<Aircraft[]>([])
   const [stats, setStats] = useState<LogbookStats | null>(null)
@@ -67,7 +84,9 @@ export function LogbookView(props: {
   const [view, setView] = useState<View>(
     props.initialFlightId != null ? { kind: 'detail', id: props.initialFlightId } : { kind: 'list' }
   )
+  const [routeMap, setRouteMap] = useState<RouteMap | null>(null)
   const [loading, setLoading] = useState(true)
+  const [tab, setTab] = useState<LogbookTab>(props.initialTab ?? 'flights')
   useResetSignal(props.resetSignal, () => setView({ kind: 'list' }))
   // Captured once at mount, independent of the props themselves — App.tsx clears
   // pendingLogbookFlight (nulling these props) right after consuming them, but "was this
@@ -78,12 +97,20 @@ export function LogbookView(props: {
 
   useEffect(() => {
     if (props.initialFlightId != null) props.onInitialFlightConsumed?.()
+    if (props.initialTab != null) props.onInitialTabConsumed?.()
     // Only ever meant to run once, against the initial prop value — see the state
     // initializer above, which already captured it.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once, for the initial prop
   }, [])
 
   function reload(): Promise<void> {
+    // The globe's routes load on their own: if they can't be read, the list still shows, with no globe behind it.
+    runAsync(
+      'LogbookView route map',
+      Promise.resolve()
+        .then(() => winglogApi().logbookGetRouteMap())
+        .then(setRouteMap)
+    )
     return Promise.all([
       winglogApi().logbookListCompletedFlights(),
       winglogApi().aircraftList(),
@@ -141,6 +168,8 @@ export function LogbookView(props: {
     return scores.find((s) => s.flightId === flightId)?.landingCount ?? 0
   }
 
+  const pageFlights =
+    airline.page === 'all' ? flights : flights.filter((flight) => flight.airlineId === airline.page)
   const comparators = Object.fromEntries(
     SORT_KEYS.map((key) => [
       key,
@@ -152,18 +181,35 @@ export function LogbookView(props: {
     sortDir,
     sortedRows: sortedFlights,
     handleSort
-  } = useSortable<LogbookFlight, SortKey>(flights, comparators, 'date', 'desc')
+  } = useSortable<LogbookFlight, SortKey>(pageFlights, comparators, 'date', 'desc')
 
+  const focus = useListFocus()
+  const savedScrollRef = useRef({ page: 0, table: 0 })
+  const summaries = logbookSummaries(airline, stats, allLandings, routeMap, pageFlights)
+  const landingSort = useSortable<LandingListRow, LandingSortKey>(
+    summaries.landings ?? [],
+    landingComparators(),
+    'date',
+    'desc'
+  )
+  const [expanded, setExpanded] = useState(false)
   const [onlineFilter, setOnlineFilter] = useState<OnlineFilter>('all')
-  const shownFlights = filterByOnline(sortedFlights, onlineFilter)
+  const networkFilter = pageFlights.some((flight) => flight.onlineNetwork) ? onlineFilter : 'all'
+  const shownFlights = filterByOnline(sortedFlights, networkFilter)
 
   if (view.kind === 'detail') {
     const flight = flights.find((f) => f.id === view.id)
-    if (!flight) return <p className="text-sm text-muted-foreground">{t('logbookView.flightNotFound')}</p>
+    if (!flight)
+      return (
+        <PaddedPage>
+          <p className="text-sm text-muted-foreground">{t('logbookView.flightNotFound')}</p>
+        </PaddedPage>
+      )
     // Only the exact flight that was opened from Fleet sends "Back" there — navigating
     // to a different flight from Logbook's own list (even after arriving via Fleet)
     // falls back to the ordinary "back to list" behaviour.
     const cameFromFleet = flight.id === initialFlightId && initialFlightOriginAircraftId != null
+    // The flight is a map page (board 14): edge to edge under the header, so not padded; its loading line pads itself.
     return (
       <FlightDetailLoader
         listRow={flight}
@@ -190,65 +236,101 @@ export function LogbookView(props: {
     )
   }
 
+  const openFlight = (id: number): void => setView({ kind: 'detail', id })
   return (
-    <div className="@container flex flex-col gap-6">
-      <h1 className="sr-only">{t('logbookView.title')}</h1>
-
-      <FolderTabs defaultValue="flights" className="gap-0">
-        {/* As on the canvas (r3-logbook): the tabs on the left, the totals quiet on the right of the same row. */}
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-          <FolderTabsList className="w-auto">
-            <FolderTabsTrigger value="flights">{t('logbookView.tabs.flights')}</FolderTabsTrigger>
-            <FolderTabsTrigger value="landings">{t('logbookView.tabs.landings')}</FolderTabsTrigger>
-          </FolderTabsList>
-          {!loading && flights.length > 0 && <LogbookStatsStrip stats={stats} flightCount={flights.length} />}
-        </div>
-
-        <FolderTabsContent value="flights" className="pt-4">
-          {hasOnlineFlights(flights) && (
-            <div
-              role="group"
-              aria-label={t('logbookView.onlineFilter.label')}
-              className="mb-3 flex flex-wrap gap-1.5"
-            >
-              {ONLINE_FILTERS.map((choice) => (
-                <Button
-                  key={choice}
-                  type="button"
-                  size="sm"
-                  variant={onlineFilter === choice ? 'default' : 'outline'}
-                  aria-pressed={onlineFilter === choice}
-                  onClick={() => setOnlineFilter(choice)}
-                >
-                  {choice === 'vatsim'
-                    ? 'VATSIM'
-                    : choice === 'ivao'
-                      ? 'IVAO'
-                      : t(`logbookView.onlineFilter.${choice}`)}
-                </Button>
-              ))}
-            </div>
-          )}
-          <FlightsTable
-            loading={loading}
-            flights={shownFlights}
-            sortKey={sortKey}
-            sortDir={sortDir}
-            onSort={handleSort}
-            registrationFor={registrationFor}
-            operatorIataFor={operatorIataFor}
-            scoreFor={scoreFor}
-            landingCountFor={landingCountFor}
-            weightUnit={props.weightUnit}
-            onOpen={(id) => setView({ kind: 'detail', id })}
-            onConnect={props.onConnect}
-          />
-        </FolderTabsContent>
-
-        <FolderTabsContent value="landings" className="pt-4">
-          <LandingsTable landings={allLandings} onOpenFlight={(id) => setView({ kind: 'detail', id })} />
-        </FolderTabsContent>
-      </FolderTabs>
-    </div>
+    <LogbookList
+      focus={focus}
+      savedScrollRef={savedScrollRef}
+      tab={tab}
+      onTabChange={setTab}
+      loading={loading}
+      filters={<LogbookAirlineFilters airline={airline} flights={flights} />}
+      {...summaries}
+      flights={pageFlights}
+      shownFlights={shownFlights}
+      expanded={expanded}
+      onExpandedChange={setExpanded}
+      landingSort={summaries.landings ? landingSort : undefined}
+      onlineFilter={networkFilter}
+      onOnlineFilterChange={setOnlineFilter}
+      onOpenFlight={openFlight}
+      flightsTable={(focus) => (
+        <FlightsTable
+          loading={loading}
+          flights={shownFlights.slice(0, focus.rowLimit)}
+          sortKey={sortKey}
+          sortDir={sortDir}
+          onSort={handleSort}
+          registrationFor={registrationFor}
+          operatorIataFor={operatorIataFor}
+          airlineFor={(flight) => airline.airlines.find((a) => a.id === flight.airlineId)}
+          scoreFor={scoreFor}
+          landingCountFor={landingCountFor}
+          weightUnit={props.weightUnit}
+          onOpen={openFlight}
+          onConnect={props.onConnect}
+          rowFocus={focus.rowFocus}
+          pinnedId={focus.pinnedId}
+        />
+      )}
+    />
   )
+}
+
+function LogbookAirlineFilters({
+  airline,
+  flights
+}: {
+  airline: ReturnType<typeof useAirlineLogbook>
+  flights: LogbookFlight[]
+}): React.JSX.Element | null {
+  const { t, i18n } = useTranslation()
+  if (useClientPairing() === 'unpaired') return null
+  const current = airline.current
+  const date =
+    current &&
+    new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeZone: 'UTC' }).format(
+      new Date(current.createdAt)
+    )
+  return (
+    <>
+      <AirlineChips
+        airlines={airline.live}
+        page={airline.page}
+        select={airline.select}
+        count={(id) =>
+          id === 'all' ? flights.length : flights.filter((flight) => flight.airlineId === id).length
+        }
+      />
+      {current && (
+        <p className="flex items-center gap-2 text-sm">
+          <AirlineMark airline={current} />
+          <strong>{current.name}</strong>
+          {t('ownFleet.since', { date })}
+        </p>
+      )}
+    </>
+  )
+}
+
+function logbookSummaries(
+  airline: ReturnType<typeof useAirlineLogbook>,
+  stats: LogbookStats | null,
+  landings: LandingListRow[] | undefined,
+  routeMap: RouteMap | null,
+  flights: LogbookFlight[]
+): {
+  airlineId?: number | null
+  stats: LogbookStats | null
+  landings: LandingListRow[] | undefined
+  routeMap: RouteMap | null
+} {
+  if (airline.page === 'all') return { stats, landings, routeMap }
+  const ids = new Set(flights.map((flight) => flight.id))
+  return {
+    airlineId: airline.page,
+    stats: airline.summaries?.stats ?? null,
+    landings: landings?.filter((row) => ids.has(row.flightId)),
+    routeMap: airline.summaries?.map ?? null
+  }
 }

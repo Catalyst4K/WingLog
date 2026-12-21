@@ -26,13 +26,23 @@
 @custom-variant data-horizontal (&[data-orientation='horizontal']);
 @custom-variant data-vertical (&[data-orientation='vertical']);
 
+:root:lang(ja) {
+  --regional-font: 'Hiragino Sans', 'Yu Gothic UI', 'Meiryo', sans-serif;
+}
+:root:lang(ko) {
+  --regional-font: 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+}
+:root:lang(zh-HK) {
+  --regional-font: 'PingFang HK', 'Microsoft JhengHei UI', sans-serif;
+}
+
 @theme inline {
   /* Two typefaces, each with a job (v2 design, Round 6): Golos Text for anything bold or a title (tabs, headings, buttons, the flight number,
    * the ETA); Fira Sans for running text and labels, Fira Mono for idents, times, routes and figures. Vendored in ./fonts, no network. */
-  --font-sans: 'Fira Sans', system-ui, sans-serif;
-  --font-display: 'Golos Text', 'Fira Sans', system-ui, sans-serif;
+  --font-sans: 'Fira Sans', var(--regional-font, system-ui), sans-serif;
+  --font-display: 'Golos Text', 'Fira Sans', var(--regional-font, system-ui), sans-serif;
   --font-heading: var(--font-display);
-  --font-mono: 'Fira Mono', ui-monospace, monospace;
+  --font-mono: 'Fira Mono', var(--regional-font, ui-monospace), monospace;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -69,6 +79,38 @@
   --radius-xl: calc(var(--radius) * 1.4);
 }
 
+/*
+ * The glass panel: a translucent fill over the sky, a 1 px edge, a lit top edge and a soft shadow, with the sky blurred behind it.
+ * glass-solid is the same with the nearly opaque fill, for dialogs, menus and toasts that must stay readable over anything.
+ */
+@utility glass-panel {
+  background: var(--glass-panel);
+  border: 1px solid var(--glass-edge);
+  border-radius: 10px;
+  box-shadow:
+    inset 0 1px 0 var(--glass-top-edge),
+    var(--glass-shadow);
+  backdrop-filter: blur(14px) saturate(1.2);
+}
+
+/* The header's glass bar: the panel's fill and blur the full width, with only a bottom edge and the hairline under it. */
+@utility glass-bar {
+  background: var(--glass-panel);
+  border-bottom: 1px solid var(--glass-edge);
+  box-shadow: 0 1px 0 var(--border);
+  backdrop-filter: blur(14px) saturate(1.2);
+}
+
+@utility glass-solid {
+  background: var(--glass-solid);
+  border: 1px solid var(--glass-edge);
+  border-radius: 10px;
+  box-shadow:
+    inset 0 1px 0 var(--glass-top-edge),
+    var(--glass-shadow);
+  backdrop-filter: blur(14px) saturate(1.2);
+}
+
 :root {
   --background: #ebe8de; /* Ground */
   --foreground: #161512; /* Text, and ink: what happened */
@@ -89,7 +131,7 @@
   --destructive-line: #e2b8b2; /* Can't undo: outline */
   --success: #1e9653;
   --success-foreground: #ffffff;
-  --border: #d0cabb; /* Line: hairline rules */
+  --border: rgba(22, 21, 18, 0.13); /* Line: hairline rules (glass: a hairline that shows the sky through) */
   --input: #aaa392; /* Control outline */
   --field: #ffffff;
   --ring: #5e594f;
@@ -99,6 +141,13 @@
   --light-red: #dc2f2f;
   --light-off: #c5bfae;
   --radius: 0.5rem;
+
+  /* Glass (docs glass-shell.md step 1; glass round 4 kit): the panel over the sky, and the solid fill for dialogs and menus. */
+  --glass-panel: rgba(255, 254, 251, 0.74);
+  --glass-edge: rgba(255, 255, 255, 0.72);
+  --glass-top-edge: rgba(255, 255, 255, 0.9);
+  --glass-shadow: 0 8px 28px rgba(40, 50, 60, 0.16);
+  --glass-solid: rgba(255, 254, 251, 0.94);
 }
 
 .dark {
@@ -121,7 +170,7 @@
   --destructive-line: #4a3a37;
   --success: #34d37e;
   --success-foreground: #141413;
-  --border: #34332f;
+  --border: rgba(241, 238, 230, 0.12);
   --input: #55534d;
   --field: #1f1f1c;
   --ring: #a29e94;
@@ -130,6 +179,12 @@
   --light-amber: #ffb224;
   --light-red: #ff5a5a;
   --light-off: #3a3935;
+
+  --glass-panel: rgba(26, 27, 30, 0.68);
+  --glass-edge: rgba(255, 255, 255, 0.09);
+  --glass-top-edge: rgba(255, 255, 255, 0.1);
+  --glass-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+  --glass-solid: rgba(26, 27, 30, 0.94);
 }
 
 @layer base {
@@ -175,6 +230,17 @@
  * `filter: invert()` is what actually flips them — a plain color override would do
  * nothing there either.
  */
+/* A PC map (glass-map-pages.md): MapLibre's attribution sits just left of the Key cluster at the bottom right, its 24px button
+ * level with the cluster's 40px buttons. FlightMap's MapCorner sets --map-corner-width to the cluster's width. On a Logbook flight's
+ * map, with no cluster, it sits at the corner just above the page's sheet (--map-bottom-inset, set by FlightMap's `sheet`). */
+.flight-map-pc .maplibregl-ctrl-bottom-right {
+  right: calc(1rem + var(--map-corner-width, 0px) + 0.5rem);
+  bottom: calc(var(--map-bottom-inset, 0px) + 1rem + 8px);
+}
+.flight-map-pc .maplibregl-ctrl-bottom-right .maplibregl-ctrl {
+  margin: 0;
+}
+
 .dark .maplibregl-ctrl-group {
   background: var(--popover);
 }

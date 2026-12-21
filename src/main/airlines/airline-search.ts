@@ -145,3 +145,14 @@ export function findAirlineForOperator(
 ): AirlineOption | undefined {
   return matchOperatorAirline(getAllAirlines(), operator, iata)
 }
+
+/** Check exact codes against the full list, before fuzzy search truncates its results.
+ * @param icao Three-letter code or empty.
+ * @param iata Two-character code or empty.
+ * @returns Codes shared with a real airline.
+ */
+export function usedAirlineCodes(icao: string, iata: string): string[] {
+  return [icao, iata].filter(
+    (code, index) => code && getAllAirlines().some((a) => (index === 0 ? a.icao : a.iata) === code)
+  )
+}

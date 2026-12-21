@@ -310,6 +310,19 @@ describe('pop-ups from the other apps (docs/plans/lan-popups.md)', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
+  it('hides GSX’s menu while the link to the PC is down, when no answer can reach it', async () => {
+    stubNavdata()
+    const { link, sockets } = setup('tok')
+    render(<LanApp link={link} />)
+    act(() => {
+      sockets[0].onopen?.()
+      sockets[0].say({ t: 'snapshot', topics: { gsxRemoteMenu: PUSHBACK }, flight: null })
+    })
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
+    act(() => sockets[0].onclose?.())
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
   it('offers a BeyondATC clearance on the phone, and Update sends the new choice to the PC', async () => {
     stubNavdata()
     const { link, sockets } = setup('tok')

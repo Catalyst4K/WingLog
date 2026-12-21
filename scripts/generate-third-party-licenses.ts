@@ -127,6 +127,7 @@ const DATA_FILES = [
     title: 'Aircraft type designators — ICAO Doc 8643 list',
     path: 'resources/icao-aircraft-types.LICENSE.txt'
   },
+  { title: 'Land outlines — Natural Earth', path: 'src/renderer/src/globe/land-110m.LICENSE.txt' },
   { title: 'Fonts — Fira Sans and Fira Mono (SIL OFL 1.1)', path: 'src/renderer/src/fonts/LICENSE-Fira.txt' },
   { title: 'Font — Golos Text (SIL OFL 1.1)', path: 'src/renderer/src/fonts/LICENSE-Golos.txt' }
 ]

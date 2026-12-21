@@ -9,10 +9,18 @@ import es from './es/common.json'
 import fr from './fr/common.json'
 import itLocale from './it/common.json'
 import ru from './ru/common.json'
+import ja from './ja/common.json'
+import ko from './ko/common.json'
+import zhHK from './zh-HK/common.json'
 import zhCN from './zh-CN/common.json'
 import zhTW from './zh-TW/common.json'
+import nlBE from './nl-BE/common.json'
+import nlNL from './nl-NL/common.json'
+import ptBR from './pt-BR/common.json'
+import uk from './uk/common.json'
 
-const CATALOGUES: Record<string, unknown> = { de, es, fr, it: itLocale, ru, 'zh-CN': zhCN, 'zh-TW': zhTW }
+const EXPANSION_CATALOGUES = { 'nl-BE': nlBE, 'nl-NL': nlNL, 'pt-BR': ptBR, uk, ja, ko, 'zh-HK': zhHK }
+const CATALOGUES: Record<string, unknown> = { de, es, fr, it: itLocale, ru, 'zh-CN': zhCN, 'zh-TW': zhTW, ...EXPANSION_CATALOGUES }
 
 // i18next plural suffixes (CLDR categories) — a key like "excludedCount_one" and
 // "excludedCount_few" are the same logical string in different languages' plural forms, not
@@ -48,5 +56,47 @@ describe('locale catalogue completeness', () => {
   it.each(Object.entries({ en, ...CATALOGUES }))('%s has a header word for every state of the link to the sim PC', (_locale, catalogue) => {
     const { app, settingsView } = catalogue as typeof en
     expect(Object.keys(app.connection.simPcStates).sort()).toEqual(Object.keys(settingsView.hostLink.states).sort())
+  })
+})
+
+// Compare each translated form with its English source, including repeated placeholders.
+// English has only one/other, so expand "other" to the target locale's remaining categories.
+function interpolationKeys(
+  catalogue: Record<string, unknown>,
+  categories?: string[],
+  prefix = ''
+): Record<string, string[]> {
+  const result: Record<string, string[]> = {}
+  for (const [key, value] of Object.entries(catalogue)) {
+    const path = prefix + key
+    if (typeof value === 'object' && value !== null) {
+      Object.assign(result, interpolationKeys(value as Record<string, unknown>, categories, path + '.'))
+      continue
+    }
+    if (typeof value !== 'string' || !value.trim()) throw new Error(`Missing text at ${path}`)
+    const tokens = (value.match(/{{[^{}]+}}/g) ?? []).sort()
+    if (categories && path.endsWith('_one') && !categories.includes('one')) continue
+    if (categories && path.endsWith('_other')) {
+      for (const category of categories) {
+        if (category !== 'one') result[path.replace(/_other$/, '_' + category)] = tokens
+      }
+    } else {
+      result[path] = tokens
+    }
+  }
+  return result
+}
+
+it.each(Object.entries(EXPANSION_CATALOGUES))('%s preserves placeholders in every plural form and label', (locale, catalogue) => {
+  const { pluralCategories } = new Intl.PluralRules(locale).resolvedOptions()
+  expect(interpolationKeys(catalogue)).toEqual(interpolationKeys(en, pluralCategories))
+})
+
+describe('tab names', () => {
+  it.each(Object.entries({ en, ...CATALOGUES }))('gives every tab its own name in %s', (_, catalogue) => {
+    const names = Object.values((catalogue as { app: { tabs: Record<string, string> } }).app.tabs).map((name) =>
+      name.toLocaleLowerCase()
+    )
+    expect(names.filter((name, i) => names.indexOf(name) !== i)).toEqual([])
   })
 })

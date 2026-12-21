@@ -18,14 +18,12 @@ import {
   deleteFlight,
   getDeleteLocationImpact,
   finalizeFuelOut,
-  getFleetStats,
   getFlight,
   getFlightUuidById,
   getLiveFlight,
   getLiveFlightIdByUuid,
   getInProgressFlight,
   isFlightInProgress,
-  getLogbookStats,
   linkAircraftToFlight,
   listCompletedFlights,
   listFlights,
@@ -39,6 +37,7 @@ import {
   setSelectedProcedures,
   startFlight
 } from './flight-repo'
+import { getFleetStats, getLogbookStats } from './flight-stats-repo'
 
 function newLandingFixture(flightId: number): NewLanding {
   return {
@@ -201,6 +200,14 @@ describe('flight repo', () => {
       expect(created.actualOutUtc).toBe('2026-09-16T14:00:00.000Z')
       expect(created.fuelOutKg).toBe(3500)
       expect(created.ofpJson).toBeNull()
+    })
+
+    it("takes the flight's uuid when a second computer chose it, and makes one otherwise", () => {
+      const base = { aircraftId, depIcao: 'EGLL', arrIcao: 'ZZZZ', flightNumber: null, fuelOutKg: 3500 }
+      const chosen = createFreeFlight(db, { ...base, uuid: 'chosen-by-the-mac' })
+      expect(getFlightUuidById(db, chosen.id)).toBe('chosen-by-the-mac')
+      const made = createFreeFlight(db, base)
+      expect(getFlightUuidById(db, made.id)).toMatch(/^[0-9a-f-]{36}$/)
     })
 
     it('accepts a null-coalesced flight number and a ZZZZ placeholder arrival', () => {

@@ -33,6 +33,9 @@ describe('lookup IPC handlers', () => {
       expect.arrayContaining([expect.objectContaining({ icao: 'EGLL' })])
     )
     expect((invoke(IpcChannels.airportListAirfields) as unknown[]).length).toBeGreaterThan(1000)
+    expect(invoke(IpcChannels.airportPositions, ['EGLL', 'NOPE'])).toEqual([
+      expect.objectContaining({ icao: 'EGLL' })
+    ])
     expect(invoke(IpcChannels.airlineSearch, 'cathay')).toEqual(
       expect.arrayContaining([expect.objectContaining({ icao: 'CPA' })])
     )

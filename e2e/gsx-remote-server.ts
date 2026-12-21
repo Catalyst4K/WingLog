@@ -90,6 +90,12 @@ export class FakeGsxRemoteServer {
     for (const socket of this.sockets) socket.send(json)
   }
 
+  /** Cuts every connection while still listening, as when GSX restarts: the app reconnects by itself. */
+  dropConnections(): void {
+    for (const socket of this.sockets) socket.terminate()
+    this.sockets.clear()
+  }
+
   async stop(): Promise<void> {
     for (const socket of this.sockets) socket.close()
     await new Promise<void>((resolve, reject) => {

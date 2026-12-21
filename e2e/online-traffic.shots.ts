@@ -131,9 +131,9 @@ test('the traffic layers, their buttons and what they say', async () => {
     // The sim button switched off in Settings, as a pilot who never wants it would.
     await page.getByRole('tab', { name: 'Settings' }).click()
     await page.getByRole('tab', { name: 'Online network' }).click()
-    const simRow = page.getByRole('group', { name: 'Sim traffic button' })
-    await simRow.getByRole('button', { name: 'Off' }).click()
-    await expect(simRow.getByRole('button', { name: 'Off' })).toHaveAttribute('aria-pressed', 'true')
+    const simRow = page.getByRole('switch', { name: 'Sim traffic button' })
+    await simRow.click()
+    await expect(simRow).toHaveAttribute('aria-checked', 'false')
     await snap(page.locator('[data-slot="card"]').filter({ has: simRow }), {
       file: '5-settings-online-network.png',
       title: 'Settings → 3rd party → Online network',
@@ -182,7 +182,7 @@ test('a tracked flight flown online: the BeyondATC note, the ATC pop-up with the
       .filter({ hasText: 'BeyondATC' })
       .filter({ has: page.getByLabel('Host') })
     await beyondAtcCard.getByLabel('Host').fill('127.0.0.1')
-    await beyondAtcCard.getByRole('button', { name: 'On', exact: true }).click()
+    await beyondAtcCard.getByRole('switch').click()
     await beyondAtc.waitForConnection()
     await page.evaluate(() =>
       (globalThis as unknown as { winglog: Winglog }).winglog.settingsSetOnlineNetwork({

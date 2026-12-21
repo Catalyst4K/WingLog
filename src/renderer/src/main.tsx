@@ -6,7 +6,7 @@ import { ThemeProvider } from 'next-themes'
 import App from './App'
 import { CapabilitiesProvider } from './app/capabilities'
 import { ErrorBoundary } from './ErrorBoundary'
-import './i18n'
+import './browser-i18n'
 import './index.css'
 
 createRoot(document.getElementById('root') as HTMLElement).render(

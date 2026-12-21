@@ -7,6 +7,7 @@
  * `@shared/ipc` stays the one import for all of it.
  */
 
+import type { Airline, NewAirline, ScheduledFlight, NewScheduledFlight } from './types/airline'
 import type { AppCapabilities, RunMode } from './run-mode'
 import type {
   Aircraft,
@@ -31,6 +32,7 @@ import type {
   BeyondAtcTranscriptEntry
 } from './types/beyondatc'
 import type { HostLinkStatus, LanDeviceKind, LanSettings, LanStatus } from './types/lan'
+import type { FlightSuggestions, HomeStats, RouteMap, RouteMapAirport, StartPage } from './types/home'
 import type { DispatchOfp, DispatchOpenSimBriefParams } from './types/dispatch'
 import type {
   ActiveTracking,
@@ -95,6 +97,7 @@ import type {
 import type {
   AltitudeUnit,
   AppLanguage,
+  Background,
   LandingDistanceUnit,
   MapLanguage,
   SetupContext,
@@ -123,6 +126,7 @@ export interface AppVersion {
 }
 
 export type * from './types/aircraft'
+export type * from './types/airline'
 export type * from './types/airports'
 export type * from './types/sim'
 export type * from './types/flight'
@@ -132,6 +136,7 @@ export type * from './types/beyondatc'
 export type * from './types/online'
 export type * from './types/lan'
 export type * from './types/settings'
+export type * from './types/home'
 export type * from './types/storage'
 export type * from './types/dispatch'
 export type * from './types/navdata'
@@ -153,6 +158,15 @@ export type RendererInfoTag = (typeof RENDERER_INFO_TAGS)[number]
 export type UseAnotherPcSimResult = 'restarting' | 'flight-active'
 
 export interface WingLogApi {
+  fleetAirlines: (includeDeleted?: boolean) => Promise<Airline[]>
+  fleetMoveAircraft: (aircraftIds: number[], airlineId: number) => Promise<void>
+  fleetAirlineSave: (input: NewAirline, id?: number) => Promise<Airline>
+  fleetAirlineDelete: (id: number, keep: boolean) => Promise<void>
+  fleetAirlineLogo: () => Promise<string | null>
+  fleetAirlineCodes: (icao: string, iata: string) => Promise<string[]>
+  scheduleList: () => Promise<ScheduledFlight[]>
+  scheduleSave: (input: NewScheduledFlight, id?: number) => Promise<ScheduledFlight>
+  scheduleDelete: (id: number) => Promise<void>
   aircraftList: () => Promise<Aircraft[]>
   aircraftCreate: (aircraft: NewAircraft) => Promise<Aircraft>
   aircraftUpdate: (aircraft: AircraftUpdate) => Promise<Aircraft>
@@ -285,6 +299,8 @@ export interface WingLogApi {
   settingsSetLandingDistanceUnit: (unit: LandingDistanceUnit) => Promise<void>
   settingsGetTheme: () => Promise<Theme>
   settingsSetTheme: (theme: Theme) => Promise<void>
+  settingsGetBackground: () => Promise<Background>
+  settingsSetBackground: (background: Background) => Promise<void>
   /** The run mode chosen for the next launch (multi-device builds only): null when none was chosen yet. */
   settingsGetRunMode: () => Promise<RunMode | null>
   /** Chooses the run mode for the next launch. Refused when multi-device is not built in. */
@@ -301,7 +317,7 @@ export interface WingLogApi {
   /** Creates and starts tracking a free flight (free-flight-tracking.md) — no planned
    *  stage, no filed OFP, seeded from whatever the sim is already doing (mid-air included).
    *  Resolves to the new flight's id. Same throw conditions as trackingStart. */
-  trackingStartFree: (input: StartFreeFlightInput) => Promise<number>
+  trackingStartFree: (input: StartFreeFlightInput) => Promise<number | null>
   /** Resolves the "Start a free flight" dialog's prefill from the current sim telemetry —
    *  call once when the dialog opens, not on every telemetry tick. */
   trackingGetFreeFlightPrefill: (input: {
@@ -392,11 +408,19 @@ export interface WingLogApi {
   trackEstimateFill: (flightId: number) => Promise<TrackEstimateResult>
   /** Removes the flight's estimated stretches. */
   trackEstimateClear: (flightId: number) => Promise<void>
-  logbookListCompletedFlights: () => Promise<LogbookFlight[]>
+  logbookListCompletedFlights: (airlineId?: number | null) => Promise<LogbookFlight[]>
   /** One flight in full, OFP included — the detail view's own fetch, so the list doesn't
    *  have to carry every flight's OFP. Null for an unknown or deleted id. */
   logbookGetFlight: (id: number) => Promise<Flight | null>
-  logbookGetStats: () => Promise<LogbookStats>
+  logbookGetStats: (airlineId?: number | null) => Promise<LogbookStats>
+  /** One line for each airport pair in the completed flights, for Home's globe. */
+  logbookGetRouteMap: (airlineId?: number | null) => Promise<RouteMap>
+  /** Home's totals box and the Stats view. */
+  logbookGetHomeStats: (airlineId?: number | null) => Promise<HomeStats>
+  /** Where the pilot is and where they usually fly from there, for Home's pane. */
+  logbookGetSuggestions: () => Promise<FlightSuggestions>
+  /** The page to open on: Home, or Track when a flight is planned or in progress. */
+  appGetStartPage: () => Promise<StartPage>
   logbookFleetStats: () => Promise<FleetStats[]>
   /** Opens a native file-open dialog in the main process; null if the user cancels. */
   /** Imports SimToolkitPro's CSV *or* WingLog's own CSV export (told apart by header). */
@@ -480,6 +504,9 @@ export interface WingLogApi {
   /** Every airfield with a position (~43k, from the same vendored list) — for the Track
    *  map's VFR overlay. Loaded on demand, only when that overlay is first switched on. */
   airportListAirfields: () => Promise<Airfield[]>
+  /** Where each of these airports is (the same vendored list), for the lists' globe (docs glass-lists.md). An airport not in the list is
+   *  left out; only the first 500 codes are read. */
+  airportPositions: (icaos: string[]) => Promise<RouteMapAirport[]>
   /** Searches the vendored OpenFlights airline list. Empty for a query under 2 chars. */
   airlineSearch: (query: string) => Promise<AirlineOption[]>
   /** Exact ICAO-code lookup against the same vendored airline list — for resolving an

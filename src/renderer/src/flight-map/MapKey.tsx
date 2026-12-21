@@ -125,30 +125,13 @@ function FixSample(props: { shape: 'enroute' | 'procedure' | 'approach' }): Reac
 }
 
 /**
- * The key: a "Key" button at the map's top left; open, a list of the lines and fix symbols with a Hide button. Closed by default
- * (winglog-backend docs/plans/v2-design.md, "The map"); once opened or hidden the choice is remembered with the other map settings.
+ * The key's list: the lines and fix symbols, with a Hide button.
  *
+ * @param props The class that places it, and the Hide handler.
  * @returns The element.
  */
-export function MapKey(): React.JSX.Element {
+function KeyPanel(props: { className: string; onHide: () => void }): React.JSX.Element {
   const { t } = useTranslation()
-  const [open, setOpen] = useState(uiMemory().mapKeyOpen)
-  const choose = (next: boolean): void => {
-    uiMemory().mapKeyOpen = next
-    setOpen(next)
-  }
-  if (!open) {
-    return (
-      <Button
-        variant="outline"
-        size="sm"
-        className="absolute top-3 left-3 bg-popover/90 backdrop-blur-sm"
-        onClick={() => choose(true)}
-      >
-        {t('flightMap.key.show')}
-      </Button>
-    )
-  }
   const row = (sample: React.JSX.Element, label: string): React.JSX.Element => (
     <li className="flex items-center gap-2">
       {sample}
@@ -156,13 +139,10 @@ export function MapKey(): React.JSX.Element {
     </li>
   )
   return (
-    <section
-      aria-label={t('flightMap.key.title')}
-      className="absolute top-3 left-3 w-56 rounded-md border border-border bg-popover/95 p-2.5 text-xs text-popover-foreground shadow-sm backdrop-blur-sm"
-    >
+    <section aria-label={t('flightMap.key.title')} className={props.className}>
       <div className="mb-1.5 flex items-center justify-between">
         <h2 className="text-sm font-medium">{t('flightMap.key.title')}</h2>
-        <Button variant="ghost" size="xs" onClick={() => choose(false)}>
+        <Button variant="ghost" size="xs" onClick={props.onHide}>
           {t('flightMap.key.hide')}
         </Button>
       </div>
@@ -179,5 +159,81 @@ export function MapKey(): React.JSX.Element {
         {row(<FixSample shape="approach" />, t('flightMap.key.fixApproach'))}
       </ul>
     </section>
+  )
+}
+
+/**
+ * The key, closed by default (winglog-backend docs/plans/v2-design.md, "The map"); once opened or hidden the choice is remembered with
+ * the other map settings. On the PC (`inCluster`) a Key button in the map's bottom-right buttons, with the list opening above them
+ * (board 09); on the phone a Key button at the map's top left that the list replaces.
+ *
+ * @param props Whether it sits in the PC's bottom-right cluster, or heads the map's button column (a Logbook flight).
+ * @returns The element.
+ */
+export function MapKey(props: { inCluster?: boolean; inColumn?: boolean }): React.JSX.Element {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(uiMemory().mapKeyOpen)
+  const choose = (next: boolean): void => {
+    uiMemory().mapKeyOpen = next
+    setOpen(next)
+  }
+  if (props.inColumn) {
+    // A Logbook flight's map, whose bottom the sheet covers: Key heads the buttons' column, its list opening to the left (board 14).
+    return (
+      <>
+        {open && (
+          <KeyPanel
+            className="glass-solid absolute top-0 right-full mr-2 w-60 rounded-[10px] p-2.5 text-xs text-popover-foreground"
+            onHide={() => choose(false)}
+          />
+        )}
+        <Button
+          variant="ghost"
+          className="h-9 px-1.5 text-xs font-semibold hover:bg-foreground/10"
+          aria-expanded={open}
+          onClick={() => choose(!open)}
+        >
+          {t('flightMap.key.show')}
+        </Button>
+      </>
+    )
+  }
+  if (props.inCluster) {
+    return (
+      <>
+        {open && (
+          <KeyPanel
+            className="glass-solid absolute right-0 bottom-full mb-2 w-60 rounded-[10px] p-2.5 text-xs text-popover-foreground"
+            onHide={() => choose(false)}
+          />
+        )}
+        <Button
+          variant="ghost"
+          className="glass-panel h-10 px-4 font-semibold"
+          aria-expanded={open}
+          onClick={() => choose(!open)}
+        >
+          {t('flightMap.key.show')}
+        </Button>
+      </>
+    )
+  }
+  if (!open) {
+    return (
+      <Button
+        variant="outline"
+        size="sm"
+        className="absolute top-3 left-3 bg-popover/90 backdrop-blur-sm"
+        onClick={() => choose(true)}
+      >
+        {t('flightMap.key.show')}
+      </Button>
+    )
+  }
+  return (
+    <KeyPanel
+      className="absolute top-3 left-3 w-56 rounded-md border border-border bg-popover/95 p-2.5 text-xs text-popover-foreground shadow-sm backdrop-blur-sm"
+      onHide={() => choose(false)}
+    />
   )
 }
