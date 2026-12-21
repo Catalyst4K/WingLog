@@ -4,7 +4,7 @@
  * order its effects ran in before they were split out.
  */
 
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useContext, useEffect, useRef, useState, type RefObject } from 'react'
 import type { GeoJSONSource, Map as MapLibreMap, Marker } from 'maplibre-gl'
 import type { TrackPoint } from '@shared/ipc'
 import type { MapLabelLanguage } from '@shared/map-language'
@@ -15,6 +15,7 @@ import { runAsync } from '../report-error'
 import type { Waypoint } from '@shared/route'
 import { uiMemory } from '../ui-memory'
 import { recolourBasemap } from './basemap-style'
+import { BackgroundMinute } from '../sky/background-minute'
 import { animateLatestLeg, clearLiveTrail, jumpAcrossGap, showFirstPoint } from './live-trail'
 import {
   addFlightLayers,
@@ -125,6 +126,13 @@ export function useMapInstance(
   useEffect(() => {
     mapLanguageRef.current = mapLanguage
   })
+  const minute = useContext(BackgroundMinute)
+  const minuteRef = useRef(minute)
+  const updateBasemapRef = useRef<ReturnType<typeof recolourBasemap>>(undefined)
+  useEffect(() => {
+    minuteRef.current = minute
+    updateBasemapRef.current?.(minute)
+  }, [minute])
 
   useEffect(() => {
     /* v8 ignore start -- React attaches a ref before running passive effects, and the
@@ -156,7 +164,8 @@ export function useMapInstance(
         // in manual testing here, 'style.load' fires almost immediately).
         map.on('style.load', () => {
           // A style that loads again comes without these, so they're applied on every load.
-          recolourBasemap(map, dark)
+          updateBasemapRef.current = recolourBasemap(map, dark)
+          updateBasemapRef.current?.(minuteRef.current)
           applyLabelStyle(map, mapLanguageRef.current)
           markerRef.current = addFlightLayers(map, dark)
           isStyled = true
@@ -189,6 +198,7 @@ export function useMapInstance(
           zoom: mapRef.current.getZoom()
         }
       }
+      updateBasemapRef.current = undefined
       mapRef.current?.remove()
       mapRef.current = null
       markerRef.current = null

@@ -261,7 +261,7 @@
     },
     "background": {
       "label": "Achtergrond",
-      "note": "De lucht volgt het tijdstip van de dag op de klok van deze computer.",
+      "note": "De lucht en de kaarten volgen het tijdstip van de dag op de klok van deze computer.",
       "timeOfDay": "Tijd van de dag",
       "plain": "Vast"
     },

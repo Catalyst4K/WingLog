@@ -69,6 +69,49 @@ describe('recolourBasemap', () => {
     expect(light.setPaintProperty).not.toHaveBeenCalled()
   })
 
+  it('enables the dark water outline only for Time of day and restores the hosted paint in Plain', () => {
+    const map = fakeMap([{ id: 'water', type: 'fill', paint: { 'fill-antialias': false } }])
+    const update = recolourBasemap(map as unknown as MapLibreMap, true)
+    expect(update).toBeDefined()
+    map.setPaintProperty.mockClear()
+    update?.(8 * 60)
+    expect(map.setPaintProperty.mock.calls).toEqual([
+      ['water', 'fill-outline-color', '#3B4044'],
+      ['water', 'fill-antialias', true]
+    ])
+    map.setPaintProperty.mockClear()
+    update?.(22 * 60)
+    expect(map.setPaintProperty.mock.calls).toEqual([
+      ['water', 'fill-color', '#0E1A2E'],
+      ['water', 'fill-outline-color', '#2F3644']
+    ])
+    map.setPaintProperty.mockClear()
+    update?.(null)
+    expect(map.setPaintProperty.mock.calls).toEqual([
+      ['water', 'fill-color', '#17314a'],
+      ['water', 'fill-outline-color', undefined],
+      ['water', 'fill-antialias', false]
+    ])
+  })
+
+  it('keeps the map when MapLibre refuses a colour while it rebuilds its style, and paints it the next minute', () => {
+    const map = fakeMap()
+    const update = recolourBasemap(map as unknown as MapLibreMap, false)
+    map.setPaintProperty.mockClear()
+    map.setPaintProperty.mockImplementationOnce(() => {
+      throw new Error('Style is not done loading.')
+    })
+    expect(() => update?.(13 * 60)).not.toThrow()
+    map.setPaintProperty.mockClear()
+    update?.(13 * 60)
+    expect(map.setPaintProperty.mock.calls).toEqual([
+      ['background', 'background-color', '#F3F2EC'],
+      ['water', 'fill-color', '#A6CDE9'],
+      ['waterway', 'line-color', '#A6CDE9'],
+      ['water', 'fill-outline-color', '#86A8BF']
+    ])
+  })
+
   it('leaves the ice layers alone', () => {
     const map = fakeMap()
     recolourBasemap(map as unknown as MapLibreMap, false)

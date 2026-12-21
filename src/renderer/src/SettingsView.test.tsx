@@ -811,7 +811,7 @@ describe('SettingsView', () => {
       const background = within(appearance).getByRole('group', { name: 'Background' })
       expect(within(background).getByRole('button', { name: 'Plain', pressed: true })).toBeInTheDocument()
       expect(
-        within(appearance).getByText(/The sky follows the time of day on this computer/)
+        within(appearance).getByText(/The sky and maps follow the time of day on this computer/)
       ).toBeInTheDocument()
       // Run in the background is a different row, in the Window section, so the two never sit together.
       expect(within(appearance).queryByText('Run in the background')).not.toBeInTheDocument()

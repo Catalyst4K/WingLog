@@ -267,7 +267,7 @@
     },
     "background": {
       "label": "Plano de fundo",
-      "note": "O céu acompanha a hora do dia no relógio deste computador.",
+      "note": "O céu e os mapas acompanham a hora do dia no relógio deste computador.",
       "timeOfDay": "Hora do dia",
       "plain": "Fixo"
     },

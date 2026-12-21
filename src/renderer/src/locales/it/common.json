@@ -264,7 +264,7 @@
     },
     "background": {
       "label": "Sfondo",
-      "note": "Il cielo segue l’ora del giorno secondo l’orologio di questo computer.",
+      "note": "Il cielo e le mappe seguono l’ora del giorno secondo l’orologio di questo computer.",
       "timeOfDay": "Ora del giorno",
       "plain": "Semplice"
     },
