@@ -21,6 +21,9 @@ always there.
 **Fly now** opens Dispatch with the aircraft, airports, flight number and departure time filled in, ready to plan in SimBrief. If
 Dispatch already holds a plan, WingLog says which and asks before replacing it.
 
+A plan you make on SimBrief's own site and load with **Fetch latest OFP** stays with the scheduled flight when it is for the same airports
+and you keep the same aircraft.
+
 The row then follows the flight:
 
 - **In Dispatch** once you press Fly in Dispatch, with **Open Dispatch**;
