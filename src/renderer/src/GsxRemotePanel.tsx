@@ -422,6 +422,21 @@ const DISCONNECTED: GsxRemoteConnectionStatus = { state: 'disconnected', lastErr
 const NO_SERVICES: GsxRemoteServiceStatus[] = []
 
 /**
+ * What the page says when GSX isn't set up to be read: a sim PC that can't be reached is said first, since its settings are unknown.
+ *
+ * @param props Why the sim PC is away, or null when it isn't.
+ * @returns The line.
+ */
+function NotReady(props: { away: 'unpaired' | 'unreachable' | null }): React.JSX.Element {
+  const { t } = useTranslation()
+  return (
+    <p className="p-4 text-xs text-muted-foreground">
+      {props.away ? t(`simPcAway.${props.away}`) : t('gsxRemotePanel.notConfigured')}
+    </p>
+  )
+}
+
+/**
  * The GSX Remote panel, live from GSX's state.
  *
  * @param props `canEditRoutines`: whether the routine editor is offered; a computer running WingLog does (its routines are rows that sync
@@ -448,15 +463,10 @@ export function GsxRemotePanel(props: { canEditRoutines?: boolean; fullPage?: bo
   const commandBar = useLiveTopic('gsxRemoteCommandBar', EMPTY_COMMAND_BAR)
   const atcStand = useAtcAssignedStand()
 
-  useEffect(() => {}, [])
-
   if (settings === null)
     return <p className="p-4 text-xs text-muted-foreground">{t('gsxRemotePanel.loading')}</p>
 
-  if (!settings.enabled || !settings.port) {
-    if (away) return <p className="p-4 text-xs text-muted-foreground">{t(`simPcAway.${away}`)}</p>
-    return <p className="p-4 text-xs text-muted-foreground">{t('gsxRemotePanel.notConfigured')}</p>
-  }
+  if (!settings.enabled || !settings.port) return <NotReady away={away} />
 
   return (
     <div className="@container flex h-full flex-col">

@@ -74,7 +74,7 @@
       "moreInfoFor": "More info about {{label}}",
       "flightTimes": "Flight times",
       "localTime": "Local",
-      "flightTimesHint": "Used for finished flights: the Logbook, aircraft pages, Home and Stats. Schedule, Dispatch and Track stay in UTC."
+      "flightTimesHint": "Used for finished flights: the Logbook, aircraft pages, Home and Stats. Schedule, Dispatch and Track stay in UTC. Local is this computer’s time."
     },
     "tracking": {
       "cardTitle": "Tracking",

@@ -86,15 +86,18 @@ describe('drawGlobe', () => {
     expect(callsOf(log, 'lineTo').length).toBeGreaterThan(500)
   })
 
-  it.each([false, true])('fades the glow to its own colour at no strength, never to grey (dark: %s)', (dark) => {
-    const { ctx, log } = recordingContext()
-    const palette = globePalette(dark)
-    drawGlobe(ctx, { width: 1280, height: 824 }, scene(), palette)
-    // The glow is the first gradient drawn: its two stops come first.
-    const [inner, outer] = callsOf(log, 'addColorStop').map((args) => String(args[1]))
-    expect(inner).toBe(palette.halo)
-    expect(outer).toBe(dark ? 'rgba(61, 125, 191, 0)' : 'rgba(156, 196, 228, 0)')
-  })
+  it.each([false, true])(
+    'fades the glow to its own colour at no strength, never to grey (dark: %s)',
+    (dark) => {
+      const { ctx, log } = recordingContext()
+      const palette = globePalette(dark)
+      drawGlobe(ctx, { width: 1280, height: 824 }, scene(), palette)
+      // The glow is the first gradient drawn: its two stops come first.
+      const [inner, outer] = callsOf(log, 'addColorStop').map((args) => String(args[1]))
+      expect(inner).toBe(palette.halo)
+      expect(outer).toBe(dark ? 'rgba(61, 125, 191, 0)' : 'rgba(156, 196, 228, 0)')
+    }
+  )
 
   it('draws each route’s pale edging under its ink line, heavier for the route flown more', () => {
     const { ctx, log } = recordingContext()

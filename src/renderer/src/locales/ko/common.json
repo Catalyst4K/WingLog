@@ -8,12 +8,12 @@
     "tolerance": {
       "noRunway": "이 착륙에는 제공되지 않습니다. 확인된 활주로가 없습니다.",
       "verticalSpeed": "최적값: 이 항공기의 후류 등급 기준 {{ideal}} fpm. 더 부드러운 접지는 거의 감점되지 않으며, 너무 강한 경우에만 {{zero}} fpm에서 0점이 됩니다.",
-      "gForce": "이상값: {{ideal}} g. {{low}} g 또는 {{high}} g에서 0점이 됩니다.",
-      "pitch": "이상값: 기수 올림 {{ideal}}°. {{low}}° 또는 {{high}}°에서 0점이 됩니다.",
-      "bank": "이상값: {{ideal}}°(날개 수평). ±{{tolerance}}°에서 0점이 됩니다.",
-      "crab": "이상값: {{ideal}}°. ±{{tolerance}}°에서 0점이 됩니다.",
-      "aimingPoint": "이상값: 조준점에 접지. 활주로 시단(조준점 {{short}} 앞) 또는 조준점을 {{long}} 지난 곳에서 0점이 됩니다. 이 활주로의 실제 접지구역 표지 범위입니다.",
-      "centreline": "이상값: 중심선 위. 중심선에서 {{distance}} 벗어나면 0점이 됩니다. 이 활주로 실제 폭의 절반입니다."
+      "gForce": "이상적인 값: {{ideal}} g. {{low}} g 또는 {{high}} g에서 0점이 됩니다.",
+      "pitch": "이상적인 값: 기수 올림 {{ideal}}°. {{low}}° 또는 {{high}}°에서 0점이 됩니다.",
+      "bank": "이상적인 값: {{ideal}}°(날개 수평). ±{{tolerance}}°에서 0점이 됩니다.",
+      "crab": "이상적인 값: {{ideal}}°. ±{{tolerance}}°에서 0점이 됩니다.",
+      "aimingPoint": "이상적인 접지: 목표 지점. 활주로 시단(목표 지점 {{short}} 앞) 또는 목표 지점을 {{long}} 지난 곳(이 활주로 접지 구역 표지의 끝)에서 0점이 됩니다.",
+      "centreline": "이상적인 위치: 중심선 위. 중심선에서 {{distance}} 벗어나면 0점이 됩니다. 이 활주로 실제 폭의 절반입니다."
     }
   },
   "landingBadge": {
@@ -70,8 +70,8 @@
       "landingDistancesHint": "착륙 카드와 접지 도표에 사용합니다.",
       "moreInfoFor": "{{label}} 자세히 보기",
       "flightTimes": "비행 시각",
-      "localTime": "현지 시각",
-      "flightTimesHint": "완료한 비행(로그북, 항공기 페이지, 홈, 통계)에 적용됩니다. 운항 일정, 운항 계획, 비행 기록은 UTC를 유지합니다."
+      "localTime": "이 PC 시각",
+      "flightTimesHint": "완료한 비행(로그북, 항공기 페이지, 홈, 통계)에 적용됩니다. 운항 일정, 운항 계획, 비행 기록은 UTC를 유지합니다. ‘이 PC 시각’은 이 컴퓨터의 시각입니다."
     },
     "tracking": {
       "cardTitle": "비행 기록",

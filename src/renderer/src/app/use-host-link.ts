@@ -86,3 +86,12 @@ export function useSimPcSetting<T>(
   if (isClient && link && !connected) away = link.paired ? 'unreachable' : 'unpaired'
   return { setting: isClient && !link ? null : setting, away }
 }
+
+/**
+ * @param isClient Whether this computer uses another's simulator.
+ * @param link The connection to it, once read.
+ * @returns Whether a paired sim PC can't be reached now.
+ */
+export function simPcUnreachable(isClient: boolean, link: HostLinkStatus | null): boolean {
+  return isClient && link?.paired === true && link.state !== 'connected'
+}

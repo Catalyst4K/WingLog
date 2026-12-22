@@ -73,9 +73,9 @@
       "landingDistances": "Distancias de aterrizaje",
       "landingDistancesHint": "Se usa en la ficha de aterrizaje y el diagrama de toma de un vuelo.",
       "moreInfoFor": "Más información sobre {{label}}",
-      "flightTimes": "Horas de vuelo",
+      "flightTimes": "Hora de los vuelos",
       "localTime": "Local",
-      "flightTimesHint": "Se usa en los vuelos terminados: la Bitácora, las páginas de aeronaves, Inicio y Estadísticas. Programación, Despacho y Seguimiento siguen en UTC."
+      "flightTimesHint": "Se usa en los vuelos terminados: la Bitácora, las páginas de aeronaves, Inicio y Estadísticas. Programación, Despacho y Seguimiento siguen en UTC. «Local» es la hora de este equipo."
     },
     "tracking": {
       "cardTitle": "Seguimiento",
@@ -1663,7 +1663,7 @@
   },
   "simPcAway": {
     "unreachable": "No se puede conectar con el PC del simulador. Esta página volverá cuando se recupere la conexión.",
-    "unpaired": "No hay ningún PC del simulador emparejado. Conéctate a uno en Ajustes → Dispositivos.",
+    "unpaired": "No hay ningún PC del simulador vinculado. Conéctate a uno en Ajustes → Dispositivos.",
     "track": "No se puede conectar con el PC del simulador. Estas son las últimas lecturas que envió."
   }
 }

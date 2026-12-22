@@ -11,7 +11,7 @@
       "noRunway": "Non disponibile per questo atterraggio: nessuna pista associata.",
       "verticalSpeed": "Valore ottimale: {{ideal}} fpm per la categoria di scia di questo aereo. Un contatto più morbido è penalizzato appena; il punteggio scende a 0 solo se è troppo duro, a {{zero}} fpm.",
       "gForce": "Ideale: {{ideal}} g. Il punteggio scende a 0 a {{low}} g o {{high}} g.",
-      "pitch": "Ideale: {{ideal}}° a muso alto. Il punteggio scende a 0 a {{low}}° o {{high}}°.",
+      "pitch": "Ideale: {{ideal}}° a cabrare. Il punteggio scende a 0 a {{low}}° o {{high}}°.",
       "bank": "Ideale: {{ideal}}° (ali livellate). Il punteggio scende a 0 a ±{{tolerance}}°.",
       "crab": "Ideale: {{ideal}}°. Il punteggio scende a 0 a ±{{tolerance}}°.",
       "aimingPoint": "Ideale: contatto sul punto di mira. Il punteggio scende a 0 sulla soglia ({{short}} prima del punto di mira) o {{long}} oltre: l’estensione reale della segnaletica della zona di contatto di questa pista.",
@@ -75,7 +75,7 @@
       "moreInfoFor": "Maggiori informazioni su {{label}}",
       "flightTimes": "Orari di volo",
       "localTime": "Locale",
-      "flightTimesHint": "Vale per i voli conclusi: Libretto, pagine degli aerei, Home e Statistiche. Orari, Pianificazione e Monitoraggio restano in UTC."
+      "flightTimesHint": "Vale per i voli conclusi: Libretto, pagine degli aerei, Home e Statistiche. Orari, Pianificazione e Monitoraggio restano in UTC. «Locale» è l’ora di questo computer."
     },
     "tracking": {
       "cardTitle": "Tracciamento",

@@ -8,13 +8,13 @@
     "dangerousBadge": "Gevaarlijk (-{{penalty}})",
     "tolerance": {
       "noRunway": "Niet beschikbaar voor deze landing: geen baan herkend.",
-      "verticalSpeed": "Ideale waarde: {{ideal}} fpm voor de zogturbulentiecategorie van dit vliegtuig. Een zachtere touchdown kost nauwelijks punten; de score wordt pas 0 bij een te harde landing van {{zero}} fpm.",
+      "verticalSpeed": "Ideale waarde: {{ideal}} fpm voor de zogturbulentiecategorie van dit toestel. Een zachtere touchdown kost nauwelijks punten; de score wordt pas 0 bij een te harde landing van {{zero}} fpm.",
       "gForce": "Ideaal: {{ideal}} g. De score wordt 0 bij {{low}} g of {{high}} g.",
       "pitch": "Ideaal: {{ideal}}° neus omhoog. De score wordt 0 bij {{low}}° of {{high}}°.",
       "bank": "Ideaal: {{ideal}}° (vleugels horizontaal). De score wordt 0 bij ±{{tolerance}}°.",
       "crab": "Ideaal: {{ideal}}°. De score wordt 0 bij ±{{tolerance}}°.",
       "aimingPoint": "Ideaal: touchdown op het richtpunt. De score wordt 0 op de drempel ({{short}} vóór het richtpunt) of {{long}} erna: zo ver reikt de markering van de landingszone van deze baan.",
-      "centreline": "Ideaal: op de hartlijn. De score wordt 0 op {{distance}} ernaast: de halve werkelijke breedte van deze baan."
+      "centreline": "Ideaal: op de hartlijn. De score wordt 0 op {{distance}} van de hartlijn: de halve werkelijke breedte van deze baan."
     }
   },
   "landingBadge": {
@@ -74,7 +74,7 @@
       "moreInfoFor": "Meer informatie over {{label}}",
       "flightTimes": "Vluchttijden",
       "localTime": "Lokaal",
-      "flightTimesHint": "Geldt voor voltooide vluchten: Logboek, vliegtuigpagina’s, Start en Statistieken. Vluchtschema, Planning en Volgen blijven in UTC."
+      "flightTimesHint": "Geldt voor voltooide vluchten: Logboek, toestelpagina’s, Start en Statistieken. Vluchtschema, Planning en Volgen blijven in UTC. ‘Lokaal’ is de tijd van deze computer."
     },
     "tracking": {
       "cardTitle": "Vlucht volgen",

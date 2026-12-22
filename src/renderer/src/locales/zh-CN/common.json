@@ -7,12 +7,12 @@
     "dangerousBadge": "危险（-{{penalty}}）",
     "tolerance": {
       "noRunway": "本次落地无法提供：未匹配到跑道。",
-      "verticalSpeed": "最佳值：本机型尾流类别为 {{ideal}} fpm。接地更轻几乎不扣分；只有过重、达到 {{zero}} fpm 时才得 0 分。",
+      "verticalSpeed": "最佳值：{{ideal}} fpm（按本机型的尾流类别）。接地更轻几乎不扣分；只有接地过重、达到 {{zero}} fpm 时才得 0 分。",
       "gForce": "理想值：{{ideal}} g。达到 {{low}} g 或 {{high}} g 时得 0 分。",
       "pitch": "理想值：抬头 {{ideal}}°。达到 {{low}}° 或 {{high}}° 时得 0 分。",
       "bank": "理想值：{{ideal}}°（机翼水平）。达到 ±{{tolerance}}° 时得 0 分。",
       "crab": "理想值：{{ideal}}°。达到 ±{{tolerance}}° 时得 0 分。",
-      "aimingPoint": "理想值：在瞄准点接地。在跑道入口（瞄准点前 {{short}}）或超过瞄准点 {{long}} 时得 0 分，即本跑道接地带标志的实际范围。",
+      "aimingPoint": "理想值：在瞄准点接地。在跑道入口（瞄准点前 {{short}}）或超过瞄准点 {{long}}（本跑道接地带标志的尽头）时得 0 分。",
       "centreline": "理想值：在中线上。偏离中线 {{distance}} 时得 0 分，即本跑道实际宽度的一半。"
     }
   },
@@ -71,7 +71,7 @@
       "moreInfoFor": "关于{{label}}的更多信息",
       "flightTimes": "航班时间",
       "localTime": "本地时间",
-      "flightTimesHint": "用于已完成的航班：飞行日志、飞机页面、首页和统计。航班计划、签派和追踪仍使用 UTC。"
+      "flightTimesHint": "用于已完成的航班：飞行日志、飞机页面、首页和统计。航班计划、签派和追踪仍使用 UTC。“本地时间”指这台电脑的时间。"
     },
     "tracking": {
       "cardTitle": "跟踪",
@@ -1627,7 +1627,7 @@
   },
   "simPcAway": {
     "unreachable": "无法连接模拟器电脑。恢复连接后，此页面即可使用。",
-    "unpaired": "尚未配对模拟器电脑。请在“设置”→“设备”中连接。",
+    "unpaired": "尚未配对模拟器电脑。请在“设置 → 设备”中连接。",
     "track": "无法连接模拟器电脑。以下是它最后发送的读数。"
   }
 }

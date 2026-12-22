@@ -4,6 +4,7 @@
  * every section, each saying what fills it. "Next on the schedule" joins it with the Schedule (`virtual-airline.md`).
  */
 
+import { useState } from 'react'
 import type { ScheduledFlight } from '@shared/ipc'
 import { ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -334,8 +335,9 @@ function FromHereSection(props: {
 function NextScheduled(props: { row: ScheduledFlight; onOpen?: () => void }): React.JSX.Element {
   const { t, i18n } = useTranslation()
   const row = props.row
+  const [now] = useState(() => Date.now())
   // The same day and 24-hour UTC time as the Schedule's own rows.
-  const day = dayHeading(row.scheduledOutUtc.slice(0, 10), Date.now(), dateLanguage(i18n.language))
+  const day = dayHeading(row.scheduledOutUtc.slice(0, 10), now, dateLanguage(i18n.language))
   const date = `${day.date} · ${row.scheduledOutUtc.slice(11, 16)}`
   return (
     <section>

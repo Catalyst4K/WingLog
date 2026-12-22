@@ -77,6 +77,7 @@ export interface RecordWords {
  * @param t The translation function.
  * @param language The app's language, for dates.
  * @param place Where it is said: Home's one-line fact or the Stats view's list.
+ * @param times Whether a flight's day is read in UTC or this computer's time.
  * @returns The words, or null when the record has nothing to show.
  */
 export function recordWords(

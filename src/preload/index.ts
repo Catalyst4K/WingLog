@@ -1,6 +1,7 @@
 /** The preload: exposes the typed IPC API to the renderer as `window.winglog`. No logic here. */
 
 import { airlineApi } from './airlines'
+import { displayApi } from './display-settings'
 import { contextBridge, ipcRenderer } from 'electron'
 import {
   IpcChannels,
@@ -36,8 +37,6 @@ import {
   type GsxRoutineProgress,
   type GsxSettings,
   type TrackingSettings,
-  type LandingDistanceUnit,
-  type FlightTimes,
   type MapLanguage,
   type NavdataProcedureKind,
   type NewFlight,
@@ -126,12 +125,7 @@ const api: WingLogApi = {
   settingsGetWindSpeedUnit: () => ipcRenderer.invoke(IpcChannels.settingsGetWindSpeedUnit),
   settingsSetWindSpeedUnit: (unit: WindSpeedUnit) =>
     ipcRenderer.invoke(IpcChannels.settingsSetWindSpeedUnit, unit),
-  settingsGetLandingDistanceUnit: () => ipcRenderer.invoke(IpcChannels.settingsGetLandingDistanceUnit),
-  settingsSetLandingDistanceUnit: (unit: LandingDistanceUnit) =>
-    ipcRenderer.invoke(IpcChannels.settingsSetLandingDistanceUnit, unit),
-  settingsGetFlightTimes: () => ipcRenderer.invoke(IpcChannels.settingsGetFlightTimes),
-  settingsSetFlightTimes: (times: FlightTimes) =>
-    ipcRenderer.invoke(IpcChannels.settingsSetFlightTimes, times),
+  ...displayApi,
   settingsGetTheme: () => ipcRenderer.invoke(IpcChannels.settingsGetTheme),
   settingsSetTheme: (theme: Theme) => ipcRenderer.invoke(IpcChannels.settingsSetTheme, theme),
   settingsGetBackground: () => ipcRenderer.invoke(IpcChannels.settingsGetBackground),

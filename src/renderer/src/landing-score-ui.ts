@@ -113,6 +113,8 @@ export function describeCategoryTolerance(
         long: formatRunwayDistance(toleranceLong ?? 0, unit)
       })
     case 'centrelineOffset':
-      return t('landingScoreBreakdown.tolerance.centreline', { distance: formatRunwayDistance(tolerance, unit) })
+      return t('landingScoreBreakdown.tolerance.centreline', {
+        distance: formatRunwayDistance(tolerance, unit)
+      })
   }
 }

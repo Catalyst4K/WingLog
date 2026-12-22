@@ -77,7 +77,7 @@
       "moreInfoFor": "Mais informações sobre {{label}}",
       "flightTimes": "Horários dos voos",
       "localTime": "Local",
-      "flightTimesHint": "Vale para voos concluídos: Diário de bordo, páginas das aeronaves, Início e Estatísticas. Programação, Planejar e Monitorar continuam em UTC."
+      "flightTimesHint": "Vale para voos concluídos: Diário de bordo, páginas das aeronaves, Início e Estatísticas. Programação, Planejar e Monitorar continuam em UTC. “Local” é o horário deste computador."
     },
     "tracking": {
       "cardTitle": "Monitoramento",

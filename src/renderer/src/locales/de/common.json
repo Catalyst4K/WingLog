@@ -72,9 +72,9 @@
       "landingDistances": "Landedistanzen",
       "landingDistancesHint": "Wird auf der Landekarte und im Aufsetzdiagramm eines Fluges verwendet.",
       "moreInfoFor": "Mehr Infos zu {{label}}",
-      "flightTimes": "Flugzeiten",
+      "flightTimes": "Uhrzeiten der Flüge",
       "localTime": "Lokal",
-      "flightTimesHint": "Gilt für abgeschlossene Flüge: Logbuch, Flugzeugseiten, Start und Statistik. Flugprogramm, Flugplanung und Flugverfolgung bleiben in UTC."
+      "flightTimesHint": "Gilt für abgeschlossene Flüge: Logbuch, Flugzeugseiten, Start und Statistik. Flugprogramm, Flugplanung und Flugverfolgung bleiben in UTC. „Lokal“ ist die Zeit dieses Computers."
     },
     "tracking": {
       "cardTitle": "Tracking",
@@ -1649,7 +1649,7 @@
   },
   "simPcAway": {
     "unreachable": "Der Sim-PC ist nicht erreichbar. Diese Seite ist wieder da, sobald die Verbindung steht.",
-    "unpaired": "Kein Sim-PC gekoppelt. Verbinde dich unter Einstellungen → Geräte mit einem.",
+    "unpaired": "Kein Sim-PC gekoppelt. Verbinde dich mit einem unter Einstellungen → Geräte.",
     "track": "Der Sim-PC ist nicht erreichbar. Das sind die zuletzt gesendeten Werte."
   }
 }

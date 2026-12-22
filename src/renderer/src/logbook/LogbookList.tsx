@@ -28,6 +28,21 @@ import { hasOnlineFlights, ONLINE_FILTERS, type OnlineFilter } from './online-fi
 const MINUTES_PER_HOUR = 60
 
 /**
+ * The totals card, where there is one. Stacked, it shares a line with the preview actions; wide, it is the card at the top right.
+ *
+ * @param stats The totals, or null where none are shown.
+ * @param narrow Whether the list is stacked.
+ * @returns The card, in whichever of the two places it goes.
+ */
+function placedTotals(
+  stats: LogbookStats | null,
+  narrow: boolean
+): { inHeader: React.ReactNode; besideColumn: React.ReactNode } {
+  const card = stats ? <LogbookCountCard stats={stats} stacked={!narrow} /> : undefined
+  return { inHeader: narrow ? card : null, besideColumn: narrow ? undefined : card }
+}
+
+/**
  * The Logbook list page.
  *
  * @param props The tab, the flights (all, and as shown), the totals, the landings, the route map, the network filter, the flights table
@@ -86,17 +101,15 @@ export function LogbookList({
   const currentCount = props.tab === 'landings' ? (props.landings?.length ?? 0) : props.shownFlights.length
   const hasFlights = !props.loading && props.flights.length > 0
   const isStats = props.tab === 'stats'
-  const listGlobe = hasFlights && !isStats ? globe : null
-  // Stacked, the totals share a line with the preview actions; wide, they are the card at the top right.
-  const countCard = hasFlights && !isStats && props.stats && (
-    <LogbookCountCard stats={props.stats} stacked={!narrow} />
-  )
+  const listed = hasFlights && !isStats
+  const listGlobe = listed ? globe : null
+  const totals = placedTotals(listed ? props.stats : null, narrow)
 
   const header = (
     <LogbookListHeader
       filters={props.filters}
       preview={narrow}
-      totals={narrow ? countCard : null}
+      totals={totals.inHeader}
       count={currentCount}
       previewRows={previewRows}
       expanded={props.expanded}
@@ -112,7 +125,7 @@ export function LogbookList({
     <ListColumn
       label={t('logbookView.title')}
       header={header}
-      countCard={narrow ? undefined : countCard}
+      countCard={totals.besideColumn}
       wide={isStats}
       narrow={narrow}
     >

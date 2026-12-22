@@ -467,28 +467,20 @@ function paint(
   if (!ctx) return
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
   const { cx, cy, r } = latest.layout(width, height)
-  const current = latest.airports.find((airport) => airport.isCurrent)
-  if (current) {
-    const { point } = projectPoint(current.position, {
-      cx: cx + (view.centreOffset?.x ?? 0),
-      cy: cy + (view.centreOffset?.y ?? 0),
-      r: r * view.zoom,
-      rotation: view.rotation
-    })
-    canvas.dataset.current = point.map((n) => n.toFixed(1)).join(' ')
+  const frame = {
+    cx: cx + (view.centreOffset?.x ?? 0),
+    cy: cy + (view.centreOffset?.y ?? 0),
+    r: r * view.zoom,
+    rotation: view.rotation
   }
+  markCurrent(canvas, latest.airports, frame)
   const labelBounds = clearGlobeBounds(box)
   if (view.destinationOnly) box.style.setProperty('--globe-caption-top', `${labelBounds.top}px`)
   drawGlobe(
     ctx,
     { width, height },
     {
-      frame: {
-        cx: cx + (view.centreOffset?.x ?? 0),
-        cy: cy + (view.centreOffset?.y ?? 0),
-        r: r * view.zoom,
-        rotation: view.rotation
-      },
+      frame,
       labelBounds,
       labelObstacles: homeGlobeObstacles(box),
       quietRoutes: latest.quietRoutes,
@@ -502,6 +494,24 @@ function paint(
     },
     globePalette(latest.dark)
   )
+}
+
+/**
+ * Notes where the current airport is drawn, for the end-to-end tests.
+ *
+ * @param canvas The canvas.
+ * @param airports The airports.
+ * @param frame The globe's centre, radius and rotation.
+ */
+function markCurrent(
+  canvas: HTMLCanvasElement,
+  airports: readonly DrawnAirport[],
+  frame: Parameters<typeof projectPoint>[1]
+): void {
+  const current = airports.find((airport) => airport.isCurrent)
+  if (!current) return
+  const { point } = projectPoint(current.position, frame)
+  canvas.dataset.current = point.map((n) => n.toFixed(1)).join(' ')
 }
 
 /**
