@@ -300,7 +300,8 @@
         "offline": "未能連接，正在重試",
         "wrong-code": "配對編碼錯誤",
         "certificate-changed": "證書已更改",
-        "unpaired": "未配對"
+        "unpaired": "未配對",
+        "unreachable": "無法連接模擬器電腦"
       },
       "refused": {
         "certificate-changed": "自這部電腦配對以來，模擬飛行電腦的保安證書已更改。若模擬飛行電腦上的 WingLog 已重新安裝或資料已重設，請重新配對。否則，你網絡中的某個裝置可能正在冒充模擬飛行電腦。"
@@ -309,7 +310,10 @@
       "versionProblem": {
         "update-this-computer": "此電腦上的 WingLog 比模擬飛行電腦上的舊，因此飛行紀錄冊和機隊未能保持同步。請更新此電腦上的 WingLog。",
         "update-sim-pc": "模擬飛行電腦上的 WingLog 比此電腦上的舊，因此飛行紀錄冊和機隊未能保持同步。請更新模擬飛行電腦上的 WingLog。"
-      }
+      },
+      "unreachableHelp": "請確認位址與模擬器電腦顯示的相同、兩部電腦位於同一網絡，而且模擬器電腦的防火牆允許 WingLog。在 Mac 上，請在「系統設定」→「私隱與保安」→「本地網絡」中允許 WingLog。",
+      "offlineHelp": "請確認模擬器電腦上的 WingLog 正在執行。如果模擬器電腦的位址已更改（可在該電腦的「裝置」中查看），請在此移除後重新加入。",
+      "notSaved": "無法在此電腦儲存配對，關閉 WingLog 後需要重新配對。"
     },
     "twin": {
       "notReachable": "在你的家居網絡中未能連接。",
@@ -424,7 +428,8 @@
         "offline": "未能連接",
         "unpaired": "未配對",
         "wrong-code": "未配對",
-        "certificate-changed": "證書已更改"
+        "certificate-changed": "證書已更改",
+        "unreachable": "沒有回應"
       },
       "simPcUnpaired": "未配對模擬飛行電腦",
       "simPcNoSim": "已連接至模擬飛行電腦，但其模擬器未執行",
@@ -623,7 +628,8 @@
     "listRow": {
       "hours": "{{hours}} 小時",
       "flights_other": "{{figure}} 個航班"
-    }
+    },
+    "scheduledToo_other": "它的 {{count}} 個計劃航班亦會一併刪除。"
   },
   "clientEmpty": {
     "unpaired": "這部電腦與模擬飛行電腦配對後，機隊和飛行紀錄冊會從該部電腦同步過來。",

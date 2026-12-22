@@ -67,7 +67,16 @@
       "flight-planned": "시뮬레이터 PC에 계획된 비행이 있습니다. 먼저 그쪽에서 시작하거나 취소하세요.",
       "no-aircraft": "시뮬레이터 PC의 보유 항공기에 해당 항공기가 없거나 퇴역한 항공기입니다.",
       "sim-not-connected": "시뮬레이터가 아직 시뮬레이터 PC에 연결되지 않았습니다. 시뮬레이터를 실행한 뒤 다시 시도하세요."
-    }
+    },
+    "upgradeFailed": "이 버전에 맞게 로그북을 업데이트하지 못해 WingLog가 시작되지 않았습니다. 로그북은 변경되지 않았습니다. 사본은 {{folder}}에 있습니다.\n\n{{reason}}",
+    "flightNumberFormat": "02 또는 123A 같은 편명을 입력하세요",
+    "scheduleGone": "이 예정 비행은 변경되었거나 더 이상 일정에 없습니다",
+    "airlineCode": "ICAO 코드는 영문자 세 글자, IATA 코드는 영문자 또는 숫자 두 글자입니다",
+    "simPcVersion": {
+      "update-this-computer": "이 컴퓨터의 WingLog가 시뮬레이터 PC보다 오래된 버전입니다. 이 컴퓨터의 WingLog를 업데이트한 뒤 다시 시도하세요.",
+      "update-sim-pc": "시뮬레이터 PC의 WingLog가 이 컴퓨터보다 오래된 버전입니다. 시뮬레이터 PC의 WingLog를 업데이트한 뒤 다시 시도하세요."
+    },
+    "flightInProgressElsewhere": "이 비행은 끝나지 않았습니다. 삭제하기 전에 완료하거나 취소하세요."
   },
   "labels": {
     "unknownRegistration": "(알 수 없음)",

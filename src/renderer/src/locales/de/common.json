@@ -307,7 +307,8 @@
         "offline": "Nicht erreichbar, neuer Versuch",
         "wrong-code": "Falscher Code",
         "certificate-changed": "Zertifikat geändert",
-        "unpaired": "Nicht gekoppelt"
+        "unpaired": "Nicht gekoppelt",
+        "unreachable": "Sim-PC nicht erreichbar"
       },
       "refused": {
         "certificate-changed": "Das Sicherheitszertifikat des Sim-PCs hat sich geändert, seit dieser Computer gekoppelt wurde. Wurde WingLog auf dem Sim-PC neu installiert oder wurden seine Daten zurückgesetzt, kopple erneut. Andernfalls gibt sich womöglich etwas in deinem Netzwerk als Sim-PC aus."
@@ -316,7 +317,10 @@
       "versionProblem": {
         "update-this-computer": "WingLog auf diesem Computer ist älter als das auf dem Sim-PC, deshalb werden Logbuch und Flotte nicht abgeglichen. Aktualisiere WingLog auf diesem Computer.",
         "update-sim-pc": "WingLog auf dem Sim-PC ist älter als das auf diesem Computer, deshalb werden Logbuch und Flotte nicht abgeglichen. Aktualisiere WingLog auf dem Sim-PC."
-      }
+      },
+      "unreachableHelp": "Prüfe, ob die Adresse die ist, die der Sim-PC anzeigt, ob beide Computer im selben Netzwerk sind und ob die Firewall des Sim-PCs WingLog zulässt. Auf einem Mac erlaube WingLog unter Systemeinstellungen → Datenschutz & Sicherheit → Lokales Netzwerk.",
+      "offlineHelp": "Prüfe, ob WingLog auf dem Sim-PC läuft. Wenn sich die Adresse des Sim-PCs geändert hat (auf dem Sim-PC steht sie unter Geräte), entferne ihn hier und füge ihn erneut hinzu.",
+      "notSaved": "Die Kopplung konnte auf diesem Computer nicht gespeichert werden. Nach dem Schließen von WingLog musst du erneut koppeln."
     },
     "twin": {
       "notReachable": "In deinem Heimnetz nicht erreichbar.",
@@ -431,7 +435,8 @@
         "offline": "nicht erreichbar",
         "unpaired": "nicht gekoppelt",
         "wrong-code": "nicht gekoppelt",
-        "certificate-changed": "Zertifikat geändert"
+        "certificate-changed": "Zertifikat geändert",
+        "unreachable": "keine Antwort"
       },
       "simPcUnpaired": "Kein Sim-PC gekoppelt",
       "simPcNoSim": "Mit dem Sim-PC verbunden; sein Simulator läuft nicht",
@@ -632,7 +637,9 @@
       "hours": "{{hours}} Std.",
       "flights_one": "{{figure}} Flug",
       "flights_other": "{{figure}} Flüge"
-    }
+    },
+    "scheduledToo_one": "Sein {{count}} geplanter Flug wird ebenfalls gelöscht.",
+    "scheduledToo_other": "Seine {{count}} geplanten Flüge werden ebenfalls gelöscht."
   },
   "clientEmpty": {
     "unpaired": "Flotte und Logbuch kommen vom Sim-PC, sobald dieser Computer mit ihm gekoppelt ist.",

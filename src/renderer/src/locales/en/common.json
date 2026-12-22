@@ -435,7 +435,8 @@
         "offline": "not reachable",
         "unpaired": "not paired",
         "wrong-code": "not paired",
-        "certificate-changed": "certificate changed"
+        "certificate-changed": "certificate changed",
+        "unreachable": "no answer"
       },
       "simPcUnpaired": "No sim PC paired",
       "simPcNoSim": "Connected to the sim PC; its sim isn't running",

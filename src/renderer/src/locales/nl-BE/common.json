@@ -307,7 +307,8 @@
         "offline": "Niet bereikbaar, nieuwe poging",
         "wrong-code": "Onjuiste code",
         "certificate-changed": "Certificaat gewijzigd",
-        "unpaired": "Niet gekoppeld"
+        "unpaired": "Niet gekoppeld",
+        "unreachable": "De sim-pc is niet bereikbaar"
       },
       "refused": {
         "certificate-changed": "Het beveiligingscertificaat van de sim-pc is sinds het koppelen gewijzigd. Koppel opnieuw als WingLog daar opnieuw is geïnstalleerd of de gegevens zijn gewist. Anders doet iets op je netwerk zich mogelijk voor als de sim-pc."
@@ -316,7 +317,10 @@
       "versionProblem": {
         "update-this-computer": "WingLog op deze computer is ouder dan op de sim-pc. Daardoor worden het logboek en de vloot niet gesynchroniseerd. Werk WingLog op deze computer bij.",
         "update-sim-pc": "WingLog op de sim-pc is ouder dan op deze computer. Daardoor worden het logboek en de vloot niet gesynchroniseerd. Werk WingLog op de sim-pc bij."
-      }
+      },
+      "unreachableHelp": "Controleer of het adres het adres is dat de sim-pc toont, of beide computers in hetzelfde netwerk zitten en of de firewall van de sim-pc WingLog toestaat. Sta op een Mac WingLog toe onder Systeeminstellingen → Privacy en beveiliging → Lokaal netwerk.",
+      "offlineHelp": "Controleer of WingLog op de sim-pc draait. Is het adres van de sim-pc veranderd (het staat daar onder Apparaten), vergeet de sim-pc dan hier en voeg hem opnieuw toe.",
+      "notSaved": "De koppeling kon niet op deze computer worden opgeslagen. Na het sluiten van WingLog moet je opnieuw koppelen."
     },
     "twin": {
       "notReachable": "Niet bereikbaar op je thuisnetwerk.",
@@ -431,7 +435,8 @@
         "offline": "niet bereikbaar",
         "unpaired": "niet gekoppeld",
         "wrong-code": "niet gekoppeld",
-        "certificate-changed": "certificaat gewijzigd"
+        "certificate-changed": "certificaat gewijzigd",
+        "unreachable": "geen antwoord"
       },
       "simPcUnpaired": "Geen sim-pc gekoppeld",
       "simPcNoSim": "Verbonden met de sim-pc. De simulator draait niet.",
@@ -632,7 +637,9 @@
       "hours": "{{hours}} u",
       "flights_one": "{{figure}} vlucht",
       "flights_other": "{{figure}} vluchten"
-    }
+    },
+    "scheduledToo_one": "De {{count}} geplande vlucht ervan wordt ook verwijderd.",
+    "scheduledToo_other": "De {{count}} geplande vluchten ervan worden ook verwijderd."
   },
   "clientEmpty": {
     "unpaired": "Je vloot en logboek worden van de sim-pc opgehaald zodra deze computer eraan is gekoppeld.",

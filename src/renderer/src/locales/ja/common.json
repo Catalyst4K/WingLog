@@ -300,7 +300,8 @@
         "offline": "接続できません。再試行中",
         "wrong-code": "コードが違います",
         "certificate-changed": "証明書が変更されました",
-        "unpaired": "未ペアリング"
+        "unpaired": "未ペアリング",
+        "unreachable": "シム PC に接続できませんでした"
       },
       "refused": {
         "certificate-changed": "ペアリング後にシムPCのセキュリティ証明書が変わりました。シムPCでWingLogを再インストールしたかデータを初期化した場合は、再ペアリングしてください。それ以外の場合、ネットワーク上でシムPCが偽装されている可能性があります。"
@@ -309,7 +310,10 @@
       "versionProblem": {
         "update-this-computer": "この端末のWingLogのバージョンがシムPC側より古いため、ログブックと機材を同期できません。この端末のWingLogを更新してください。",
         "update-sim-pc": "シムPCのWingLogのバージョンがこの端末側より古いため、ログブックと機材を同期できません。シムPCのWingLogを更新してください。"
-      }
+      },
+      "unreachableHelp": "アドレスがシム PC に表示されているものと同じか、両方のコンピューターが同じネットワークにあるか、シム PC のファイアウォールが WingLog を許可しているかを確認してください。Mac では「システム設定」→「プライバシーとセキュリティ」→「ローカルネットワーク」で WingLog を許可してください。",
+      "offlineHelp": "シム PC で WingLog が起動しているか確認してください。シム PC のアドレスが変わった場合（シム PC の「デバイス」に表示されます）、ここで登録を解除してもう一度追加してください。",
+      "notSaved": "このコンピューターにペアリングを保存できませんでした。WingLog を閉じた後は、もう一度ペアリングする必要があります。"
     },
     "twin": {
       "notReachable": "ホームネットワークから接続できません。",
@@ -424,7 +428,8 @@
         "offline": "接続不可",
         "unpaired": "未ペアリング",
         "wrong-code": "未ペアリング",
-        "certificate-changed": "証明書変更"
+        "certificate-changed": "証明書変更",
+        "unreachable": "応答なし"
       },
       "simPcUnpaired": "シムPCと未ペアリング",
       "simPcNoSim": "シムPCに接続済み。シムは停止中です",
@@ -623,7 +628,8 @@
     "listRow": {
       "hours": "{{hours}} 時間",
       "flights_other": "{{figure}} 便"
-    }
+    },
+    "scheduledToo_other": "{{count}} 件の運航予定も削除されます。"
   },
   "clientEmpty": {
     "unpaired": "シムPCとペアリングすると機材とログブックが届きます。",
