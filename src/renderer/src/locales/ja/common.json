@@ -4,7 +4,17 @@
     "whatsIdealFor": "{{label}} の理想値は？",
     "outOfTen": " / 10",
     "dangerousBanner_other": "安全限界を超過：{{list}}。上のスコアには {{penalty}} 点の減点が反映されています。",
-    "dangerousBadge": "危険（-{{penalty}}）"
+    "dangerousBadge": "危険（-{{penalty}}）",
+    "tolerance": {
+      "noRunway": "この着陸では使えません。滑走路が特定できていません。",
+      "verticalSpeed": "理想値：この機体の後方乱気流区分では {{ideal}} fpm。これより柔らかい接地はほとんど減点されません。硬すぎる場合のみ、{{zero}} fpm で0点になります。",
+      "gForce": "理想：{{ideal}} g。{{low}} g または {{high}} g で0点になります。",
+      "pitch": "理想：機首上げ {{ideal}}°。{{low}}° または {{high}}° で0点になります。",
+      "bank": "理想：{{ideal}}°（主翼水平）。±{{tolerance}}° で0点になります。",
+      "crab": "理想：{{ideal}}°。±{{tolerance}}° で0点になります。",
+      "aimingPoint": "理想：目標点への接地。滑走路進入端（目標点の手前 {{short}}）、または目標点の先 {{long}} で0点になります。この滑走路の接地帯標識の実際の範囲です。",
+      "centreline": "理想：中心線上。中心線から {{distance}} で0点になります。この滑走路の実際の幅の半分です。"
+    }
   },
   "landingBadge": {
     "hard": "ハードランディング",
@@ -58,7 +68,10 @@
       "metarWindSpeedHint": "風の表示行のみ変わります。「運航計画」のMETAR原文は変わりません。",
       "landingDistances": "着陸距離",
       "landingDistancesHint": "着陸カードと接地図で使用します。",
-      "moreInfoFor": "{{label}} の詳細"
+      "moreInfoFor": "{{label}} の詳細",
+      "flightTimes": "フライトの時刻",
+      "localTime": "現地時間",
+      "flightTimesHint": "完了したフライト（ログブック、機体ページ、ホーム、統計）に使います。スケジュール、運航計画、飛行記録はUTCのままです。"
     },
     "tracking": {
       "cardTitle": "フライト記録",
@@ -1610,5 +1623,10 @@
     "topOf": "{{count}} 件中上位 {{shown}} 件",
     "empty": "記録とグラフは、最初のフライトから始まります。",
     "landingsRecorded_other": "着陸が記録されているフライト：{{count}} 件"
+  },
+  "simPcAway": {
+    "unreachable": "シムPCに接続できません。接続が戻ると、このページは再び使えます。",
+    "unpaired": "ペアリングされたシムPCがありません。「設定」→「デバイス」で接続してください。",
+    "track": "シムPCに接続できません。表示は最後に受信した値です。"
   }
 }

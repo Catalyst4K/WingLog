@@ -4,7 +4,17 @@
     "whatsIdealFor": "{{label}}的理想值是多少？",
     "outOfTen": " / 10",
     "dangerousBanner_other": "超出安全极限：{{list}} — 以上分数已包含 {{penalty}} 分的扣分。",
-    "dangerousBadge": "危险（-{{penalty}}）"
+    "dangerousBadge": "危险（-{{penalty}}）",
+    "tolerance": {
+      "noRunway": "本次落地无法提供：未匹配到跑道。",
+      "verticalSpeed": "最佳值：本机型尾流类别为 {{ideal}} fpm。接地更轻几乎不扣分；只有过重、达到 {{zero}} fpm 时才得 0 分。",
+      "gForce": "理想值：{{ideal}} g。达到 {{low}} g 或 {{high}} g 时得 0 分。",
+      "pitch": "理想值：抬头 {{ideal}}°。达到 {{low}}° 或 {{high}}° 时得 0 分。",
+      "bank": "理想值：{{ideal}}°（机翼水平）。达到 ±{{tolerance}}° 时得 0 分。",
+      "crab": "理想值：{{ideal}}°。达到 ±{{tolerance}}° 时得 0 分。",
+      "aimingPoint": "理想值：在瞄准点接地。在跑道入口（瞄准点前 {{short}}）或超过瞄准点 {{long}} 时得 0 分，即本跑道接地带标志的实际范围。",
+      "centreline": "理想值：在中线上。偏离中线 {{distance}} 时得 0 分，即本跑道实际宽度的一半。"
+    }
   },
   "landingBadge": {
     "hard": "重着陆",
@@ -58,7 +68,10 @@
       "metarWindSpeedHint": "只改变格式化后的风向风速行；调度页上的原始 METAR 保持不变。",
       "landingDistances": "落地距离",
       "landingDistancesHint": "用于航班的着陆卡片和接地示意图。",
-      "moreInfoFor": "关于{{label}}的更多信息"
+      "moreInfoFor": "关于{{label}}的更多信息",
+      "flightTimes": "航班时间",
+      "localTime": "本地时间",
+      "flightTimesHint": "用于已完成的航班：飞行日志、飞机页面、首页和统计。航班计划、签派和追踪仍使用 UTC。"
     },
     "tracking": {
       "cardTitle": "跟踪",
@@ -1611,5 +1624,10 @@
     "topOf": "共 {{count}} 项，显示前 {{shown}} 项",
     "empty": "纪录和图表从你的第一个航班开始。",
     "landingsRecorded_other": "{{count}} 个航班记录了落地"
+  },
+  "simPcAway": {
+    "unreachable": "无法连接模拟器电脑。恢复连接后，此页面即可使用。",
+    "unpaired": "尚未配对模拟器电脑。请在“设置”→“设备”中连接。",
+    "track": "无法连接模拟器电脑。以下是它最后发送的读数。"
   }
 }

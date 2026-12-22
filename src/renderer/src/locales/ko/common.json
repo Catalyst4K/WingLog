@@ -4,7 +4,17 @@
     "whatsIdealFor": "{{label}}의 이상적인 값은?",
     "outOfTen": " / 10",
     "dangerousBanner_other": "안전 한계 초과: {{list}}. 위 점수에 {{penalty}}점 감점이 반영되었습니다.",
-    "dangerousBadge": "위험(-{{penalty}})"
+    "dangerousBadge": "위험(-{{penalty}})",
+    "tolerance": {
+      "noRunway": "이 착륙에는 제공되지 않습니다. 확인된 활주로가 없습니다.",
+      "verticalSpeed": "최적값: 이 항공기의 후류 등급 기준 {{ideal}} fpm. 더 부드러운 접지는 거의 감점되지 않으며, 너무 강한 경우에만 {{zero}} fpm에서 0점이 됩니다.",
+      "gForce": "이상값: {{ideal}} g. {{low}} g 또는 {{high}} g에서 0점이 됩니다.",
+      "pitch": "이상값: 기수 올림 {{ideal}}°. {{low}}° 또는 {{high}}°에서 0점이 됩니다.",
+      "bank": "이상값: {{ideal}}°(날개 수평). ±{{tolerance}}°에서 0점이 됩니다.",
+      "crab": "이상값: {{ideal}}°. ±{{tolerance}}°에서 0점이 됩니다.",
+      "aimingPoint": "이상값: 조준점에 접지. 활주로 시단(조준점 {{short}} 앞) 또는 조준점을 {{long}} 지난 곳에서 0점이 됩니다. 이 활주로의 실제 접지구역 표지 범위입니다.",
+      "centreline": "이상값: 중심선 위. 중심선에서 {{distance}} 벗어나면 0점이 됩니다. 이 활주로 실제 폭의 절반입니다."
+    }
   },
   "landingBadge": {
     "hard": "하드 랜딩",
@@ -58,7 +68,10 @@
       "metarWindSpeedHint": "가공된 바람 정보만 바뀝니다. 운항 계획의 METAR 원문은 그대로입니다.",
       "landingDistances": "착륙 거리",
       "landingDistancesHint": "착륙 카드와 접지 도표에 사용합니다.",
-      "moreInfoFor": "{{label}} 자세히 보기"
+      "moreInfoFor": "{{label}} 자세히 보기",
+      "flightTimes": "비행 시각",
+      "localTime": "현지 시각",
+      "flightTimesHint": "완료한 비행(로그북, 항공기 페이지, 홈, 통계)에 적용됩니다. 운항 일정, 운항 계획, 비행 기록은 UTC를 유지합니다."
     },
     "tracking": {
       "cardTitle": "비행 기록",
@@ -1610,5 +1623,10 @@
     "topOf": "{{count}}개 중 상위 {{shown}}개",
     "empty": "기록과 차트는 첫 비행부터 시작됩니다.",
     "landingsRecorded_other": "착륙이 기록된 비행 {{count}}회"
+  },
+  "simPcAway": {
+    "unreachable": "시뮬레이터 PC에 연결할 수 없습니다. 다시 연결되면 이 페이지를 사용할 수 있습니다.",
+    "unpaired": "페어링된 시뮬레이터 PC가 없습니다. 설정 → 기기에서 연결하세요.",
+    "track": "시뮬레이터 PC에 연결할 수 없습니다. 마지막으로 받은 값입니다."
   }
 }

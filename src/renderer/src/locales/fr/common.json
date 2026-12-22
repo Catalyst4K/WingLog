@@ -6,7 +6,17 @@
     "dangerousBanner_one": "Limite de sécurité dépassée : {{list}} — une pénalité de {{penalty}} point est déjà incluse ci-dessus.",
     "dangerousBanner_other": "Limite de sécurité dépassée : {{list}} — une pénalité de {{penalty}} points est déjà incluse ci-dessus.",
     "dangerousBanner_many": "Limite de sécurité dépassée : {{list}} — une pénalité de {{penalty}} points est déjà incluse ci-dessus.",
-    "dangerousBadge": "Dangereux (-{{penalty}})"
+    "dangerousBadge": "Dangereux (-{{penalty}})",
+    "tolerance": {
+      "noRunway": "Non disponible pour cet atterrissage : aucune piste identifiée.",
+      "verticalSpeed": "Valeur idéale : {{ideal}} fpm pour la catégorie de turbulence de sillage de cet avion. Un toucher plus doux est à peine pénalisé ; la note ne tombe à 0 que s’il est trop ferme, à {{zero}} fpm.",
+      "gForce": "Idéal : {{ideal}} g. La note tombe à 0 à {{low}} g ou {{high}} g.",
+      "pitch": "Idéal : {{ideal}}° à cabrer. La note tombe à 0 à {{low}}° ou {{high}}°.",
+      "bank": "Idéal : {{ideal}}° (ailes à l’horizontale). La note tombe à 0 à ±{{tolerance}}°.",
+      "crab": "Idéal : {{ideal}}°. La note tombe à 0 à ±{{tolerance}}°.",
+      "aimingPoint": "Idéal : toucher au point de visée. La note tombe à 0 au seuil ({{short}} avant le point de visée) ou {{long}} au-delà : l’étendue réelle du marquage de la zone de toucher des roues de cette piste.",
+      "centreline": "Idéal : sur l’axe. La note tombe à 0 à {{distance}} de celui-ci : la moitié de la largeur réelle de cette piste."
+    }
   },
   "landingBadge": {
     "hard": "Dure",
@@ -62,7 +72,10 @@
       "metarWindSpeedHint": "Seule la ligne de vent mise en forme change ; le METAR brut dans Dispatch reste tel que reçu.",
       "landingDistances": "Distances d'atterrissage",
       "landingDistancesHint": "Utilisé sur la fiche d’atterrissage et le schéma de toucher d’un vol.",
-      "moreInfoFor": "Plus d'informations sur {{label}}"
+      "moreInfoFor": "Plus d'informations sur {{label}}",
+      "flightTimes": "Heures de vol",
+      "localTime": "Locale",
+      "flightTimesHint": "S’applique aux vols terminés : Carnet, pages des avions, Accueil et Statistiques. Programme, Régulation et Suivi restent en UTC."
     },
     "tracking": {
       "cardTitle": "Suivi",
@@ -1647,5 +1660,10 @@
     "landingsRecorded_one": "{{count}} vol a un atterrissage enregistré",
     "landingsRecorded_many": "{{count}} vols ont un atterrissage enregistré",
     "landingsRecorded_other": "{{count}} vols ont un atterrissage enregistré"
+  },
+  "simPcAway": {
+    "unreachable": "Le PC du simulateur est injoignable. Cette page reviendra une fois la connexion rétablie.",
+    "unpaired": "Aucun PC du simulateur n’est associé. Connectez-en un dans Paramètres → Appareils.",
+    "track": "Le PC du simulateur est injoignable. Voici les dernières valeurs qu’il a envoyées."
   }
 }

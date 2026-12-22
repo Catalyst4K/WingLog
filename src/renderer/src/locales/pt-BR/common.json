@@ -6,7 +6,17 @@
     "dangerousBanner_one": "Limite de segurança excedido: {{list}}. A nota acima já inclui uma penalidade de {{penalty}} ponto.",
     "dangerousBanner_other": "Limite de segurança excedido: {{list}}. A nota acima já inclui uma penalidade de {{penalty}} pontos.",
     "dangerousBanner_many": "Limite de segurança excedido: {{list}}. A nota acima já inclui uma penalidade de {{penalty}} pontos.",
-    "dangerousBadge": "Perigoso (-{{penalty}})"
+    "dangerousBadge": "Perigoso (-{{penalty}})",
+    "tolerance": {
+      "noRunway": "Não disponível para este pouso: nenhuma pista identificada.",
+      "verticalSpeed": "Valor ideal: {{ideal}} fpm para a categoria de esteira desta aeronave. Um toque mais suave quase não é penalizado; a nota só chega a 0 se for duro demais, em {{zero}} fpm.",
+      "gForce": "Ideal: {{ideal}} g. A nota chega a 0 em {{low}} g ou {{high}} g.",
+      "pitch": "Ideal: {{ideal}}° de nariz para cima. A nota chega a 0 em {{low}}° ou {{high}}°.",
+      "bank": "Ideal: {{ideal}}° (asas niveladas). A nota chega a 0 em ±{{tolerance}}°.",
+      "crab": "Ideal: {{ideal}}°. A nota chega a 0 em ±{{tolerance}}°.",
+      "aimingPoint": "Ideal: toque no ponto de visada. A nota chega a 0 na cabeceira ({{short}} antes do ponto de visada) ou {{long}} depois dele: a extensão real da marcação da zona de toque desta pista.",
+      "centreline": "Ideal: sobre o eixo. A nota chega a 0 a {{distance}} dele: metade da largura real desta pista."
+    }
   },
   "landingBadge": {
     "hard": "Pouso duro",
@@ -64,7 +74,10 @@
       "metarWindSpeedHint": "Só a linha de vento formatada muda. O METAR original em Planejar permanece como foi recebido.",
       "landingDistances": "Distâncias de pouso",
       "landingDistancesHint": "Unidade usada no cartão de pouso e no diagrama do toque.",
-      "moreInfoFor": "Mais informações sobre {{label}}"
+      "moreInfoFor": "Mais informações sobre {{label}}",
+      "flightTimes": "Horários dos voos",
+      "localTime": "Local",
+      "flightTimesHint": "Vale para voos concluídos: Diário de bordo, páginas das aeronaves, Início e Estatísticas. Programação, Planejar e Monitorar continuam em UTC."
     },
     "tracking": {
       "cardTitle": "Monitoramento",
@@ -1656,5 +1669,10 @@
     "landingsRecorded_one": "{{count}} voo tem um pouso registrado",
     "landingsRecorded_many": "{{count}} voos têm um pouso registrado",
     "landingsRecorded_other": "{{count}} voos têm um pouso registrado"
+  },
+  "simPcAway": {
+    "unreachable": "Não é possível acessar o PC do simulador. Esta página volta assim que a conexão for restabelecida.",
+    "unpaired": "Nenhum PC do simulador pareado. Conecte-se a um em Configurações → Dispositivos.",
+    "track": "Não é possível acessar o PC do simulador. Estas são as últimas leituras que ele enviou."
   }
 }
