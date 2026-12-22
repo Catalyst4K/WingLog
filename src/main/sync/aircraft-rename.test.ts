@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createAircraft, listAircraft, updateAircraft } from '../db/aircraft-repo'
+import { createAircraft, deleteAircraft, listAircraft, updateAircraft } from '../db/aircraft-repo'
 import { mergeEmptyAircraft } from '../db/aircraft-merge-repo'
 import { createDb, type WingLogDb } from '../db/client'
 import { ownEpoch } from '../db/sync-change-repo'
@@ -351,5 +351,127 @@ describe('an aircraft folded into another (v2-merge.md R10)', () => {
     vi.useRealTimers()
     rmSync(computer.dir, { recursive: true, force: true })
     rmSync(other.dir, { recursive: true, force: true })
+  })
+})
+
+describe('a match only one of the computers knows about (sync-stamps.md, R10)', () => {
+  let cloud: FakeCloud
+  let simPc: Computer
+  let second: Computer
+
+  const syncCloud = (computer: Computer) =>
+    runCursorSync(computer.db, cloud, SESSION, computer.dbPath, 'cloud')
+
+  const fleet = (computer: Computer): string[] =>
+    listAircraft(computer.db)
+      .map((a) => `${a.registration}/${a.icaoType}`)
+      .sort()
+
+  /** Enough rounds for both to have heard every answer. */
+  async function level(day: string): Promise<void> {
+    for (let round = 0; round < 3; round++) {
+      at(`${day}T12:0${round}:00Z`)
+      await syncCloud(simPc)
+      at(`${day}T12:0${round}:30Z`)
+      await syncCloud(second)
+    }
+  }
+
+  /** The sim PC adds its aircraft and goes off; the second computer adds its own, and matches the two without the sim PC hearing of it. */
+  async function matchOnTheSecondOnly(): Promise<void> {
+    at('2026-12-01T10:00:00Z')
+    createAircraft(simPc.db, { registration: 'G-TEST', icaoType: 'A35K' })
+    await syncCloud(simPc)
+    at('2026-12-02T10:00:00Z')
+    createAircraft(second.db, { registration: 'G-TEST', icaoType: 'A35K' })
+    await syncCloud(second)
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    cloud = new FakeCloud()
+    simPc = newComputer()
+    second = newComputer()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    for (const computer of [simPc, second]) rmSync(computer.dir, { recursive: true, force: true })
+  })
+
+  it.each([
+    ['', false, false],
+    [', with a new aircraft under the old registration', true, false],
+    [', with that new aircraft, and the renamed one edited after it', true, true]
+  ])('takes a rename made there%s', async (_name, isAdded, isEditedAfter) => {
+    await matchOnTheSecondOnly()
+    at('2026-12-03T10:00:00Z')
+    rename(second, 'G-TEST', 'G-NEWW')
+    at('2026-12-03T11:00:00Z')
+    if (isAdded) createAircraft(second.db, { registration: 'G-TEST', icaoType: 'B738' })
+    at('2026-12-03T12:00:00Z')
+    if (isEditedAfter) setOperator(second, 'G-NEWW', 'Later Edit Air')
+    await syncCloud(second)
+
+    await level('2026-12-04')
+
+    const expected = isAdded ? ['G-NEWW/A35K', 'G-TEST/B738'] : ['G-NEWW/A35K']
+    expect(fleet(simPc)).toEqual(expected)
+    expect(fleet(second)).toEqual(expected)
+  })
+
+  it('keeps the sim PC’s later name when the second computer only edited something else', async () => {
+    await matchOnTheSecondOnly()
+    at('2026-12-03T10:00:00Z')
+    rename(simPc, 'G-TEST', 'G-PCNM')
+    at('2026-12-03T11:00:00Z')
+    setOperator(second, 'G-TEST', 'Later Edit Air')
+    await syncCloud(second)
+
+    await level('2026-12-04')
+
+    expect(fleet(simPc)).toEqual(['G-PCNM/A35K'])
+    expect(fleet(second)).toEqual(['G-PCNM/A35K'])
+  })
+
+  it('brings back the sim PC’s aircraft when it had only deleted a copy the second computer matched', async () => {
+    at('2026-12-01T10:00:00Z')
+    const onSimPc = createAircraft(simPc.db, { registration: 'G-TEST', icaoType: 'A35K' })
+    await syncCloud(simPc)
+    at('2026-12-02T10:00:00Z')
+    createAircraft(second.db, { registration: 'G-TEST', icaoType: 'A35K' })
+    await syncCloud(second)
+    at('2026-12-03T10:00:00Z')
+    deleteAircraft(simPc.db, onSimPc.id)
+    rename(second, 'G-TEST', 'G-NEWW')
+    await syncCloud(second)
+
+    await level('2026-12-04')
+
+    expect(fleet(simPc)).toEqual(['G-NEWW/A35K'])
+  })
+
+  it('ignores a list of matches that is not one', async () => {
+    at('2026-12-01T10:00:00Z')
+    createAircraft(simPc.db, { registration: 'G-TEST', icaoType: 'A35K' })
+    await syncCloud(simPc)
+    const pulled = await cloud.syncPullPage('', '', 'aircraft', null)
+    const uuid = pulled.rows[0].uuid
+    const bad = [
+      'text',
+      [null, 7, { uuid: 7 }],
+      [{ uuid, registration: 'x'.repeat(100), at: '' }],
+      Array.from({ length: 500 }, () => ({ uuid: 'unknown', registration: 'G-TEST', at: 'later' }))
+    ]
+    for (const [index, matched] of bad.entries()) {
+      const data = JSON.stringify({ registration: `G-BAD${index}`, icaoType: 'A320', matched })
+      await cloud.syncPush('', '', 'aircraft', [
+        { uuid: `bad-${index}`, updatedAt: '2026-12-02T10:00:00.000Z', data }
+      ])
+    }
+
+    await syncCloud(simPc)
+
+    expect(fleet(simPc)).toEqual(['G-BAD0/A320', 'G-BAD1/A320', 'G-BAD2/A320', 'G-BAD3/A320', 'G-TEST/A35K'])
   })
 })

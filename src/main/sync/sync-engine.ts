@@ -20,7 +20,12 @@ import {
 } from '../db/aircraft-repo'
 import type { WingLogDb } from '../db/client'
 import { hasInvoiceUnderOtherUuid, upsertFlightInvoiceByUuid } from '../db/flight-invoice-repo'
-import { mergeEmptyAircraft, registrationTime, rememberAircraftName } from '../db/aircraft-merge-repo'
+import {
+  aircraftMatches,
+  mergeEmptyAircraft,
+  registrationTime,
+  rememberAircraftName
+} from '../db/aircraft-merge-repo'
 import { findLiveFlightByContent } from '../db/flight-match-repo'
 import { deleteTrackOfDeletedFlight } from '../db/track-point-repo'
 import {
@@ -53,7 +58,8 @@ import { airlineReference, writeAirlineReference } from './sync-airline-referenc
 import {
   aircraftNameRule,
   isRemovedDuplicate,
-  meetByRegistration,
+  knownAircraftUuid,
+  matchUnknownAircraft,
   resolveAircraftUuid
 } from './aircraft-matching'
 import { validateSyncFields } from './sync-row-validation'
@@ -184,13 +190,16 @@ function merged(outcome: MergeOutcome, uuid: string): ApplyResult {
 function serializeAircraft(db: WingLogDb, row: typeof aircraft.$inferSelect): SyncRow {
   const replacedByAircraftUuid =
     row.replacedByAircraftId == null ? null : (getAircraftUuidById(db, row.replacedByAircraftId) ?? null)
+  const matched = aircraftMatches(db, row.uuid as string)
   return {
     uuid: row.uuid as string,
     updatedAt: row.updatedAt as string,
     data: JSON.stringify({
       ...omit(row, ['id', 'uuid', 'updatedAt', 'replacedByAircraftId', 'airlineId', 'fieldTimes']),
       ...airlineReference(db, 'aircraft', row, sentFieldTimes(aircraft, 'aircraft', row)),
-      replacedByAircraftUuid
+      replacedByAircraftUuid,
+      // The copies it was matched with here, so a computer that holds one of those and never saw the match can make it too.
+      matched: matched.length > 0 ? matched : undefined
     })
   }
 }
@@ -208,9 +217,10 @@ function serializeAircraft(db: WingLogDb, row: typeof aircraft.$inferSelect): Sy
 export function inApplyOrder(db: WingLogDb, table: SyncTable, rows: SyncRow[]): SyncRow[] {
   if (table !== 'aircraft') return rows
   const rank = (row: SyncRow): number => {
-    const uuid = resolveAircraftUuid(db, row.uuid)
-    if (getAircraftIdByUuid(db, uuid) === undefined) return 2
-    const registration = parseRowData(row.data)?.registration
+    const data = parseRowData(row.data)
+    const uuid = knownAircraftUuid(db, row.uuid, data?.matched)
+    if (uuid === undefined) return 2
+    const registration = data?.registration
     const holder =
       typeof registration === 'string' ? getAircraftUuidByRegistration(db, registration) : undefined
     return holder === undefined || holder === uuid ? 0 : 1
@@ -230,12 +240,8 @@ function applyAircraft(db: WingLogDb, row: SyncRow): ApplyResult {
   if (!checked.ok) return checked
   let uuid = resolveAircraftUuid(db, row.uuid)
   if (getAircraftIdByUuid(db, uuid) === undefined) {
-    const sameRegistration = getAircraftUuidByRegistration(db, data.registration)
-    if (sameRegistration !== undefined) {
-      setSetting(db, `aircraftAlias:${row.uuid}`, sameRegistration)
-      uuid = sameRegistration
-      meetByRegistration(db, row.uuid, sameRegistration, (data.deletedAt ?? null) !== null)
-    }
+    const identity = { registration: data.registration, matched: data.matched, deletedAt: data.deletedAt }
+    uuid = matchUnknownAircraft(db, row.uuid, identity) ?? uuid
   }
   if (isRemovedDuplicate(db, row.uuid, data)) return { ok: true, applied: false, uuid }
   // Live again over there, so a deletion it brings later is a real one.
