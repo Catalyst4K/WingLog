@@ -87,5 +87,12 @@
     "quit": "Esci da WingLog",
     "tooltip": "WingLog",
     "tooltipTracking": "WingLog: volo in registrazione"
+  },
+  "updateWithoutBackup": {
+    "title": "Nessun backup",
+    "message": "Non è stato possibile creare un backup. Aggiornare comunque o uscire?",
+    "detail": "Questa versione di WingLog modifica il database del tuo libretto, e la copia che viene fatta prima non è riuscita: {{reason}}\n\nSe esci, non viene modificato nulla.",
+    "quit": "Esci",
+    "update": "Aggiorna comunque"
   }
 }

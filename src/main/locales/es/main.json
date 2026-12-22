@@ -87,5 +87,12 @@
     "quit": "Salir de WingLog",
     "tooltip": "WingLog",
     "tooltipTracking": "WingLog: registrando un vuelo"
+  },
+  "updateWithoutBackup": {
+    "title": "Sin copia de seguridad",
+    "message": "No se ha podido hacer una copia de seguridad. ¿Actualizar de todos modos o salir?",
+    "detail": "Esta versión de WingLog cambia la base de datos de tu bitácora, y la copia que hace antes ha fallado: {{reason}}\n\nSi sales, no se cambia nada.",
+    "quit": "Salir",
+    "update": "Actualizar de todos modos"
   }
 }

@@ -322,7 +322,7 @@
         "update-sim-pc": "WingLog sul PC del simulatore è più vecchio di quello su questo computer, quindi libretto e flotta non vengono allineati. Aggiorna WingLog sul PC del simulatore."
       },
       "unreachableHelp": "Controlla che l’indirizzo sia quello mostrato dal PC del simulatore, che i due computer siano sulla stessa rete e che il firewall del PC del simulatore consenta WingLog. Su un Mac, consenti WingLog in Impostazioni di Sistema → Privacy e sicurezza → Rete locale.",
-      "offlineHelp": "Controlla che WingLog sia aperto sul PC del simulatore. Se l’indirizzo di quel PC è cambiato (lo mostra Dispositivi su quel PC), dimenticalo qui e aggiungilo di nuovo.",
+      "offlineHelp": "Controlla che WingLog sia aperto sul PC del simulatore. Se l’indirizzo di quel PC è cambiato (lo mostra Dispositivi su quel PC), usa qui Cambia indirizzo.",
       "notSaved": "Non è stato possibile salvare l’associazione su questo computer: dovrai associare di nuovo dopo aver chiuso WingLog."
     },
     "twin": {
@@ -364,6 +364,7 @@
       "simPcTitle": "PC del simulatore",
       "simPcName": "PC del simulatore",
       "forget": "Dimentica",
+      "changeAddress": "Cambia indirizzo",
       "forgetTitle": "Dimenticare il PC del simulatore?",
       "forgetBody": "Questo computer dovrà essere associato di nuovo.",
       "phonesPairWithSimPc": "Telefoni e tablet si associano al PC del simulatore, non a questo computer: sul PC del simulatore apri Impostazioni → Dispositivi → Aggiungi un dispositivo.",

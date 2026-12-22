@@ -87,5 +87,12 @@
     "quit": "WingLog beenden",
     "tooltip": "WingLog",
     "tooltipTracking": "WingLog: Flug wird aufgezeichnet"
+  },
+  "updateWithoutBackup": {
+    "title": "Keine Sicherung",
+    "message": "Es konnte keine Sicherung erstellt werden. Trotzdem aktualisieren oder beenden?",
+    "detail": "Diese Version von WingLog ändert die Datenbank deines Logbuchs, und die Kopie, die vorher angelegt wird, ist fehlgeschlagen: {{reason}}\n\nWenn du beendest, wird nichts geändert.",
+    "quit": "Beenden",
+    "update": "Trotzdem aktualisieren"
   }
 }

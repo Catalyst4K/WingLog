@@ -87,5 +87,12 @@
     "quit": "Sair do WingLog",
     "tooltip": "WingLog",
     "tooltipTracking": "WingLog: monitorando um voo"
+  },
+  "updateWithoutBackup": {
+    "title": "Sem backup",
+    "message": "Não foi possível fazer um backup. Atualizar mesmo assim ou sair?",
+    "detail": "Esta versão do WingLog altera o banco de dados do seu diário de bordo, e a cópia feita antes falhou: {{reason}}\n\nSe você sair, nada é alterado.",
+    "quit": "Sair",
+    "update": "Atualizar mesmo assim"
   }
 }

@@ -87,5 +87,12 @@
     "quit": "Quitter WingLog",
     "tooltip": "WingLog",
     "tooltipTracking": "WingLog : vol en cours d’enregistrement"
+  },
+  "updateWithoutBackup": {
+    "title": "Aucune sauvegarde",
+    "message": "Impossible de faire une sauvegarde. Mettre à jour quand même, ou quitter ?",
+    "detail": "Cette version de WingLog modifie la base de données de votre carnet de vol, et la copie faite au préalable a échoué : {{reason}}\n\nSi vous quittez, rien n’est modifié.",
+    "quit": "Quitter",
+    "update": "Mettre à jour quand même"
   }
 }

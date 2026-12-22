@@ -87,5 +87,12 @@
     "quit": "WingLogを終了",
     "tooltip": "WingLog",
     "tooltipTracking": "WingLog：フライト記録中"
+  },
+  "updateWithoutBackup": {
+    "title": "バックアップなし",
+    "message": "バックアップを作成できませんでした。このまま更新しますか、それとも終了しますか？",
+    "detail": "このバージョンのWingLogはログブックのデータベースを変更しますが、その前に作成するコピーに失敗しました：{{reason}}\n\n終了すれば何も変更されません。",
+    "quit": "終了",
+    "update": "このまま更新"
   }
 }

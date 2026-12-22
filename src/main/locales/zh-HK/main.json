@@ -87,5 +87,12 @@
     "quit": "退出 WingLog",
     "tooltip": "WingLog",
     "tooltipTracking": "WingLog：正在記錄航班"
+  },
+  "updateWithoutBackup": {
+    "title": "沒有備份",
+    "message": "無法建立備份。仍要更新，還是結束？",
+    "detail": "此版本的 WingLog 會更改你飛行紀錄冊的資料庫，但更新前的副本建立失敗：{{reason}}\n\n如選擇結束，任何內容都不會更改。",
+    "quit": "結束",
+    "update": "仍要更新"
   }
 }

@@ -87,5 +87,12 @@
     "quit": "WingLog 종료",
     "tooltip": "WingLog",
     "tooltipTracking": "WingLog: 비행 기록 중"
+  },
+  "updateWithoutBackup": {
+    "title": "백업 없음",
+    "message": "백업을 만들 수 없었습니다. 그래도 업데이트할까요, 아니면 종료할까요?",
+    "detail": "이 버전의 WingLog는 로그북의 데이터베이스를 변경하는데, 먼저 만드는 사본이 실패했습니다: {{reason}}\n\n종료하면 아무것도 변경되지 않습니다.",
+    "quit": "종료",
+    "update": "그래도 업데이트"
   }
 }

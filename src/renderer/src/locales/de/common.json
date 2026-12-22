@@ -319,7 +319,7 @@
         "update-sim-pc": "WingLog auf dem Sim-PC ist älter als das auf diesem Computer, deshalb werden Logbuch und Flotte nicht abgeglichen. Aktualisiere WingLog auf dem Sim-PC."
       },
       "unreachableHelp": "Prüfe, ob die Adresse die ist, die der Sim-PC anzeigt, ob beide Computer im selben Netzwerk sind und ob die Firewall des Sim-PCs WingLog zulässt. Erlaube WingLog auf einem Mac unter Systemeinstellungen → Datenschutz & Sicherheit → Lokales Netzwerk.",
-      "offlineHelp": "Prüfe, ob WingLog auf dem Sim-PC läuft. Wenn sich die Adresse des Sim-PCs geändert hat (auf dem Sim-PC steht sie unter Geräte), vergiss ihn hier und füge ihn erneut hinzu.",
+      "offlineHelp": "Prüfe, ob WingLog auf dem Sim-PC läuft. Wenn sich die Adresse des Sim-PCs geändert hat (auf dem Sim-PC steht sie unter Geräte), verwende hier „Adresse ändern“.",
       "notSaved": "Die Kopplung konnte auf diesem Computer nicht gespeichert werden. Nach dem Schließen von WingLog musst du erneut koppeln."
     },
     "twin": {
@@ -361,6 +361,7 @@
       "simPcTitle": "Sim-PC",
       "simPcName": "Sim-PC",
       "forget": "Vergessen",
+      "changeAddress": "Adresse ändern",
       "forgetTitle": "Sim-PC vergessen?",
       "forgetBody": "Dieser Computer muss danach neu gekoppelt werden.",
       "phonesPairWithSimPc": "Handys und Tablets werden mit dem Sim-PC gekoppelt, nicht mit diesem Computer: Öffne am Sim-PC Einstellungen → Geräte → Gerät hinzufügen.",
