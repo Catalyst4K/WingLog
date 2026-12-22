@@ -6,6 +6,7 @@ import type { Feature, FeatureCollection, Point } from 'geojson'
 import { glidePosition } from '@shared/traffic-glide'
 import type { TrafficAircraft } from '@shared/ipc'
 import { mToFt, msToKt } from '../units'
+import { formatNumber } from '../app-locale'
 
 /** What a traffic symbol carries for the layers and the popup. */
 export interface TrafficFeatureProperties {
@@ -63,6 +64,6 @@ export function popupLines(properties: TrafficFeatureProperties, onGroundText: s
   const identity = [properties.aircraftIcao, route].filter((part) => part !== '').join(' · ')
   const motion = properties.onGround
     ? onGroundText
-    : `${Math.round(mToFt(properties.altitudeM)).toLocaleString()} ft · ${Math.round(msToKt(properties.groundSpeedMs))} kt`
+    : `${formatNumber(Math.round(mToFt(properties.altitudeM)))} ft · ${Math.round(msToKt(properties.groundSpeedMs))} kt`
   return [properties.callsign, identity, motion].filter((line) => line !== '')
 }

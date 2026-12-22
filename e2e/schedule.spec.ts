@@ -94,3 +94,67 @@ test('add a UTC departure and prefill Dispatch from Schedule', async () => {
     await cleanup()
   }
 })
+
+test('tabbing to Show on globe never covers either airport code', async () => {
+  const { app, window: page, cleanup } = await launchApp()
+  try {
+    await page.evaluate(async () => {
+      const aircraft = await window.winglog.aircraftCreate({ registration: 'G-TAB', icaoType: 'A320' })
+      await window.winglog.scheduleSave({
+        aircraftId: aircraft.id,
+        depIcao: 'EGLL',
+        arrIcao: 'VHHH',
+        flightNumber: '31',
+        scheduledOutUtc: '2031-04-05T07:30:00.000Z'
+      })
+    })
+    await page.reload()
+    await page.getByRole('tab', { name: 'Schedule' }).click()
+    const globeButton = page.getByRole('button', { name: 'Show on globe' })
+    const add = page.getByRole('button', { name: 'Add a flight' })
+    const touch = await page.evaluate(() => matchMedia('(any-pointer: coarse)').matches)
+
+    for (const width of [960, 1080, 1081, 1280]) {
+      await app.evaluate(
+        ({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0]!.setContentSize(w, 773),
+        width
+      )
+      await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width)
+      await page.mouse.move(0, 0)
+      await add.focus()
+      await page.keyboard.press('Tab')
+      await expect(globeButton).toBeFocused()
+      // The route's own text, not its cell, which keeps room for the button. The ring is 2px outside the button.
+      const overlap = await globeButton.evaluate((button) => {
+        const range = document.createRange()
+        const cell = button.parentElement!
+        range.setStart(cell, 0)
+        range.setEndBefore(button)
+        const text = range.getBoundingClientRect()
+        const box = button.getBoundingClientRect()
+        return { textRight: text.right, ringLeft: box.left - 2, opacity: getComputedStyle(button).opacity }
+      })
+      expect(overlap.opacity, `opacity at ${width}`).toBe('1')
+      expect(overlap.ringLeft, `focus ring at ${width}`).toBeGreaterThanOrEqual(overlap.textRight)
+      await page.keyboard.press('Tab')
+      await expect(globeButton).not.toBeFocused()
+      await page.keyboard.press('Shift+Tab')
+      await expect(globeButton).toBeFocused()
+
+      // Focus doesn't move the next column.
+      const column = page.getByText('G-TAB', { exact: true })
+      const focused = (await column.boundingBox())!.x
+      await globeButton.blur()
+      if (!touch) expect((await column.boundingBox())!.x, `next column at ${width}`).toBe(focused)
+    }
+
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(960, 773))
+    await expect.poll(() => page.evaluate(() => innerWidth)).toBe(960)
+    await globeButton.focus()
+    await page.keyboard.press('Enter')
+    await expect(page.locator('[data-scheduled]')).toHaveAttribute('data-pinned', 'true')
+    await expect(page.getByRole('img', { name: /Schedule/ })).toBeInViewport()
+  } finally {
+    await cleanup()
+  }
+})

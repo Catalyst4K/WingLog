@@ -3,6 +3,7 @@
 import {
   MAX_ZOOM,
   MIN_ZOOM,
+  blendRotation,
   greatCircleMidpoint,
   isVisible,
   prepareArc,
@@ -14,6 +15,7 @@ import {
   type ScreenPoint
 } from './globe-geometry'
 import { listSideSpace } from './list-layout'
+import { CURRENT_RING_PX, placeLabel } from './draw-globe'
 
 export interface GlobeBounds {
   left: number
@@ -147,4 +149,56 @@ export function homeGlobeObstacles(box: HTMLElement): GlobeBounds[] {
       bottom: rect.bottom - canvas.top + 4
     }
   })
+}
+
+/** The room a four-letter code takes beside its dot, and how finely the view is turned towards a covered airport. */
+const CODE_WIDTH_PX = 40
+const CLEARING_STEPS = 40
+
+/**
+ * @param point Where the current airport's dot is drawn.
+ * @param bounds The part of the box that can be seen.
+ * @param obstacles The glass panels over it.
+ * @returns True when the whole ring shows and its code has somewhere to go.
+ */
+export function airportClear(
+  [x, y]: ScreenPoint,
+  bounds: GlobeBounds,
+  obstacles: readonly GlobeBounds[]
+): boolean {
+  const ring = CURRENT_RING_PX + 1
+  const box = { left: x - ring, top: y - ring, right: x + ring, bottom: y + ring }
+  if (!insideGlobeBounds([box.left, box.top], bounds) || !insideGlobeBounds([box.right, box.bottom], bounds))
+    return false
+  const covered = obstacles.some(
+    (other) =>
+      box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top
+  )
+  return !covered && placeLabel([x, y], CODE_WIDTH_PX, 1, bounds, obstacles) !== null
+}
+
+/**
+ * The opening view, turned towards the current airport only as far as it takes to bring it out from behind the panels.
+ *
+ * @param opening The opening view.
+ * @param current The current airport.
+ * @param frame The globe's centre and radius.
+ * @param bounds The part of the box that can be seen.
+ * @param obstacles The glass panels over it.
+ * @returns The rotation to draw: `opening` when the airport is already clear.
+ */
+export function clearingRotation(
+  opening: GlobeRotation,
+  current: LonLat,
+  frame: { cx: number; cy: number; r: number },
+  bounds: GlobeBounds,
+  obstacles: readonly GlobeBounds[]
+): GlobeRotation {
+  const centred: GlobeRotation = [-current[0], -current[1]]
+  for (let step = 0; step <= CLEARING_STEPS; step++) {
+    const rotation = blendRotation(opening, centred, step / CLEARING_STEPS)
+    const { point, z } = projectPoint(current, { ...frame, rotation })
+    if (isVisible(z) && airportClear(point, bounds, obstacles)) return rotation
+  }
+  return opening
 }

@@ -39,7 +39,7 @@ import { NotTrackingCards, type FreeFlightOffer } from './track/NotTrackingCards
 import { useFlightOfp, useFreeFlightBanner, useTrackedFlights, useTrackTimes } from './track/use-track-state'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { useHostLinkStatus } from './app/use-host-link'
+import { simPcUnreachable, useHostLinkStatus } from './app/use-host-link'
 import { simReach } from './components/sim-reach'
 import { useNarrowWindow } from './hooks/use-narrow-window'
 import { uiMemory } from './ui-memory'
@@ -461,6 +461,7 @@ export function TrackView(props: {
             times={times}
             toolbar={toolbar}
             narrow={narrow}
+            simPcAway={simPcUnreachable(isClient, hostLink)}
             onCancel={handleCancelActive}
             onFinish={handleFinish}
             onAirportChanged={reload}

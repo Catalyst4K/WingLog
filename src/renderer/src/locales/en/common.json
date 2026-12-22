@@ -5,7 +5,17 @@
     "outOfTen": " / 10",
     "dangerousBanner_one": "Safe limit exceeded: {{list}} — a {{penalty}}-point penalty is already included above.",
     "dangerousBanner_other": "Safe limit exceeded: {{list}} — a {{penalty}}-point penalty is already included above.",
-    "dangerousBadge": "Dangerous (-{{penalty}})"
+    "dangerousBadge": "Dangerous (-{{penalty}})",
+    "tolerance": {
+      "noRunway": "Not available for this landing — no matched runway.",
+      "verticalSpeed": "Sweet spot: {{ideal}} fpm for this aircraft's wake category. A softer touchdown is barely penalized — score only reaches 0 if too firm, at {{zero}} fpm.",
+      "gForce": "Ideal: {{ideal}} g. Score reaches 0 at {{low}} g or {{high}} g.",
+      "pitch": "Ideal: {{ideal}}° nose-up. Score reaches 0 at {{low}}° or {{high}}°.",
+      "bank": "Ideal: {{ideal}}° (wings level). Score reaches 0 at ±{{tolerance}}°.",
+      "crab": "Ideal: {{ideal}}°. Score reaches 0 at ±{{tolerance}}°.",
+      "aimingPoint": "Ideal: touchdown on the aiming point. Score reaches 0 at the threshold ({{short}} short of the aiming point) or at {{long}} past it — this runway's own real touchdown-zone marking extent.",
+      "centreline": "Ideal: on the centreline. Score reaches 0 at {{distance}} off it — half this runway's real width."
+    }
   },
   "landingBadge": {
     "hard": "Hard",
@@ -61,7 +71,10 @@
       "metarWindSpeedHint": "Only the formatted wind line changes; the raw METAR on Dispatch stays as reported.",
       "landingDistances": "Landing distances",
       "landingDistancesHint": "Used on a flight’s landing card and touchdown diagram.",
-      "moreInfoFor": "More info about {{label}}"
+      "moreInfoFor": "More info about {{label}}",
+      "flightTimes": "Flight times",
+      "localTime": "Local",
+      "flightTimesHint": "Used for finished flights: the Logbook, aircraft pages, Home and Stats. Schedule, Dispatch and Track stay in UTC. Local is this computer’s time."
     },
     "tracking": {
       "cardTitle": "Tracking",
@@ -1109,6 +1122,11 @@
   },
   "gsxRemoteView": {
     "title": "Ground services"
+  },
+  "simPcAway": {
+    "unreachable": "Can’t reach the sim PC. This page returns once it’s connected again.",
+    "unpaired": "No sim PC is paired. Connect to one in Settings → Devices.",
+    "track": "Can’t reach the sim PC. These are the last readings it sent."
   },
   "gsxRemotePanel": {
     "noStandPicture": "Stand diagram unavailable at this position.",

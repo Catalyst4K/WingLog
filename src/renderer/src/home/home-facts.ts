@@ -4,8 +4,11 @@
  */
 
 import type { TFunction } from 'i18next'
-import type { HomeRecords } from '@shared/ipc'
-import { formatDuration } from '../track-times'
+import type { FlightTimes, HomeRecords } from '@shared/ipc'
+import { appLocale } from '../app-locale'
+import { formatDay, timeZoneFor } from '../format-day'
+import { dateLanguage } from '../schedule/schedule-format'
+import { formatFlightLength } from '../track-times'
 import { msToFpm } from '../units'
 
 /** A record by name: the seven that take turns on Home, then the two only the Stats view shows. */
@@ -27,8 +30,6 @@ export const ALL_RECORDS: readonly RecordKey[] = [...ROTATING_FACTS, 'busiestMon
 
 /** A route counts as the most flown only once it has been flown this often: one flight makes every route the most flown. */
 const MOST_FLOWN_ROUTE_MIN_FLIGHTS = 2
-
-const MS_PER_MINUTE = 60_000
 
 /**
  * Whether a record has something to show: it exists, and on Home the most flown route has been flown at least twice (the Stats view
@@ -76,6 +77,7 @@ export interface RecordWords {
  * @param t The translation function.
  * @param language The app's language, for dates.
  * @param place Where it is said: Home's one-line fact or the Stats view's list.
+ * @param times Whether a flight's day is read in UTC or this computer's time.
  * @returns The words, or null when the record has nothing to show.
  */
 export function recordWords(
@@ -83,10 +85,11 @@ export function recordWords(
   key: RecordKey,
   t: TFunction,
   language: string,
-  place: 'home' | 'stats'
+  place: 'home' | 'stats',
+  times: FlightTimes
 ): RecordWords | null {
   if (!hasRecord(records, key, place)) return null
-  const said = SAY[key](records, { t, language, place })
+  const said = SAY[key](records, { t, language, place, times })
   return said && { label: t(`home.records.${place}.${key}`), ...said }
 }
 
@@ -95,6 +98,7 @@ interface Saying {
   t: TFunction
   language: string
   place: 'home' | 'stats'
+  times: FlightTimes
 }
 
 /** A record's words but its label, the same everywhere it is said. */
@@ -111,7 +115,7 @@ const SAY: Record<RecordKey, (records: HomeRecords, saying: Saying) => Said | nu
   longestFlight: ({ longestFlight: flight }) =>
     flight && {
       value: flightAndRoute(flight),
-      detail: formatDuration(flight.blockMinutes * MS_PER_MINUTE),
+      detail: formatFlightLength(flight.blockMinutes),
       flightId: flight.flightId
     },
   favouriteType: ({ favouriteType: type }, { t }) =>
@@ -134,11 +138,11 @@ const SAY: Record<RecordKey, (records: HomeRecords, saying: Saying) => Said | nu
     },
   countriesVisited: ({ countriesVisited: countries }) =>
     countries && { value: String(countries.count), detail: null, flightId: null },
-  firstFlight: ({ firstFlight: flight }, { language, place }) =>
+  firstFlight: ({ firstFlight: flight }, { place, times }) =>
     flight && {
       // Home's one line has room for the flight number alone.
       value: place === 'home' ? (flight.flightNumber ?? flightAndRoute(flight)) : flightAndRoute(flight),
-      detail: flight.dateUtc ? formatDay(flight.dateUtc, language) : null,
+      detail: flight.dateUtc ? formatDay(flight.dateUtc, times) : null,
       flightId: flight.flightId
     },
   busiestMonth: ({ busiestMonth: month }, { t, language }) =>
@@ -173,22 +177,6 @@ function flightAndRoute(flight: { flightNumber: string | null; depIcao: string; 
 }
 
 /**
- * A day, as the records say it.
- *
- * @param iso An ISO date-time.
- * @param language The app's language.
- * @returns For example "19 Oct 2025".
- */
-export function formatDay(iso: string, language: string): string {
-  return new Date(iso).toLocaleDateString(language, {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC'
-  })
-}
-
-/**
  * A month, as the records say it.
  *
  * @param month YYYY-MM.
@@ -196,7 +184,7 @@ export function formatDay(iso: string, language: string): string {
  * @returns For example "April 2026".
  */
 export function formatMonth(month: string, language: string): string {
-  return new Date(`${month}-01T00:00:00Z`).toLocaleDateString(language, {
+  return new Date(`${month}-01T00:00:00Z`).toLocaleDateString(dateLanguage(language), {
     month: 'long',
     year: 'numeric',
     timeZone: 'UTC'
@@ -204,21 +192,20 @@ export function formatMonth(month: string, language: string): string {
 }
 
 /**
- * A date as the pane's corner says it: the day and month, with the year when it isn't this year. In UTC, as the Stats view gives dates,
- * so the two never disagree by a day.
+ * A date as the pane's corner says it: the day and month, with the year when it isn't this year.
  *
  * @param iso An ISO date-time.
- * @param language The app's language.
+ * @param times UTC or this computer's time, as the Stats view gives dates, so the two never disagree by a day.
  * @param now The time now, given so a test can choose.
  * @returns For example "17 Dec".
  */
-export function shortDate(iso: string, language: string, now: Date = new Date()): string {
+export function shortDate(iso: string, times: FlightTimes, now: Date = new Date()): string {
   const date = new Date(iso)
-  const thisYear = date.getUTCFullYear() === now.getUTCFullYear()
-  return date.toLocaleDateString(language, {
+  const year = (of: Date): number => (times === 'utc' ? of.getUTCFullYear() : of.getFullYear())
+  return date.toLocaleDateString(appLocale(), {
     day: 'numeric',
     month: 'short',
-    timeZone: 'UTC',
-    ...(thisYear ? {} : { year: 'numeric' })
+    timeZone: timeZoneFor(times),
+    ...(year(date) === year(now) ? {} : { year: 'numeric' })
   })
 }

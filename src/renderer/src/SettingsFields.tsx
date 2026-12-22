@@ -12,6 +12,7 @@ import type {
   AltitudeUnit,
   AppLanguage,
   LandingDistanceUnit,
+  FlightTimes,
   MapLanguage,
   TrackingSettings,
   WeightUnit,
@@ -156,6 +157,8 @@ export interface UnitsFieldsProps {
   onWindSpeedUnitChange: (unit: WindSpeedUnit) => void
   landingDistanceUnit: LandingDistanceUnit
   onLandingDistanceUnitChange: (unit: LandingDistanceUnit) => void
+  flightTimes: FlightTimes
+  onFlightTimesChange: (times: FlightTimes) => void
   mapLanguage: MapLanguage
   onMapLanguageChange: (language: MapLanguage) => void
   appLanguage: AppLanguage
@@ -241,6 +244,17 @@ export function UnitRows(
         hintAriaLabel={t('settingsView.units.moreInfoFor', {
           label: t('settingsView.units.landingDistances')
         })}
+      />
+      <SegmentedRow
+        label={t('settingsView.units.flightTimes')}
+        value={props.flightTimes}
+        options={[
+          { value: 'utc', label: 'UTC' },
+          { value: 'local', label: t('settingsView.units.localTime') }
+        ]}
+        onChange={props.onFlightTimesChange}
+        hint={t('settingsView.units.flightTimesHint')}
+        hintAriaLabel={t('settingsView.units.moreInfoFor', { label: t('settingsView.units.flightTimes') })}
       />
     </>
   )

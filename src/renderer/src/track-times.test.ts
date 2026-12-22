@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   computeTrackTimes,
   formatDuration,
+  formatFlightLength,
   formatElapsed,
   formatUtcTime,
   remainingRouteNm
@@ -117,5 +118,14 @@ describe('formatting', () => {
     expect(formatElapsed((8 * 3600 + 47 * 60 + 12) * 1000)).toBe('8:47:12')
     expect(formatElapsed((13 * 3600 + 5 * 60 + 9) * 1000)).toBe('13:05:09')
     expect(formatElapsed(null)).toBe('--:--:--')
+  })
+})
+
+describe('formatFlightLength', () => {
+  it('writes a flight’s length the way every list and page does, or a dash without one', () => {
+    expect(formatFlightLength(91)).toBe('1:31')
+    expect(formatFlightLength(0)).toBe('0:00')
+    expect(formatFlightLength(90.6)).toBe('1:31')
+    expect(formatFlightLength(null)).toBe('—')
   })
 })

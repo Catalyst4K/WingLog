@@ -1,5 +1,6 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { formatMinutes } from './units'
+import { formatFlightLength } from './track-times'
+import { formatClock } from './format-day'
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
@@ -806,9 +807,9 @@ describe('LogbookView list', () => {
     const row = (await screen.findByText('NARROW1')).closest('tr') as HTMLElement
     const blockCell = within(row).getAllByRole('cell')[4]
     expect(blockCell.querySelector('[data-layout="narrow"]')?.textContent).toBe(
-      `${formatMinutes(97)}\u00a0block`
+      `${formatFlightLength(97)}\u00a0block`
     )
-    expect(blockCell.querySelector('[data-layout="wide"]')?.textContent).toBe(formatMinutes(97))
+    expect(blockCell.querySelector('[data-layout="wide"]')?.textContent).toBe(formatFlightLength(97))
   })
 
   it('marks a landing in the list by its tinted score alone: no light beside it, even for a firm or hard touchdown', async () => {
@@ -1292,15 +1293,14 @@ describe('FlightDetail', () => {
 
     expect(await screen.findByRole('heading', { name: 'TA100' })).toBeInTheDocument()
     expect(screen.getByText(/G-ONE · A320/)).toBeInTheDocument()
-    expect(screen.getByText('2h 0m')).toBeInTheDocument() // block minutes: 120
-    expect(screen.getByText('1h 40m')).toBeInTheDocument() // air minutes: 100
+    expect(screen.getByText('2:00')).toBeInTheDocument() // block minutes: 120
+    expect(screen.getByText('1:40')).toBeInTheDocument() // air minutes: 100
   })
 
   describe('go-arounds (approach-phase.md, decision D1)', () => {
     const FIRST = '2026-02-01T10:40:00.000Z'
     const SECOND = '2026-02-01T11:05:00.000Z'
-    const clock = (iso: string): string =>
-      new Date(iso).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+    const clock = (iso: string): string => formatClock(iso, 'utc')
 
     async function openFlight(goAroundsJson: string | null): Promise<void> {
       setWinglog({
@@ -1923,7 +1923,7 @@ describe('A flight as a map page (glass-map-pages.md step 2, board 14)', () => {
     ).toBeTruthy()
     expect(sheet.compareDocumentPosition(controls) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     // The sheet holds the summary strip; the map is out of it.
-    expect(within(sheet).getByText('2h 0m')).toBeInTheDocument()
+    expect(within(sheet).getByText('2:00')).toBeInTheDocument()
   })
 
   it('heads the map buttons with Key, under the sheet with nothing at the bottom right', async () => {

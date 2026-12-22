@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AppCapabilities, FlightSuggestions, HostLinkStatus, WingLogApi } from '@shared/ipc'
 import { CapabilitiesContext } from '../app/capabilities-context'
 import { HomeView } from './HomeView'
+import { FlightTimesContext } from '../app/flight-times-context'
+import i18n from '../i18n'
 import { FADE_BACK_DELAY_MS } from './use-glass-fade'
 import {
   EMPTY_HOME_STATS,
@@ -98,9 +100,12 @@ beforeEach(() => {
   vi.spyOn(Math, 'random').mockReturnValue(0)
 })
 
-afterEach(() => {
+afterEach(async () => {
   vi.restoreAllMocks()
   vi.useRealTimers()
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+  await i18n.changeLanguage('en')
 })
 
 describe('HomeView', () => {
@@ -143,6 +148,34 @@ describe('HomeView', () => {
     expect(actions.onOpenFlight).toHaveBeenCalledWith(3)
     // Read for the newest flight only.
     expect(window.winglog.logbookListLandings).toHaveBeenCalledWith(3)
+  })
+
+  it('writes the last flight’s day in German and in local time when that is chosen', async () => {
+    // 23:30 UTC on 17 December: already the 18th in Hong Kong.
+    vi.stubGlobal('navigator', { languages: ['de-DE'] })
+    vi.stubEnv('TZ', 'Asia/Hong_Kong')
+    await i18n.changeLanguage('de')
+    setWinglog({
+      logbookListCompletedFlights: vi
+        .fn()
+        .mockResolvedValue([makeLogbookFlight({ id: 3, actualInUtc: '2026-12-17T23:30:00.000Z' })])
+    })
+    render(
+      <FlightTimesContext.Provider value="local">
+        <HomeView
+          hasDraft={false}
+          onOpenTrack={vi.fn()}
+          onOpenDispatch={vi.fn()}
+          onPlanRoute={vi.fn()}
+          onOpenFlight={vi.fn()}
+          onOpenStats={vi.fn()}
+          onConnect={vi.fn()}
+        />
+      </FlightTimesContext.Provider>
+    )
+    const last = await screen.findByRole('button', { name: /BAW31/ })
+    expect(screen.getByTestId('home-flight-pane')).toHaveTextContent(/18\. Dez/)
+    expect(last).toHaveTextContent('12:22')
   })
 
   it('suggests where to fly from the current airport, most flown first, each planning its own route', async () => {

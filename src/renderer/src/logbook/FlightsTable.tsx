@@ -15,7 +15,9 @@ import { displayIcao } from '../display-icao'
 import { LandingScoreBadge } from '../LandingScoreBadge'
 import { RowFigure } from '../RowFigure'
 import { SortableHead } from '../SortableHead'
-import { formatMinutes, formatWeight } from '../units'
+import { useFlightTimes } from '../app/flight-times-context'
+import { formatFlightLength } from '../track-times'
+import { formatWeight } from '../units'
 import { LIST_ROW_CLASS, listRowProps } from '../components/list-row'
 import { formatDay } from '../format-day'
 import type { RowFocusHandlers } from '../globe/use-list-focus'
@@ -55,6 +57,7 @@ export function FlightsTable(props: {
   pinnedId?: number | null
 }): React.JSX.Element {
   const { t } = useTranslation()
+  const times = useFlightTimes()
   const pairing = useClientPairing()
   if (props.loading) {
     return (
@@ -123,7 +126,7 @@ export function FlightsTable(props: {
                 className={`${LIST_ROW_CLASS} flex flex-wrap items-center gap-x-2.5 gap-y-0.5 px-2 py-2.5 after:order-4 after:h-0 after:basis-full after:content-[''] @3xl:table-row @3xl:p-0 @3xl:after:hidden`}
               >
                 <TableCell className="order-5 p-0 text-[13px] text-muted-foreground whitespace-nowrap pl-[30px] @3xl:p-2 @3xl:pl-2">
-                  {formatDay(f.actualOutUtc)}
+                  {formatDay(f.actualOutUtc, times)}
                 </TableCell>
                 <TableCell className="order-1 p-0 @3xl:order-none @3xl:p-2">
                   {/* The badges drop to a second line when the column is too narrow, never over the route. */}
@@ -155,7 +158,7 @@ export function FlightsTable(props: {
                 </TableCell>
                 <TableCell className="order-5 p-0 text-[13px] text-muted-foreground @3xl:p-2 @3xl:text-[length:inherit] before:mr-2.5 before:content-['·'] @3xl:before:content-none font-mono @3xl:text-right @3xl:text-sm">
                   <RowFigure
-                    figure={formatMinutes(f.blockMinutes)}
+                    figure={formatFlightLength(f.blockMinutes)}
                     words={(time) => t('logbookView.listRow.block', { time })}
                   />
                 </TableCell>

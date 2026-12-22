@@ -45,6 +45,8 @@ function props(overrides: Partial<SetupDialogProps> = {}): SetupDialogProps {
     onWindSpeedUnitChange: vi.fn(),
     landingDistanceUnit: 'ft',
     onLandingDistanceUnitChange: vi.fn(),
+    flightTimes: 'utc',
+    onFlightTimesChange: vi.fn(),
     mapLanguage: 'en',
     onMapLanguageChange: vi.fn(),
     appLanguage: 'system',

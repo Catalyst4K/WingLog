@@ -10,12 +10,13 @@ import { Button } from '@/components/ui/button'
 import { winglogApi } from '../data/winglog-api'
 import { asyncHandler, runAsync } from '../report-error'
 import { SettingRow } from './ui/SettingsCard'
+import { appLocale } from '../app-locale'
 
 /**
  * @returns The row, or nothing until the status is read.
  */
 export function AtcAreasRow(): React.JSX.Element | null {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const [status, setStatus] = useState<AtcAreasStatus | null>(null)
   const [checking, setChecking] = useState(false)
   const [result, setResult] = useState<AtcAreasCheck | null>(null)
@@ -27,7 +28,7 @@ export function AtcAreasRow(): React.JSX.Element | null {
   if (!status) return null
   const when = status.checkedAt
     ? t('settingsView.onlineNetwork.atcAreasChecked', {
-        when: new Date(status.checkedAt).toLocaleDateString(i18n.language, { dateStyle: 'medium' })
+        when: new Date(status.checkedAt).toLocaleDateString(appLocale(), { dateStyle: 'medium' })
       })
     : t('settingsView.onlineNetwork.atcAreasNeverChecked')
   const inUse = t('settingsView.onlineNetwork.atcAreasInUse', {

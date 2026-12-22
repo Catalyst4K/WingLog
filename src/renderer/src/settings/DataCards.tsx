@@ -10,6 +10,7 @@ import { asyncHandler } from '../report-error'
 import { SettingRow, SettingsCard, SettingsSection } from './ui/SettingsCard'
 import { ForgotPassword } from './ForgotPassword'
 import type { CloudSyncState, DataTransferState } from './use-settings-state'
+import { formatDate } from '../fleet/fleet-format'
 
 const DATA_FORMATS = [
   { value: 'csv', label: 'CSV' },
@@ -181,7 +182,9 @@ function CloudAccount(props: { sync: CloudSyncState }): React.JSX.Element {
       <SettingRow
         label={
           status.lastSyncedAt
-            ? t('settingsView.cloudSync.lastSynced', { date: new Date(status.lastSyncedAt).toLocaleString() })
+            ? t('settingsView.cloudSync.lastSynced', {
+                date: formatDate(new Date(status.lastSyncedAt).toISOString())
+              })
             : t('settingsView.cloudSync.neverSyncedYet')
         }
       >

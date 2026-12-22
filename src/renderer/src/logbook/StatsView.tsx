@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { formatNumber } from '../app-locale'
 import { METRES_PER_NM } from '@shared/geo'
 import type { HomeStats } from '@shared/ipc'
 import { SectionHeading } from '@/components/SectionHeading'
@@ -16,6 +17,8 @@ import { winglogApi } from '../data/winglog-api'
 import { ALL_RECORDS, ROTATING_FACTS, recordWords, type RecordKey } from '../home/home-facts'
 import { reportError } from '../report-error'
 import { LoadFailedCard } from '../home/HomePane'
+import { appLocale } from '../app-locale'
+import { useFlightTimes } from '../app/flight-times-context'
 
 const MINUTES_PER_HOUR = 60
 
@@ -104,8 +107,7 @@ function Stats(props: { stats: HomeStats; onOpenFlight: (flightId: number) => vo
  * @returns The element.
  */
 function Totals(props: { stats: HomeStats }): React.JSX.Element {
-  const { t, i18n } = useTranslation()
-  const number = new Intl.NumberFormat(i18n.language)
+  const { t } = useTranslation()
   const { totals } = props.stats
   const hours = Math.floor(totals.blockMinutes / MINUTES_PER_HOUR)
   const nm = Math.round(totals.distanceM / METRES_PER_NM)
@@ -123,7 +125,7 @@ function Totals(props: { stats: HomeStats }): React.JSX.Element {
         <div key={label} className="flex flex-col-reverse">
           <dt className="text-[13px] text-muted-foreground">{label}</dt>
           <dd className="m-0 font-display text-[28px] leading-tight font-bold tracking-[-0.01em] tabular-nums">
-            {number.format(value)}
+            {formatNumber(value)}
           </dd>
         </div>
       ))}
@@ -139,9 +141,10 @@ function Totals(props: { stats: HomeStats }): React.JSX.Element {
  */
 function Records(props: { stats: HomeStats; onOpenFlight: (flightId: number) => void }): React.JSX.Element {
   const { t, i18n } = useTranslation()
+  const times = useFlightTimes()
   const rotating = new Set<RecordKey>(ROTATING_FACTS)
   const rows = ALL_RECORDS.flatMap((key) => {
-    const words = recordWords(props.stats.records, key, t, i18n.language, 'stats')
+    const words = recordWords(props.stats.records, key, t, i18n.language, 'stats', times)
     return words ? [{ key, words }] : []
   })
   return (
@@ -200,7 +203,7 @@ function Records(props: { stats: HomeStats; onOpenFlight: (flightId: number) => 
  * @returns The element.
  */
 function Months(props: { months: HomeStats['months'] }): React.JSX.Element {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const most = Math.max(1, ...props.months.map((m) => m.flights))
   return (
     <section>
@@ -208,7 +211,7 @@ function Months(props: { months: HomeStats['months'] }): React.JSX.Element {
       <ol className="m-0 flex h-40 list-none gap-1.5 p-0 pt-5">
         {props.months.map((month, i) => {
           const date = new Date(`${month.month}-01T00:00:00Z`)
-          const name = date.toLocaleDateString(i18n.language, { month: 'short', timeZone: 'UTC' })
+          const name = date.toLocaleDateString(appLocale(), { month: 'short', timeZone: 'UTC' })
           const showYear = i === 0 || date.getUTCMonth() === 0
           return (
             <li key={month.month} className="flex h-full min-w-0 flex-1 flex-col items-center">

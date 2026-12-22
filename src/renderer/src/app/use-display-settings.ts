@@ -7,6 +7,7 @@ import type {
   AppLanguage,
   Background,
   LandingDistanceUnit,
+  FlightTimes,
   MapLanguage,
   Theme,
   WeightUnit,
@@ -27,6 +28,7 @@ export interface DisplaySettings {
   mapLanguage: MapLanguage
   appLanguage: AppLanguage
   landingDistanceUnit: LandingDistanceUnit
+  flightTimes: FlightTimes
   theme: Theme
   /** Whether the dark theme is on, once 'system' is resolved: the sky needs to know. */
   dark: boolean
@@ -44,6 +46,7 @@ export interface DisplaySettings {
   onAltitudeUnitChange: (unit: AltitudeUnit) => Promise<void>
   onWindSpeedUnitChange: (unit: WindSpeedUnit) => Promise<void>
   onLandingDistanceUnitChange: (unit: LandingDistanceUnit) => Promise<void>
+  onFlightTimesChange: (times: FlightTimes) => Promise<void>
   onMapLanguageChange: (language: MapLanguage) => Promise<void>
   onAppLanguageChange: (language: AppLanguage) => Promise<void>
   onThemeChange: (theme: Theme) => Promise<void>
@@ -142,6 +145,7 @@ export function useDisplaySettings(): DisplaySettings {
   const [mapLanguage, setMapLanguage] = useState<MapLanguage>('en')
   const [appLanguage, setAppLanguage] = useState<AppLanguage>('system')
   const [landingDistanceUnit, setLandingDistanceUnit] = useState<LandingDistanceUnit>('ft')
+  const [flightTimes, setFlightTimes] = useState<FlightTimes>('utc')
   const [theme, setTheme] = useState<Theme>('system')
   const [background, setBackground] = useState<Background>('timeOfDay')
   const [gsxRemoteEnabled, setGsxRemoteEnabled] = useState(false)
@@ -151,6 +155,7 @@ export function useDisplaySettings(): DisplaySettings {
   useStoredUnits(setWeightUnit, setAltitudeUnit, setWindSpeedUnit, setLandingDistanceUnit)
 
   useEffect(() => {
+    runAsync('App settingsGetFlightTimes', winglogApi().settingsGetFlightTimes().then(setFlightTimes))
     runAsync('App settingsGetMapLanguage', winglogApi().settingsGetMapLanguage().then(setMapLanguage))
     runAsync('App settingsGetTheme', winglogApi().settingsGetTheme().then(setTheme))
     runAsync('App settingsGetBackground', winglogApi().settingsGetBackground().then(setBackground))
@@ -186,6 +191,7 @@ export function useDisplaySettings(): DisplaySettings {
     mapLanguage,
     appLanguage,
     landingDistanceUnit,
+    flightTimes,
     theme,
     dark,
     background,
@@ -208,6 +214,10 @@ export function useDisplaySettings(): DisplaySettings {
     onLandingDistanceUnitChange: async (unit) => {
       setLandingDistanceUnit(unit)
       await winglogApi().settingsSetLandingDistanceUnit(unit)
+    },
+    onFlightTimesChange: async (times) => {
+      setFlightTimes(times)
+      await winglogApi().settingsSetFlightTimes(times)
     },
     onMapLanguageChange: async (language) => {
       setMapLanguage(language)

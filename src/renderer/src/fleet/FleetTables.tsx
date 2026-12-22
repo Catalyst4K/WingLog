@@ -4,6 +4,7 @@ import { ShowOnGlobeButton } from '../components/ShowOnGlobeButton'
 import type { Airline } from '@shared/ipc'
 import { AirlineMark } from '../airlines/AirlineMark'
 import { useTranslation } from 'react-i18next'
+import { formatDay } from '../format-day'
 import type { TFunction } from 'i18next'
 import type { Aircraft, AircraftLastParked, FleetStats } from '@shared/ipc'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -12,7 +13,8 @@ import { SortableHead } from '../SortableHead'
 import { LIST_ROW_CLASS, listRowProps } from '../components/list-row'
 import type { RowFocusHandlers } from '../globe/use-list-focus'
 import { AirlineLabel } from './DetailCards'
-import { airportAndStand, formatDate } from './fleet-format'
+import { airportAndStand } from './fleet-format'
+import { formatNumber } from '../app-locale'
 
 export type FleetSortKey = 'registration' | 'type' | 'airline' | 'location' | 'stand' | 'hours' | 'flights'
 
@@ -79,7 +81,7 @@ export function ActiveFleetTable(props: {
               icao,
               props.lastParked.find((p) => p.aircraftId === a.id)
             )
-            const hours = s ? s.totalHours.toFixed(1) : '0.0'
+            const hours = formatNumber(s?.totalHours ?? 0, 1)
             const cycles = s?.totalCycles ?? 0
             const focus = props.rowFocus?.(a)
             return (
@@ -162,7 +164,7 @@ function RetiredStatus(props: {
     return (
       <>
         {t('fleetView.retiredStatus', {
-          date: a.retiredAt ? t('fleetView.detail.retiredOn', { date: formatDate(a.retiredAt) }) : ''
+          date: a.retiredAt ? t('fleetView.detail.retiredOn', { date: formatDay(a.retiredAt, 'local') }) : ''
         })}
       </>
     )

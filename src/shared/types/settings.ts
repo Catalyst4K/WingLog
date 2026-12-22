@@ -169,6 +169,12 @@ export type AppLanguage =
  */
 export type LandingDistanceUnit = 'ft' | 'm'
 
+/**
+ * How finished flights' dates and times are written: in UTC, as flown, or in this computer's own time. Each computer keeps its own choice.
+ * Schedule, Dispatch and Track are always UTC.
+ */
+export type FlightTimes = 'utc' | 'local'
+
 /** The app's tabs — also the native menu bar's top-level items, see main/menu.ts. */
 export type AppPage =
   'home' | 'fleet' | 'schedule' | 'dispatch' | 'track' | 'gsx' | 'beyondatc' | 'logbook' | 'settings'

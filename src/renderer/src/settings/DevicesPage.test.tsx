@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import type { AppCapabilities, HostLinkStatus, LanDevice, LanSettings, LanStatus } from '@shared/ipc'
 import { CapabilitiesProvider } from '../app/capabilities'
 import { DevicesPage } from './DevicesPage'
+import { formatDate } from '../fleet/fleet-format'
 
 const HOST: AppCapabilities = { runMode: 'host', canHostSim: true, multiDevice: true }
 const MAC: AppCapabilities = { runMode: 'client', canHostSim: false, multiDevice: true }
@@ -125,7 +126,9 @@ describe('DevicesPage on the sim PC', () => {
     expect(mac.querySelector('[data-slot="status-light"]')).toHaveAttribute('data-state', 'green')
     const ipad = rowOf('iPad')
     expect(within(ipad).getByText('Phone or tablet')).toBeInTheDocument()
-    expect(within(ipad).getByText(`Last seen ${new Date(TWO_DAYS_AGO).toLocaleString()}`)).toBeInTheDocument()
+    expect(
+      within(ipad).getByText(`Last seen ${formatDate(new Date(TWO_DAYS_AGO).toISOString())}`)
+    ).toBeInTheDocument()
     const ring = ipad.querySelector('[data-slot="status-light"]')
     expect(ring).toHaveAttribute('data-state', 'off')
     expect(ring?.firstElementChild).toHaveClass('bg-transparent')

@@ -14,6 +14,7 @@ import type {
   GsxRemoteSettings,
   GsxSettings,
   LandingDistanceUnit,
+  FlightTimes,
   MapLanguage,
   Theme,
   Background,
@@ -38,6 +39,7 @@ const APP_LANGUAGE_KEY = 'appLanguage'
 // missing from a copy of this list, and choosing either looked fine but was never saved.
 const APP_LANGUAGES: readonly AppLanguage[] = APP_LANGUAGE_OPTIONS.map((option) => option.value)
 const LANDING_DISTANCE_UNIT_KEY = 'landingDistanceUnit'
+const FLIGHT_TIMES_KEY = 'flightTimes'
 const THEME_KEY = 'theme'
 const BACKGROUND_KEY = 'background'
 const RUN_MODE_KEY = 'runMode'
@@ -249,6 +251,26 @@ export function getLandingDistanceUnit(db: WingLogDb): LandingDistanceUnit {
  */
 export function setLandingDistanceUnit(db: WingLogDb, unit: LandingDistanceUnit): void {
   setSetting(db, LANDING_DISTANCE_UNIT_KEY, unit)
+}
+
+/**
+ * How finished flights' times are written: UTC unless this computer chose its own time.
+ *
+ * @param db The database.
+ * @returns 'utc' or 'local'.
+ */
+export function getFlightTimes(db: WingLogDb): FlightTimes {
+  return getSetting(db, FLIGHT_TIMES_KEY) === 'local' ? 'local' : 'utc'
+}
+
+/**
+ * Stores how finished flights' times are written.
+ *
+ * @param db The database.
+ * @param times 'utc' or 'local'.
+ */
+export function setFlightTimes(db: WingLogDb, times: FlightTimes): void {
+  setSetting(db, FLIGHT_TIMES_KEY, times)
 }
 
 /**

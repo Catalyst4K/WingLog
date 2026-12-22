@@ -1,9 +1,8 @@
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import i18n from '../i18n'
 import {
   ALL_RECORDS,
   ROTATING_FACTS,
-  formatDay,
   formatMonth,
   hasRecord,
   pickFact,
@@ -15,6 +14,7 @@ import { EMPTY_HOME_STATS, HOME_STATS } from './test-home-data'
 const t = i18n.t.bind(i18n)
 
 beforeAll(async () => {
+  vi.stubGlobal('navigator', { languages: ['en-GB'] })
   await i18n.changeLanguage('en')
 })
 
@@ -57,7 +57,7 @@ describe('which facts can take their turn', () => {
 describe('recordWords', () => {
   const records = HOME_STATS.records
   const say = (key: Parameters<typeof recordWords>[1], place: 'home' | 'stats' = 'stats') =>
-    recordWords(records, key, t, 'en-GB', place)
+    recordWords(records, key, t, 'en-GB', place, 'utc')
 
   it('says each record with its value and detail, and names the flight to open where there is one', () => {
     expect(say('mostFlownRoute', 'home')).toEqual({
@@ -68,8 +68,10 @@ describe('recordWords', () => {
     })
     // The Stats view says a route flown once; Home does not.
     const once = { ...records, mostFlownRoute: { depIcao: 'EGLL', arrIcao: 'VHHH', flights: 1 } }
-    expect(recordWords(once, 'mostFlownRoute', t, 'en-GB', 'stats')).toMatchObject({ detail: '1 time' })
-    expect(recordWords(once, 'mostFlownRoute', t, 'en-GB', 'home')).toBeNull()
+    expect(recordWords(once, 'mostFlownRoute', t, 'en-GB', 'stats', 'utc')).toMatchObject({
+      detail: '1 time'
+    })
+    expect(recordWords(once, 'mostFlownRoute', t, 'en-GB', 'home', 'utc')).toBeNull()
     expect(say('longestFlight')).toEqual({
       label: 'Longest flight',
       value: 'BAW31 EGLL → VHHH',
@@ -95,13 +97,16 @@ describe('recordWords', () => {
 
   it('names a flight with no number by its route, and leaves the date out when there is none', () => {
     const plain = { ...records.firstFlight!, flightNumber: null, dateUtc: null }
-    expect(recordWords({ ...records, firstFlight: plain }, 'firstFlight', t, 'en-GB', 'home')).toMatchObject({
+    expect(
+      recordWords({ ...records, firstFlight: plain }, 'firstFlight', t, 'en-GB', 'home', 'utc')
+    ).toMatchObject({
       value: 'EGLL → VHHH',
       detail: null
     })
     const landing = { ...records.smoothestLanding!, flightNumber: null }
     expect(
-      recordWords({ ...records, smoothestLanding: landing }, 'smoothestLanding', t, 'en-GB', 'stats')?.detail
+      recordWords({ ...records, smoothestLanding: landing }, 'smoothestLanding', t, 'en-GB', 'stats', 'utc')
+        ?.detail
     ).toBe('VHHH → WSSS at WSSS')
   })
 
@@ -111,20 +116,19 @@ describe('recordWords', () => {
       favouriteType: { icaoType: 'A320', flights: 1 },
       mostVisitedAirport: { icao: 'EGLL', visits: 1 }
     }
-    expect(recordWords(single, 'favouriteType', t, 'en-GB', 'stats')?.detail).toBe('1 flight')
-    expect(recordWords(single, 'mostVisitedAirport', t, 'en-GB', 'stats')?.detail).toBe(
+    expect(recordWords(single, 'favouriteType', t, 'en-GB', 'stats', 'utc')?.detail).toBe('1 flight')
+    expect(recordWords(single, 'mostVisitedAirport', t, 'en-GB', 'stats', 'utc')?.detail).toBe(
       '1 arrival or departure'
     )
   })
 
   it('has nothing to say for a record the logbook cannot give', () => {
-    expect(recordWords(EMPTY_HOME_STATS.records, 'longestFlight', t, 'en-GB', 'stats')).toBeNull()
+    expect(recordWords(EMPTY_HOME_STATS.records, 'longestFlight', t, 'en-GB', 'stats', 'utc')).toBeNull()
   })
 })
 
 describe('dates', () => {
   it('says a day and a month in the app’s language, in UTC', () => {
-    expect(formatDay('2025-10-19T23:30:00.000Z', 'en-GB')).toBe('19 Oct 2025')
     expect(formatMonth('2026-04', 'en-GB')).toBe('April 2026')
     expect(formatMonth('2026-04', 'de')).toBe('April 2026')
     expect(formatMonth('2026-03', 'fr')).toBe('mars 2026')
@@ -133,9 +137,9 @@ describe('dates', () => {
   it('says the pane’s date in UTC, with the year only when it isn’t this year', () => {
     const now = new Date('2026-12-19T12:00:00.000Z')
     // Late in the UTC day: the same day as the Stats view gives it, wherever the computer is.
-    expect(shortDate('2026-12-19T23:30:00.000Z', 'en-GB', now)).toBe('19 Dec')
-    expect(shortDate('2025-12-31T23:30:00.000Z', 'en-GB', now)).toBe('31 Dec 2025')
+    expect(shortDate('2026-12-19T23:30:00.000Z', 'utc', now)).toBe('19 Dec')
+    expect(shortDate('2025-12-31T23:30:00.000Z', 'utc', now)).toBe('31 Dec 2025')
     // New Year in UTC is this year, even where it is still the old year locally.
-    expect(shortDate('2026-01-01T00:30:00.000Z', 'en-GB', new Date('2026-06-01T00:00:00.000Z'))).toBe('1 Jan')
+    expect(shortDate('2026-01-01T00:30:00.000Z', 'utc', new Date('2026-06-01T00:00:00.000Z'))).toBe('1 Jan')
   })
 })

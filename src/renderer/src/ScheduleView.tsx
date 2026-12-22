@@ -2,6 +2,7 @@
 import { useRef, useState } from 'react'
 import { Plus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { formatNumber } from './app-locale'
 import type { Aircraft, Airline, DispatchOfp, ScheduledFlight, ScheduleDispatch } from '@shared/ipc'
 import { Button } from '@/components/ui/button'
 import { AirlineChips, type FleetPage } from './airlines/FleetAirlines'
@@ -203,7 +204,7 @@ function ScheduleCount(props: { rows: ScheduledFlight[]; now: number }): React.J
   const { rows, now } = props
   const items = [
     {
-      value: new Intl.NumberFormat(i18n.language).format(rows.length),
+      value: formatNumber(rows.length),
       label: t('home.totals.flights', { count: rows.length })
     }
   ]

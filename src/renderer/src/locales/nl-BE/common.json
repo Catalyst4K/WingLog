@@ -5,7 +5,17 @@
     "outOfTen": " / 10",
     "dangerousBanner_one": "Veiligheidslimiet overschreden: {{list}}. De bovenstaande score is al verlaagd met {{penalty}} punt.",
     "dangerousBanner_other": "Veiligheidslimiet overschreden: {{list}}. Er zijn hierboven al {{penalty}} punten afgetrokken.",
-    "dangerousBadge": "Gevaarlijk (-{{penalty}})"
+    "dangerousBadge": "Gevaarlijk (-{{penalty}})",
+    "tolerance": {
+      "noRunway": "Niet beschikbaar voor deze landing: geen baan herkend.",
+      "verticalSpeed": "Ideale waarde: {{ideal}} fpm voor de zogturbulentiecategorie van dit toestel. Een zachtere touchdown kost nauwelijks punten; de score wordt pas 0 bij een te harde landing van {{zero}} fpm.",
+      "gForce": "Ideaal: {{ideal}} g. De score wordt 0 bij {{low}} g of {{high}} g.",
+      "pitch": "Ideaal: {{ideal}}° neus omhoog. De score wordt 0 bij {{low}}° of {{high}}°.",
+      "bank": "Ideaal: {{ideal}}° (vleugels horizontaal). De score wordt 0 bij ±{{tolerance}}°.",
+      "crab": "Ideaal: {{ideal}}°. De score wordt 0 bij ±{{tolerance}}°.",
+      "aimingPoint": "Ideaal: touchdown op het richtpunt. De score wordt 0 op de drempel ({{short}} vóór het richtpunt) of {{long}} erna: zo ver reikt de markering van de landingszone van deze baan.",
+      "centreline": "Ideaal: op de hartlijn. De score wordt 0 op {{distance}} van de hartlijn: de halve werkelijke breedte van deze baan."
+    }
   },
   "landingBadge": {
     "hard": "Harde landing",
@@ -61,7 +71,10 @@
       "metarWindSpeedHint": "Alleen de opgemaakte windregel verandert. In Planning blijft de oorspronkelijke METAR ongewijzigd.",
       "landingDistances": "Landingsafstanden",
       "landingDistancesHint": "Gebruikt op de landingskaart van een vlucht en in het landingsdiagram.",
-      "moreInfoFor": "Meer informatie over {{label}}"
+      "moreInfoFor": "Meer informatie over {{label}}",
+      "flightTimes": "Vluchttijden",
+      "localTime": "Lokaal",
+      "flightTimesHint": "Geldt voor voltooide vluchten: Logboek, vliegtuigpagina’s, Start en Statistieken. Vluchtschema, Planning en Volgen blijven in UTC. ‘Lokaal’ is de tijd van deze computer."
     },
     "tracking": {
       "cardTitle": "Vlucht volgen",
@@ -1063,8 +1076,8 @@
       "route": "Route",
       "aircraft": "Toestel",
       "block": "Bloktijd",
-      "fuelBurn": "Brandstofverbruik",
-      "landingScore": "Landingsscore"
+      "fuelBurn": "Brandstof",
+      "landingScore": "Score"
     },
     "landingSortColumns": {
       "date": "Datum",
@@ -1633,5 +1646,10 @@
     "empty": "Records en grafieken beginnen met je eerste vlucht.",
     "landingsRecorded_one": "{{count}} vlucht heeft een vastgelegde landing",
     "landingsRecorded_other": "{{count}} vluchten hebben een vastgelegde landing"
+  },
+  "simPcAway": {
+    "unreachable": "De sim-pc is niet bereikbaar. Deze pagina komt terug zodra er weer verbinding is.",
+    "unpaired": "Er is geen sim-pc gekoppeld. Maak verbinding in Instellingen → Toestellen.",
+    "track": "De sim-pc is niet bereikbaar. Dit zijn de laatst ontvangen waarden."
   }
 }
