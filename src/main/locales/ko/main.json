@@ -69,6 +69,7 @@
       "sim-not-connected": "시뮬레이터가 아직 시뮬레이터 PC에 연결되지 않았습니다. 시뮬레이터를 실행한 뒤 다시 시도하세요."
     },
     "upgradeFailed": "이 버전에 맞게 로그북을 업데이트하지 못해 WingLog가 시작되지 않았습니다. 로그북은 변경되지 않았습니다. 사본은 {{folder}}에 있습니다.\n\n{{reason}}",
+    "upgradeFailedNoCopy": "이 버전에 맞게 로그북을 업데이트하지 못해 WingLog가 시작되지 않았습니다. 로그북은 변경되지 않았습니다.\n\n{{reason}}",
     "flightNumberFormat": "02 또는 123A 같은 편명을 입력하세요",
     "scheduleGone": "이 예정 비행은 변경되었거나 더 이상 일정에 없습니다",
     "airlineCode": "ICAO 코드는 영문자 세 글자, IATA 코드는 영문자 또는 숫자 두 글자입니다",

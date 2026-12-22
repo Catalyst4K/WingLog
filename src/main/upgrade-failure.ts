@@ -28,14 +28,21 @@ export function useSavedLanguage(dbPath: string, systemLocale: string): void {
  * @param failure.dbPath The database file.
  * @param failure.backupsDir Where the copies are.
  * @param failure.systemLocale The operating system's language, for a "same as the system" setting.
+ * @param failure.backedUp Whether this launch made its copy; without one, the message does not point to the copies.
  * @param cause What the migrator threw.
  * @returns The error to stop the launch with.
  */
 export function upgradeFailure(
-  { dbPath, backupsDir, systemLocale }: { dbPath: string; backupsDir: string; systemLocale: string },
+  {
+    dbPath,
+    backupsDir,
+    systemLocale,
+    backedUp
+  }: { dbPath: string; backupsDir: string; systemLocale: string; backedUp: boolean },
   cause: unknown
 ): UpgradeFailedError {
   useSavedLanguage(dbPath, systemLocale)
-  const message = t('errors.upgradeFailed', { folder: backupsDir, reason: rootReason(cause) })
+  const key = backedUp ? 'errors.upgradeFailed' : 'errors.upgradeFailedNoCopy'
+  const message = t(key, { folder: backupsDir, reason: rootReason(cause) })
   return new UpgradeFailedError(message, { cause })
 }

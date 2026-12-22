@@ -29,7 +29,8 @@ Settings has nine pages down the left, in three groups: **App** (General, Device
 - **On your home network**: **Computers** and **Phones and tablets** on or off, the port, and the address devices reach this PC on.
 - **This computer**: whether the sim runs on this PC or on another.
 
-On a second computer, the page shows the sim PC it is paired with, **Forget**, and **Add a device** to connect to one.
+On a second computer, the page shows the sim PC it is paired with, **Change address** (if the sim PC has moved) and **Forget**, and
+**Add a device** to connect to one.
 
 ## SimBrief and Navigraph
 

@@ -317,6 +317,7 @@
       "unreachableHelp": "Check that the address is the one the sim PC shows, that both computers are on the same network, and that the sim PC’s firewall allows WingLog. On a Mac, allow WingLog under System Settings → Privacy & Security → Local Network.",
       "offlineHelp": "Check that WingLog is running on the sim PC. If the sim PC’s address has changed (Devices on the sim PC shows it), use Change address here.",
       "notSaved": "The pairing couldn’t be saved on this computer, so you’ll need to pair again after closing WingLog.",
+      "addressNotSaved": "The new address couldn’t be saved on this computer, so after closing WingLog it will look at the old one. Change it again then.",
       "versionProblem": {
         "update-this-computer": "This computer’s WingLog is older than the sim PC’s, so the logbook and fleet are not being kept in step. Update WingLog on this computer.",
         "update-sim-pc": "The sim PC’s WingLog is older than this computer’s, so the logbook and fleet are not being kept in step. Update WingLog on the sim PC."

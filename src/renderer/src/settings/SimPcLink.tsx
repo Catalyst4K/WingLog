@@ -25,12 +25,13 @@ import { SettingsCard } from './ui/SettingsCard'
  */
 function LinkNotes(props: { status: HostLinkStatus; address: string | null | undefined }): React.JSX.Element {
   const { t } = useTranslation()
-  const { state, sync, notSaved } = props.status
+  const { state, sync, notSaved, addressNotSaved } = props.status
   const alerts = [
     props.address && sync.problem ? t(`settingsView.hostLink.versionProblem.${sync.problem}`) : null,
     props.address && isRefused(state) ? t(`settingsView.hostLink.refused.${state}`) : null,
     props.address && state === 'unreachable' ? t('settingsView.hostLink.unreachableHelp') : null,
-    notSaved ? t('settingsView.hostLink.notSaved') : null
+    notSaved ? t('settingsView.hostLink.notSaved') : null,
+    addressNotSaved ? t('settingsView.hostLink.addressNotSaved') : null
   ].filter((line) => line !== null)
   return (
     <>
@@ -111,6 +112,8 @@ export function SimPcLink(props: { status: HostLinkStatus | null }): React.JSX.E
   const state = status?.state ?? 'unpaired'
   const address = state !== 'unpaired' ? status?.address : null
   const [editing, setEditing] = useState(false)
+  // The field goes with the pairing: a new one must not open with it.
+  if (editing && status && !status.paired) setEditing(false)
   const [confirm, confirmDialog] = useConfirm()
   // Forget asks first, like Remove on the sim PC's list (decided 2026-11-23).
   const forget = asyncHandler('DevicesPage hostLinkForget', async () => {

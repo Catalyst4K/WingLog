@@ -320,7 +320,8 @@
       },
       "unreachableHelp": "Prüfe, ob die Adresse die ist, die der Sim-PC anzeigt, ob beide Computer im selben Netzwerk sind und ob die Firewall des Sim-PCs WingLog zulässt. Erlaube WingLog auf einem Mac unter Systemeinstellungen → Datenschutz & Sicherheit → Lokales Netzwerk.",
       "offlineHelp": "Prüfe, ob WingLog auf dem Sim-PC läuft. Wenn sich die Adresse des Sim-PCs geändert hat (auf dem Sim-PC steht sie unter Geräte), verwende hier „Adresse ändern“.",
-      "notSaved": "Die Kopplung konnte auf diesem Computer nicht gespeichert werden. Nach dem Schließen von WingLog musst du erneut koppeln."
+      "notSaved": "Die Kopplung konnte auf diesem Computer nicht gespeichert werden. Nach dem Schließen von WingLog musst du erneut koppeln.",
+      "addressNotSaved": "Die neue Adresse konnte auf diesem Computer nicht gespeichert werden. Nach dem Schließen von WingLog sucht er wieder unter der alten. Ändere sie dann erneut."
     },
     "twin": {
       "notReachable": "In deinem Heimnetz nicht erreichbar.",

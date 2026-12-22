@@ -69,6 +69,7 @@
       "sim-not-connected": "模拟器尚未连接到模拟器电脑。请先启动模拟器，然后再试。"
     },
     "upgradeFailed": "WingLog 无法为此版本更新你的飞行日志，因此未能启动。飞行日志未被更改。其副本位于 {{folder}}。\n\n{{reason}}",
+    "upgradeFailedNoCopy": "WingLog 无法为此版本更新你的飞行日志，因此未能启动。飞行日志未被更改。\n\n{{reason}}",
     "flightNumberFormat": "请输入航班号，例如 02 或 123A",
     "scheduleGone": "该计划航班已更改，或已不在航班计划中",
     "airlineCode": "ICAO 代码为三个字母，IATA 代码为两个字母或数字",

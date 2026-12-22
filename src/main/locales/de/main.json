@@ -69,6 +69,7 @@
       "sim-not-connected": "Der Simulator ist noch nicht mit dem Sim-PC verbunden. Starte den Simulator und versuche es dann erneut."
     },
     "upgradeFailed": "WingLog konnte dein Logbuch nicht für diese Version aktualisieren und wurde deshalb nicht gestartet. Dein Logbuch wurde nicht verändert. Kopien davon liegen in {{folder}}.\n\n{{reason}}",
+    "upgradeFailedNoCopy": "WingLog konnte dein Logbuch nicht für diese Version aktualisieren und wurde deshalb nicht gestartet. Dein Logbuch wurde nicht verändert.\n\n{{reason}}",
     "flightNumberFormat": "Gib eine Flugnummer wie 02 oder 123A ein",
     "scheduleGone": "Dieser geplante Flug wurde geändert oder steht nicht mehr im Flugprogramm",
     "airlineCode": "Ein ICAO-Code hat drei Buchstaben, ein IATA-Code zwei Buchstaben oder Ziffern",

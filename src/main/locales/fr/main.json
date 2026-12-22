@@ -69,6 +69,7 @@
       "sim-not-connected": "Le simulateur n'est pas encore connecté au PC du simulateur. Lancez le simulateur, puis réessayez."
     },
     "upgradeFailed": "WingLog n’a pas pu mettre à jour votre carnet de vol pour cette version et n’a donc pas démarré. Votre carnet de vol n’a pas été modifié. Des copies se trouvent dans {{folder}}.\n\n{{reason}}",
+    "upgradeFailedNoCopy": "WingLog n’a pas pu mettre à jour votre carnet de vol pour cette version et n’a donc pas démarré. Votre carnet de vol n’a pas été modifié.\n\n{{reason}}",
     "flightNumberFormat": "Saisissez un numéro de vol tel que 02 ou 123A",
     "scheduleGone": "Ce vol programmé a changé ou n’est plus au programme",
     "airlineCode": "Un code OACI comporte trois lettres et un code IATA deux lettres ou chiffres",

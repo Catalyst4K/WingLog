@@ -69,6 +69,7 @@
       "sim-not-connected": "El simulador aún no está conectado al PC del simulador. Inicia el simulador e inténtalo de nuevo."
     },
     "upgradeFailed": "WingLog no ha podido actualizar tu bitácora para esta versión, así que no se ha iniciado. Tu bitácora no ha cambiado. Hay copias en {{folder}}.\n\n{{reason}}",
+    "upgradeFailedNoCopy": "WingLog no ha podido actualizar tu bitácora para esta versión, así que no se ha iniciado. Tu bitácora no ha cambiado.\n\n{{reason}}",
     "flightNumberFormat": "Introduce un número de vuelo como 02 o 123A",
     "scheduleGone": "Este vuelo programado ha cambiado o ya no está en la programación",
     "airlineCode": "Un código ICAO tiene tres letras y un código IATA, dos letras o cifras",

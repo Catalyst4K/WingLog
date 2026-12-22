@@ -12,6 +12,7 @@
   "startupFailed": "WingLog failed to start",
   "errors": {
     "upgradeFailed": "WingLog could not update your logbook for this version, so it has not started. Your logbook has not been changed. Copies of it are in {{folder}}.\n\n{{reason}}",
+    "upgradeFailedNoCopy": "WingLog could not update your logbook for this version, so it has not started. Your logbook has not been changed.\n\n{{reason}}",
     "aircraftHasFlights": "This aircraft still has flights — replace it instead, or delete its flights first",
     "aircraftCannotReplaceSelf": "An aircraft cannot replace itself",
     "aircraftAlreadyReplaced": "{{registration}} has already been replaced",

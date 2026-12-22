@@ -289,6 +289,19 @@ describe('Staying in Approach, touching down, going around', () => {
     expect(r.goArounds).toHaveLength(logged)
   })
 
+  it('logs a go-around at the field although the aircraft was lower above the ground farther out', () => {
+    // A ridge 6 nm out at 120 m AGL, then the field at 150 m AGL: the ridge must not stand for the approach's low point.
+    const at = (nm: number) => ({ icao: 'ZJSY', distanceM: nm * METRES_PER_NM })
+    const ridge = repeat(3, { ...LOW, altitudeAglM: 120, altitudeM: 400, verticalSpeedMs: -2, latitude: 1 })
+    const field = repeat(3, { ...LOW, altitudeAglM: 150, altitudeM: 160, verticalSpeedMs: -2 })
+    const climb = repeat(10, { altitudeAglM: 300, altitudeM: 320, verticalSpeedMs: 5 })
+    const r = run(IN_CRUISE, [...STARTED(), ...ridge, ...field, ...climb], {
+      nearestAirport: (lat) => at(lat === 1 ? 6 : 0.4)
+    })
+    expect(r.goArounds).toHaveLength(1)
+    expect(r.goArounds[0].goAround.atMs).toBe(T0 + (STARTED().length + ridge.length) * 1000)
+  })
+
   it('nine climbing samples are not a go-around', () => {
     const low = repeat(3, { ...LOW, altitudeAglM: 80, altitudeM: 90 })
     const r = run(

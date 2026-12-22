@@ -123,7 +123,7 @@ function openDatabase(userDataPath: string): {
     migrateDb(dbPath, migrationsFolder)
   } catch (error) {
     throw upgradeFailure(
-      { dbPath, backupsDir: join(userDataPath, 'backups'), systemLocale: app.getLocale() },
+      { dbPath, backupsDir: join(userDataPath, 'backups'), systemLocale: app.getLocale(), backedUp },
       error
     )
   }

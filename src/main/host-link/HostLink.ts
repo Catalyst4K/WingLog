@@ -83,6 +83,8 @@ export class HostLink {
   private refusal: SocketRefusal | 'unreachable' | null = null
   /** Whether the last pairing could not be written to disk. */
   private notSaved = false
+  /** Whether the last change of address could not: the pairing on disk still holds, at the old address. */
+  private addressNotSaved = false
   private hostSim: HostLinkStatus['hostSim'] = null
   /** The state last written to the log. */
   private loggedState: HostLinkState | null = null
@@ -103,6 +105,7 @@ export class HostLink {
       address: this.address,
       paired: this.token !== null && this.pin !== null,
       ...(this.notSaved ? { notSaved: true } : {}),
+      ...(this.addressNotSaved ? { addressNotSaved: true } : {}),
       hostSim: this.hostSim,
       sync: this.deps.sync?.status() ?? { state: 'idle', lastSyncedAt: null, problem: null }
     }
@@ -159,6 +162,7 @@ export class HostLink {
     this.pairing = true
     this.refusal = null
     this.notSaved = false
+    this.addressNotSaved = false
     this.clearHostScreens()
     this.hostSim = null
     // The sim PC may have a new or restored database whose counter starts low: what was sent to and taken from the one before means nothing now.
@@ -183,10 +187,10 @@ export class HostLink {
     this.close()
     this.address = address
     this.refusal = null
-    this.notSaved = false
+    this.addressNotSaved = false
     this.clearHostScreens()
     this.hostSim = null
-    this.keep({ address, token, pin })
+    this.keep({ address, token, pin }, () => (this.addressNotSaved = true))
     this.open()?.start()
     this.emit()
   }
@@ -201,6 +205,7 @@ export class HostLink {
     this.pairing = false
     this.refusal = null
     this.notSaved = false
+    this.addressNotSaved = false
     this.clearHostScreens()
     this.hostSim = null
     this.deps.sync?.forgetCursors()
@@ -320,7 +325,7 @@ export class HostLink {
           logger.warn('[host-link] paired without a certificate pin, so nothing was stored')
           return
         }
-        this.keep({ address, token, pin: this.pin })
+        this.keep({ address, token, pin: this.pin }, () => (this.notSaved = true))
       },
       clear: () => {
         this.token = null
@@ -371,11 +376,12 @@ export class HostLink {
    * Stores the pairing, and says so on screen when it could not be.
    *
    * @param link What to store.
+   * @param failed Notes what was lost.
    */
-  private keep(link: StoredHostLink): void {
+  private keep(link: StoredHostLink, failed: () => void): void {
     this.deps.store.save(link).catch((error: unknown) => {
       logger.warn('[host-link] could not store the token:', error)
-      this.notSaved = true
+      failed()
       this.emit()
     })
   }

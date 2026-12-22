@@ -467,6 +467,23 @@ describe('DevicesPage on a client', () => {
     expect(api.hostLinkChangeAddress).not.toHaveBeenCalled()
   })
 
+  it('closes the address field with the pairing, so a new one does not open with it', async () => {
+    const user = userEvent.setup()
+    const { pushLink } = setup({ capabilities: MAC })
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Change address' }))
+    pushLink({ state: 'unpaired', address: null, paired: false, hostSim: null, sync: CONNECTED.sync })
+    pushLink(CONNECTED)
+    expect(await screen.findByRole('button', { name: 'Forget' })).toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+  })
+
+  it('says when a new address could not be saved', async () => {
+    setup({ capabilities: MAC, link: { ...CONNECTED, addressNotSaved: true } })
+    renderPage()
+    expect(await screen.findByRole('alert')).toHaveTextContent(/new address couldn’t be saved/)
+  })
+
   it('offers no Change address while a pairing is still unanswered', async () => {
     setup({ capabilities: MAC, link: { ...CONNECTED, state: 'unreachable', paired: false, hostSim: null } })
     renderPage()

@@ -990,6 +990,17 @@ describe('HostLink', () => {
       link.stop()
     })
 
+    it('says the new address could not be saved, not that the pairing was lost', async () => {
+      const store = memoryStore({ address: '192.168.1.20:5051', token: 'saved', pin: PIN })
+      store.save = () => Promise.reject(new Error('no keychain'))
+      const { link } = await paired(store)
+      link.changeAddress('192.168.1.44:5051')
+      await vi.waitFor(() => expect(link.getStatus().addressNotSaved).toBe(true))
+      expect(link.getStatus().notSaved).toBeUndefined()
+      link.forget()
+      expect(link.getStatus().addressNotSaved).toBeUndefined()
+    })
+
     it('refuses an address off the home network, and keeps the link it has', async () => {
       const { link, store } = await paired()
       expect(() => link.changeAddress('example.com:5051')).toThrow('with its port')
