@@ -9,7 +9,25 @@
 import type { LandingScoreCategoryKey, LandingSeverity } from './ipc'
 import { msToFpm } from './units'
 
+/**
+ * The version of the score a landing keeps (`landing.score_json`). The sim PC works a kept score out again when it is older than this, so
+ * raise it whenever this file's maths or what it is given changes, including re-vendoring resources/runways.csv or
+ * resources/icao-aircraft-types.csv.
+ */
+export const LANDING_SCORE_VERSION = 1
+
 export type WakeCategory = 'L' | 'M' | 'H' | 'J'
+
+/** The score's categories, in the landing card's own order: the breakdown popup lists them this way. */
+export const LANDING_SCORE_CATEGORY_KEYS: readonly LandingScoreCategoryKey[] = [
+  'verticalSpeed',
+  'gForce',
+  'pitch',
+  'bank',
+  'crab',
+  'distanceFromAimingPoint',
+  'centrelineOffset'
+]
 
 /**
  * Touchdown vertical-speed sweet spots per ICAO wake-turbulence category (resources/icao-aircraft-types.csv's
@@ -225,8 +243,7 @@ export function touchdownZonePairCountForLengthM(lengthM: number): number {
 
 // Weights sum to 100 when every input is available (see computeLandingScore's
 // renormalization when some aren't). First-pass judgement calls, same honesty register as
-// the constants above — easy to retune later since the score is computed at read time, not
-// stored, so a change re-scores every historical landing automatically.
+// the constants above. A change re-scores every stored landing only if LANDING_SCORE_VERSION is raised with it.
 const WEIGHTS = {
   verticalSpeed: 25,
   gForce: 15,

@@ -10,6 +10,7 @@
  * keeping a second list that could drift.
  */
 import { AIRLINE_LOGO_MAX_CHARS, storedAirlineLogo } from '../airlines/stored-logo'
+import { MAX_SCORE_JSON_CHARS } from '../db/kept-landing-score'
 import type { SQLiteTable } from 'drizzle-orm/sqlite-core'
 import { getTableColumns, getTableName } from 'drizzle-orm'
 
@@ -22,8 +23,12 @@ const LARGE_TEXT_LIMITS: Record<string, number> = {
   flownRouteJson: 1024 * 1024,
   estimatedTrackJson: 1024 * 1024,
   receiptJson: 1024 * 1024,
-  logo: AIRLINE_LOGO_MAX_CHARS
+  logo: AIRLINE_LOGO_MAX_CHARS,
+  scoreJson: MAX_SCORE_JSON_CHARS
 }
+
+/** Columns worked out from the row's others: a bad one is left out, rather than refusing the row that holds the real record. */
+const DERIVED_COLUMNS: readonly string[] = ['scoreJson']
 
 /** Columns the sync engine sets itself, so a pulled row's own value for them is ignored. */
 const ENGINE_COLUMNS = ['id', 'uuid', 'updatedAt', 'fieldTimes'] as const
@@ -67,7 +72,7 @@ function fieldProblem(
  * Keeps the fields of a pulled row that belong to the table, refusing the row when one is the
  * wrong kind of value. Keys the table doesn't have are dropped, not refused, so a newer app
  * version's extra field doesn't stop an older one syncing. Integer columns also have to hold
- * whole numbers.
+ * whole numbers. A bad derived column (a landing's score) is left out and the row is kept.
  *
  * @param table The table's Drizzle definition.
  * @param data The pulled row's parsed data.
@@ -90,6 +95,7 @@ export function validateSyncFields(
       (column.columnType === 'SQLiteInteger' && typeof value === 'number' && !Number.isSafeInteger(value)
         ? `${key} must be a whole number`
         : null)
+    if (problem && DERIVED_COLUMNS.includes(key)) continue
     if (problem) return { ok: false, error: `invalid ${getTableName(table)} data: ${problem}` }
     fields[key] = value
   }

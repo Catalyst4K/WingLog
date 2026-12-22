@@ -23,6 +23,7 @@ import {
   startFlight
 } from './flight-repo'
 import { createLanding, listLandingsByFlight } from './landing-repo'
+import { scoreToKeep, scoringFlight } from './landing-score-store'
 import { listCachedRunways } from './navdata-repo'
 import { runTrackCleanupForFlight } from './run-track-cleanup'
 import { getGsxSettings, rememberAircraftForTitle } from './settings-repo'
@@ -65,7 +66,12 @@ export function dbFlightStore(db: WingLogDb, onWrite: () => void = () => {}): Fl
     setFlownRoute: (flightId, json) => written(() => setFlownRoute(db, flightId, json)),
     addTrackPoint: (point) => createTrackPoint(db, point),
     listTrackPoints: (flightId) => listTrackPoints(db, flightId),
-    addLanding: (landing) => written(() => void createLanding(db, landing)),
+    // Scored in the same write (only the sim PC tracks, so only it gets here).
+    addLanding: (landing) => {
+      const context = scoringFlight(db, landing.flightId)
+      const scoreJson = context ? scoreToKeep(db, landing, context, null) : null
+      written(() => void createLanding(db, landing, scoreJson))
+    },
     countLandings: (flightId) => listLandingsByFlight(db, flightId).length,
     listRunways: (icao) => listCachedRunways(db, icao),
     rememberAircraftForTitle: (title, aircraftId) => rememberAircraftForTitle(db, title, aircraftId),

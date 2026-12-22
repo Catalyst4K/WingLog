@@ -32,7 +32,7 @@ import {
 } from '../db/flight-repo'
 import { normaliseFieldTimes } from '../db/field-merge'
 import { fieldUnits, type MergedTable } from '../db/field-units'
-import { hasLandingUnderOtherUuid, upsertLandingByUuid } from '../db/landing-repo'
+import { adoptLandingScore, hasLandingUnderOtherUuid, upsertLandingByUuid } from '../db/landing-repo'
 import { markOrigin } from '../db/sync-change-repo'
 import { deferRow } from '../db/sync-deferred-repo'
 import { checkedPeerTime, isoSendTime, isPeerTimeAhead } from '../db/sync-rows'
@@ -436,13 +436,18 @@ function serializeLanding(db: WingLogDb, row: typeof landing.$inferSelect): Sync
   }
 }
 
-function applyLanding(db: WingLogDb, row: SyncRow): ApplyResult {
+function applyLanding(db: WingLogDb, row: SyncRow, pushedByTwin: boolean): ApplyResult {
   const data = parseRowData(row.data)
   if (!data || typeof data.flightUuid !== 'string') return { ok: false, error: 'malformed landing data' }
   const flightId = getFlightIdByUuid(db, resolveFlightUuid(db, data.flightUuid))
   if (flightId === undefined) return { ok: false, error: `unknown flight ${data.flightUuid}` }
   // The flight is one that both devices already had: a landing it already has under another uuid is the same touchdown.
-  if (hasLandingUnderOtherUuid(db, flightId, typeof data.seq === 'number' ? data.seq : 1, row.uuid)) {
+  const seq = typeof data.seq === 'number' ? data.seq : 1
+  if (hasLandingUnderOtherUuid(db, flightId, seq, row.uuid)) {
+    // A twin pushes to the sim PC, which works every score out itself and takes none from another computer.
+    if (!pushedByTwin && data.deletedAt == null) {
+      adoptLandingScore(db, flightId, seq, { updatedAt: row.updatedAt, scoreJson: data.scoreJson })
+    }
     return { ok: true, applied: false, uuid: row.uuid }
   }
   const checked = validateSyncFields(landing, data, ['flightId'])
@@ -568,9 +573,16 @@ function serializeStoredRow(db: WingLogDb, table: SyncTable, uuid: string): Sync
  * @param db The database.
  * @param table The table the row is for.
  * @param pulled The row, as it came.
+ * @param from Where it came from.
+ * @param from.pushedByTwin Whether a twin pushed it here, which only happens to the sim PC.
  * @returns Whether it applied, lost to a newer local row, or could not be applied.
  */
-export function applyPulledRow(db: WingLogDb, table: SyncTable, pulled: SyncRow): ApplyResult {
+export function applyPulledRow(
+  db: WingLogDb,
+  table: SyncTable,
+  pulled: SyncRow,
+  from: { pushedByTwin?: boolean } = {}
+): ApplyResult {
   // Every row from outside goes through here (the cloud pull, a twin's pull, a twin's push), so this is the one place its time is checked.
   const now = Date.now()
   const updatedAt = checkedPeerTime(pulled.updatedAt, now)
@@ -592,7 +604,7 @@ export function applyPulledRow(db: WingLogDb, table: SyncTable, pulled: SyncRow)
     case 'flight':
       return applyFlight(db, row)
     case 'landing':
-      return applyLanding(db, row)
+      return applyLanding(db, row, from.pushedByTwin === true)
     case 'flightInvoice':
       return applyFlightInvoice(db, row)
     case 'gsxRoutine':
@@ -690,7 +702,7 @@ export async function applyPushedRows(
   const slice = timeSlicer()
   for (const row of rows) {
     await slice()
-    const outcome = applyPulledRow(db, table, row)
+    const outcome = applyPulledRow(db, table, row, { pushedByTwin: true })
     if (outcome.ok) pulled.push({ row, applied: outcome.applied })
     if (outcome.ok && outcome.applied) {
       upserted.push(row.uuid)

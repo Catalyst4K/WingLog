@@ -21,7 +21,6 @@ import { flightMirrorFor } from './host-link/flight-mirror'
 import { FlightRelay } from './host-link/flight-relay'
 import { flightControl as makeFlightControl, type FlightControl } from './lan/twin-flight'
 import { CloseGuard } from './window/CloseGuard'
-import { dataChangedNotifier } from './window/data-changed'
 import { keepWindowWhenClosed } from './window/WindowKeeper'
 import { CloseQuestion } from './window/CloseQuestion'
 import { registerWindowHandlers } from './ipc/window-handlers'
@@ -60,8 +59,7 @@ import {
 import { SimConnectService } from './sim/SimConnectService'
 import { ReplaySimConnectService } from './sim/ReplaySimConnectService'
 import { registerFleetHandlers } from './ipc/fleet-handlers'
-import { registerLogbookHandlers } from './ipc/logbook-handlers'
-import { registerHomeHandlers } from './ipc/home-handlers'
+import { startLogbookServices } from './logbook-services'
 import { registerLookupHandlers } from './ipc/lookup-handlers'
 import { registerAppHandlers } from './ipc/app-handlers'
 import { registerSettingsHandlers } from './ipc/settings-handlers'
@@ -191,16 +189,19 @@ function startUpdates(db: WingLogDb, window: BrowserWindow, isFlightActive: () =
  * @param db The database.
  * @param window The window file dialogs open over.
  * @param scheduleBackgroundSync Pushes a change to the cloud copy, when signed in.
+ * @param rescoreLandings Works landing scores out again after a change to the fleet.
  */
 function startFleetAndLookups(
   db: WingLogDb,
   window: BrowserWindow,
-  scheduleBackgroundSync: () => void
+  scheduleBackgroundSync: () => void,
+  rescoreLandings: () => void
 ): void {
   registerFleetHandlers(ipcMain, {
     db,
     window,
     scheduleBackgroundSync,
+    rescoreLandings,
     openExternal: (url) => shell.openExternal(url)
   })
   registerLookupHandlers(ipcMain)
@@ -314,11 +315,13 @@ function registerTrackingAreas(
 /**
  * @param db The database.
  * @param scheduleBackgroundSync Tells a twin and the cloud that a row was written here (landings corrected for displaced thresholds).
+ * @param isSimPc Whether this computer is the sim PC.
  * @returns The navdata cache that fetches from the sim, and the reader of what the sim's navigation data is.
  */
 function createNavdata(
   db: WingLogDb,
-  scheduleBackgroundSync: () => void
+  scheduleBackgroundSync: () => void,
+  isSimPc: boolean
 ): {
   navdataProvider: SimFacilitiesProvider
   readNavdataSignature: ReturnType<typeof createNavdataSignatureReader>
@@ -329,7 +332,8 @@ function createNavdata(
     undefined,
     undefined,
     readNavdataSignature,
-    scheduleBackgroundSync
+    scheduleBackgroundSync,
+    isSimPc
   )
   return { navdataProvider, readNavdataSignature }
 }
@@ -378,14 +382,14 @@ function startApp(cloudSession: StoredSession | null): void {
   const flightMirror = flightMirrorFor(db)
   const flightRelay = new FlightRelay(db)
 
-  registerLogbookHandlers(ipcMain, {
+  const { rescoreLandings, onTwinChange } = startLogbookServices(ipcMain, {
     db,
     window,
+    isSimPc: !isClient,
     scheduleBackgroundSync,
     liveTrack: (flightId) => flightMirror.livePoints(flightId)
   })
-  registerHomeHandlers(ipcMain, { db })
-  startFleetAndLookups(db, window, scheduleBackgroundSync)
+  startFleetAndLookups(db, window, scheduleBackgroundSync, rescoreLandings)
   registerDispatchHandlers(ipcMain, { db })
 
   const { sim, replayStreams } = connectSim()
@@ -408,7 +412,9 @@ function startApp(cloudSession: StoredSession | null): void {
   )
 
   // Navdata (its own short-lived SimConnect connection per refresh) and the services that follow the flight shown, whichever screen is open.
-  const { navdataProvider, readNavdataSignature } = createNavdata(db, scheduleBackgroundSync)
+  const { navdataProvider, readNavdataSignature } = createNavdata(db, scheduleBackgroundSync, !isClient)
+  // A landing scored against the airport database while the sim's runway was not cached is scored again once it is.
+  navdataProvider.onAirportRefreshed(rescoreLandings)
   const flightServices = startFlightServices(ipcMain, {
     db,
     sim,
@@ -420,7 +426,9 @@ function startApp(cloudSession: StoredSession | null): void {
     traceWorker: isClient ? undefined : createTraceWorkerRunner()
   })
   onQuit(app, 'flight services stop', flightServices.stop)
-  // Rows the cloud brings in may carry another computer's procedure choice for the flight shown: the store looks at its row again.
+  // Rows the cloud brings in may carry landings to score, or another computer's procedure choice for the flight shown (the store looks at
+  // its row again).
+  cloudSync.onLanded(rescoreLandings)
   cloudSync.onLanded(() => flightServices.selection.refresh())
 
   const flightControl = registerTrackingAreas({
@@ -431,6 +439,7 @@ function startApp(cloudSession: StoredSession | null): void {
     trackingController,
     autoStartDetector,
     scheduleBackgroundSync,
+    rescoreLandings,
     onFlightsChanged: flightServices.onFlightsChanged
   })
 
@@ -449,12 +458,11 @@ function startApp(cloudSession: StoredSession | null): void {
       selection: flightServices.selection
     })
   else {
-    const tellWindow = dataChangedNotifier(window)
     startHostServices({
       db,
       dbPath,
       flightControl,
-      onTwinChange: tellWindow,
+      onTwinChange,
       liveHub,
       devDiagnostics,
       sim,

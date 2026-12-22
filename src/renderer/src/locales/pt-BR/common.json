@@ -1,12 +1,22 @@
 {
   "landingScoreBreakdown": {
     "title": "Detalhes da nota do pouso — {{score}}/100",
-    "whatsIdealFor": "Qual é o valor ideal para {{label}}?",
+    "whatsIdealFor": "{{label}}: qual é o valor ideal?",
     "outOfTen": " / 10",
     "dangerousBanner_one": "Limite de segurança excedido: {{list}}. A nota acima já inclui uma penalidade de {{penalty}} ponto.",
     "dangerousBanner_other": "Limite de segurança excedido: {{list}}. A nota acima já inclui uma penalidade de {{penalty}} pontos.",
     "dangerousBanner_many": "Limite de segurança excedido: {{list}}. A nota acima já inclui uma penalidade de {{penalty}} pontos.",
     "dangerousBadge": "Perigoso (-{{penalty}})",
+    "notAvailable": "N/D",
+    "category": {
+      "verticalSpeed": "Velocidade vertical",
+      "gForce": "Força G",
+      "pitch": "Arfagem",
+      "bank": "Inclinação lateral",
+      "crab": "Ângulo de crab",
+      "distanceFromAimingPoint": "Distância do ponto de visada",
+      "centrelineOffset": "Desvio do eixo da pista"
+    },
     "tolerance": {
       "noRunway": "Não disponível para este pouso: nenhuma pista identificada.",
       "verticalSpeed": "Valor ideal: {{ideal}} fpm para a categoria de esteira desta aeronave. Um toque mais suave quase não é penalizado; a nota só chega a 0 se for duro demais, em {{zero}} fpm.",
@@ -1045,7 +1055,8 @@
       "scoreBreakdown": "Detalhes da nota",
       "outOf": "de 100",
       "pitchBankCrab": "Arfagem · inclinação lateral · ângulo de crab",
-      "touchdownPoint": "Ponto de toque"
+      "touchdownPoint": "Ponto de toque",
+      "notScoredYet": "Ainda sem nota"
     },
     "deleteFlightConfirmTitle": "Excluir este voo?",
     "deleteFlightConfirmDescription_one": "A trajetória ({{count}} ponto), o relatório de pouso e as faturas de serviços de solo também serão excluídos. Essa ação é irreversível.",

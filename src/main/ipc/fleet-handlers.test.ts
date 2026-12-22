@@ -23,6 +23,7 @@ describe('fleet IPC handlers', () => {
   let db: WingLogDb
   let invoke: ReturnType<typeof fakeIpc>['invoke']
   const sync = vi.fn()
+  const rescore = vi.fn()
   const window = {} as BrowserWindow
   const openExternal = vi.fn().mockResolvedValue(undefined)
 
@@ -30,13 +31,20 @@ describe('fleet IPC handlers', () => {
     db = createDb(':memory:').db
     migrate(db, { migrationsFolder: 'drizzle' })
     sync.mockClear()
+    rescore.mockClear()
     importAircraft.mockReset()
     exportAircraft.mockReset()
     pickAircraftPhoto.mockReset()
     openExternal.mockClear()
     const ipc = fakeIpc()
     invoke = ipc.invoke
-    registerFleetHandlers(ipc.ipcMain, { db, window, scheduleBackgroundSync: sync, openExternal })
+    registerFleetHandlers(ipc.ipcMain, {
+      db,
+      window,
+      scheduleBackgroundSync: sync,
+      openExternal,
+      rescoreLandings: rescore
+    })
   })
 
   it('validates the Schedule and links a Dispatch flight until cancellation', () => {
@@ -98,6 +106,8 @@ describe('fleet IPC handlers', () => {
     expect(updated.icaoType).toBe('A320')
     expect((invoke(IpcChannels.aircraftList) as Aircraft[]).map((a) => a.icaoType)).toEqual(['A320'])
     expect(sync).toHaveBeenCalledTimes(2)
+    // A changed type changes the wake category its landings are scored against.
+    expect(rescore).toHaveBeenCalledTimes(1)
   })
 
   it('changes only the fields an edit carries', () => {
@@ -132,6 +142,7 @@ describe('fleet IPC handlers', () => {
     invoke(IpcChannels.aircraftRetire, old.id)
     invoke(IpcChannels.aircraftUnretire, old.id)
     invoke(IpcChannels.aircraftReplace, old.id, replacement.id)
+    expect(rescore).toHaveBeenCalledTimes(1)
     invoke(IpcChannels.aircraftDelete, replacement.id)
     expect(sync).toHaveBeenCalledTimes(6)
   })

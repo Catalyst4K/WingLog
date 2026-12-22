@@ -339,7 +339,9 @@ export function findRunwayEndByIdent(icao: string, ident: string): RunwayEnd | n
  * @param end The runway end, or null.
  * @returns The diagram's runway, or null.
  */
-export function toLandingRunway(end: RunwayEnd | null): LandingRunway | null {
+export function toLandingRunway(
+  end: Pick<RunwayEnd, 'ident' | 'lengthM' | 'widthM' | 'displacedThresholdM' | 'aimingPointDistanceM'> | null
+): LandingRunway | null {
   if (!end || end.lengthM == null || end.widthM == null || end.aimingPointDistanceM == null) return null
   return {
     ident: end.ident,

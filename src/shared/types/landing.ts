@@ -54,19 +54,16 @@ export interface AircraftLandingRow extends Landing {
  *  wake category — never classified client-side, so Fleet and Logbook can't disagree about
  *  a landing. */
 export interface AircraftLanding extends AircraftLandingRow {
-  score: number
-  severity: LandingSeverity
+  /** Null while the sim PC has not worked this landing's score out. */
+  score: number | null
+  severity: LandingSeverity | null
 }
 
 /**
- * Runway geometry for Logbook's touchdown diagram (docs/plans/logbook-detail-improvements.md)
- * — resolved in main from the flight's arrival airport plus the landing's own
- * `runwayIdent`, against the same vendored runway-lookup data `landing-capture.ts` measured
- * the stored `distanceFromThresholdM`/`centrelineOffsetM` against, so the diagram can never
- * disagree with the numbers shown next to it. Null (from `logbookGetLandingRunway`) when
- * the landing has no `runwayIdent`, or the matched runway end is missing the length/width/
- * aiming-point data the diagram needs — the same cases the card's own fields already show
- * as "—" for.
+ * Runway geometry for Logbook's touchdown diagram (docs/plans/logbook-detail-improvements.md): the runway the landing's kept score was
+ * worked out with, the same one `landing-capture.ts` measured the stored `distanceFromThresholdM`/`centrelineOffsetM` against, so the
+ * diagram can never disagree with the numbers shown next to it. Null when the landing has no score yet or no `runwayIdent`, or its
+ * runway end is missing the length, width or aiming-point data the diagram needs.
  */
 export interface LandingRunway {
   ident: string
@@ -85,11 +82,9 @@ export type LandingScoreCategoryKey =
  * reshaped for the UI — see docs/decisions.md: Callum wanted a breakdown
  *  popup showing "why" a score is what it is). Null when this input had no runway match to
  *  score against (same null-handling as the stored landing fields themselves), never a
- *  fabricated number. `label` is decided server-side so the renderer doesn't keep its own
- *  copy of the key→label mapping. */
+ *  fabricated number. The screens name each category from its key. */
 export interface LandingScoreCategory {
   key: LandingScoreCategoryKey
-  label: string
   score: number | null
   /** What "perfect" and "score reaches 0" are for this category, in its own natural unit
    *  (fpm, degrees, g, or metres for the two runway-dependent ones) — real per-flight
@@ -118,17 +113,15 @@ export interface LandingScoreCategory {
   dangerousPenalty: number
 }
 
-/** The 0-100 landing score plus its derived firm/hard classification — computed at read
- *  time from a stored landing's own fields (src/main/db/landing-score-resolver.ts), not
- * stored itself, per docs/decisions.md. No longer a Settings-configurable
- *  value — see @shared/landing-score for the per-aircraft-category baseline this derives
- *  from. `categories` backs the Logbook score-breakdown popup and the landing card's
+/** The 0-100 landing score plus its derived firm/hard classification. Worked out by the sim PC
+ *  (src/main/db/landing-score-store.ts) and kept on the landing's row; every device shows the kept one. The thresholds come from
+ *  @shared/landing-score's per-aircraft-category baseline. `categories` backs the Logbook score-breakdown popup and the landing card's
  *  per-field warning icons. */
 export interface LandingScoreResult {
   /** Floored at 0 for display — the underlying computeLandingScore can go negative
    *  internally once one or more categories' dangerousPenalty applies (landing-scoring-v2.md,
    * rescaled from a flat per-category deduction to a severity-scaled one,
-   * ); flooring happens once, server-side (landing-score-resolver.ts), so every
+   * ); flooring happens once, where it is worked out (landing-score-resolver.ts), so every
    *  consumer of this field already sees the real display value. */
   score: number
   severity: LandingSeverity
@@ -145,16 +138,14 @@ export interface LandingScoreResult {
  *  `landingCount` backs the list's "×3" badge for a flight with more than one. */
 export interface LandingScoreSummary {
   flightId: number
-  score: number
+  /** Null while the sim PC has not worked it out. */
+  score: number | null
   landingCount: number
 }
 
-/** One touchdown with its runway geometry and score already resolved server-side
- *  (winglog-backend's docs/plans/multiple-landings.md) — `logbookListLandings`'s own
- *  return shape, replacing the three separate logbookGetLanding/-Runway/-Score calls the
- *  Logbook detail page used to make per flight. `runway`/`score` are null under the same
- *  conditions the old per-call versions returned null for (no runwayIdent match, or
- *  nothing to score against). */
+/** One touchdown with its kept runway geometry and score (winglog-backend's
+ *  docs/plans/multiple-landings.md): `logbookListLandings`'s return shape. `score` is null until the sim PC has worked it out;
+ *  `runway` is null then too, and when the landing matched no runway or the runway's figures are incomplete. */
 export interface LandingWithDetails extends Landing {
   runway: LandingRunway | null
   score: LandingScoreResult | null

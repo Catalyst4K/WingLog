@@ -34,18 +34,8 @@ function makeCategories(
     centrelineOffset: 90,
     ...overrides
   }
-  const labels: Record<string, string> = {
-    verticalSpeed: 'Vertical speed',
-    gForce: 'G-force',
-    pitch: 'Pitch',
-    bank: 'Bank',
-    crab: 'Crab',
-    distanceFromAimingPoint: 'Distance from aiming point',
-    centrelineOffset: 'Centreline offset'
-  }
   return Object.keys(base).map((key) => ({
     key: key as LandingScoreCategory['key'],
-    label: labels[key],
     score: base[key],
     ideal: base[key] === null ? null : IDEAL_TOLERANCE[key].ideal,
     tolerance: base[key] === null ? null : IDEAL_TOLERANCE[key].tolerance,
@@ -75,7 +65,9 @@ describe('LandingScoreBreakdownDialog', () => {
     )
     await user.click(screen.getByRole('button', { name: 'Öffnen' }))
     expect(screen.getByText('Landungswertung — 82/100')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Was ist ideal für Vertical speed?' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Vertikalgeschwindigkeit: Was ist ideal?' })
+    ).toBeInTheDocument()
   })
 
   it('opens from its trigger and shows the overall score', async () => {

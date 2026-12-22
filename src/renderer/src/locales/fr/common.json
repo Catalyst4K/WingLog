@@ -1,12 +1,22 @@
 {
   "landingScoreBreakdown": {
     "title": "Détail de la note d'atterrissage — {{score}}/100",
-    "whatsIdealFor": "Qu'est-ce qui est idéal pour {{label}} ?",
+    "whatsIdealFor": "{{label}} : quel est l'idéal ?",
     "outOfTen": " / 10",
     "dangerousBanner_one": "Limite de sécurité dépassée : {{list}} — une pénalité de {{penalty}} point est déjà incluse ci-dessus.",
     "dangerousBanner_other": "Limite de sécurité dépassée : {{list}} — une pénalité de {{penalty}} points est déjà incluse ci-dessus.",
     "dangerousBanner_many": "Limite de sécurité dépassée : {{list}} — une pénalité de {{penalty}} points est déjà incluse ci-dessus.",
     "dangerousBadge": "Dangereux (-{{penalty}})",
+    "notAvailable": "N/D",
+    "category": {
+      "verticalSpeed": "Vitesse verticale",
+      "gForce": "Facteur de charge",
+      "pitch": "Tangage",
+      "bank": "Roulis",
+      "crab": "Crabe",
+      "distanceFromAimingPoint": "Distance au point de visée",
+      "centrelineOffset": "Écart à l’axe de piste"
+    },
     "tolerance": {
       "noRunway": "Non disponible pour cet atterrissage : aucune piste identifiée.",
       "verticalSpeed": "Valeur idéale : {{ideal}} fpm pour la catégorie de turbulence de sillage de cet avion. Un toucher plus doux est à peine pénalisé ; la note ne tombe à 0 que s’il est trop ferme, à {{zero}} fpm.",
@@ -1038,7 +1048,8 @@
       "scoreBreakdown": "Détail de la note",
       "outOf": "sur 100",
       "pitchBankCrab": "Tangage · roulis · crabe",
-      "touchdownPoint": "Point de toucher"
+      "touchdownPoint": "Point de toucher",
+      "notScoredYet": "Pas encore noté"
     },
     "deleteFlightConfirmTitle": "Supprimer ce vol ?",
     "deleteFlightConfirmDescription_one": "Sa trace ({{count}} point), le rapport d'atterrissage et les reçus des services au sol seront supprimés avec lui. Cette action est irréversible.",

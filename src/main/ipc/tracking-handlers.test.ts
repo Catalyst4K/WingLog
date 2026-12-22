@@ -53,6 +53,7 @@ describe('tracking and flight IPC handlers', () => {
   const releaseReplay = vi.fn()
   const sync = vi.fn()
   const flightsChanged = vi.fn()
+  const rescore = vi.fn()
   const telemetry = { latitude: 51.47, longitude: -0.45 } as SimTelemetry
 
   /** Registers both areas against the current database, as at startup. */
@@ -75,7 +76,8 @@ describe('tracking and flight IPC handlers', () => {
       getLastTelemetry: () => telemetry,
       releaseReplay,
       scheduleBackgroundSync: sync,
-      onFlightsChanged: flightsChanged
+      onFlightsChanged: flightsChanged,
+      rescoreLandings: rescore
     }
   })
 
@@ -512,6 +514,7 @@ describe('tracking and flight IPC handlers', () => {
     )
     expect(() => invoke(IpcChannels.flightLinkAircraft, free.id, aircraft.id)).toThrow()
     expect(sync).toHaveBeenCalledTimes(1)
+    expect(rescore).toHaveBeenCalledTimes(1)
   })
 
   it('links a new flight to its scheduled flight only when the aircraft and route match a row still waiting for Fly now', () => {

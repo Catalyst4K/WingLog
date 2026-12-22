@@ -44,6 +44,8 @@ export interface TrackingHandlerDeps {
   scheduleBackgroundSync: () => void
   /** Called after a flight is planned, cancelled, deleted or linked to an aircraft: the flight a second screen shows may have changed. */
   onFlightsChanged?: () => void
+  /** Works landing scores out again after a flight is linked to an aircraft; does nothing except on the sim PC. */
+  rescoreLandings: () => void
   /** A client's answer for the flight being tracked on the sim PC, which it does not track itself: used when it has one. */
   mirroredActive?: () => ActiveTracking | null
   /** On a client, where Fly, Start, Finish, Stop and Cancel go: to the sim PC, which is where the sim is. Left out on a host. */
@@ -276,6 +278,7 @@ export function registerFlightHandlers(ipcMain: IpcMain, deps: TrackingHandlerDe
       throw new Error(t('errors.aircraftNotFoundOrRetired', { id: aircraftId }))
     }
     const updated = linkAircraftToFlight(db, flightId, aircraftId)
+    deps.rescoreLandings()
     scheduleBackgroundSync()
     return updated
   })

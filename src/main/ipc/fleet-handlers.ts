@@ -14,7 +14,6 @@ import { exportAircraft, importAircraft } from '../db/aircraft-import-export'
 import {
   createAircraft,
   deleteAircraft,
-  getAircraftById,
   listAircraft,
   replaceAircraft,
   retireAircraft,
@@ -24,7 +23,7 @@ import {
 import { parseAircraftChanges, parseAircraftInput } from '../db/aircraft-validation'
 import { listFlightsByAircraft, listLastParkedByAircraft } from '../db/flight-repo'
 import { listLandingsByAircraft } from '../db/landing-repo'
-import { resolveLandingScore } from '../db/landing-score-resolver'
+import { readLandingScore } from '../db/kept-landing-score'
 import { asDataFormat } from './data-format'
 
 /** What the fleet channels need. */
@@ -36,6 +35,8 @@ export interface FleetHandlerDeps {
   scheduleBackgroundSync: () => void
   /** Opens a link in the system browser. */
   openExternal: (url: string) => Promise<void>
+  /** Works landing scores out again after a change to an aircraft's type or flights; does nothing except on the sim PC. */
+  rescoreLandings: () => void
 }
 
 /**
@@ -46,7 +47,7 @@ export interface FleetHandlerDeps {
  */
 export function registerFleetHandlers(
   ipcMain: IpcMain,
-  { db, window, scheduleBackgroundSync, openExternal }: FleetHandlerDeps
+  { db, window, scheduleBackgroundSync, openExternal, rescoreLandings }: FleetHandlerDeps
 ): void {
   // Validated here, not just in the renderer — the renderer isn't a security boundary.
   const requireAircraftId = (id: unknown): number => {
@@ -72,6 +73,7 @@ export function registerFleetHandlers(
     if ('error' in result) throw new Error(result.error)
     const updated = updateAircraft(db, { id, ...result.data })
     if (!updated) throw new Error(`Aircraft ${id} not found`)
+    rescoreLandings()
     scheduleBackgroundSync()
     return updated
   })
@@ -83,6 +85,7 @@ export function registerFleetHandlers(
 
   ipcMain.handle(IpcChannels.aircraftReplace, (_event, retiredId: number, replacementId: number) => {
     replaceAircraft(db, { retiredId, replacementId })
+    rescoreLandings()
     scheduleBackgroundSync()
   })
 
@@ -113,16 +116,12 @@ export function registerFleetHandlers(
     if (typeof url === 'string' && isPlanespottersPage(url)) await openExternal(url)
   })
 
-  ipcMain.handle(IpcChannels.fleetListLandings, (_event, aircraftId: number) => {
-    const icaoType = getAircraftById(db, aircraftId)?.icaoType ?? null
-    return listLandingsByAircraft(db, aircraftId).map((row) => {
-      const icao = row.icao ?? row.arrIcao
-      return {
-        ...row,
-        ...resolveLandingScore(db, row, icao, icaoType)
-      }
+  ipcMain.handle(IpcChannels.fleetListLandings, (_event, aircraftId: number) =>
+    listLandingsByAircraft(db, aircraftId).map(({ scoreJson, ...row }) => {
+      const { score } = readLandingScore(scoreJson)
+      return { ...row, score: score?.score ?? null, severity: score?.severity ?? null }
     })
-  })
+  )
 
   ipcMain.handle(IpcChannels.fleetListFlights, (_event, aircraftId: number) =>
     listFlightsByAircraft(db, aircraftId)

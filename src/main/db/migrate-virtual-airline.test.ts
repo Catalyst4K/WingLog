@@ -84,7 +84,7 @@ describe('migrations 0052 and 0053: airlines and scheduled flights', () => {
     ['aircraft', 'flight', 'landing', 'flight_invoice', 'sync_change'].map((table) => {
       const columns = (sqlite.pragma(`table_info(${table})`) as { name: string }[])
         .map((column) => column.name)
-        .filter((name) => name !== 'airline_id')
+        .filter((name) => name !== 'airline_id' && name !== 'score_json')
       return sqlite.prepare(`SELECT ${columns.join(', ')} FROM ${table} ORDER BY 1`).all()
     })
 
@@ -219,7 +219,7 @@ describe('migrations 0052 and 0053: airlines and scheduled flights', () => {
     const whens = journal.entries.map((entry) => entry.when)
 
     expect(whens).toEqual([...whens].sort((a, b) => a - b))
-    expect(journal.entries.slice(-2).map((entry) => entry.tag)).toEqual([
+    expect(journal.entries.slice(52, 54).map((entry) => entry.tag)).toEqual([
       '0052_virtual_airline',
       '0053_virtual_airline_sync'
     ])

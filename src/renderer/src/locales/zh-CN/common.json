@@ -5,6 +5,16 @@
     "outOfTen": " / 10",
     "dangerousBanner_other": "超出安全极限：{{list}} — 以上分数已包含 {{penalty}} 分的扣分。",
     "dangerousBadge": "危险（-{{penalty}}）",
+    "notAvailable": "无数据",
+    "category": {
+      "verticalSpeed": "垂直速度",
+      "gForce": "G 力",
+      "pitch": "俯仰",
+      "bank": "坡度",
+      "crab": "偏流角",
+      "distanceFromAimingPoint": "与瞄准点的距离",
+      "centrelineOffset": "中线偏移"
+    },
     "tolerance": {
       "noRunway": "本次落地无法提供：未匹配到跑道。",
       "verticalSpeed": "最佳值：{{ideal}} fpm（按本机型的尾流类别）。接地更轻几乎不扣分；只有接地过重、达到 {{zero}} fpm 时才得 0 分。",
@@ -1026,7 +1036,8 @@
       "scoreBreakdown": "评分明细",
       "outOf": "满分 100",
       "pitchBankCrab": "俯仰 · 坡度 · 偏流角",
-      "touchdownPoint": "接地点"
+      "touchdownPoint": "接地点",
+      "notScoredYet": "尚未评分"
     },
     "deleteFlightConfirmTitle": "删除此航班？",
     "deleteFlightConfirmDescription_other": "其航迹（{{count}} 个点）、落地报告及地面服务收据也会一并删除。此操作无法撤销。",

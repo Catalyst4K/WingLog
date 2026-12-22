@@ -1,7 +1,8 @@
 /**
  * Tells the window that data it may be showing changed behind its back, so its lists read again. On a client that is the end of a sync; on
  * the sim PC it is a change made by another WingLog (rows it pushed, a flight it flew or cancelled), which the window knows nothing about
- * because it did not make the change itself (winglog-backend's docs/plans/multi-device.md, finding F13).
+ * because it did not make the change itself (winglog-backend's docs/plans/multi-device.md, finding F13). The sim PC also sends it when it
+ * worked landing scores out again (winglog-backend's docs/plans/landing-score-on-row.md).
  */
 
 import { IpcChannels } from '@shared/ipc'

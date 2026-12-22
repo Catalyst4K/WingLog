@@ -477,6 +477,9 @@ export const landing = sqliteTable(
     // where the aircraft actually was) or the vendored OurAirports slice. Null for every landing recorded before this column, read as
     // 'database', which is what they were. A later lookup of the same runway (the score, the touchdown diagram) uses the same source.
     runwaySource: text('runway_source', { enum: ['database', 'sim'] }),
+    // The landing's score as the sim PC worked it out (db/kept-landing-score.ts): the result, the runway figures and wake category it used,
+    // and the score's version. Null means not worked out yet. Every device shows this and none works a score out to show it.
+    scoreJson: text('score_json'),
     // See aircraft.uuid's comment for why these are nullable rather than NOT NULL. The
     // migration backfills updatedAt from touchdownTsUtc, the closest real timestamp
     // available for a pre-existing landing record.

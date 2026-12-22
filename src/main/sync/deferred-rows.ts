@@ -11,6 +11,9 @@ import { markOrigin } from '../db/sync-change-repo'
 import type { SyncRow, SyncTable } from '../backend/sync-client'
 import { applyPulledRow, linkPulledReplacements, logSyncEvent, type ApplyResult } from './sync-engine'
 
+/** How the sim PC names a twin among its peers (`twinOrigin`). */
+export const TWIN_PEER_PREFIX = 'twin:'
+
 /**
  * Applies the rows kept for a peer and table whose time is no longer ahead of this computer's clock, as any pulled row is, and
  * forgets each one tried. A row still ahead stays kept, unless its time is now more than a month ahead (the clock was set back, or the row's
@@ -37,7 +40,8 @@ export function retryDeferredRows(db: WingLogDb, dbPath: string, peer: string, t
       })
       continue
     }
-    const outcome: ApplyResult = applyPulledRow(db, table, row)
+    const pushedByTwin = peer.startsWith(TWIN_PEER_PREFIX)
+    const outcome: ApplyResult = applyPulledRow(db, table, row, { pushedByTwin })
     if (!outcome.ok && outcome.isAheadOfClock) continue
     dropDeferredRow(db, peer, table, row.uuid)
     if (!outcome.ok) {

@@ -37,13 +37,13 @@ describe('categoryScoreOutOf10', () => {
 
 describe('formatCategoryScore', () => {
   it('formats a category score as a plain integer out of 10', () => {
-    expect(formatCategoryScore(100)).toBe('10')
-    expect(formatCategoryScore(89)).toBe('9')
-    expect(formatCategoryScore(0)).toBe('0')
+    expect(formatCategoryScore(i18n.t, 100)).toBe('10')
+    expect(formatCategoryScore(i18n.t, 89)).toBe('9')
+    expect(formatCategoryScore(i18n.t, 0)).toBe('0')
   })
 
   it('formats a missing category as "N/A"', () => {
-    expect(formatCategoryScore(null)).toBe('N/A')
+    expect(formatCategoryScore(i18n.t, null)).toBe('N/A')
   })
 })
 

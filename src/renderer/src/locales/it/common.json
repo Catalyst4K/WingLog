@@ -1,12 +1,22 @@
 {
   "landingScoreBreakdown": {
     "title": "Dettaglio del punteggio di atterraggio — {{score}}/100",
-    "whatsIdealFor": "Cos'è ideale per {{label}}?",
+    "whatsIdealFor": "{{label}}: qual è il valore ideale?",
     "outOfTen": " / 10",
     "dangerousBanner_one": "Limite di sicurezza superato: {{list}} — una penalità di {{penalty}} punto è già inclusa sopra.",
     "dangerousBanner_other": "Limite di sicurezza superato: {{list}} — una penalità di {{penalty}} punti è già inclusa sopra.",
     "dangerousBanner_many": "Limite di sicurezza superato: {{list}} — una penalità di {{penalty}} punti è già inclusa sopra.",
     "dangerousBadge": "Pericoloso (-{{penalty}})",
+    "notAvailable": "N/D",
+    "category": {
+      "verticalSpeed": "Velocità verticale",
+      "gForce": "Fattore di carico",
+      "pitch": "Beccheggio",
+      "bank": "Rollio",
+      "crab": "Deriva",
+      "distanceFromAimingPoint": "Distanza dal punto di mira",
+      "centrelineOffset": "Scostamento dall'asse pista"
+    },
     "tolerance": {
       "noRunway": "Non disponibile per questo atterraggio: nessuna pista associata.",
       "verticalSpeed": "Valore ottimale: {{ideal}} fpm per la categoria di scia di questo aereo. Un contatto più morbido è penalizzato appena; il punteggio scende a 0 solo se è troppo duro, a {{zero}} fpm.",
@@ -1038,7 +1048,8 @@
       "scoreBreakdown": "Dettaglio del punteggio",
       "outOf": "su 100",
       "pitchBankCrab": "Beccheggio · rollio · deriva",
-      "touchdownPoint": "Punto di contatto"
+      "touchdownPoint": "Punto di contatto",
+      "notScoredYet": "Non ancora valutato"
     },
     "deleteFlightConfirmTitle": "Eliminare questo volo?",
     "deleteFlightConfirmDescription_one": "La sua traccia ({{count}} punto), il report di atterraggio e le ricevute dei servizi a terra verranno eliminati insieme ad esso. Questa azione non può essere annullata.",

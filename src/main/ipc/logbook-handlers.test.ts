@@ -1,11 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import type { BrowserWindow } from 'electron'
-import { IpcChannels, type NewTrackPoint, type SimTelemetry } from '@shared/ipc'
+import {
+  IpcChannels,
+  type NewTrackPoint,
+  type SimTelemetry,
+  type LandingListRow,
+  type LandingWithDetails
+} from '@shared/ipc'
 import { createAirline, deleteAirline } from '../db/airline-repo'
 import { createAircraft, updateAircraft } from '../db/aircraft-repo'
 import { createDb, type WingLogDb } from '../db/client'
 import { completeFlight, createFlight, recordOff, recordOn, startFlight } from '../db/flight-repo'
+import { rescoreLandings } from '../db/landing-score-store'
 import { createLanding } from '../db/landing-repo'
 import { createTrackPoint, listTrackPoints } from '../db/track-point-repo'
 import { buildLandingRecord } from '../tracking/landing-capture'
@@ -170,18 +177,31 @@ describe('logbook IPC handlers', () => {
     expect(invoke(IpcChannels.logbookListFlightScores)).toEqual([])
   })
 
-  it("lists a flight's landings with the runway and score, and all landings", () => {
+  it("lists a flight's landings with the kept runway and score, and all landings", () => {
     createLanding(db, buildLandingRecord(flightId, 1, 'EGLL', TOUCHDOWN, '2026-10-05T12:30:00Z'))
-    const [landing] = invoke(IpcChannels.logbookListLandings, flightId) as {
-      runwayIdent: string
-      runway: unknown
-      score: unknown
-    }[]
+    rescoreLandings(db)
+
+    const [landing] = invoke(IpcChannels.logbookListLandings, flightId) as LandingWithDetails[]
     expect(landing.runwayIdent).toBe('27L')
-    expect(landing.runway).not.toBeNull()
-    expect(landing.score).not.toBeNull()
+    expect(landing.runway).toMatchObject({ ident: '27L', aimingPointDistanceM: 400 })
+    expect(landing.score?.categories).toHaveLength(7)
+    // The stored text stays in the main process.
+    expect(landing).not.toHaveProperty('scoreJson')
     expect(invoke(IpcChannels.logbookListLandings, 999)).toEqual([])
-    expect(invoke(IpcChannels.logbookListAllLandings)).toHaveLength(1)
+
+    const [row] = invoke(IpcChannels.logbookListAllLandings) as LandingListRow[]
+    expect(row).toMatchObject({ score: landing.score?.score, severity: landing.score?.severity })
+    expect(row).not.toHaveProperty('scoreJson')
+    expect(invoke(IpcChannels.logbookListFlightScores)).toEqual([
+      { flightId, score: landing.score?.score, landingCount: 1 }
+    ])
+  })
+
+  it('sends no score and no runway for a landing not scored yet, rather than working one out', () => {
+    createLanding(db, buildLandingRecord(flightId, 1, 'EGLL', TOUCHDOWN, '2026-10-05T12:30:00Z'))
+
+    expect(invoke(IpcChannels.logbookListLandings, flightId)).toMatchObject([{ score: null, runway: null }])
+    expect(invoke(IpcChannels.logbookListAllLandings)).toMatchObject([{ score: null, severity: null }])
   })
 
   it('returns the track without excluded points, and cleans it up on request', () => {
