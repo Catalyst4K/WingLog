@@ -18,7 +18,13 @@ import { useLiveWaypoints } from './procedure-selection'
 import { useDefaultApproach } from './use-default-approach'
 import { OfpCard, PlanFlightCard } from './dispatch/DispatchCards'
 import { PANEL_OPENER_CLASS } from './dispatch/panel-classes'
-import { flightFromOfp, planRequest, useDispatchLists, usePlanForm } from './dispatch/use-dispatch-state'
+import {
+  flightFromOfp,
+  scheduledUuidFor,
+  planRequest,
+  useDispatchLists,
+  usePlanForm
+} from './dispatch/use-dispatch-state'
 
 /**
  * The Dispatch tab.
@@ -262,15 +268,7 @@ export function DispatchView(props: {
     setSaving(true)
     try {
       const input = flightFromOfp(ofp, selectedAircraftId, props.selection)
-      const scheduled = props.scheduled?.flight
-      if (
-        scheduled &&
-        input.aircraftId === scheduled.aircraftId &&
-        input.depIcao === scheduled.depIcao &&
-        input.arrIcao === scheduled.arrIcao
-      ) {
-        input.scheduledFlightUuid = scheduled.uuid
-      }
+      input.scheduledFlightUuid = await scheduledUuidFor(props.scheduled?.flight.uuid, input)
       await winglogApi().flightCreate(input)
       props.clearScheduled?.()
       // The OFP itself stays put — Dispatch doubles as a weights/info reference for

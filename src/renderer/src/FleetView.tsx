@@ -23,7 +23,7 @@ import { ReplaceAircraftDialog } from './fleet/ReplaceAircraftDialog'
 import { useConfirm } from './hooks/use-confirm'
 import { useResetSignal } from './hooks/use-reset-signal'
 import { useSortable } from './hooks/use-sortable'
-import { asyncHandler, runAsync } from './report-error'
+import { asyncHandler, runAsync, reportError } from './report-error'
 
 type View = { kind: 'list' } | { kind: 'detail'; id: number } | { kind: 'new' } | { kind: 'edit'; id: number }
 
@@ -159,10 +159,25 @@ export function FleetView(props: {
     setView({ kind: 'detail', id })
   }
 
+  /**
+   * @param description What the dialog says of the aircraft.
+   * @param aircraftId The aircraft about to be retired or deleted.
+   * @returns That, with how many of its scheduled flights go with it.
+   */
+  async function withScheduled(description: string, aircraftId: number): Promise<string> {
+    try {
+      const count = (await winglogApi().scheduleList()).filter((row) => row.aircraftId === aircraftId).length
+      return count ? `${description} ${t('fleetView.scheduledToo', { count })}` : description
+    } catch (error) {
+      reportError('FleetView: count scheduled flights', error)
+      return description
+    }
+  }
+
   async function handleDelete(target: Aircraft): Promise<void> {
     const ok = await confirm({
       title: t('fleetView.confirmDelete.title', { registration: target.registration }),
-      description: t('fleetView.confirmDelete.description'),
+      description: await withScheduled(t('fleetView.confirmDelete.description'), target.id),
       confirmLabel: t('fleetView.confirmDelete.confirmLabel'),
       destructive: true
     })
@@ -180,7 +195,7 @@ export function FleetView(props: {
   async function handleRetire(target: Aircraft): Promise<void> {
     const ok = await confirm({
       title: t('fleetView.confirmRetire.title', { registration: target.registration }),
-      description: t('fleetView.confirmRetire.description'),
+      description: await withScheduled(t('fleetView.confirmRetire.description'), target.id),
       confirmLabel: t('fleetView.confirmRetire.confirmLabel')
     })
     if (!ok) return

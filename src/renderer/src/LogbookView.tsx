@@ -230,9 +230,13 @@ export function LogbookView(props: {
         }
         onDeleted={() => {
           setView({ kind: 'list' })
+          airline.refresh()
           runAsync('LogbookView reload', reload())
         }}
-        onAircraftLinked={asyncHandler('LogbookView reload', () => reload())}
+        onAircraftLinked={asyncHandler('LogbookView reload', () => {
+          airline.refresh()
+          return reload()
+        })}
       />
     )
   }

@@ -22,6 +22,7 @@ import { flightMirrorFor } from './host-link/flight-mirror'
 import { FlightRelay } from './host-link/flight-relay'
 import { flightControl as makeFlightControl, type FlightControl } from './lan/twin-flight'
 import { CloseGuard, flightHoldsClose } from './window/CloseGuard'
+import { tellWindowOfFlights } from './window/data-changed'
 import { keepWindowWhenClosed } from './window/WindowKeeper'
 import { CloseQuestion } from './window/CloseQuestion'
 import { registerWindowHandlers } from './ipc/window-handlers'
@@ -539,6 +540,7 @@ function startWindowBehaviour(
   for (const event of ['started', 'stopped', 'completed'] as const) {
     trackingController.on(event, () => controller.updateToolTip())
   }
+  tellWindowOfFlights(trackingController, window)
   onQuit(app, 'window keeper dispose', () => controller.dispose())
   const closeQuestion = new CloseQuestion({
     send: () => window.webContents.send(IpcChannels.closeConfirmRequested),

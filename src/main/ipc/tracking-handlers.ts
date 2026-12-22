@@ -231,7 +231,7 @@ export function registerFlightHandlers(ipcMain: IpcMain, deps: TrackingHandlerDe
         scheduled.depIcao !== input.depIcao ||
         scheduled.arrIcao !== input.arrIcao
       ) {
-        throw new Error('This scheduled flight is no longer available for this plan')
+        throw new Error(t('errors.scheduleGone'))
       }
     }
     const { relay } = deps

@@ -630,24 +630,28 @@ describe('DispatchView', () => {
   describe('generating a plan', () => {
     it('prefills a scheduled departure and attaches its UUID when Fly saves the generated OFP', async () => {
       const departure = '2031-04-05T07:30:00.000Z'
-      const api = createWinglog({ aircraftList: vi.fn().mockResolvedValue([makeAircraft()]) })
+      const held = {
+        id: 123,
+        uuid: 'scheduled-uuid',
+        aircraftId: 1,
+        depIcao: 'EGLL',
+        arrIcao: 'EDDF',
+        flightNumber: '02',
+        scheduledOutUtc: departure,
+        flightUuid: null,
+        state: 'fly-now' as const
+      }
+      const api = createWinglog({
+        aircraftList: vi.fn().mockResolvedValue([makeAircraft()]),
+        scheduleList: vi.fn().mockResolvedValue([held])
+      })
       window.winglog = api
       const user = userEvent.setup()
       render(
         <Harness
           scheduled={{
             operatorIcao: 'TAX',
-            flight: {
-              id: 123,
-              uuid: 'scheduled-uuid',
-              aircraftId: 1,
-              depIcao: 'EGLL',
-              arrIcao: 'EDDF',
-              flightNumber: '02',
-              scheduledOutUtc: departure,
-              flightUuid: null,
-              state: 'fly-now'
-            }
+            flight: held
           }}
         />
       )
@@ -668,6 +672,54 @@ describe('DispatchView', () => {
           expect.objectContaining({ scheduledFlightUuid: 'scheduled-uuid', aircraftId: 1 })
         )
       )
+    })
+
+    it('plans without the schedule link when its row was changed or deleted after Fly now', async () => {
+      const departure = '2031-04-05T07:30:00.000Z'
+      const held = {
+        id: 123,
+        uuid: 'scheduled-uuid',
+        aircraftId: 1,
+        depIcao: 'EGLL',
+        arrIcao: 'EDDF',
+        flightNumber: '02',
+        scheduledOutUtc: departure,
+        flightUuid: null,
+        state: 'fly-now' as const
+      }
+      const api = createWinglog({
+        aircraftList: vi.fn().mockResolvedValue([makeAircraft()]),
+        // The destination was changed on the Schedule while Dispatch still held the old row.
+        scheduleList: vi.fn().mockResolvedValue([{ ...held, arrIcao: 'EGPH' }])
+      })
+      window.winglog = api
+      const user = userEvent.setup()
+      render(
+        <Harness
+          scheduled={{
+            operatorIcao: 'TAX',
+            flight: held
+          }}
+        />
+      )
+      const generate = await screen.findByRole('button', { name: 'Generate…' })
+      await waitFor(() => expect(generate).toBeEnabled())
+      await user.click(generate)
+      expect(api.dispatchGenerateOfp).toHaveBeenCalledWith(
+        expect.objectContaining({
+          origIcao: 'EGLL',
+          destIcao: 'EDDF',
+          flightNumber: '02',
+          airlineIcao: 'TAX'
+        })
+      )
+      await user.click(await screen.findByRole('button', { name: 'Fly' }))
+      await waitFor(() =>
+        expect(api.flightCreate).toHaveBeenCalledWith(
+          expect.objectContaining({ aircraftId: 1, arrIcao: 'EDDF' })
+        )
+      )
+      expect(vi.mocked(api.flightCreate).mock.calls[0][0].scheduledFlightUuid).toBeUndefined()
     })
 
     it('generates a plan, shows a success toast, and toggles the loading label', async () => {

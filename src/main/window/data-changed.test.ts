@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { IpcChannels } from '@shared/ipc'
-import { dataChangedNotifier, DATA_CHANGED_DELAY_MS } from './data-changed'
+import { dataChangedNotifier, DATA_CHANGED_DELAY_MS, tellWindowOfFlights } from './data-changed'
 
 describe('dataChangedNotifier', () => {
   beforeEach(() => vi.useFakeTimers())
@@ -37,5 +37,22 @@ describe('dataChangedNotifier', () => {
     dataChangedNotifier(w)()
     vi.advanceTimersByTime(DATA_CHANGED_DELAY_MS)
     expect(w.webContents.send).not.toHaveBeenCalled()
+  })
+})
+
+describe('tellWindowOfFlights', () => {
+  it('tells the window once a flight has started, stopped or completed', () => {
+    vi.useFakeTimers()
+    const send = vi.fn()
+    const listeners = new Map<string, () => void>()
+    tellWindowOfFlights(
+      { on: (event, listener) => listeners.set(event, listener) },
+      { isDestroyed: () => false, webContents: { send } }
+    )
+    expect([...listeners.keys()]).toEqual(['started', 'stopped', 'completed'])
+    listeners.get('started')?.()
+    vi.advanceTimersByTime(DATA_CHANGED_DELAY_MS)
+    expect(send).toHaveBeenCalledTimes(1)
+    vi.useRealTimers()
   })
 })

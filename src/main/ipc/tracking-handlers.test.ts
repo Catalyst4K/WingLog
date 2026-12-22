@@ -541,7 +541,7 @@ describe('tracking and flight IPC handlers', () => {
       scheduledOutUtc: '2031-04-05T07:30:00.000Z'
     })
     const plan = { aircraftId: plane.id, depIcao: 'EGLL', arrIcao: 'EGCC', scheduledFlightUuid: row.uuid }
-    const refused = 'no longer available for this plan'
+    const refused = 'no longer on the schedule'
     expect(() => invoke(IpcChannels.flightCreate, { ...plan, aircraftId: other.id })).toThrow(refused)
     expect(() => invoke(IpcChannels.flightCreate, { ...plan, depIcao: 'EGKK' })).toThrow(refused)
     expect(() => invoke(IpcChannels.flightCreate, { ...plan, arrIcao: 'EGPH' })).toThrow(refused)

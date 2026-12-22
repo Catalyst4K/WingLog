@@ -612,6 +612,18 @@ describe('FleetView', () => {
   })
 
   describe('plain Retire (docs/plans/fleet-retire.md)', () => {
+    it('says how many scheduled flights go with the aircraft', async () => {
+      setWinglog({
+        aircraftList: vi.fn().mockResolvedValue([makeAircraft({ id: 4, registration: 'G-RET' })]),
+        scheduleList: vi.fn().mockResolvedValue([{ aircraftId: 4 }, { aircraftId: 4 }, { aircraftId: 9 }])
+      })
+      render(<FleetView onOpenFlightInLogbook={vi.fn()} />)
+      const user = userEvent.setup()
+      await user.click(await screen.findByText('G-RET'))
+      await user.click(await screen.findByRole('button', { name: 'Retire' }))
+      expect(await screen.findByText(/Its 2 scheduled flights will be deleted too\./)).toBeInTheDocument()
+    })
+
     it('retires an aircraft after confirming, saying its history is kept', async () => {
       const winglog = setWinglog({
         aircraftList: vi

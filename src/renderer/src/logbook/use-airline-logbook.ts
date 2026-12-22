@@ -14,6 +14,8 @@ export function useAirlineLogbook(): {
   page: FleetPage
   select: (page: FleetPage) => void
   summaries: { stats: LogbookStats; map: RouteMap } | null
+  /** Reads them again after a change made here, which nothing announces. */
+  refresh: () => void
 } {
   const [airlines, setAirlines] = useState<Airline[]>([])
   const [selected, select] = useState<FleetPage>('all')
@@ -24,7 +26,8 @@ export function useAirlineLogbook(): {
   const live = airlines.filter((a) => !a.deletedAt)
   const current = live.find((a) => a.id === selected)
   const page = typeof selected === 'number' && !current ? 'all' : selected
-  useDataChanged(() => setVersion((v) => v + 1))
+  const refresh = (): void => setVersion((v) => v + 1)
+  useDataChanged(refresh)
   useEffect(() => {
     let active = true
     // Some browser previews supply only the base Logbook API.
@@ -54,5 +57,5 @@ export function useAirlineLogbook(): {
       active = false
     }
   }, [page, version])
-  return { airlines, live, current, page, select, summaries: summary?.id === page ? summary : null }
+  return { airlines, live, current, page, select, summaries: summary?.id === page ? summary : null, refresh }
 }

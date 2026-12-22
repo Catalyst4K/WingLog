@@ -296,3 +296,13 @@ it('adds a flight with a time typed without its colon, and keeps From while the 
     undefined
   )
 })
+
+it('lets a row still waiting for its flight be deleted, but not flown or edited', async () => {
+  const { user, scheduleDelete } = setup([row(1, 'flight-not-synced')])
+  await user.click(await screen.findByRole('button', { name: 'Scheduled flight actions' }))
+  expect(screen.queryByRole('button', { name: 'Fly now' })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Edit/ })).not.toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Delete' }))
+  await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Delete' }))
+  await waitFor(() => expect(scheduleDelete).toHaveBeenCalledWith(1))
+})

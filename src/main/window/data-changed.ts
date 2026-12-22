@@ -35,3 +35,17 @@ export function dataChangedNotifier(
     timer.unref()
   }
 }
+
+/**
+ * Tells the window when a flight starts or ends, which nothing else does when auto-start began it (the Schedule's row would stay as it was).
+ *
+ * @param tracking The tracking controller.
+ * @param window The main window.
+ */
+export function tellWindowOfFlights(
+  tracking: { on(event: 'started' | 'stopped' | 'completed', listener: () => void): void },
+  window: NotifiedWindow
+): void {
+  const tellWindow = dataChangedNotifier(window)
+  for (const event of ['started', 'stopped', 'completed'] as const) tracking.on(event, tellWindow)
+}

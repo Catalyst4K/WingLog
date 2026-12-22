@@ -23,7 +23,7 @@ function checkedText(value: unknown, max: number, pattern?: RegExp): string | nu
   if (typeof value !== 'string' || value.length > max || /\p{Cc}/u.test(value))
     throw new Error('Invalid airline field')
   const text = value.trim()
-  if (pattern && !pattern.test(text)) throw new Error('Invalid airline code')
+  if (pattern && !pattern.test(text)) throw new Error(t('errors.airlineCode'))
   return text || null
 }
 

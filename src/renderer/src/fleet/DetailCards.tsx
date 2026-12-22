@@ -214,9 +214,10 @@ export function AircraftFlightsCard(props: {
   const times = useFlightTimes()
   const [flights, setFlights] = useState<Flight[]>([])
 
-  useEffect(() => {
+  const load = (): void =>
     runAsync('FleetView fleetListFlights', winglogApi().fleetListFlights(props.aircraftId).then(setFlights))
-  }, [props.aircraftId])
+  useEffect(load, [props.aircraftId])
+  useDataChanged(load)
 
   return (
     <section aria-label={t('fleetView.flights.cardTitle')}>

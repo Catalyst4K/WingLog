@@ -1532,6 +1532,28 @@ describe('FlightDetail', () => {
     expect(screen.getByRole('button', { name: /OFP/ })).toBeInTheDocument()
   })
 
+  it('reads an airline page’s totals again after one of its flights is deleted', async () => {
+    const winglog = setWinglog({
+      fleetAirlines: vi
+        .fn()
+        .mockResolvedValue([{ id: 9, name: 'Kestrel Atlantic', createdAt: '2026-01-02T00:00:00.000Z' }]),
+      logbookListCompletedFlights: vi.fn().mockResolvedValue([makeFlight({ airlineId: 9 })]),
+      aircraftList: vi.fn().mockResolvedValue([makeAircraft()]),
+      trackPointList: vi.fn().mockResolvedValue([makeTrackPoint()])
+    })
+    const user = userEvent.setup()
+    render(<LogbookView weightUnit="kg" landingDistanceUnit="ft" />)
+    await user.click(await screen.findByRole('button', { name: /Kestrel Atlantic/ }))
+    await waitFor(() => expect(winglog.logbookGetStats).toHaveBeenCalledWith(9))
+    vi.mocked(winglog.logbookGetStats).mockClear()
+    await user.click(await screen.findByText('TA100'))
+    await user.click(await screen.findByRole('button', { name: 'Delete flight' }))
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete flight' })
+    )
+    await waitFor(() => expect(winglog.logbookGetStats).toHaveBeenCalledWith(9))
+  })
+
   it('deletes a flight after confirming, and returns to the list', async () => {
     const winglog = setWinglog({
       logbookListCompletedFlights: vi.fn().mockResolvedValueOnce([makeFlight()]).mockResolvedValue([]),
