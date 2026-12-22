@@ -2,7 +2,12 @@ import { eq } from 'drizzle-orm'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createAircraft, replaceAircraft } from './aircraft-repo'
-import { getAircraftRegistrationByUuid, mergeEmptyAircraft } from './aircraft-merge-repo'
+import {
+  aircraftMatches,
+  getAircraftRegistrationByUuid,
+  mergeEmptyAircraft,
+  rememberMatchedName
+} from './aircraft-merge-repo'
 import { createDb, type WingLogDb } from './client'
 import { createFlight, deleteFlight } from './flight-repo'
 import { aircraft, flight } from './schema'
@@ -41,6 +46,22 @@ describe('mergeEmptyAircraft', () => {
     ).toEqual(['B-KQH'])
     expect(getSetting(db, `aircraftAlias:${copy.uuid}`)).toBe(real.uuid)
     expect(getSetting(db, 'aircraftAlias:the-other-devices-uuid')).toBe(real.uuid)
+  })
+
+  it('sends the matches by registration with an aircraft, each with the first name noted, and not the ones a fold repoints', () => {
+    const real = plane('B-KQH')
+    const copy = plane('B-HNR')
+    const name = { registration: 'B-KQH', at: '2026-12-01T10:00:00.000Z' }
+    setSetting(db, 'aircraftAlias:matched', real.uuid)
+    rememberMatchedName(db, 'matched', name)
+    rememberMatchedName(db, 'matched', { registration: 'B-LATR', at: '' })
+    setSetting(db, 'aircraftAlias:from-an-earlier-build', real.uuid)
+    setSetting(db, 'aircraftAlias:matched-to-the-copy', copy.uuid)
+    rememberMatchedName(db, 'matched-to-the-copy', { registration: 'B-HNR', at: '' })
+
+    mergeEmptyAircraft(db, copy.id, real.id, 'the-other-devices-uuid')
+
+    expect(aircraftMatches(db, real.uuid)).toEqual([{ uuid: 'matched', ...name }])
   })
 
   it('moves a deleted flight that still pointed at the copy, so the delete does not break its reference', () => {

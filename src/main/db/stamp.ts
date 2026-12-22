@@ -12,8 +12,11 @@ import type { SQLiteColumn } from 'drizzle-orm/sqlite-core'
  * an upsert's `set` reads the row it replaces. A row with no time, or one that isn't a time, takes now.
  *
  * @param column The `updatedAt` column of the table being written.
+ * @param after Another time the stamp must be later than: another computer's copy that this one is to win over.
  * @returns The value to set.
  */
-export function nextStamp(column: SQLiteColumn): SQL<string> {
-  return sql<string>`max(${new Date().toISOString()}, coalesce(strftime('%Y-%m-%dT%H:%M:%fZ', ${column}, '+0.001 seconds'), ''))`
+export function nextStamp(column: SQLiteColumn, after = ''): SQL<string> {
+  const later = (time: SQLiteColumn | string): SQL =>
+    sql`coalesce(strftime('%Y-%m-%dT%H:%M:%fZ', ${time}, '+0.001 seconds'), '')`
+  return sql<string>`max(${new Date().toISOString()}, ${later(column)}, ${later(after)})`
 }

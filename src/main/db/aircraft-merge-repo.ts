@@ -5,7 +5,8 @@
  *
  * And what another computer calls an aircraft it shares with this one under its own uuid (`aircraftNameSeen:<their uuid>`), with when it last
  * set that name, so that a rename over there can be told from the name it already had when the two were matched (DevVault
- * `Projects/WingLog/plans/sync-stamps.md`, R10).
+ * `Projects/WingLog/plans/sync-stamps.md`, R10). And what the aircraft was called here at that moment (`aircraftMatchedAs:<their uuid>`):
+ * it is sent with the aircraft, so a computer that never saw the match can make it too, whatever the two are called by then.
  */
 
 import { and, eq, isNull, like } from 'drizzle-orm'
@@ -66,6 +67,51 @@ export function rememberAircraftName(db: WingLogDb, theirUuid: string, name: See
   setSetting(db, `aircraftNameSeen:${theirUuid}`, JSON.stringify(name))
 }
 
+/** A copy an aircraft was matched with, as it is sent: that copy's uuid, and the name and its time when the two were matched. */
+export interface AircraftMatch extends SeenName {
+  uuid: string
+}
+
+/**
+ * @param db The database.
+ * @param uuid An aircraft here.
+ * @returns What it is called now, or undefined when there is no such aircraft.
+ */
+export function aircraftNameNow(db: WingLogDb, uuid: string): SeenName | undefined {
+  const row = db.select().from(aircraft).where(eq(aircraft.uuid, uuid)).get()
+  return row && { registration: row.registration, at: registrationTime(row.fieldTimes, row.updatedAt) }
+}
+
+/**
+ * Notes what an aircraft was called here when another computer's copy was first matched to it. The first note stands.
+ *
+ * @param db The database.
+ * @param theirUuid The uuid the other computer calls it by.
+ * @param name What it was called then.
+ */
+export function rememberMatchedName(db: WingLogDb, theirUuid: string, name: SeenName): void {
+  const key = `aircraftMatchedAs:${theirUuid}`
+  if (getSetting(db, key) === undefined) setSetting(db, key, JSON.stringify(name))
+}
+
+/**
+ * @param db The database.
+ * @param uuid An aircraft here.
+ * @returns The copies it was matched with by registration, to send with it. One matched by an earlier build has no name noted, and is left out.
+ */
+export function aircraftMatches(db: WingLogDb, uuid: string): AircraftMatch[] {
+  const aliases = db
+    .select({ key: appSetting.key })
+    .from(appSetting)
+    .where(and(like(appSetting.key, 'aircraftAlias:%'), eq(appSetting.value, uuid)))
+    .all()
+  return aliases.flatMap(({ key }) => {
+    const theirUuid = key.slice('aircraftAlias:'.length)
+    const raw = getSetting(db, `aircraftMatchedAs:${theirUuid}`)
+    return raw === undefined ? [] : [{ uuid: theirUuid, ...(JSON.parse(raw) as SeenName) }]
+  })
+}
+
 /**
  * Folds an aircraft with no flights of its own into another, and leaves an alias so a later row that names the folded one finds the other.
  * The folded row is deleted outright, not tombstoned: a tombstone would travel to the other device, where that uuid may be its real aircraft.
@@ -105,7 +151,21 @@ export function mergeEmptyAircraft(
     tx.update(flight).set({ aircraftId: intoId }).where(eq(flight.aircraftId, fromId)).run()
     // Scheduled flights too, deleted ones included: the delete below would fail on a row that still points at the copy, and the pull stops there.
     tx.update(scheduledFlight).set({ aircraftId: intoId }).where(eq(scheduledFlight.aircraftId, fromId)).run()
-    // Anything that already stood for the copy now stands for the aircraft it was folded into.
+    // Anything that already stood for the copy now stands for the aircraft it was folded into. What those were matched to the copy by is not
+    // sent from here on: a fold joins two registrations, and a computer told of that link would take one of its aircraft for the other.
+    const older = tx
+      .select({ key: appSetting.key })
+      .from(appSetting)
+      .where(and(like(appSetting.key, 'aircraftAlias:%'), eq(appSetting.value, fromUuid)))
+      .all()
+    const unmatched = older
+      .map(({ key }) => key.slice('aircraftAlias:'.length))
+      .concat(incomingUuid ?? fromUuid)
+    for (const uuid of unmatched) {
+      tx.delete(appSetting)
+        .where(eq(appSetting.key, `aircraftMatchedAs:${uuid}`))
+        .run()
+    }
     tx.update(appSetting)
       .set({ value: intoUuid })
       .where(and(like(appSetting.key, 'aircraftAlias:%'), eq(appSetting.value, fromUuid)))
