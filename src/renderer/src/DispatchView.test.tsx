@@ -722,6 +722,39 @@ describe('DispatchView', () => {
       expect(vi.mocked(api.flightCreate).mock.calls[0][0].scheduledFlightUuid).toBeUndefined()
     })
 
+    // R5: a plan made on SimBrief's own site keeps the scheduled flight's link when it is for the same route and aircraft.
+    it.each([
+      ['the scheduled route', 'EDDF', 'scheduled-uuid'],
+      ['another route', 'EGPH', undefined]
+    ])('links a fetched plan to the scheduled flight only for %s', async (_, arrIcao, expected) => {
+      const held = {
+        id: 123,
+        uuid: 'scheduled-uuid',
+        aircraftId: 1,
+        depIcao: 'EGLL',
+        arrIcao: 'EDDF',
+        flightNumber: '02',
+        scheduledOutUtc: '2031-04-05T07:30:00.000Z',
+        flightUuid: null,
+        state: 'fly-now' as const
+      }
+      const api = createWinglog({
+        aircraftList: vi.fn().mockResolvedValue([makeAircraft()]),
+        scheduleList: vi.fn().mockResolvedValue([held]),
+        dispatchFetchOfp: vi.fn().mockResolvedValue(makeOfp({ depIcao: 'EGLL', arrIcao }))
+      })
+      window.winglog = api
+      const user = userEvent.setup()
+      render(<Harness scheduled={{ operatorIcao: 'TAX', flight: held }} />)
+      await screen.findByRole('button', { name: 'Generate…' })
+      await user.click(screen.getByRole('button', { name: 'Fetch latest OFP' }))
+      const fly = await screen.findByRole('button', { name: 'Fly' })
+      await waitFor(() => expect(fly).toBeEnabled())
+      await user.click(fly)
+      await waitFor(() => expect(api.flightCreate).toHaveBeenCalled())
+      expect(vi.mocked(api.flightCreate).mock.calls[0][0].scheduledFlightUuid).toBe(expected)
+    })
+
     it('generates a plan, shows a success toast, and toggles the loading label', async () => {
       let resolveGenerate: (v: DispatchOfp) => void = () => {}
       const dispatchGenerateOfp = vi.fn(

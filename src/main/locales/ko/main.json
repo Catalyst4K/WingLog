@@ -69,6 +69,7 @@
       "sim-not-connected": "시뮬레이터가 아직 시뮬레이터 PC에 연결되지 않았습니다. 시뮬레이터를 실행한 뒤 다시 시도하세요."
     },
     "upgradeFailed": "이 버전에 맞게 로그북을 업데이트하지 못해 WingLog가 시작되지 않았습니다. 로그북은 변경되지 않았습니다. 사본은 {{folder}}에 있습니다.\n\n{{reason}}",
+    "upgradeFailedNoCopy": "이 버전에 맞게 로그북을 업데이트하지 못해 WingLog가 시작되지 않았습니다. 로그북은 변경되지 않았습니다.\n\n{{reason}}",
     "flightNumberFormat": "02 또는 123A 같은 편명을 입력하세요",
     "scheduleGone": "이 예정 비행은 변경되었거나 더 이상 일정에 없습니다",
     "airlineCode": "ICAO 코드는 영문자 세 글자, IATA 코드는 영문자 또는 숫자 두 글자입니다",
@@ -87,5 +88,12 @@
     "quit": "WingLog 종료",
     "tooltip": "WingLog",
     "tooltipTracking": "WingLog: 비행 기록 중"
+  },
+  "updateWithoutBackup": {
+    "title": "백업 없음",
+    "message": "백업을 만들지 못했습니다. 그래도 업데이트할까요, 아니면 종료할까요?",
+    "detail": "이 버전의 WingLog는 로그북의 데이터베이스를 변경하는데, 먼저 만드는 사본이 실패했습니다: {{reason}}\n\n종료하면 아무것도 변경되지 않습니다.",
+    "quit": "종료",
+    "update": "그래도 업데이트"
   }
 }

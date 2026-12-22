@@ -69,6 +69,7 @@
       "sim-not-connected": "O simulador ainda não está conectado ao PC do simulador. Abra o simulador e tente novamente."
     },
     "upgradeFailed": "O WingLog não conseguiu atualizar seu diário de bordo para esta versão e, por isso, não foi iniciado. Seu diário de bordo não foi alterado. Há cópias em {{folder}}.\n\n{{reason}}",
+    "upgradeFailedNoCopy": "O WingLog não conseguiu atualizar seu diário de bordo para esta versão e, por isso, não foi iniciado. Seu diário de bordo não foi alterado.\n\n{{reason}}",
     "flightNumberFormat": "Digite um número de voo como 02 ou 123A",
     "scheduleGone": "Este voo agendado mudou ou não está mais na programação",
     "airlineCode": "Um código ICAO tem três letras, e um código IATA, duas letras ou números",
@@ -87,5 +88,12 @@
     "quit": "Sair do WingLog",
     "tooltip": "WingLog",
     "tooltipTracking": "WingLog: monitorando um voo"
+  },
+  "updateWithoutBackup": {
+    "title": "Sem backup",
+    "message": "Não foi possível fazer um backup. Atualizar mesmo assim ou sair?",
+    "detail": "Esta versão do WingLog altera o banco de dados do seu diário de bordo, e não foi possível fazer a cópia que é criada antes disso: {{reason}}\n\nSe você sair, nada é alterado.",
+    "quit": "Sair",
+    "update": "Atualizar mesmo assim"
   }
 }

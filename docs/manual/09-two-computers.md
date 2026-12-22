@@ -165,8 +165,8 @@ computer, so it can't show them live, and **Fly** and the other flight buttons o
 - Check the sim PC's firewall allows WingLog (see [Troubleshooting](13-troubleshooting.md)).
 - On a Mac, open **System Settings → Privacy & Security → Local Network** and check **WingLog** is
   switched on.
-- Your router may have given the sim PC a new address. Press **Forget** on the second computer, then
-  pair again with the address the sim PC shows now.
+- Your router may have given the sim PC a new address. On the second computer, open **Settings →
+  Devices**, press **Change address** and enter the address the sim PC shows now. The pairing is kept.
 - **Certificate changed** means whatever answered at that address doesn't have the sim PC's security
   certificate from when you paired. That is expected if WingLog on the sim PC was reinstalled or its
   data reset: pair again. If neither happened, check what else is on your network before pairing.

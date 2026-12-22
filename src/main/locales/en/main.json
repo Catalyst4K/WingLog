@@ -12,6 +12,7 @@
   "startupFailed": "WingLog failed to start",
   "errors": {
     "upgradeFailed": "WingLog could not update your logbook for this version, so it has not started. Your logbook has not been changed. Copies of it are in {{folder}}.\n\n{{reason}}",
+    "upgradeFailedNoCopy": "WingLog could not update your logbook for this version, so it has not started. Your logbook has not been changed.\n\n{{reason}}",
     "aircraftHasFlights": "This aircraft still has flights — replace it instead, or delete its flights first",
     "aircraftCannotReplaceSelf": "An aircraft cannot replace itself",
     "aircraftAlreadyReplaced": "{{registration}} has already been replaced",
@@ -87,5 +88,12 @@
     "quit": "Quit WingLog",
     "tooltip": "WingLog",
     "tooltipTracking": "WingLog: tracking a flight"
+  },
+  "updateWithoutBackup": {
+    "title": "No backup",
+    "message": "No backup could be made. Update anyway, or quit?",
+    "detail": "This version of WingLog changes your logbook's database, and the copy it takes first failed: {{reason}}\n\nIf you quit, nothing is changed.",
+    "quit": "Quit",
+    "update": "Update anyway"
   }
 }

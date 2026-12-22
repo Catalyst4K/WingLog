@@ -69,6 +69,7 @@
       "sim-not-connected": "Le simulateur n'est pas encore connecté au PC du simulateur. Lancez le simulateur, puis réessayez."
     },
     "upgradeFailed": "WingLog n’a pas pu mettre à jour votre carnet de vol pour cette version et n’a donc pas démarré. Votre carnet de vol n’a pas été modifié. Des copies se trouvent dans {{folder}}.\n\n{{reason}}",
+    "upgradeFailedNoCopy": "WingLog n’a pas pu mettre à jour votre carnet de vol pour cette version et n’a donc pas démarré. Votre carnet de vol n’a pas été modifié.\n\n{{reason}}",
     "flightNumberFormat": "Saisissez un numéro de vol tel que 02 ou 123A",
     "scheduleGone": "Ce vol programmé a changé ou n’est plus au programme",
     "airlineCode": "Un code OACI comporte trois lettres et un code IATA deux lettres ou chiffres",
@@ -87,5 +88,12 @@
     "quit": "Quitter WingLog",
     "tooltip": "WingLog",
     "tooltipTracking": "WingLog : vol en cours d’enregistrement"
+  },
+  "updateWithoutBackup": {
+    "title": "Aucune sauvegarde",
+    "message": "Impossible de faire une sauvegarde. Mettre à jour quand même, ou quitter ?",
+    "detail": "Cette version de WingLog modifie la base de données de votre carnet de vol, et la copie faite au préalable a échoué : {{reason}}\n\nSi vous quittez, rien n’est modifié.",
+    "quit": "Quitter",
+    "update": "Mettre à jour quand même"
   }
 }

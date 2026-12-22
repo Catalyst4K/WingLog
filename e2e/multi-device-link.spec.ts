@@ -51,6 +51,19 @@ test('a client pins the sim PC’s certificate when it pairs by address and code
         const paired = await host.window.evaluate(() => window.winglog.lanGetStatus())
         expect(paired.devices).toHaveLength(1)
         expect(paired.devices[0]).toMatchObject({ kind: 'twin', connected: true })
+
+        // The sim PC moves: Change address finds it with the same token and certificate, no new code. Then back, for what follows.
+        for (const next of [await freePort(), port]) {
+          await host.window.evaluate((lanPort) => window.winglog.lanSetSettings({ port: lanPort }), next)
+          await client.window.evaluate(
+            (moved) => window.winglog.hostLinkChangeAddress(moved),
+            `127.0.0.1:${next}`
+          )
+          await expect
+            .poll(() => client.window.evaluate(() => window.winglog.hostLinkGetStatus()), { timeout: 30_000 })
+            .toMatchObject({ state: 'connected', address: `127.0.0.1:${next}`, paired: true })
+        }
+        expect((await host.window.evaluate(() => window.winglog.lanGetStatus())).devices).toHaveLength(1)
       } finally {
         await client.cleanup()
       }

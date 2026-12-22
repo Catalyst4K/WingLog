@@ -69,6 +69,7 @@
       "sim-not-connected": "シミュレーターがまだシムPCに接続されていません。シミュレーターを起動してから、もう一度お試しください。"
     },
     "upgradeFailed": "このバージョン用にログブックを更新できなかったため、WingLogは起動しませんでした。ログブックは変更されていません。コピーは {{folder}} にあります。\n\n{{reason}}",
+    "upgradeFailedNoCopy": "このバージョン用にログブックを更新できなかったため、WingLogは起動しませんでした。ログブックは変更されていません。\n\n{{reason}}",
     "flightNumberFormat": "02や123Aのような便名を入力してください",
     "scheduleGone": "この運航予定は変更されたか、予定からなくなりました",
     "airlineCode": "ICAOコードは英字3文字、IATAコードは英数字2文字です",
@@ -87,5 +88,12 @@
     "quit": "WingLogを終了",
     "tooltip": "WingLog",
     "tooltipTracking": "WingLog：フライト記録中"
+  },
+  "updateWithoutBackup": {
+    "title": "バックアップなし",
+    "message": "バックアップを作成できませんでした。このまま更新しますか、それとも終了しますか？",
+    "detail": "このバージョンのWingLogはログブックのデータベースを変更しますが、その前に作成するコピーに失敗しました：{{reason}}\n\n終了すれば何も変更されません。",
+    "quit": "終了",
+    "update": "このまま更新"
   }
 }

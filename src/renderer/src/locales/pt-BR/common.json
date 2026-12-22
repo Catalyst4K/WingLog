@@ -326,8 +326,9 @@
         "update-sim-pc": "A versão do WingLog no PC do simulador é anterior à deste computador. O diário de bordo e a frota não estão sendo sincronizados. Atualize o WingLog no PC do simulador."
       },
       "unreachableHelp": "Verifique se o endereço é o que o PC do simulador mostra, se os dois computadores estão na mesma rede e se o firewall do PC do simulador permite o WingLog. No Mac, permita o WingLog em Ajustes do Sistema → Privacidade e Segurança → Rede Local.",
-      "offlineHelp": "Verifique se o WingLog está aberto no PC do simulador. Se o endereço do PC do simulador mudou (ele aparece em Dispositivos nesse PC), esqueça-o aqui e adicione-o novamente.",
-      "notSaved": "Não foi possível salvar o pareamento neste computador; será preciso parear novamente depois de fechar o WingLog."
+      "offlineHelp": "Verifique se o WingLog está aberto no PC do simulador. Se o endereço do PC do simulador mudou (ele aparece em Dispositivos nesse PC), use Alterar endereço aqui.",
+      "notSaved": "Não foi possível salvar o pareamento neste computador; será preciso parear novamente depois de fechar o WingLog.",
+      "addressNotSaved": "Não foi possível salvar o novo endereço neste computador; na próxima vez que você abrir o WingLog, ele usará o antigo. Altere-o novamente nesse momento."
     },
     "twin": {
       "notReachable": "Inacessível na rede doméstica.",
@@ -368,6 +369,7 @@
       "simPcTitle": "PC do simulador",
       "simPcName": "PC do simulador",
       "forget": "Esquecer",
+      "changeAddress": "Alterar endereço",
       "forgetTitle": "Esquecer o PC do simulador?",
       "forgetBody": "Será necessário parear este computador novamente.",
       "phonesPairWithSimPc": "Celulares e tablets são pareados com o PC do simulador, não com este computador. No PC do simulador, abra Configurações → Dispositivos → Adicionar dispositivo.",

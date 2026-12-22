@@ -559,6 +559,11 @@ export interface WingLogApi {
    * takes the certificate the sim PC shows on this one pairing and pins it from then on.
    */
   hostLinkPair: (address: string, code: string) => Promise<HostLinkStatus>
+  /**
+   * Looks for the paired sim PC at another address (`host:port`, a home-network address), keeping the pairing: the same token and pinned
+   * certificate. Rejects when nothing is paired.
+   */
+  hostLinkChangeAddress: (address: string) => Promise<HostLinkStatus>
   /** Forgets the sim PC: closes the link and deletes the stored token. */
   hostLinkForget: () => Promise<void>
   /**

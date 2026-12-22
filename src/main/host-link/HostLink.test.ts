@@ -961,6 +961,66 @@ describe('HostLink', () => {
     }
   })
 
+  describe('Change address (v2-merge.md, R1)', () => {
+    async function paired(store = memoryStore({ address: '192.168.1.20:5051', token: 'saved', pin: PIN })) {
+      const link = make(store)
+      await link.start()
+      sockets[0]?.open()
+      return { link, store }
+    }
+
+    it('connects to the new address with the same token, checking the same pin, and stores it', async () => {
+      const { link, store } = await paired()
+      link.changeAddress('192.168.1.44:5051')
+      expect(sockets).toHaveLength(2)
+      expect(sockets[1]?.url).toBe('wss://192.168.1.44:5051/live')
+      expect(tokensGiven[1]).toBe('saved')
+      expect(pins[1]?.expected).toBe(PIN)
+      expect(store.saved).toEqual([{ address: '192.168.1.44:5051', token: 'saved', pin: PIN }])
+      expect(link.getStatus()).toMatchObject({ address: '192.168.1.44:5051', paired: true })
+      link.stop()
+    })
+
+    it('clears a changed-certificate refusal when the address is put right', async () => {
+      const { link } = await paired()
+      pins[0]?.onRefused('certificate-changed')
+      expect(link.getStatus().state).toBe('certificate-changed')
+      link.changeAddress('192.168.1.44:5051')
+      expect(link.getStatus().state).toBe('connecting')
+      link.stop()
+    })
+
+    it('says the new address could not be saved, not that the pairing was lost', async () => {
+      const store = memoryStore({ address: '192.168.1.20:5051', token: 'saved', pin: PIN })
+      store.save = () => Promise.reject(new Error('no keychain'))
+      const { link } = await paired(store)
+      link.changeAddress('192.168.1.44:5051')
+      await vi.waitFor(() => expect(link.getStatus().addressNotSaved).toBe(true))
+      expect(link.getStatus().notSaved).toBeUndefined()
+      link.forget()
+      expect(link.getStatus().addressNotSaved).toBeUndefined()
+    })
+
+    it('refuses an address off the home network, and keeps the link it has', async () => {
+      const { link, store } = await paired()
+      expect(() => link.changeAddress('example.com:5051')).toThrow('with its port')
+      expect(() => link.changeAddress('8.8.8.8:5051')).toThrow('with its port')
+      expect(sockets).toHaveLength(1)
+      expect(store.saved).toEqual([])
+      expect(link.getStatus().address).toBe('192.168.1.20:5051')
+      link.stop()
+    })
+
+    it('does nothing with no sim PC paired, and nothing while a pairing is still waiting for its answer', () => {
+      const link = make(memoryStore())
+      expect(() => link.changeAddress('192.168.1.44:5051')).toThrow()
+      link.pair('192.168.1.20:5051', '123456')
+      expect(() => link.changeAddress('192.168.1.44:5051')).toThrow()
+      expect(sockets).toHaveLength(1)
+      link.stop()
+    })
+  })
+
   describe('the pinned certificate (security audit M4)', () => {
     /** A link with a pin stored, started, whose first socket is open. */
     async function stored(store = memoryStore({ address: '192.168.1.20:5051', token: 'saved', pin: PIN })) {

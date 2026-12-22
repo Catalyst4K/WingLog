@@ -118,7 +118,11 @@ function pruneOldBackups(backupsDir: string, prefix: string, keep: number): void
     .sort()
   const toDelete = backups.slice(0, Math.max(0, backups.length - keep))
   for (const name of toDelete) {
-    unlinkSync(join(backupsDir, name))
+    try {
+      unlinkSync(join(backupsDir, name))
+    } catch {
+      // Held open or not ours to delete: the new copy is made, so this is not a failed backup. Left for another time.
+    }
   }
 }
 

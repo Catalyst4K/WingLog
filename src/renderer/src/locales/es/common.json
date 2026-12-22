@@ -322,8 +322,9 @@
         "update-sim-pc": "WingLog en el PC del simulador es más antiguo que el de este equipo, así que la bitácora y la flota no se mantienen al día. Actualiza WingLog en el PC del simulador."
       },
       "unreachableHelp": "Comprueba que la dirección sea la que muestra el PC del simulador, que los dos equipos estén en la misma red y que el firewall del PC del simulador permita WingLog. En un Mac, permite WingLog en Ajustes del Sistema → Privacidad y seguridad → Red local.",
-      "offlineHelp": "Comprueba que WingLog esté abierto en el PC del simulador. Si la dirección del PC del simulador ha cambiado (aparece en Dispositivos en ese PC), olvídalo aquí y vuelve a añadirlo.",
-      "notSaved": "No se ha podido guardar la vinculación en este ordenador, así que tendrás que volver a vincularlo tras cerrar WingLog."
+      "offlineHelp": "Comprueba que WingLog esté abierto en el PC del simulador. Si la dirección del PC del simulador ha cambiado (aparece en Dispositivos en ese PC), usa aquí Cambiar dirección.",
+      "notSaved": "No se ha podido guardar la vinculación en este ordenador, así que tendrás que volver a vincularlo tras cerrar WingLog.",
+      "addressNotSaved": "No se ha podido guardar la nueva dirección en este ordenador, así que la próxima vez que abras WingLog usará la antigua. Vuelve a cambiarla entonces."
     },
     "twin": {
       "notReachable": "No accesible en tu red doméstica.",
@@ -364,6 +365,7 @@
       "simPcTitle": "PC del simulador",
       "simPcName": "PC del simulador",
       "forget": "Olvidar",
+      "changeAddress": "Cambiar dirección",
       "forgetTitle": "¿Olvidar el PC del simulador?",
       "forgetBody": "Este ordenador tendrá que vincularse de nuevo.",
       "phonesPairWithSimPc": "Los móviles y tabletas se vinculan con el PC del simulador, no con este ordenador: en el PC del simulador, abre Ajustes → Dispositivos → Añadir un dispositivo.",

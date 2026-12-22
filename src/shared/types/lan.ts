@@ -153,6 +153,8 @@ export interface HostLinkStatus {
   paired: boolean
   /** True when the pairing works now but could not be written to disk, so it is lost when WingLog closes. */
   notSaved?: boolean
+  /** A change of the sim PC's address could not be saved: the pairing is kept, at the old address, after a restart. */
+  addressNotSaved?: boolean
   /** The sim PC's own SimConnect state, as the host last said it; null before it has. */
   hostSim: 'connected' | 'connecting' | 'disconnected' | null
   /** Keeping this computer's fleet and logbook in step with the sim PC's. */

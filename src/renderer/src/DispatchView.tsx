@@ -181,12 +181,19 @@ export function DispatchView(props: {
     }
   }
 
+  // A plan for another route is not the scheduled flight picked on Schedule. Changing the aircraft drops the link where it is chosen,
+  // and Fly checks the aircraft and route again.
+  function keepScheduledLinkFor(fetched: DispatchOfp): void {
+    const flight = props.scheduled?.flight
+    if (fetched.depIcao !== flight?.depIcao || fetched.arrIcao !== flight?.arrIcao) props.clearScheduled?.()
+  }
+
   // The plan shown is replaced only by one that arrives: a fetch or Generate that fails leaves it, which during a flight is the flight's.
   async function handleFetch(): Promise<void> {
     setFetching(true)
     try {
       const fetched = await winglogApi().dispatchFetchOfp()
-      props.clearScheduled?.()
+      keepScheduledLinkFor(fetched)
       applyFetchedOfp(fetched)
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err))
@@ -201,11 +208,7 @@ export function DispatchView(props: {
     setGenerating(true)
     try {
       const fetched = await winglogApi().dispatchGenerateOfp(planRequest(form, selected))
-      if (
-        fetched.depIcao !== props.scheduled?.flight.depIcao ||
-        fetched.arrIcao !== props.scheduled?.flight.arrIcao
-      )
-        props.clearScheduled?.()
+      keepScheduledLinkFor(fetched)
       applyFetchedOfp(fetched)
       toast.success(t('dispatchView.planGenerated'))
     } catch (err) {

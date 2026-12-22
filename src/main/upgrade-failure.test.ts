@@ -25,7 +25,8 @@ describe('upgradeFailure', () => {
     setAppLanguage(db, 'en')
     sqlite.close()
 
-    const error = upgradeFailure({ dbPath, backupsDir: '/somewhere/backups', systemLocale: 'en-GB' }, cause)
+    const where = { dbPath, backupsDir: '/somewhere/backups', systemLocale: 'en-GB', backedUp: true }
+    const error = upgradeFailure(where, cause)
 
     expect(error.message).toContain('has not been changed')
     expect(error.message).toContain('/somewhere/backups')
@@ -34,9 +35,24 @@ describe('upgradeFailure', () => {
     expect(error.cause).toBe(cause)
   })
 
+  it('points to no copies when this launch made none', () => {
+    const error = upgradeFailure(
+      {
+        dbPath: join(dir, 'winglog.db'),
+        backupsDir: '/somewhere/backups',
+        systemLocale: 'en-GB',
+        backedUp: false
+      },
+      cause
+    )
+    expect(error.message).toContain('has not been changed')
+    expect(error.message).toContain('database or disk is full')
+    expect(error.message).not.toContain('/somewhere/backups')
+  })
+
   it('still says it when the database cannot be read', () => {
     const error = upgradeFailure(
-      { dbPath: join(dir, 'missing', 'winglog.db'), backupsDir: dir, systemLocale: 'en-GB' },
+      { dbPath: join(dir, 'missing', 'winglog.db'), backupsDir: dir, systemLocale: 'en-GB', backedUp: true },
       cause
     )
     expect(error.message).toContain('database or disk is full')

@@ -28,6 +28,7 @@ function setup(own?: {
       hostSim: 'connected'
     })),
     pair: vi.fn(),
+    changeAddress: vi.fn(),
     forget: vi.fn(),
     command: vi.fn(),
     query: vi.fn()
@@ -65,6 +66,16 @@ describe('a client IPC handlers', () => {
     const { invoke, link } = setup()
     invoke(IpcChannels.hostLinkPair, '192.168.1.20:5051', '123456', 'Ab-_09'.repeat(7) + 'A')
     expect(link.pair).toHaveBeenLastCalledWith('192.168.1.20:5051', '123456')
+  })
+
+  it('changes the sim PC’s address, passing only short text on', () => {
+    const { invoke, link } = setup()
+    expect(invoke(IpcChannels.hostLinkChangeAddress, '192.168.1.44:5051')).toMatchObject({
+      state: 'connected'
+    })
+    expect(link.changeAddress).toHaveBeenCalledWith('192.168.1.44:5051')
+    invoke(IpcChannels.hostLinkChangeAddress, ['192.168.1.44:5051'])
+    expect(link.changeAddress).toHaveBeenLastCalledWith('')
   })
 
   it('reports the status and forgets the sim PC', () => {

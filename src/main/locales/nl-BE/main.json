@@ -69,6 +69,7 @@
       "sim-not-connected": "De simulator is nog niet verbonden met de sim-pc. Start de simulator en probeer het dan opnieuw."
     },
     "upgradeFailed": "WingLog kon je logboek niet bijwerken voor deze versie en is daarom niet gestart. Je logboek is niet gewijzigd. Kopieën staan in {{folder}}.\n\n{{reason}}",
+    "upgradeFailedNoCopy": "WingLog kon je logboek niet bijwerken voor deze versie en is daarom niet gestart. Je logboek is niet gewijzigd.\n\n{{reason}}",
     "flightNumberFormat": "Voer een vluchtnummer in, zoals 02 of 123A",
     "scheduleGone": "Deze geplande vlucht is gewijzigd of staat niet meer in het vluchtschema",
     "airlineCode": "Een ICAO-code heeft drie letters en een IATA-code twee letters of cijfers",
@@ -87,5 +88,12 @@
     "quit": "WingLog afsluiten",
     "tooltip": "WingLog",
     "tooltipTracking": "WingLog: vlucht wordt gevolgd"
+  },
+  "updateWithoutBackup": {
+    "title": "Geen back-up",
+    "message": "Er kon geen back-up gemaakt worden. Toch bijwerken, of afsluiten?",
+    "detail": "Deze versie van WingLog wijzigt de database van je logboek, en de kopie die eerst gemaakt wordt is mislukt: {{reason}}\n\nAls je afsluit, verandert er niets.",
+    "quit": "Afsluiten",
+    "update": "Toch bijwerken"
   }
 }

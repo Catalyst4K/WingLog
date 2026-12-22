@@ -69,6 +69,7 @@
       "sim-not-connected": "模擬器尚未連接到模擬飛行電腦。請先啟動模擬器，然後再試。"
     },
     "upgradeFailed": "WingLog 無法為此版本更新你的飛行紀錄冊，因此未能啟動。飛行紀錄冊未被更改。其副本位於 {{folder}}。\n\n{{reason}}",
+    "upgradeFailedNoCopy": "WingLog 無法為此版本更新你的飛行紀錄冊，因此未能啟動。飛行紀錄冊未被更改。\n\n{{reason}}",
     "flightNumberFormat": "請輸入航班編號，例如 02 或 123A",
     "scheduleGone": "此計劃航班已更改，或已不在航班計劃中",
     "airlineCode": "ICAO 代碼為三個字母，IATA 代碼為兩個字母或數字",
@@ -87,5 +88,12 @@
     "quit": "退出 WingLog",
     "tooltip": "WingLog",
     "tooltipTracking": "WingLog：正在記錄航班"
+  },
+  "updateWithoutBackup": {
+    "title": "沒有備份",
+    "message": "無法建立備份。仍要更新，還是退出？",
+    "detail": "此版本的 WingLog 會更改你飛行紀錄冊的資料庫，但更新前的副本建立失敗：{{reason}}\n\n如選擇退出，任何內容都不會更改。",
+    "quit": "退出",
+    "update": "仍要更新"
   }
 }

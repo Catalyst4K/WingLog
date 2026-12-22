@@ -25,7 +25,7 @@ import { SYNC_PROTOCOL_VERSION } from '../sync/sync-version'
 import { LAN_TOPICS } from '../lan/LanServer'
 import type { LiveHub } from '../live/LiveHub'
 import { HELD_BACK } from './flight-mirror'
-import type { HostLinkStore } from './host-link-store'
+import type { HostLinkStore, StoredHostLink } from './host-link-store'
 import type { TwinSyncPort } from './TwinSync'
 import type { SocketPin, SocketRefusal } from './ws-socket'
 
@@ -83,6 +83,8 @@ export class HostLink {
   private refusal: SocketRefusal | 'unreachable' | null = null
   /** Whether the last pairing could not be written to disk. */
   private notSaved = false
+  /** Whether the last change of address could not: the pairing on disk still holds, at the old address. */
+  private addressNotSaved = false
   private hostSim: HostLinkStatus['hostSim'] = null
   /** The state last written to the log. */
   private loggedState: HostLinkState | null = null
@@ -103,6 +105,7 @@ export class HostLink {
       address: this.address,
       paired: this.token !== null && this.pin !== null,
       ...(this.notSaved ? { notSaved: true } : {}),
+      ...(this.addressNotSaved ? { addressNotSaved: true } : {}),
       hostSim: this.hostSim,
       sync: this.deps.sync?.status() ?? { state: 'idle', lastSyncedAt: null, problem: null }
     }
@@ -159,12 +162,36 @@ export class HostLink {
     this.pairing = true
     this.refusal = null
     this.notSaved = false
+    this.addressNotSaved = false
     this.clearHostScreens()
     this.hostSim = null
     // The sim PC may have a new or restored database whose counter starts low: what was sent to and taken from the one before means nothing now.
     this.deps.sync?.forgetCursors()
     // Another WingLog pairs as a twin, with the code of the host's Pair another WingLog, not the second screen's.
     this.open()?.pair(code, 'twin')
+    this.emit()
+  }
+
+  /**
+   * Looks for the sim PC at another address, keeping the pairing: the token and the pinned certificate. Only the computer with that
+   * certificate is sent the token (ws-socket.ts), so a wrong address gets nothing.
+   *
+   * @param rawAddress The sim PC's address as typed.
+   * @throws When the address is not a home-network `host:port`, or no sim PC is paired.
+   */
+  changeAddress(rawAddress: string): void {
+    const address = parseHostAddress(rawAddress)
+    if (!address) throw new Error('Enter the sim PC’s address with its port, such as 192.168.1.20:5051')
+    const { token, pin } = this
+    if (token === null || pin === null) throw new Error(t('errors.simPcNotPaired'))
+    this.close()
+    this.address = address
+    this.refusal = null
+    this.addressNotSaved = false
+    this.clearHostScreens()
+    this.hostSim = null
+    this.keep({ address, token, pin }, () => (this.addressNotSaved = true))
+    this.open()?.start()
     this.emit()
   }
 
@@ -178,6 +205,7 @@ export class HostLink {
     this.pairing = false
     this.refusal = null
     this.notSaved = false
+    this.addressNotSaved = false
     this.clearHostScreens()
     this.hostSim = null
     this.deps.sync?.forgetCursors()
@@ -297,11 +325,7 @@ export class HostLink {
           logger.warn('[host-link] paired without a certificate pin, so nothing was stored')
           return
         }
-        this.deps.store.save({ address, token, pin: this.pin }).catch((error: unknown) => {
-          logger.warn('[host-link] could not store the token:', error)
-          this.notSaved = true
-          this.emit()
-        })
+        this.keep({ address, token, pin: this.pin }, () => (this.notSaved = true))
       },
       clear: () => {
         this.token = null
@@ -346,6 +370,20 @@ export class HostLink {
       )
     ]
     return connection
+  }
+
+  /**
+   * Stores the pairing, and says so on screen when it could not be.
+   *
+   * @param link What to store.
+   * @param failed Notes what was lost.
+   */
+  private keep(link: StoredHostLink, failed: () => void): void {
+    this.deps.store.save(link).catch((error: unknown) => {
+      logger.warn('[host-link] could not store the token:', error)
+      failed()
+      this.emit()
+    })
   }
 
   /**
