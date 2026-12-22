@@ -2,6 +2,8 @@ import { expect, test } from '@playwright/test'
 import { launchApp } from './launch-app'
 
 test('Fleet totals clear the list or sit above its rows from 760 to 1280 px', async () => {
+  // Some forty window sizes in two languages: about 30 s on CI's software rendering.
+  test.setTimeout(120_000)
   const { app, window: page, cleanup } = await launchApp()
   try {
     await page.evaluate(async () => {

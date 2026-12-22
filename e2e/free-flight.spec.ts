@@ -26,6 +26,8 @@ import { launchApp } from './launch-app'
  * below before touching anything that depends on telemetry.
  */
 test('starts a free flight from Track and finds it, completed, in the Logbook', async () => {
+  // A whole replayed flight: up to 30 s on CI's software rendering.
+  test.setTimeout(90_000)
   const fixturePath = join(process.cwd(), 'src/main/tracking/__fixtures__/tier2-vfr-no-ofp-short-hop.ndjson')
 
   const { window, cleanup } = await launchApp({
