@@ -6,9 +6,16 @@
 
 import { eq } from 'drizzle-orm'
 import type { WingLogDb } from './client'
-import { mergeRow, normaliseFieldTimes, wholeRowTimes, type FieldTimes, type RowValues } from './field-merge'
+import {
+  mergeRow,
+  normaliseFieldTimes,
+  wholeRowTimes,
+  type FieldTimes,
+  type ParentUuids,
+  type RowValues
+} from './field-merge'
 import { fieldUnits, type FieldUnits, type MergedTable } from './field-units'
-import { aircraft, flight, scheduledFlight } from './schema'
+import { aircraft, airline, flight, scheduledFlight } from './schema'
 import { isoSendTime } from './sync-rows'
 
 export interface MergeOutcome {
@@ -16,6 +23,12 @@ export interface MergeOutcome {
   applied: boolean
   /** True when the row got a time of this computer's own: it is not the incoming row, so it is left to be sent on. */
   restamped: boolean
+}
+
+/** The uuids an incoming row names its parents by, as they came: external data, so anything but text is ignored. */
+export interface SenderParents {
+  aircraftId?: unknown
+  airlineId?: unknown
 }
 
 /** A row as it came: its identity, its time, its fields, and `fieldTimes` when the sender keeps them. */
@@ -55,6 +68,31 @@ export function laterThan(a: string, b: string): string {
 }
 
 /**
+ * @param db The database.
+ * @param values A row here.
+ * @returns The uuids of the aircraft and airline it belongs to.
+ */
+function ownParents(db: WingLogDb, values: RowValues): ParentUuids {
+  const parents: ParentUuids = {}
+  const tables = { aircraftId: aircraft, airlineId: airline }
+  for (const [property, table] of Object.entries(tables)) {
+    const id = values[property]
+    if (typeof id !== 'number') continue
+    const uuid = db.select({ uuid: table.uuid }).from(table).where(eq(table.id, id)).get()?.uuid
+    if (uuid) parents[property] = uuid
+  }
+  return parents
+}
+
+/**
+ * @param sender The parents an incoming row names.
+ * @returns Those that are text.
+ */
+function sentParents(sender: SenderParents): ParentUuids {
+  return Object.fromEntries(Object.entries(sender).filter((entry) => typeof entry[1] === 'string'))
+}
+
+/**
  * Merges a row into the one with the same uuid, or adds it.
  *
  * The row keeps the incoming time only when it ends up exactly as the incoming row and that time is the later. Otherwise a change here, or
@@ -64,13 +102,15 @@ export function laterThan(a: string, b: string): string {
  * @param table The table.
  * @param input The incoming row, its parent references already local ids.
  * @param keep Properties this computer keeps by rule whatever the other copy says: they are neither merged nor compared.
+ * @param parents The uuids the sender names the row's parents by, before any alias, to settle two different parents at equal times.
  * @returns What was taken, and whether the row was stamped to be sent on.
  */
 export function mergeUpsert(
   db: WingLogDb,
   table: MergedTable,
   input: IncomingRow,
-  keep: readonly string[] = []
+  keep: readonly string[] = [],
+  parents: SenderParents = {}
 ): MergeOutcome {
   // Drizzle cannot type one query over a union of tables; the columns used here are on all of them.
   const target = table as typeof aircraft
@@ -92,8 +132,8 @@ export function mergeUpsert(
   const localUpdatedAt = existing.updatedAt ? isoSendTime(existing.updatedAt as string) : ''
   const localTimes = timesOf(existing, existing.fieldTimes, units, localUpdatedAt)
   const merged = mergeRow(
-    { values: existing, times: localTimes },
-    { values: theirs, times: incomingTimes },
+    { values: existing, times: localTimes, parents: ownParents(db, existing) },
+    { values: theirs, times: incomingTimes, parents: sentParents(parents) },
     units
   )
   const changed = Object.keys(merged.changes).length > 0

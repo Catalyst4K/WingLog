@@ -266,7 +266,8 @@ function applyAircraft(db: WingLogDb, row: SyncRow): ApplyResult {
           uuid,
           updatedAt: row.updatedAt
         } as Parameters<typeof upsertAircraftByUuid>[1],
-        keep
+        keep,
+        { airlineId: data.airlineUuid }
       )
     )
     return merged(outcome, uuid)
@@ -409,7 +410,8 @@ function applyFlight(db: WingLogDb, row: SyncRow): ApplyResult {
           uuid,
           updatedAt: row.updatedAt
         } as Parameters<typeof upsertFlightByUuid>[1],
-        keep
+        keep,
+        { aircraftId: data.aircraftUuid, airlineId: data.airlineUuid }
       )
     )
     // Deleted by this merge: its track goes, as when it is deleted here.

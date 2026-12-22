@@ -7,7 +7,7 @@ import { normaliseFieldTimes } from '../db/field-merge'
 import { fieldUnits } from '../db/field-units'
 import { laterThan, mergeUpsert } from '../db/merge-upsert'
 import { airline, scheduledFlight } from '../db/schema'
-import { shouldApplyPulledRow, checkedPeerTime } from '../db/sync-rows'
+import { checkedPeerTime, chooseWholeRow, type WholeRow, type WholeRowChoice } from '../db/sync-rows'
 import { resolveAirlineReferences } from './sync-airline-reference'
 import { validateSyncFields } from './sync-row-validation'
 import { missingParent, type ApplyResult } from './sync-engine'
@@ -86,6 +86,78 @@ function validAirline(data: Record<string, unknown>): boolean {
 }
 
 /**
+ * @param data The incoming airline's fields, already checked.
+ * @param fields Those of them that are columns.
+ * @returns The airline's own fields, as an incoming row sets them: a field it leaves out is empty.
+ */
+function airlineValues(
+  data: Record<string, unknown>,
+  fields: Record<string, unknown>
+): typeof airline.$inferInsert {
+  return {
+    icao: null,
+    iata: null,
+    callsign: null,
+    colour: null,
+    hubIcao: null,
+    logo: null,
+    deletedAt: null,
+    ...fields,
+    name: data.name as string,
+    createdAt: data.createdAt as string
+  } as typeof airline.$inferInsert
+}
+
+/**
+ * @param row An airline, here or incoming.
+ * @returns It as `chooseWholeRow` compares it. The order of the fields must never change, or two versions would disagree.
+ */
+function wholeAirline<T extends typeof airline.$inferInsert>(
+  row: T
+): WholeRow & { updatedAt: T['updatedAt'] } {
+  const { name, icao, iata, callsign, colour, hubIcao, logo, createdAt } = row
+  const content = [name, icao, iata, callsign, colour, hubIcao, logo, createdAt].map((field) => field ?? null)
+  return { updatedAt: row.updatedAt, deletedAt: row.deletedAt, content: JSON.stringify(content) }
+}
+
+/** What applying an airline row writes. */
+interface AirlineWrite {
+  values: Partial<typeof airline.$inferInsert> | typeof airline.$inferInsert | null
+  applied: boolean
+  /** The row here is not the sender's, so it has a time after both and is sent on. */
+  isStamped: boolean
+}
+
+/**
+ * A delete wins over an edit from either side, whichever is newer: an airline brought back by an offline rename would come back without the
+ * aircraft and schedule its delete already moved away. A delete that beats a later edit, or an edit that a delete here beats, gets a time after
+ * both, so every computer ends up deleted.
+ *
+ * @param existing The airline here, if there is one.
+ * @param theirs The incoming airline, with its time.
+ * @returns What to write, or null values when nothing changes.
+ */
+function airlineWrite(
+  existing: typeof airline.$inferSelect | undefined,
+  theirs: typeof airline.$inferInsert & { updatedAt: string }
+): AirlineWrite {
+  const choice: WholeRowChoice = chooseWholeRow(existing && wholeAirline(existing), wholeAirline(theirs))
+  const after = (): string => laterThan(existing?.updatedAt ?? '', theirs.updatedAt)
+  const isMineDeleted = existing?.deletedAt != null && theirs.deletedAt == null
+  if (choice === 'stampMine') return { values: { updatedAt: after() }, applied: true, isStamped: true }
+  if (choice === 'stampTheirs')
+    return { values: { ...theirs, updatedAt: after() }, applied: true, isStamped: true }
+  if (choice === 'take') {
+    const values = isMineDeleted ? { ...theirs, deletedAt: existing.deletedAt, updatedAt: after() } : theirs
+    return { values, applied: true, isStamped: isMineDeleted }
+  }
+  if (existing && existing.deletedAt == null && theirs.deletedAt != null) {
+    return { values: { deletedAt: theirs.deletedAt, updatedAt: after() }, applied: true, isStamped: true }
+  }
+  return { values: null, applied: false, isStamped: false }
+}
+
+/**
  * @param db Local database.
  * @param row Incoming airline identity and time.
  * @param data Parsed airline fields.
@@ -96,47 +168,17 @@ export function applyAirline(db: WingLogDb, row: SyncRow, data: Record<string, u
   const checked = validateSyncFields(airline, data)
   if (!checked.ok) return checked
   const existing = db.select().from(airline).where(eq(airline.uuid, row.uuid)).get()
-  // A delete wins over an edit from either side, whichever is newer: an airline brought back by an offline rename would
-  // come back without the aircraft and schedule its delete already moved away.
-  const keepLocalDelete = existing?.deletedAt != null && data.deletedAt == null
-  const remoteDelete = existing != null && existing.deletedAt == null && typeof data.deletedAt === 'string'
-  const newer = shouldApplyPulledRow(existing, row.updatedAt)
-  const applied = newer || remoteDelete
-  // The row here is not the sender's when a delete on one side beat a later edit on the other: it gets a time after both, so it is sent on
-  // and every computer ends up deleted.
-  const olderDelete = !newer && remoteDelete
-  const keptDelete = newer && keepLocalDelete
-  const after = (): string => laterThan(existing?.updatedAt ?? '', row.updatedAt)
+  const theirs = { ...airlineValues(data, checked.fields), updatedAt: row.updatedAt }
+  const { values, applied, isStamped } = airlineWrite(existing, theirs)
   db.transaction((tx) => {
-    if (olderDelete) {
-      tx.update(airline)
-        .set({ deletedAt: data.deletedAt as string, updatedAt: after() })
-        .where(eq(airline.uuid, row.uuid))
+    if (values && existing) tx.update(airline).set(values).where(eq(airline.uuid, row.uuid)).run()
+    else if (values)
+      tx.insert(airline)
+        .values({ ...theirs, uuid: row.uuid })
         .run()
-    } else if (applied) {
-      const values = {
-        icao: null,
-        iata: null,
-        callsign: null,
-        colour: null,
-        hubIcao: null,
-        logo: null,
-        deletedAt: null,
-        ...checked.fields,
-        name: data.name as string,
-        createdAt: data.createdAt as string,
-        updatedAt: keptDelete ? after() : row.updatedAt,
-        ...(keepLocalDelete ? { deletedAt: existing?.deletedAt } : {})
-      }
-      if (existing) tx.update(airline).set(values).where(eq(airline.uuid, row.uuid)).run()
-      else
-        tx.insert(airline)
-          .values({ ...values, uuid: row.uuid })
-          .run()
-    }
     resolveAirlineReferences(tx, row.uuid)
   })
-  return { ok: true, applied, keptLocal: olderDelete || keptDelete, uuid: row.uuid }
+  return { ok: true, applied, keptLocal: isStamped, uuid: row.uuid }
 }
 
 function validSchedule(data: Record<string, unknown>): boolean {
@@ -174,12 +216,12 @@ export function applyScheduledFlight(
   const aircraftUuid = data.aircraftUuid as string
   const aircraftId = getAircraftIdByUuid(db, resolveAircraft(db, aircraftUuid))
   if (aircraftId === undefined) return missingParent('aircraft', aircraftUuid)
-  const result = mergeUpsert(db, scheduledFlight, {
-    ...checked.fields,
-    fieldTimes: data.fieldTimes,
-    aircraftId,
-    uuid: row.uuid,
-    updatedAt: row.updatedAt
-  })
+  const result = mergeUpsert(
+    db,
+    scheduledFlight,
+    { ...checked.fields, fieldTimes: data.fieldTimes, aircraftId, uuid: row.uuid, updatedAt: row.updatedAt },
+    [],
+    { aircraftId: aircraftUuid }
+  )
   return { ok: true, applied: result.applied, keptLocal: result.restamped, uuid: row.uuid }
 }

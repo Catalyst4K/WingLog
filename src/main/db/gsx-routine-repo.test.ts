@@ -108,12 +108,26 @@ describe('GSX routines, one row each', () => {
       updatedAt
     })
 
-    it('takes a new row, takes a newer one, and keeps this computer’s own when it is as new or newer', () => {
-      expect(upsertGsxRoutineByUuid(db, row('2026-11-09T10:00:00.000Z', 'First'))).toBe(true)
-      expect(upsertGsxRoutineByUuid(db, row('2026-11-09T11:00:00.000Z', 'Newer'))).toBe(true)
-      expect(upsertGsxRoutineByUuid(db, row('2026-11-09T09:00:00.000Z', 'Older'))).toBe(false)
-      expect(upsertGsxRoutineByUuid(db, row('2026-11-09T11:00:00.000Z', 'Same time'))).toBe(false)
+    it('takes a new row, takes a newer one, and keeps this computer’s own when it is newer or the same', () => {
+      expect(upsertGsxRoutineByUuid(db, row('2026-11-09T10:00:00.000Z', 'First'))).toBe('take')
+      expect(upsertGsxRoutineByUuid(db, row('2026-11-09T11:00:00.000Z', 'Newer'))).toBe('take')
+      expect(upsertGsxRoutineByUuid(db, row('2026-11-09T09:00:00.000Z', 'Older'))).toBe('keep')
+      expect(upsertGsxRoutineByUuid(db, row('2026-11-09T11:00:00.000Z', 'Newer'))).toBe('keep')
       expect(listOwnRoutines(db).routines.map((r) => r.name)).toEqual(['Newer'])
+    })
+
+    it('settles two different copies with the same time by their contents, and stamps the winner later than both', () => {
+      const at = '2027-11-09T11:00:00.000Z'
+      upsertGsxRoutineByUuid(db, row(at, 'Bravo'))
+
+      expect(upsertGsxRoutineByUuid(db, row(at, 'Alpha'))).toBe('stampMine')
+      expect(listOwnRoutines(db).routines.map((r) => r.name)).toEqual(['Bravo'])
+      expect(db.select().from(gsxRoutine).get()?.updatedAt).toBe('2027-11-09T11:00:00.001Z')
+
+      const tied = '2027-11-09T11:00:00.001Z'
+      expect(upsertGsxRoutineByUuid(db, row(tied, 'Charlie'))).toBe('stampTheirs')
+      expect(listOwnRoutines(db).routines.map((r) => r.name)).toEqual(['Charlie'])
+      expect(db.select().from(gsxRoutine).get()?.updatedAt).toBe('2027-11-09T11:00:00.002Z')
     })
   })
 })

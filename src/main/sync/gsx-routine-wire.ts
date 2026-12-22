@@ -4,6 +4,7 @@ import type { SyncRow } from '../backend/sync-client'
 import type { gsxRoutine } from '../db/schema'
 import type { ApplyResult } from './sync-engine'
 import { upsertGsxRoutineByUuid } from '../db/gsx-routine-repo'
+import type { WholeRowChoice } from '../db/sync-rows'
 import { BUILT_IN_ROUTINES, checkRoutine } from '@shared/gsx-routines'
 
 /**
@@ -56,12 +57,22 @@ export function applyGsxRoutine(
     if (checked.routine.id !== row.uuid) return { ok: false, error: 'the routine id is not the row key' }
     stored = JSON.stringify(checked.routine)
   }
-  const applied = upsertGsxRoutineByUuid(db, {
+  const choice = upsertGsxRoutineByUuid(db, {
     uuid: row.uuid,
     kind: data.kind,
     data: stored,
     deletedAt,
     updatedAt: row.updatedAt
   })
-  return { ok: true, applied, uuid: row.uuid }
+  return routineOutcome(choice, row.uuid)
+}
+
+/**
+ * @param choice What was done with the row.
+ * @param uuid The row's uuid.
+ * @returns How applying it went. A row stamped here is not the sender's, so it is left to be sent back.
+ */
+function routineOutcome(choice: WholeRowChoice, uuid: string): ApplyResult {
+  const isStamped = choice === 'stampTheirs' || choice === 'stampMine'
+  return { ok: true, applied: choice !== 'keep', uuid, ...(isStamped ? { keptLocal: true } : {}) }
 }

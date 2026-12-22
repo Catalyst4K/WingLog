@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { checkedPeerTime, isoSendTime, shouldApplyPulledRow } from './sync-rows'
+import {
+  checkedPeerTime,
+  chooseWholeRow,
+  isoSendTime,
+  shouldApplyPulledRow,
+  type WholeRow
+} from './sync-rows'
 
 const row = (
   uuid: string | null,
@@ -23,6 +29,34 @@ describe('shouldApplyPulledRow', () => {
   it('applies the pulled row when either side has no time to compare', () => {
     expect(shouldApplyPulledRow(row('a', null), '2026-10-07T12:00:00Z')).toBe(true)
     expect(shouldApplyPulledRow(row('a', '2026-10-07T12:00:00Z'), undefined)).toBe(true)
+  })
+})
+
+describe('chooseWholeRow', () => {
+  const AT = '2026-11-11T12:00:00.000Z'
+  const whole = (content: string, extra: Partial<WholeRow> = {}) => ({ updatedAt: AT, content, ...extra })
+  const DELETED = { deletedAt: AT }
+
+  it('takes a row that is new here, one with no time here, or a later one, and keeps a later one of its own', () => {
+    expect(chooseWholeRow(undefined, whole('a'))).toBe('take')
+    expect(chooseWholeRow(whole('z', { updatedAt: null }), whole('a'))).toBe('take')
+    expect(chooseWholeRow(whole('z', { updatedAt: '2026-11-11T11:00:00.000Z' }), whole('a'))).toBe('take')
+    expect(chooseWholeRow(whole('a', { updatedAt: '2026-11-11T13:00:00.000Z' }), whole('z'))).toBe('keep')
+  })
+
+  it('reads a time in SQLite’s form as the ISO time it means', () => {
+    expect(chooseWholeRow(whole('a', { updatedAt: '2026-11-11 13:00:00' }), whole('z'))).toBe('keep')
+  })
+
+  it.each([
+    ['their content sorts later', whole('a'), whole('b'), 'stampTheirs'],
+    ['this one’s content sorts later', whole('b'), whole('a'), 'stampMine'],
+    ['they deleted it, whatever the content', whole('z'), whole('a', DELETED), 'stampTheirs'],
+    ['it is deleted here, whatever the content', whole('a', DELETED), whole('z'), 'stampMine'],
+    ['both are the same', whole('a'), whole('a'), 'keep'],
+    ['both are deleted', whole('a', DELETED), whole('b', DELETED), 'keep']
+  ])('at the same time, when %s', (_name, mine, theirs, expected) => {
+    expect(chooseWholeRow(mine, theirs)).toBe(expected)
   })
 })
 

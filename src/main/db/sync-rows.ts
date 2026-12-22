@@ -1,6 +1,7 @@
 /**
  * The whole-row rule of sync (winglog-backend/docs/plans/cloud-sync.md): whether a pulled row replaces the local one. It holds for the rows
- * that are one document (flight invoices, GSX routines); aircraft, flights and landings are merged field by field (merge-upsert.ts). Also
+ * that are one document (flight invoices, GSX routines, airlines); aircraft, flights, landings and scheduled flights are merged field by field
+ * (merge-upsert.ts). Also
  * the checks on a time that came from outside. Which rows a push sends is not decided here: the change counter does (sync_change,
  * winglog-backend docs/plans/sync-cursors.md).
  */
@@ -25,6 +26,44 @@ export function shouldApplyPulledRow(existing: SyncedRow | undefined, incomingUp
   if (!existing || existing.updatedAt === null || typeof incomingUpdatedAt !== 'string') return true
   // A local time still in SQLite's form (a space where the ISO one has a T) would sort before every ISO time on its date: compare it as the ISO time it means.
   return isoSendTime(existing.updatedAt) < incomingUpdatedAt
+}
+
+/** A row taken whole, as far as choosing between two copies of it goes. */
+export interface WholeRow {
+  updatedAt: string | null
+  deletedAt?: string | null
+  /** Its fields as one text, written the same way by every version: what settles two copies changed at the same time. */
+  content: string
+}
+
+/**
+ * What to do with an incoming whole row: keep what is here, take theirs as it is, or, for two different copies with the same time, take theirs
+ * or keep this one and stamp it later than both.
+ */
+export type WholeRowChoice = 'keep' | 'take' | 'stampTheirs' | 'stampMine'
+
+/**
+ * The later copy wins. At the same time (two computers whose clocks are behind a row give it the same next millisecond, stamp.ts) a deleted
+ * copy beats one that isn't, and otherwise the content that sorts later wins. Whichever computer compares the two then stamps the winner later
+ * than both, even when it is the other's: without that, a computer between two others can't pass the winner on, as the third holds the loser at
+ * the same time and refuses it (sync-stamps.md, "Equal times").
+ *
+ * @param existing The row here, if there is one.
+ * @param incoming The pulled row, its time checked.
+ * @returns The choice.
+ */
+export function chooseWholeRow(
+  existing: WholeRow | undefined,
+  incoming: WholeRow & { updatedAt: string }
+): WholeRowChoice {
+  if (!existing || existing.updatedAt === null) return 'take'
+  const mine = isoSendTime(existing.updatedAt)
+  if (mine !== incoming.updatedAt) return mine < incoming.updatedAt ? 'take' : 'keep'
+  const isMineDeleted = existing.deletedAt != null
+  const isTheirsDeleted = incoming.deletedAt != null
+  if (isMineDeleted !== isTheirsDeleted) return isTheirsDeleted ? 'stampTheirs' : 'stampMine'
+  if (isMineDeleted || existing.content === incoming.content) return 'keep'
+  return incoming.content > existing.content ? 'stampTheirs' : 'stampMine'
 }
 
 /** A UTC time as `toISOString` writes it, with 0 to 3 fractional digits (the shape the cloud accepts). */
