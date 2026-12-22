@@ -201,14 +201,17 @@ function startUpdates(db: WingLogDb, window: BrowserWindow, isFlightActive: () =
  * @param window The window file dialogs open over.
  * @param scheduleBackgroundSync Pushes a change to the cloud copy, when signed in.
  * @param rescoreLandings Works landing scores out again after a change to the fleet.
+ * @param secondComputer True on a client.
  */
 function startFleetAndLookups(
   db: WingLogDb,
   window: BrowserWindow,
   scheduleBackgroundSync: () => void,
-  rescoreLandings: () => void
+  rescoreLandings: () => void,
+  secondComputer: boolean
 ): void {
   registerFleetHandlers(ipcMain, {
+    secondComputer,
     db,
     window,
     scheduleBackgroundSync,
@@ -399,7 +402,7 @@ function startApp(cloudSession: StoredSession | null): void {
     scheduleBackgroundSync,
     liveTrack: (flightId) => flightMirror.livePoints(flightId)
   })
-  startFleetAndLookups(db, window, scheduleBackgroundSync, rescoreLandings)
+  startFleetAndLookups(db, window, scheduleBackgroundSync, rescoreLandings, isClient)
   registerDispatchHandlers(ipcMain, { db })
 
   const { sim, replayStreams } = connectSim()

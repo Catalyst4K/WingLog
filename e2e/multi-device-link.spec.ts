@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { freePort, switchPhonesOn } from './lan-device'
 import { FakeGsxRemoteServer, VHHH_BOOT_SNAPSHOT } from './gsx-remote-server'
 import { clickThatQuits } from './click-that-quits'
@@ -722,5 +722,77 @@ test('a client pairs with the host by address and code, follows its sim and keep
     await gsx.stop()
     rmSync(clientDir, { recursive: true, force: true })
     rmSync(hostDir, { recursive: true, force: true })
+  }
+})
+
+/** Adds an aircraft on the Fleet page, as the pilot does: registration and type. */
+async function addAircraft(page: Page, registration: string, icaoType = 'A320'): Promise<void> {
+  await page.getByRole('tab', { name: 'Fleet' }).click()
+  await page.getByRole('button', { name: 'New aircraft' }).click()
+  await page.getByRole('textbox').first().fill(registration)
+  await page.getByPlaceholder('e.g. A350, Boeing, B77W, or type an ICAO code').fill(icaoType)
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect(page.getByText(registration).first()).toBeVisible()
+}
+
+const fleetOf = (page: Page): Promise<string[]> =>
+  page.evaluate(async () => (await window.winglog.aircraftList()).map((a) => a.registration).sort())
+
+// winglog-backend's docs/plans/v2-merge.md R8: a second computer adds aircraft before and after it has paired, and they reach the sim PC.
+// The same registration added on both is one aircraft.
+test('aircraft added on the second computer, before and after pairing, reach the sim PC', async () => {
+  test.setTimeout(120_000)
+  const clientDir = mkdtempSync(join(tmpdir(), 'winglog-e2e-client-'))
+  const port = await freePort()
+  try {
+    const setup = await launchApp({ userDataDir: clientDir })
+    try {
+      const capabilities = await setup.window.evaluate(() => window.winglog.appGetCapabilities())
+      skipWithoutMultiDevice(capabilities.multiDevice)
+      await setup.window.evaluate(() => window.winglog.settingsSetRunMode('client'))
+    } finally {
+      await setup.cleanup()
+    }
+
+    const host = await launchApp({ env: { WINGLOG_E2E_LAN_ADDRESS: '127.0.0.1' } })
+    try {
+      await addAircraft(host.window, 'G-BOTH')
+      const code = await host.window.evaluate(async (lanPort) => {
+        await window.winglog.lanSetSettings({ twinEnabled: true, port: lanPort })
+        return (await window.winglog.lanStartPairing('twin')).twinPairing?.code ?? ''
+      }, port)
+      const client = await launchApp({ userDataDir: clientDir })
+      try {
+        await addAircraft(client.window, 'G-BOTH', 'A321')
+        await addAircraft(client.window, 'G-MACA')
+        await client.window.evaluate(([a, c]) => window.winglog.hostLinkPair(a, c), [
+          `127.0.0.1:${port}`,
+          code
+        ] as const)
+        await expect.poll(() => fleetOf(host.window), { timeout: 30_000 }).toEqual(['G-BOTH', 'G-MACA'])
+        await expect.poll(() => fleetOf(client.window), { timeout: 30_000 }).toEqual(['G-BOTH', 'G-MACA'])
+
+        // Where both said something, the sim PC's stands: the second computer's copy only fills gaps.
+        for (const page of [host.window, client.window]) {
+          const type = () =>
+            page.evaluate(
+              async () =>
+                (await window.winglog.aircraftList()).find((a) => a.registration === 'G-BOTH')?.icaoType
+            )
+          await expect.poll(type).toBe('A320')
+        }
+
+        await addAircraft(client.window, 'G-LATE')
+        await expect
+          .poll(() => fleetOf(host.window), { timeout: 30_000 })
+          .toEqual(['G-BOTH', 'G-LATE', 'G-MACA'])
+      } finally {
+        await client.cleanup()
+      }
+    } finally {
+      await host.cleanup()
+    }
+  } finally {
+    rmSync(clientDir, { recursive: true, force: true })
   }
 })

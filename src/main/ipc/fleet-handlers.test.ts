@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { eq } from 'drizzle-orm'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import type { BrowserWindow } from 'electron'
 import { IpcChannels, type Aircraft } from '@shared/ipc'
 import { createDb, type WingLogDb } from '../db/client'
 import { abandonFlight, completeFlight, createFlight, startFlight } from '../db/flight-repo'
+import { aircraft } from '../db/schema'
 import { registerFleetHandlers } from './fleet-handlers'
 import { fakeIpc } from './fake-ipc'
 
@@ -43,8 +45,25 @@ describe('fleet IPC handlers', () => {
       window,
       scheduleBackgroundSync: sync,
       openExternal,
-      rescoreLandings: rescore
+      rescoreLandings: rescore,
+      secondComputer: false
     })
+  })
+
+  it('on a second computer, adds an aircraft that only fills gaps in the sim PC’s copy (R8)', () => {
+    const ipc = fakeIpc()
+    registerFleetHandlers(ipc.ipcMain, {
+      db,
+      window,
+      scheduleBackgroundSync: sync,
+      openExternal,
+      rescoreLandings: rescore,
+      secondComputer: true
+    })
+
+    ipc.invoke(IpcChannels.aircraftCreate, { registration: 'G-SECN', icaoType: 'A320' })
+
+    expect(db.select().from(aircraft).where(eq(aircraft.registration, 'G-SECN')).get()?.fieldTimes).toBe('{}')
   })
 
   it('validates the Schedule and links a Dispatch flight until cancellation', () => {

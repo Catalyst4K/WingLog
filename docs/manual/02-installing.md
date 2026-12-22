@@ -46,9 +46,9 @@ Everything is in one database file, `winglog.db`, in a folder of your own:
 
 - **Automatic backups.** Each time WingLog starts, it saves a copy of the database in the
   `backups` folder next to it, keeping the five most recent. A copy made just before an update
-  changes the database is named `before-upgrade-…` and is kept apart (the last three), as is one
-  made before the first sync with another computer or a cloud account. If the copy before an update can't be made (a full drive, say),
-  WingLog asks whether to update anyway or quit; quitting changes nothing.
+  changes the database is named `before-upgrade-…` and is kept apart (the last three), as are those
+  made before the first sync with another computer or a cloud account (also the last three). If the copy before an update can't be
+  made (a full drive, say), WingLog asks whether to update anyway or quit; quitting changes nothing.
 - **Logs.** If something goes wrong, attach `main.log` to a bug report. On Windows it is in the
   `logs` folder next to the database; on a Mac it is in `~/Library/Logs/winglog`.
 - **Exports.** To keep a copy of your fleet and logbook in a portable form, use

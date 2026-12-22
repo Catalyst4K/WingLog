@@ -446,7 +446,7 @@ describe('two computers reach the same rows and then stop', () => {
     // Imported here, so its aircraft has no time; tracked there, so theirs has one, and would win a merge.
     createHistoricalFlight(second.db, {
       ...route,
-      aircraftId: createAircraft(second.db, { ...bare, registration: 'G-BBBB' }, { imported: true }).id,
+      aircraftId: createAircraft(second.db, { ...bare, registration: 'G-BBBB' }, { fillsGapsOnly: true }).id,
       flightNumber: 'BAW1',
       actualInUtc: '2026-10-01T21:00:00Z'
     })
@@ -471,7 +471,7 @@ describe('two computers reach the same rows and then stop', () => {
   it('and two computers that hold one flight on different aircraft stop sending it to each other', async () => {
     const route = { depIcao: 'EGLL', arrIcao: 'VHHH', flightNumber: 'BAW1' }
     const imported = (computer: Computer, registration: string, days: string[]) => {
-      const plane = createAircraft(computer.db, { registration, icaoType: 'A35K' }, { imported: true })
+      const plane = createAircraft(computer.db, { registration, icaoType: 'A35K' }, { fillsGapsOnly: true })
       for (const day of days) {
         createHistoricalFlight(computer.db, {
           ...route,
@@ -542,7 +542,7 @@ describe('two computers reach the same rows and then stop', () => {
     at('2026-11-08T14:00:00Z')
     createHistoricalFlight(second.db, {
       ...route,
-      aircraftId: createAircraft(second.db, bare, { imported: true }).id,
+      aircraftId: createAircraft(second.db, bare, { fillsGapsOnly: true }).id,
       flightNumber: 'BAW1',
       actualInUtc: '2026-10-01T21:00:00Z'
     })

@@ -261,7 +261,8 @@ test file(s) actually relevant to what changed, not a full `npm test` / `npm run
 test:coverage` across every test file each time. Run the complete battery —
 `typecheck` + `lint` + `test` + `test:coverage` + `build`, plus `test:e2e` before merging
 into `develop` (CI runs only on release PRs), plus `test:e2e:multi` on every branch (v2 is on `develop`) and before any dev installer (plain
-`test:e2e` skips every Mac-twin spec; the private rules, binding here) — at a real checkpoint instead:
+`test:e2e` runs the two-computer specs too, but only `test:e2e:multi` fails rather than skips when a build lacks them; the private
+rules, binding here) — at a real checkpoint instead:
 opening or updating a PR, merging a branch, running `npm run package:win`, or cutting a
 release. If genuinely unsure whether a change is small enough to skip the full battery,
 run it rather than guess wrong on something that gates a release.

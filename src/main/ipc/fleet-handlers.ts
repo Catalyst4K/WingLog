@@ -37,6 +37,8 @@ export interface FleetHandlerDeps {
   openExternal: (url: string) => Promise<void>
   /** Works landing scores out again after a change to an aircraft's type or flights; does nothing except on the sim PC. */
   rescoreLandings: () => void
+  /** True on a second computer, whose new aircraft only fill what the sim PC's copy of the same registration lacks. */
+  secondComputer: boolean
 }
 
 /**
@@ -45,10 +47,8 @@ export interface FleetHandlerDeps {
  * @param ipcMain Electron's IPC.
  * @param deps The database, the window and the background sync.
  */
-export function registerFleetHandlers(
-  ipcMain: IpcMain,
-  { db, window, scheduleBackgroundSync, openExternal, rescoreLandings }: FleetHandlerDeps
-): void {
+export function registerFleetHandlers(ipcMain: IpcMain, deps: FleetHandlerDeps): void {
+  const { db, window, scheduleBackgroundSync, openExternal, rescoreLandings } = deps
   // Validated here, not just in the renderer — the renderer isn't a security boundary.
   const requireAircraftId = (id: unknown): number => {
     if (typeof id !== 'number' || !Number.isInteger(id)) throw new Error(t('errors.invalidAircraftId'))
@@ -62,7 +62,7 @@ export function registerFleetHandlers(
   ipcMain.handle(IpcChannels.aircraftCreate, (_event, input: unknown) => {
     const result = parseAircraftInput(input)
     if ('error' in result) throw new Error(result.error)
-    const created = createAircraft(db, result.data)
+    const created = createAircraft(db, result.data, { fillsGapsOnly: deps.secondComputer })
     scheduleBackgroundSync()
     return created
   })

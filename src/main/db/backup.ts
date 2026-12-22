@@ -19,6 +19,9 @@ const DEFAULT_KEEP = 5
 const UPGRADE_FILENAME_PREFIX = 'before-upgrade-'
 /** Copies kept from before an update changed the database's shape. More than one, so an update that keeps failing cannot use up the room. */
 const UPGRADE_KEEP = 3
+const FIRST_SYNC_FILENAME_PREFIX = 'before-first-sync-'
+/** One is made at every pairing, each the size of the database, so only the newest are kept. */
+const FIRST_SYNC_KEEP = 3
 
 /**
  * Writes a timestamped snapshot of `dbPath` into `backupsDir`, then prunes older snapshots
@@ -128,7 +131,7 @@ function pruneOldBackups(backupsDir: string, prefix: string, keep: number): void
 
 /**
  * Snapshots the database before an account's first sync from this device. Kept apart from the
- * launch backups, under a name the pruning above never matches, so ordinary launches can't push it out.
+ * launch backups, under a name of its own, so ordinary launches can't push it out; the newest three are kept.
  *
  * @param dbPath The live database.
  * @param backupsDir Where snapshots go.
@@ -137,7 +140,9 @@ function pruneOldBackups(backupsDir: string, prefix: string, keep: number): void
 export function backupBeforeFirstSync(dbPath: string, backupsDir: string): string | null {
   if (!existsSync(dbPath)) return null
   mkdirSync(backupsDir, { recursive: true })
-  const target = join(backupsDir, `before-first-sync-${new Date().toISOString().replace(/[-:.]/g, '')}.db`)
+  const timestamp = new Date().toISOString().replace(/[-:.]/g, '')
+  const target = join(backupsDir, `${FIRST_SYNC_FILENAME_PREFIX}${timestamp}${BACKUP_FILENAME_SUFFIX}`)
   vacuumInto(dbPath, target)
+  pruneOldBackups(backupsDir, FIRST_SYNC_FILENAME_PREFIX, FIRST_SYNC_KEEP)
   return target
 }

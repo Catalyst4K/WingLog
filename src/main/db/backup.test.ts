@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import Database from 'better-sqlite3'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { backupBeforeFirstSync, backupBeforeUpgrade, backupDatabaseOnLaunch } from './backup'
@@ -170,6 +170,26 @@ describe('backupBeforeFirstSync', () => {
   it('returns null when there is no database', () => {
     parent = mkdtempSync(join(tmpdir(), 'winglog-first-sync-'))
     expect(backupBeforeFirstSync(join(parent, 'none.db'), join(parent, 'backups'))).toBeNull()
+  })
+
+  it('keeps the newest three: one is made at every pairing', () => {
+    parent = mkdtempSync(join(tmpdir(), 'winglog-first-sync-'))
+    const dbPath = join(parent, 'winglog.db')
+    new Database(dbPath).close()
+    const backupsDir = join(parent, 'backups')
+    mkdirSync(backupsDir)
+    for (const day of [1, 2, 3])
+      writeFileSync(join(backupsDir, `before-first-sync-2020010${day}T000000000Z.db`), '')
+    writeFileSync(join(backupsDir, 'before-upgrade-20200101T000000000Z.db'), '')
+
+    const copy = backupBeforeFirstSync(dbPath, backupsDir)!
+
+    expect(readdirSync(backupsDir).sort()).toEqual([
+      'before-first-sync-20200102T000000000Z.db',
+      'before-first-sync-20200103T000000000Z.db',
+      basename(copy),
+      'before-upgrade-20200101T000000000Z.db'
+    ])
   })
 
   it('copies the database, and launch backups never prune the copy', () => {

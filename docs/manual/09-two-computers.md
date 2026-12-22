@@ -77,10 +77,11 @@ is only done once. To undo it, press **Forget** on the second computer, or **Rem
 - If you change the same flight or aircraft on both while they're apart, the later change to each
   detail is the one kept.
 
-Don't import or add your fleet on the second computer first: it arrives by itself. If the second
-computer already has aircraft and flights of its own, pairing adds them to the sim PC's too (two
-aircraft with the same registration become one), and from then on deleting something on either
-computer deletes it on both.
+There's no need to import your fleet on the second computer: it arrives by itself. You can add an
+aircraft there with **New aircraft**, before or after pairing, and it reaches the sim PC (**New
+airline** appears once the computer is paired). If the second computer already has aircraft and
+flights of its own, pairing adds them to the sim PC's too (two aircraft with the same registration
+become one), and from then on deleting something on either computer deletes it on both.
 
 Each computer keeps its own language, theme, units, **Flight times** choice and Navigraph login.
 Changing one of these on either computer doesn't change the other.

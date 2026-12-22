@@ -97,7 +97,7 @@ export async function importAircraft(
     }
     // The file's airline is a name and a code, never an id: the aircraft joins the airline here that matches, else the personal fleet.
     const airlineId = findAirlineByReference(db, readAirlineReference(record))
-    createAircraft(db, { ...result.data, airlineId }, { imported: true })
+    createAircraft(db, { ...result.data, airlineId }, { fillsGapsOnly: true })
     summary.imported++
   }
   // An export from before the operator ICAO column has the airline and its IATA code but no ICAO.

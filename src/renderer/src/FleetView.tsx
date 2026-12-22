@@ -326,8 +326,9 @@ export function FleetView(props: {
       <ClientEmpty pairing={pairing} pairedMessage={t('clientEmpty.fleet')} onConnect={props.onConnect} />
     )
 
-  // A client with no sim PC yet adds nothing of its own: the sim PC's aircraft would arrive beside it with another id.
-  const newAircraftButton = (pairing === 'host' || pairing === 'paired') && (
+  // A second computer can add aircraft before it has paired: sync matches them to the sim PC's by registration (v2-merge.md R8). Only the
+  // not-yet-known state holds the button back, so it never shows and then goes.
+  const newAircraftButton = pairing !== 'unknown' && (
     // The filled button as on board 03, like Fly and Finish and save: the words, semibold, no icon.
     <Button
       type="button"
@@ -354,7 +355,8 @@ export function FleetView(props: {
           page={page}
           select={setSelected}
           active={activeAircraft}
-          editable={!!newAircraftButton}
+          // Airlines are not matched that way, so a second computer makes none until it has the sim PC's.
+          editable={pairing === 'host' || pairing === 'paired'}
           reload={reload}
         />
       }
