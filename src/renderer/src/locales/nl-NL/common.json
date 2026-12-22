@@ -6,7 +6,7 @@
     "dangerousBanner_one": "Veiligheidslimiet overschreden: {{list}}. De bovenstaande score is al verlaagd met {{penalty}} punt.",
     "dangerousBanner_other": "Veiligheidslimiet overschreden: {{list}}. Er zijn hierboven al {{penalty}} punten afgetrokken.",
     "dangerousBadge": "Gevaarlijk (-{{penalty}})",
-    "notAvailable": "N.v.t.",
+    "notAvailable": "Onbekend",
     "category": {
       "verticalSpeed": "Verticale snelheid",
       "gForce": "G-kracht",
@@ -1046,7 +1046,7 @@
       "outOf": "van 100",
       "pitchBankCrab": "Neusstand · dwarshelling · opstuurhoek",
       "touchdownPoint": "Raakpunt",
-      "notScoredYet": "Nog niet beoordeeld"
+      "notScoredYet": "Nog geen score"
     },
     "deleteFlightConfirmTitle": "Deze vlucht verwijderen?",
     "deleteFlightConfirmDescription_one": "Ook het vliegspoor ({{count}} punt), het landingsrapport en de facturen voor grondafhandeling worden verwijderd. Dit kan niet ongedaan worden gemaakt.",

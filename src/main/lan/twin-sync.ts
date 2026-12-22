@@ -21,7 +21,7 @@ import { countTrackPoints, listFlightUuidsWithTrack, listTrackPointRows } from '
 import { applyPushedRows, MAX_PUSH_ROWS, MAX_ROW_DATA_BYTES, serializeChange } from '../sync/sync-engine'
 import { localSyncVersion } from '../sync/sync-version'
 import { readTwinSettings } from '../sync/twin-settings'
-import { retryDeferredRows } from '../sync/deferred-rows'
+import { retryDeferredRows, TWIN_PEER_PREFIX } from '../sync/deferred-rows'
 import { raiseCounterMark } from '../sync/counter-mark'
 
 /** The most one page of changed rows carries, in bytes and rows: a whole table in one answer could be tens of megabytes. */
@@ -57,7 +57,7 @@ const MAX_KEY_CHARS = 64
  * @returns What its pushes are marked with, so they are not sent back to it: the same text on the way in and the way out.
  */
 export function twinOrigin(deviceId: number): string {
-  return `twin:${deviceId}`
+  return `${TWIN_PEER_PREFIX}${deviceId}`
 }
 
 /**

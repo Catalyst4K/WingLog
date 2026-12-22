@@ -12,6 +12,7 @@ import { createFlight } from '../db/flight-repo'
 import { addGoAround } from '../db/flight-go-arounds-repo'
 import { parseGoArounds } from '@shared/go-arounds'
 import { createLanding, getLandingByFlight } from '../db/landing-repo'
+import { applyPushedRows } from './sync-engine'
 import { aircraft, flight, flightInvoice, landing } from '../db/schema'
 import type { SyncRow, SyncTable } from '../backend/sync-client'
 import { setPullCursor } from '../db/sync-change-repo'
@@ -1209,6 +1210,74 @@ describe('sync-engine', () => {
       const held = db.select().from(landing).all()
       expect(held).toHaveLength(1)
       expect(held[0].scoreJson).toBe(scoreJson)
+    })
+
+    it('takes no score from a twin’s push: the sim PC keeps its own', async () => {
+      const mine = myFlight()
+      createLanding(
+        db,
+        {
+          flightId: mine.flightId,
+          ...LANDING,
+          headwindMs: null,
+          crosswindMs: null,
+          crabDeg: null,
+          runwayIdent: null,
+          distanceFromThresholdM: null,
+          centrelineOffsetM: null,
+          flapSetting: null,
+          runwaySource: null
+        },
+        '{"v":1,"score":83}'
+      )
+      await applyPushedRows(db, 'flight', [theirFlight(null)], dbPath, 'twin:1')
+
+      await applyPushedRows(
+        db,
+        'landing',
+        [
+          {
+            uuid: 'their-landing',
+            updatedAt: SOON_AFTER,
+            data: JSON.stringify({ ...LANDING, flightUuid: 'their-flight', scoreJson: '{"v":1,"score":3}' })
+          }
+        ],
+        dbPath,
+        'twin:1'
+      )
+
+      expect(db.select().from(landing).get()!.scoreJson).toBe('{"v":1,"score":83}')
+    })
+
+    it('takes no score from a deleted copy of a landing', async () => {
+      const mine = myFlight()
+      createLanding(db, {
+        flightId: mine.flightId,
+        ...LANDING,
+        headwindMs: null,
+        crosswindMs: null,
+        crabDeg: null,
+        runwayIdent: null,
+        distanceFromThresholdM: null,
+        centrelineOffsetM: null,
+        flapSetting: null,
+        runwaySource: null
+      })
+      server.seed('flight', theirFlight(null))
+      server.seed('landing', {
+        uuid: 'their-landing',
+        updatedAt: LATER,
+        data: JSON.stringify({
+          ...LANDING,
+          flightUuid: 'their-flight',
+          scoreJson: '{"v":1,"score":3}',
+          deletedAt: LATER
+        })
+      })
+
+      await runSync(db, server, SESSION, dbPath)
+
+      expect(db.select().from(landing).get()!.scoreJson).toBeNull()
     })
 
     it('does not add a second landing or receipt the merged flight already has', async () => {

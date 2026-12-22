@@ -7,6 +7,7 @@ import { createFlight, createFreeFlight } from './flight-repo'
 import { flight, landing } from './schema'
 import type { NewLanding } from './landing-repo'
 import {
+  adoptLandingScore,
   createLanding,
   getLandingByFlight,
   listAllLandings,
@@ -267,6 +268,47 @@ describe('landing repo', () => {
 
       expect(applied.applied).toBe(false)
       expect(getLandingByFlight(db, flightId)?.verticalSpeedMs).not.toBe(-9)
+    })
+  })
+
+  // Another computer's copy of a landing held here under its own uuid is never applied; only its score is taken.
+  describe('adoptLandingScore', () => {
+    const HERE = '2026-12-01T00:00:00.000Z'
+    const LATER = '2026-12-02T00:00:00.000Z'
+    const EARLIER = '2026-11-30T00:00:00.000Z'
+    const score = (value: number, v = 2): string => JSON.stringify({ v, score: value })
+
+    beforeEach(() => {
+      createLanding(db, makeLanding(flightId), score(50))
+      db.update(landing).set({ updatedAt: HERE }).run()
+    })
+
+    const held = (): string | null => db.select().from(landing).get()!.scoreJson
+
+    it('takes a newer copy’s score, and leaves the landing’s own time alone', () => {
+      adoptLandingScore(db, flightId, 1, { updatedAt: LATER, scoreJson: score(60) })
+
+      expect(held()).toBe(score(60))
+      expect(db.select().from(landing).get()!.updatedAt).toBe(HERE)
+    })
+
+    it.each([
+      ['an older copy’s', EARLIER, score(60)],
+      ['an older version’s', LATER, score(60, 1)],
+      ['text that is no score', LATER, '{"v":'],
+      ['a value that is not text', LATER, 60]
+    ])('keeps its own score over %s', (_what, updatedAt, scoreJson) => {
+      adoptLandingScore(db, flightId, 1, { updatedAt, scoreJson })
+
+      expect(held()).toBe(score(50))
+    })
+
+    it('takes even an older copy’s score when it has none', () => {
+      db.update(landing).set({ scoreJson: null }).run()
+
+      adoptLandingScore(db, flightId, 1, { updatedAt: EARLIER, scoreJson: score(60) })
+
+      expect(held()).toBe(score(60))
     })
   })
 })

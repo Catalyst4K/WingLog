@@ -45,7 +45,7 @@
   "touchdownDiagram": {
     "ariaLabel": "Diagrama de aterrizaje de la pista {{ident}}",
     "threshold": "Umbral",
-    "aimPoint": "Punto de mira",
+    "aimPoint": "Punto de visada",
     "touchdownZone": "Zona de toma"
   },
   "aircraftPhoto": {

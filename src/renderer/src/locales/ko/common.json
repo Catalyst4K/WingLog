@@ -12,7 +12,7 @@
       "pitch": "피치",
       "bank": "뱅크",
       "crab": "크랩각",
-      "distanceFromAimingPoint": "조준점으로부터의 거리",
+      "distanceFromAimingPoint": "목표 지점과의 거리",
       "centrelineOffset": "중심선 이탈"
     },
     "tolerance": {

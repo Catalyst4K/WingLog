@@ -1056,7 +1056,7 @@
       "outOf": "de 100",
       "pitchBankCrab": "Arfagem · inclinação lateral · ângulo de crab",
       "touchdownPoint": "Ponto de toque",
-      "notScoredYet": "Ainda sem pontuação"
+      "notScoredYet": "Ainda sem nota"
     },
     "deleteFlightConfirmTitle": "Excluir este voo?",
     "deleteFlightConfirmDescription_one": "A trajetória ({{count}} ponto), o relatório de pouso e as faturas de serviços de solo também serão excluídos. Essa ação é irreversível.",

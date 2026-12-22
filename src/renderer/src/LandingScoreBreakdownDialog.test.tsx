@@ -65,7 +65,9 @@ describe('LandingScoreBreakdownDialog', () => {
     )
     await user.click(screen.getByRole('button', { name: 'Öffnen' }))
     expect(screen.getByText('Landungswertung — 82/100')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Was ist ideal für Vertikalgeschwindigkeit?' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: 'Vertikalgeschwindigkeit: Was ist ideal?' })
+    ).toBeInTheDocument()
   })
 
   it('opens from its trigger and shows the overall score', async () => {

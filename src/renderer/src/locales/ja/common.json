@@ -1,7 +1,7 @@
 {
   "landingScoreBreakdown": {
     "title": "着陸スコアの内訳 — {{score}}/100",
-    "whatsIdealFor": "{{label}} の理想値は？",
+    "whatsIdealFor": "{{label}}の理想値は？",
     "outOfTen": " / 10",
     "dangerousBanner_other": "安全限界を超過：{{list}}。上のスコアには {{penalty}} 点の減点が反映されています。",
     "dangerousBadge": "危険（-{{penalty}}）",

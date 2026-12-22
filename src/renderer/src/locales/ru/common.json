@@ -1,7 +1,7 @@
 {
   "landingScoreBreakdown": {
     "title": "Разбор оценки посадки — {{score}}/100",
-    "whatsIdealFor": "{{label}}: что считается идеалом?",
+    "whatsIdealFor": "{{label}}: какое значение считается идеальным?",
     "outOfTen": " / 10",
     "dangerousBanner_one": "Превышен безопасный предел: {{list}} — штраф в {{penalty}} очко уже включён выше.",
     "dangerousBanner_other": "Превышен безопасный предел: {{list}} — штраф в {{penalty}} очка уже включён выше.",

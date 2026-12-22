@@ -1,7 +1,7 @@
 {
   "landingScoreBreakdown": {
     "title": "Landungswertung — {{score}}/100",
-    "whatsIdealFor": "Was ist ideal für {{label}}?",
+    "whatsIdealFor": "{{label}}: Was ist ideal?",
     "outOfTen": " / 10",
     "dangerousBanner_one": "Sicherer Grenzwert überschritten: {{list}} — ein Abzug von {{penalty}} Punkt ist oben bereits enthalten.",
     "dangerousBanner_other": "Sicherer Grenzwert überschritten: {{list}} — ein Abzug von {{penalty}} Punkten ist oben bereits enthalten.",
@@ -44,7 +44,7 @@
   "touchdownDiagram": {
     "ariaLabel": "Aufsetzdiagramm für Landebahn {{ident}}",
     "threshold": "Schwelle",
-    "aimPoint": "Aufsetzpunkt",
+    "aimPoint": "Zielpunkt",
     "touchdownZone": "Aufsetzzone"
   },
   "aircraftPhoto": {

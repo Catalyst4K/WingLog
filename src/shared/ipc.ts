@@ -561,7 +561,10 @@ export interface WingLogApi {
   hostLinkPair: (address: string, code: string) => Promise<HostLinkStatus>
   /** Forgets the sim PC: closes the link and deletes the stored token. */
   hostLinkForget: () => Promise<void>
-  /** Called after a sync with the sim PC changed this computer's fleet or logbook, so a screen showing a list can read it again. */
+  /**
+   * Called after this computer's fleet or logbook changed behind the window's back (a sync with the sim PC, a twin's change, or landing
+   * scores worked out again), so a screen showing a list can read it again.
+   */
   onDataChanged: (listener: () => void) => () => void
   /** Called whenever the link's status changes. */
   onHostLinkStatus: (listener: (status: HostLinkStatus) => void) => () => void

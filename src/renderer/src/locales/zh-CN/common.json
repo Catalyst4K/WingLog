@@ -12,7 +12,7 @@
       "pitch": "俯仰",
       "bank": "坡度",
       "crab": "偏流角",
-      "distanceFromAimingPoint": "距瞄准点距离",
+      "distanceFromAimingPoint": "与瞄准点的距离",
       "centrelineOffset": "中线偏移"
     },
     "tolerance": {
