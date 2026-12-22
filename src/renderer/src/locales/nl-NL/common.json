@@ -1077,7 +1077,7 @@
       "aircraft": "Toestel",
       "block": "Bloktijd",
       "fuelBurn": "Brandstof",
-      "landingScore": "Landingsscore"
+      "landingScore": "Score"
     },
     "landingSortColumns": {
       "date": "Datum",

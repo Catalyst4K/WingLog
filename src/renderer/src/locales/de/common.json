@@ -1077,7 +1077,7 @@
       "aircraft": "Flugzeug",
       "block": "Block",
       "fuelBurn": "Treibstoff",
-      "landingScore": "Landungsbewertung"
+      "landingScore": "Wertung"
     },
     "landingSortColumns": {
       "date": "Datum",

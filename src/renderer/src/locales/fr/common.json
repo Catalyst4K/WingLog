@@ -1080,7 +1080,7 @@
       "aircraft": "Appareil",
       "block": "Bloc",
       "fuelBurn": "Carburant",
-      "landingScore": "Note d'atterrissage"
+      "landingScore": "Note"
     },
     "landingSortColumns": {
       "date": "Date",

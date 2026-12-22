@@ -1080,7 +1080,7 @@
       "aircraft": "Aeronave",
       "block": "Bloque",
       "fuelBurn": "Combustible",
-      "landingScore": "Puntuación de aterrizaje"
+      "landingScore": "Nota"
     },
     "landingSortColumns": {
       "date": "Fecha",

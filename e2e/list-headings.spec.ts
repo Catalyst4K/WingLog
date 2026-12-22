@@ -7,7 +7,7 @@ import { launchApp } from './launch-app'
 import { electronBinary } from './electron-binary'
 
 /**
- * No two column headings of a list print over each other, in any language (DevVault Projects/WingLog/plans/glass-round-5-polish.md,
+ * No column heading of a list prints over another or runs out of its column, in any language (DevVault Projects/WingLog/plans/glass-round-5-polish.md,
  * step 5). The tables are fixed layouts, so a long word runs into the next column rather than pushing it along.
  */
 const LOCALES = [
@@ -48,7 +48,22 @@ async function overlaps(page: Page, selector: string): Promise<string[]> {
   })
 }
 
-test('no list heading overlaps another, in any language or width', async () => {
+/** The headings whose text runs past their own cell, which in the last column is cut off by the panel's edge. */
+async function spilling(page: Page, selector: string): Promise<string[]> {
+  return page.locator(selector).evaluateAll((cells) =>
+    cells.flatMap((cell) => {
+      const range = document.createRange()
+      range.selectNodeContents(cell)
+      const text = range.getBoundingClientRect()
+      if (text.width <= 1) return []
+      const box = cell.getBoundingClientRect()
+      const past = Math.max(text.right - box.right, box.left - text.left)
+      return past > 0.5 ? [`${cell.textContent ?? ''} runs ${Math.round(past)} past its column`] : []
+    })
+  )
+}
+
+test('no list heading overlaps another or is cut off, in any language or width', async () => {
   test.setTimeout(240_000)
   const userDataDir = mkdtempSync(join(tmpdir(), 'winglog-e2e-headings-'))
   try {
@@ -94,8 +109,8 @@ test('no list heading overlaps another, in any language or width', async () => {
           await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width)
           const at = async (list: string, selector: string) => {
             await expect(page.locator(selector).first()).toBeAttached()
-            for (const pair of await overlaps(page, selector))
-              found.push(`${locale} ${width} ${list}: ${pair}`)
+            const faults = [...(await overlaps(page, selector)), ...(await spilling(page, selector))]
+            for (const fault of faults) found.push(`${locale} ${width} ${list}: ${fault}`)
           }
           const open = async (tab: string) => page.locator(`[id$="-trigger-${tab}"]`).click()
           await open('fleet')

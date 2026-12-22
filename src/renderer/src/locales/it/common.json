@@ -1077,10 +1077,10 @@
       "date": "Data",
       "flight": "Volo",
       "route": "Rotta",
-      "aircraft": "Aeromobile",
+      "aircraft": "Aereo",
       "block": "Blocco",
       "fuelBurn": "Carburante",
-      "landingScore": "Punteggio di atterraggio"
+      "landingScore": "Punteggio"
     },
     "landingSortColumns": {
       "date": "Data",
