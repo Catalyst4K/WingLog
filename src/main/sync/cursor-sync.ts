@@ -5,6 +5,7 @@
  * decides which rows to look at, which is what let a row slip past a cursor taken from another clock.
  */
 
+import { logSyncEvent } from './conflict-log'
 import {
   clearPeerCursors,
   clearPeerOrigin,
@@ -25,9 +26,9 @@ import {
   isRefusedForNow,
   keepRowForLater,
   linkPulledReplacements,
-  logSyncEvent,
   serializeChange,
   splitPushBatches,
+  isSyncUuid,
   type ApplyResult,
   type SyncResult,
   type SyncSession,
@@ -274,7 +275,11 @@ async function pushTable(
       if (change.origin === peer) continue
       await slice()
       const row = serializeChange(db, table, change.uuid)
-      if (row) rows.push(row)
+      if (row && !isSyncUuid(row.uuid)) {
+        // Stored before such a row was refused: left behind, so it does not stop everything after it.
+        result.skipped.push(change.uuid)
+        logSyncEvent(dbPath, { direction: 'push', table, uuid: change.uuid, reason: 'invalid uuid' })
+      } else if (row) rows.push(row)
       else {
         result.skipped.push(change.uuid)
         logSyncEvent(dbPath, {

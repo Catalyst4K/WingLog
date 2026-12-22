@@ -206,6 +206,9 @@ describe('BeyondAtcService', () => {
     instances[0].simulateLine('InfoBoxes: [{"title":"STAR","info":"BNN1A"}]')
     const second = service.getState().infoBoxesAt as number
     expect(second).toBeGreaterThan(first)
+    // Before anything is answered, where a time that is not a number would otherwise be taken.
+    service.answerClearance(Number.NaN)
+    expect(service.getState().clearanceAnsweredAt).toBeNull()
     service.answerClearance(first)
     service.answerClearance(first - 1)
     service.answerClearance(String(second))

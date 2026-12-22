@@ -793,6 +793,31 @@ describe('GsxRemoteService', () => {
     })
   })
 
+  it('passes on an icon only as a picture, never as an address to fetch (security audit v2.0, A1)', () => {
+    const { ctor, instances } = makeCtor()
+    const service = new GsxRemoteService('localhost', 8744, ctor)
+    service.start()
+    instances[0].simulateOpen()
+    const bad = Object.fromEntries(
+      Object.keys(COMMAND_ICONS).map((id) => [id, 'file://192.0.2.1/share/x.svg'])
+    )
+
+    instances[0].simulateMessage({
+      v: 1,
+      type: 'snapshot',
+      ts: 1,
+      services: [],
+      menu: RAW_MENU,
+      menuShown: true,
+      prompt: null,
+      commandIcons: bad
+    })
+
+    const commandBar = service.getCommandBar()
+    expect(commandBar.commands.every((c) => c.iconUri === null)).toBe(true)
+    expect(commandBar.simbriefIconUri).toBeNull()
+  })
+
   it('combines commandIcons/commandIconsSvg/simbrief into the three real commands, excluding SETTINGS', () => {
     const { ctor, instances } = makeCtor()
     const service = new GsxRemoteService('localhost', 8744, ctor)

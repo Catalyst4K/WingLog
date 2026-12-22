@@ -5,7 +5,7 @@
 import type { Aircraft, Airline, DataFormat, NewAircraft } from '@shared/ipc'
 import { t } from '../i18n'
 import type { AirlineReference } from './airline-repo'
-import { parseCsvRows, toCsv } from './csv'
+import { parseCsvRows, toCsv, unmarkCsvText } from './csv'
 
 /** The longest airline name or code read from a file; anything longer is not a real reference and matches nothing. */
 const MAX_AIRLINE_REFERENCE_CHARS = 100
@@ -104,7 +104,7 @@ export function parseAircraftRecords(text: string, format: DataFormat): unknown[
     const record: Record<string, string> = {}
     header.forEach((name, i) => {
       const column = AIRCRAFT_EXPORT_COLUMNS.find((c) => c.toLowerCase() === name.toLowerCase())
-      if (column) record[column] = row[i] ?? ''
+      if (column) record[column] = unmarkCsvText(row[i] ?? '')
     })
     return record
   })

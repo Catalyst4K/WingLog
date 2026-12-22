@@ -120,3 +120,42 @@ describe('validateSyncFields', () => {
     })
   })
 })
+
+describe('a synced photo link (security audit v2.0, A1)', () => {
+  const row = { registration: 'G-ABCD', icaoType: 'A320' }
+
+  it.each([
+    'file://192.0.2.1/share/x.jpg',
+    'file:///etc/passwd',
+    'http://example.com/x.jpg',
+    'javascript:alert(1)'
+  ])('drops %s and keeps the row', (link) => {
+    expect(validateSyncFields(aircraft, { ...row, photoUrl: link, photoThumbnailUrl: link })).toEqual({
+      ok: true,
+      fields: row
+    })
+  })
+
+  it('keeps https links, and a null that clears one', () => {
+    const links = { photoUrl: 'https://airport-data.com/a.jpg', photoThumbnailUrl: null }
+    expect(validateSyncFields(aircraft, { ...row, ...links })).toEqual({
+      ok: true,
+      fields: { ...row, ...links }
+    })
+  })
+
+  it('keeps Planespotters’ three fields together, or none of them', () => {
+    const good = {
+      planespottersPhotoUrl: 'https://t.plnspttrs.net/1/a.jpg',
+      planespottersPhotographer: 'A. Person',
+      planespottersPageUrl: 'https://www.planespotters.net/photo/1'
+    }
+    expect(validateSyncFields(aircraft, { ...row, ...good })).toEqual({
+      ok: true,
+      fields: { ...row, ...good }
+    })
+    expect(
+      validateSyncFields(aircraft, { ...row, ...good, planespottersPhotoUrl: 'file://192.0.2.1/x.jpg' })
+    ).toEqual({ ok: true, fields: row })
+  })
+})

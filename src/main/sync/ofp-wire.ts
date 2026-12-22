@@ -7,8 +7,8 @@
 
 import { compressText, decompressText } from '../db/compressed-text'
 
-/** The most an OFP may unpack to: well over any real one (about 1.2 MB), well under a size that could hurt the app. */
-const MAX_OFP_BYTES = 32 * 1024 * 1024
+/** The most an OFP may unpack to: well over any real one (1.2 to 3 MB), well under a size that could hurt the app. */
+export const MAX_OFP_BYTES = 8 * 1024 * 1024
 
 /**
  * @param ofpJson A flight's OFP as text, or null.

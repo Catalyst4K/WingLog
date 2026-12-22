@@ -7,7 +7,10 @@
  */
 export function logoSrc(bundled: Record<string, string>, iata: string): string {
   const code = iata.toUpperCase()
-  return bundled[`./airline-logos/${code}.png`] ?? `https://images.kiwi.com/airlines/32/${code}.png`
+  return (
+    bundled[`./airline-logos/${code}.png`] ??
+    `https://images.kiwi.com/airlines/32/${encodeURIComponent(code)}.png`
+  )
 }
 
 /**

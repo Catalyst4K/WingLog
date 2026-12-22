@@ -19,7 +19,7 @@ vi.mock('electron', () => ({
 }))
 
 const SESSION: StoredSession = {
-  email: 'callum.jones5@btinternet.com',
+  email: 'pilot@example.com',
   token: 'test-token',
   expiresAt: '2026-09-07T00:00:00.000Z'
 }
@@ -37,13 +37,19 @@ describe('session store', () => {
     rmSync(dir, { recursive: true, force: true })
   })
 
+  it('gives a build without cloud sync no session, and leaves the file for a dev build (security audit v2.0, C1)', async () => {
+    await saveSession(dir, SESSION)
+    expect(await loadSession(dir, false)).toBeNull()
+    expect(await loadSession(dir, true)).toEqual(SESSION)
+  })
+
   it('returns null when no session file exists', async () => {
-    expect(await loadSession(dir)).toBeNull()
+    expect(await loadSession(dir, true)).toBeNull()
   })
 
   it('round-trips a saved session', async () => {
     await saveSession(dir, SESSION)
-    expect(await loadSession(dir)).toEqual(SESSION)
+    expect(await loadSession(dir, true)).toEqual(SESSION)
   })
 
   it('rejects, writing nothing, when OS-level encryption is unavailable', async () => {
@@ -55,13 +61,13 @@ describe('session store', () => {
   it('returns null for a corrupted/undecryptable session file', async () => {
     await saveSession(dir, SESSION)
     decryptStringAsync.mockRejectedValueOnce(new Error('bad ciphertext'))
-    expect(await loadSession(dir)).toBeNull()
+    expect(await loadSession(dir, true)).toBeNull()
   })
 
   it('returns null when the decrypted text is not a session', async () => {
     await saveSession(dir, SESSION)
     decryptStringAsync.mockResolvedValueOnce({ result: 'not json', shouldReEncrypt: false })
-    expect(await loadSession(dir)).toBeNull()
+    expect(await loadSession(dir, true)).toBeNull()
   })
 
   it('writes the file again when the OS key has rotated, and still returns the session', async () => {
@@ -70,7 +76,7 @@ describe('session store', () => {
     writeFileSync(file, 'stale ciphertext')
     decryptStringAsync.mockResolvedValueOnce({ result: JSON.stringify(SESSION), shouldReEncrypt: true })
 
-    expect(await loadSession(dir)).toEqual(SESSION)
+    expect(await loadSession(dir, true)).toEqual(SESSION)
 
     expect(readFileSync(file, 'utf-8')).toBe(JSON.stringify(SESSION))
   })
@@ -80,20 +86,20 @@ describe('session store', () => {
     decryptStringAsync.mockResolvedValueOnce({ result: JSON.stringify(SESSION), shouldReEncrypt: true })
     encryptStringAsync.mockRejectedValueOnce(new Error('keychain locked'))
 
-    expect(await loadSession(dir)).toEqual(SESSION)
+    expect(await loadSession(dir, true)).toEqual(SESSION)
   })
 
   it('leaves the file alone when no re-encryption is needed', async () => {
     await saveSession(dir, SESSION)
     encryptStringAsync.mockClear()
-    await loadSession(dir)
+    await loadSession(dir, true)
     expect(encryptStringAsync).not.toHaveBeenCalled()
   })
 
   it('clears a session file', async () => {
     await saveSession(dir, SESSION)
     clearSession(dir)
-    expect(await loadSession(dir)).toBeNull()
+    expect(await loadSession(dir, true)).toBeNull()
   })
 
   it('is a no-op clearing a session that was never saved', () => {

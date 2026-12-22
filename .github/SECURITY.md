@@ -1,10 +1,10 @@
 # Security policy
 
-WingLog is a desktop application for a flight simulator. It has no server, no user
-accounts, and stores its data in a local SQLite database — so the realistic risk surface
-is narrower than most software. That said, it does parse third-party data (SimBrief OFPs,
-GSX receipts, imported CSVs), open external URLs, and ship as an installable binary, and
-reports about any of those are welcome.
+WingLog is a desktop application for a flight simulator. It stores its data in a local
+SQLite database. It parses third-party data (SimBrief OFPs, GSX receipts, imported CSVs),
+opens external URLs, can serve a screen to a phone or a second computer on the home
+network when you switch that on, talks to a small service run by the maintainer for
+SimBrief, and ships as an installable binary. Reports about any of those are welcome.
 
 ## Reporting a vulnerability
 
@@ -27,12 +27,17 @@ In scope:
 - Anything that lets untrusted input — a crafted OFP, a crafted GSX receipt file, a
   malicious CSV, a hostile SimConnect payload — execute code, escape the renderer, read
   files outside the app's own data, or write outside it.
-- Credential handling: the SimBrief username and any future API tokens stored in
-  `app_setting`.
+- The home-network server and pairing: anything another device on the network, or a web
+  page, can read, change or run without having been paired, or beyond what a paired device
+  is meant to.
+- The maintainer's service, as the app reaches it: anything that lets one person read or
+  change another's data, or run up costs.
+- Credential handling: the SimBrief username, pairing tokens and any API tokens the app
+  stores.
 - Unsafe handling of external URLs, including anything reachable through
   `shell.openExternal`.
 - Supply chain issues in the dependencies actually shipped (see
-  [`THIRD-PARTY-LICENSES.md`](./THIRD-PARTY-LICENSES.md) for the list).
+  [`THIRD-PARTY-LICENSES.md`](../THIRD-PARTY-LICENSES.md) for the list).
 
 Out of scope:
 

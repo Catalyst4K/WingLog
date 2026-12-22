@@ -9,8 +9,7 @@
  * reference inside `data` is the parent's *uuid*, translated to/from the local integer id
  * at the sync boundary only (aircraftUuid on a flight, flightUuid on a landing/invoice).
  */
-import { appendFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { logSyncEvent } from './conflict-log'
 import { eq } from 'drizzle-orm'
 import {
   getAircraftIdByUuid,
@@ -76,23 +75,6 @@ export interface SyncTableResult {
 export interface SyncResult {
   syncedAt: string
   tables: Record<SyncTable, SyncTableResult>
-}
-
-function conflictLogPath(dbPath: string): string {
-  return join(dirname(dbPath), 'sync-conflicts.log')
-}
-
-/**
- * Appends one line to sync-conflicts.log, next to the database: a row that lost, was refused, or could not be applied or sent.
- *
- * @param dbPath The database file's path.
- * @param event What happened, as fields.
- */
-export function logSyncEvent(dbPath: string, event: Record<string, unknown>): void {
-  appendFileSync(
-    conflictLogPath(dbPath),
-    JSON.stringify({ loggedAt: new Date().toISOString(), ...event }) + '\n'
-  )
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -605,6 +587,8 @@ export function applyPulledRow(
   pulled: SyncRow,
   from: { pushedByTwin?: boolean } = {}
 ): ApplyResult {
+  // The backend refuses a whole push for one bad uuid, so such a row is never stored.
+  if (!isSyncUuid(pulled.uuid)) return { ok: false, error: 'invalid uuid' }
   // Every row from outside goes through here (the cloud pull, a twin's pull, a twin's push), so this is the one place its time is checked.
   const now = Date.now()
   const updatedAt = checkedPeerTime(pulled.updatedAt, now)
@@ -668,6 +652,14 @@ export function keepRowForLater(
       ? `${why}: kept, and tried again at each sync`
       : `${why}, and its time is more than a month ahead or too much is already kept for this peer: passed over`
   })
+}
+
+/**
+ * @param uuid A row's id, as a peer sent it or as this database holds it.
+ * @returns True when the backend takes it: text of 1 to 64 characters.
+ */
+export function isSyncUuid(uuid: unknown): boolean {
+  return typeof uuid === 'string' && uuid.length >= 1 && uuid.length <= 64
 }
 
 /** The backend's push limits (winglog-backend `routes/sync.ts`): rows per request, one row's data, and

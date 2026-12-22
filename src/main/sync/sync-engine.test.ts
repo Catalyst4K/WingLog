@@ -1,5 +1,5 @@
-import { readFileSync, rmSync } from 'node:fs'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { logSyncEvent, MAX_CONFLICT_LOG_BYTES } from './conflict-log'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { eq } from 'drizzle-orm'
@@ -23,7 +23,8 @@ import {
   MAX_PUSH_ROWS,
   MAX_ROW_DATA_BYTES,
   serializeChange,
-  splitPushBatches
+  splitPushBatches,
+  isSyncUuid
 } from './sync-engine'
 
 /** Later than any row made while the tests run, yet inside the day a peer's row time may be ahead of the clock (`checkedPeerTime`). */
@@ -184,6 +185,22 @@ describe('sync-engine', () => {
     const log = readFileSync(join(tempDir, 'sync-conflicts.log'), 'utf-8')
     expect(log).toContain(localRow.uuid as string)
     expect(log).toContain('last-write-wins')
+  })
+
+  it('leaves a stored row with a bad uuid out of a push, and sends the rest (security audit v2.0, C2)', async () => {
+    const bad = { registration: 'G-BADD', icaoType: 'A320', uuid: 'x'.repeat(65) }
+    db.insert(aircraft)
+      .values({ ...bad, updatedAt: new Date().toISOString() })
+      .run()
+    createAircraft(db, { registration: 'G-GOOD', icaoType: 'A320' })
+
+    const result = await runSync(db, server, SESSION, dbPath)
+
+    expect(result.tables.aircraft.skipped).toEqual(['x'.repeat(65)])
+    expect((await server.held('aircraft')).map((row) => JSON.parse(row.data).registration)).toEqual([
+      'G-GOOD'
+    ])
+    expect(readFileSync(join(tempDir, 'sync-conflicts.log'), 'utf-8')).toContain('invalid uuid')
   })
 
   it("translates a flight-invoice's flightId to the parent flight's uuid on push, and back to a local id on pull", async () => {
@@ -631,6 +648,16 @@ describe('sync-engine', () => {
     ])('refuses a row timed with %s, and writes nothing', (_name, updatedAt) => {
       const outcome = applyPulledRow(db, 'aircraft', aircraftRow('timed-row', updatedAt))
       expect(outcome).toMatchObject({ ok: false })
+      expect(db.select().from(aircraft).all()).toHaveLength(0)
+    })
+
+    it('refuses a row whose uuid the backend would refuse (security audit v2.0, C2)', () => {
+      for (const uuid of ['', 'x'.repeat(65)]) {
+        expect(applyPulledRow(db, 'aircraft', aircraftRow(uuid, SOON))).toEqual({
+          ok: false,
+          error: 'invalid uuid'
+        })
+      }
       expect(db.select().from(aircraft).all()).toHaveLength(0)
     })
 
@@ -1521,5 +1548,25 @@ describe('sync-engine', () => {
       expect(outcome).toMatchObject({ ok: true, applied: true, uuid: 'gone-from-here' })
       expect(db.select().from(aircraft).get()?.registration).toBe('G-NEWR')
     })
+  })
+})
+
+describe('sync-conflicts.log (security audit v2.0, A6)', () => {
+  it('starts again past its size, keeping one older file, and cuts a long value short', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'winglog-log-'))
+    const dbPath = join(dir, 'winglog.db')
+    const log = join(dir, 'sync-conflicts.log')
+    writeFileSync(log, 'x'.repeat(MAX_CONFLICT_LOG_BYTES + 1))
+    logSyncEvent(dbPath, { direction: 'pull', reason: 'y'.repeat(5000) })
+    expect(statSync(`${log}.1`).size).toBe(MAX_CONFLICT_LOG_BYTES + 1)
+    expect(JSON.parse(readFileSync(log, 'utf8')).reason).toHaveLength(300)
+    rmSync(dir, { recursive: true, force: true })
+  })
+})
+
+describe('a row’s uuid (security audit v2.0, C2)', () => {
+  it('is 1 to 64 characters of text, as the backend asks', () => {
+    expect(['a', 'x'.repeat(64)].every(isSyncUuid)).toBe(true)
+    expect(['', 'x'.repeat(65), 5, null].some(isSyncUuid)).toBe(false)
   })
 })

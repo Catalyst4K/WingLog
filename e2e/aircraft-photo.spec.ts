@@ -1,6 +1,7 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { deflateSync } from 'node:zlib'
 import { expect, test, type Page } from '@playwright/test'
 import { launchApp } from './launch-app'
@@ -284,3 +285,35 @@ for (const shape of [
     }
   })
 }
+
+test('the window loads no file from outside the app, wherever a picture’s address comes from', async () => {
+  const { window, cleanup } = await launchApp()
+  const dir = mkdtempSync(join(tmpdir(), 'winglog-outside-'))
+  const picture = join(dir, 'x.png')
+  writeFileSync(
+    picture,
+    Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+      'base64'
+    )
+  )
+  try {
+    const loads = (src: string): Promise<boolean> =>
+      window.evaluate(
+        (address) =>
+          new Promise<boolean>((resolve) => {
+            const image = new Image()
+            image.onload = () => resolve(true)
+            image.onerror = () => resolve(false)
+            image.src = address
+          }),
+        src
+      )
+    // The same picture as a data address loads, so a refusal below is about where it was asked from.
+    expect(await loads(`data:image/png;base64,${readFileSync(picture).toString('base64')}`)).toBe(true)
+    expect(await loads(pathToFileURL(picture).href)).toBe(false)
+  } finally {
+    await cleanup()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})

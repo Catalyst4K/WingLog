@@ -82,10 +82,9 @@ export function startPeriodicSync(cloudSync: Pick<CloudSyncController, 'getStatu
 /**
  * Registers the account and sync channels — only when the build has cloud sync
  * (docs/plans/public-release-v1.md, Decision 1), which public builds don't. The controller still
- * runs in a public build (pull-on-launch and background sync stay harmless when signed out, which
- * a public build always is: there's no public signup route to have got an account through), but
- * these five channels, the only way to sign in or trigger a sync, don't exist at all rather than
- * existing and refusing. See src/shared/build-flags.d.ts.
+ * runs in a public build, always signed out: `loadSession` gives it no session, even one a dev build
+ * left on the computer. These channels, the only way to sign in or trigger a sync, don't exist at all
+ * rather than existing and refusing. See src/shared/build-flags.d.ts.
  *
  * @param ipcMain Electron's IPC.
  * @param deps The sync controller, and whether this build has cloud sync.

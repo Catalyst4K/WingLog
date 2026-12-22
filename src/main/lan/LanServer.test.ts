@@ -1104,6 +1104,29 @@ describe('LanServer', () => {
   })
 
   describe('a socket this end has closed', () => {
+    it('a flooding stranger is dropped at once, its frames uncounted afterwards (security audit v2.0, A2)', async () => {
+      const { connect } = await setup({ now: () => 1_000_000 })
+      const stranger = await connect()
+      const codes: number[] = []
+      stranger.ws.on('close', (code) => codes.push(code))
+      for (let i = 0; i < RATE_BURST + ABUSE_FACTOR * RATE_PER_SECOND + 5; i++)
+        stranger.ws.send(Buffer.from([1]))
+      // Terminated, not asked to close: a device that ignored a close would keep it open and its frames coming.
+      await vi.waitFor(() => expect(codes).toEqual([1006]))
+    })
+
+    it('answers a second hello with nothing (security audit v2.0, A3)', async () => {
+      const { pair, store } = await setup()
+      const { client, token } = await pair()
+      await client.message('snapshot')
+      const touch = vi.spyOn(store.devices, 'touch')
+      for (let i = 0; i < 3; i++) client.send({ t: 'hello', token })
+      client.send({ t: 'query', id: 1, name: 'echo', args: [] })
+      await client.message('result')
+      expect(client.received.filter((m) => m.t === 'snapshot')).toHaveLength(1)
+      expect(touch).not.toHaveBeenCalled()
+    })
+
     it('has nothing it still sends acted on: a removed device, or one whose switch was turned off, gets no further command', async () => {
       for (const drop of [
         (s: LanServer) => s.disconnectDevice(1),
@@ -1729,6 +1752,17 @@ describe('LanServer', () => {
         expect(lines).toContain('lookup refused (unknown lookup "steal?the.token")')
         expect(lines).toContain('lookup refused (bad arguments "echo")')
         expect(lines).not.toContain('secret-value')
+      })
+
+      it('writes one line a minute for lookups refused or failed, however many a device sends (security audit v2.0, A6)', async () => {
+        vi.mocked(logger.warn).mockClear()
+        const { pair } = await setup({ now: () => 1_000_000 })
+        const { client } = await pair()
+        for (let id = 1; id <= 3; id++) client.send({ t: 'query', id, name: `made.up.${id}` })
+        for (let id = 4; id <= 6; id++) client.send({ t: 'query', id, name: 'broken' })
+        await client.waitFor(() => client.received.filter((m) => m.t === 'result').length === 6)
+        expect(logged('warn').filter((l) => l.includes('lookup refused'))).toHaveLength(1)
+        expect(logged('warn').filter((l) => l.includes('lookup "broken" failed'))).toHaveLength(1)
       })
 
       it('writes the name and the reason when a lookup fails, and how long a slow one took', async () => {

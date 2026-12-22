@@ -88,6 +88,14 @@ function record(overrides: Partial<LogbookRecord> = {}): LogbookRecord {
   }
 }
 
+describe('a registration that starts like a formula (security audit v2.0, B1)', () => {
+  it('is exported as text and imported back as it was', () => {
+    const csv = serializeLogbook([record({ registration: '=1+2' })], 'csv')
+    expect(csv).toContain("'=1+2")
+    expect(parseLogbook(csv, 'csv')[0].label).toBe('=1+2 EGLL-KJFK')
+  })
+})
+
 describe('toLogbookRecord', () => {
   it('flattens a completed flight and its landing, converting to explicit units', () => {
     expect(toLogbookRecord(makeFlight(), AIRCRAFT, LANDING)).toEqual(record())

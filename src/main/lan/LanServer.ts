@@ -9,9 +9,8 @@
 
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import type { Duplex } from 'node:stream'
-import { WebSocketServer, type WebSocket } from 'ws'
+import type { WebSocket, WebSocketServer } from 'ws'
 import { laneOf } from '@shared/lan-queries'
-import { LookupRefusal } from '@shared/lan-refusal'
 import type { LiveTopic } from '@shared/live'
 import type { LanDeviceKind } from '@shared/ipc'
 import { describeError } from '../logging/describe-error'
@@ -19,7 +18,7 @@ import { findQuery } from './find-query'
 import { logger } from '../logging/logger'
 import { commandsFor, dispatchCommand } from '../live/commands'
 import { flightForDevice } from './lan-flight'
-import { logName, parseIncoming, type Incoming } from './lan-incoming'
+import { busyReply, failedReply, logName, parseIncoming, type Incoming } from './lan-incoming'
 import { originMatches, pageSecurityPolicy } from './lan-http'
 import { createTlsServer, LanListener, loadHostIdentity } from './lan-listener'
 import {
@@ -37,13 +36,14 @@ import {
   ABUSE_FACTOR,
   closeForGood,
   hasGoneQuiet,
+  keptAnswers,
   newClient,
   RATE_PER_SECOND,
   takeToken,
   type Client
 } from './lan-client'
 import type { LanServerDeps } from './lan-server-deps'
-import { routeUpgrade, slotsRefusal } from './lan-upgrade'
+import { createSocketServers, routeUpgrade, slotsRefusal } from './lan-upgrade'
 import { SleepingTwins } from './sleeping-twins'
 import { TwinUpdateNotes } from './twin-update-notes'
 
@@ -137,6 +137,8 @@ export class LanServer {
     return this.updateNotes.all
   }
 
+  private readonly keptAnswer = keptAnswers()
+
   /** @returns The ids of the twins that said they were going to sleep and have not connected since. */
   get asleepDeviceIds(): ReadonlySet<number> {
     return this.sleeping.all
@@ -157,12 +159,7 @@ export class LanServer {
   async start(address: string, port: number): Promise<void> {
     if (this.listener) throw new Error('Already listening')
     const identity = await loadHostIdentity(this.deps.identity)
-    const wss = {
-      plain: new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES }),
-      secure: new WebSocketServer({ noServer: true, maxPayload: TWIN_MAX_MESSAGE_BYTES }),
-      // A stranger on the TLS side, with no token in its upgrade request, gets the small limit like a phone: it can only pair.
-      pairing: new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES })
-    }
+    const wss = createSocketServers(MAX_MESSAGE_BYTES, TWIN_MAX_MESSAGE_BYTES)
     const plain = createServer((req, res) => this.handleHttp(req, res))
     plain.on('upgrade', (req, socket, head) => this.handleUpgrade(wss, req, socket, head, false))
     const secure = createTlsServer(
@@ -411,14 +408,12 @@ export class LanServer {
     )
     this.clients.add(client)
     socket.on('message', (data, isBinary) => {
-      if (isBinary) return
+      if (client.closing) return
       // Only a paired twin may send more than a phone does. The plain side's own socket limit already stops a frame over the small limit
       // before it is buffered; this check is for the TLS side, whose limit is the twin's, and a phone or an unpaired socket over it.
-      if (client.kind !== 'twin' && (data as Buffer).length > MAX_MESSAGE_BYTES) {
-        socket.close()
-        return
-      }
-      this.handleMessage(client, data.toString())
+      if (client.kind !== 'twin' && (data as Buffer).length > MAX_MESSAGE_BYTES) return closeForGood(client)
+      // No device sends a binary frame. It is counted like any other message, so a stream of them ends the socket.
+      this.handleMessage(client, isBinary ? '' : data.toString())
     })
     socket.on('pong', () => (client.alive = true))
     socket.on('error', () => undefined)
@@ -432,7 +427,9 @@ export class LanServer {
     if (client.closing) return
     const now = this.deps.now()
     // Spent before the text is read, so a frame that is not JSON costs the same as any other (security audit S3).
-    if (!takeToken(client, now)) return this.refuse(client, parseIncoming(text), now)
+    // A refused frame is read only for a paired device, which is told to wait; a stranger's is only counted.
+    if (!takeToken(client, now))
+      return this.refuse(client, client.deviceId === null ? null : parseIncoming(text), now)
     const message = parseIncoming(text)
     if (!message) return
     // A socket that came with no token may pair, or (a twin on an older WingLog) say hello, and nothing else.
@@ -479,16 +476,14 @@ export class LanServer {
         'closed-for-flooding',
         '[lan] a socket was closed for sending far more than it was told to wait for'
       )
-      client.socket.close()
+      // Dropped at once: it is not reading, so asking it to close would only leave it sending.
+      client.closing = true
+      client.socket.terminate()
       return
     }
     const retryAfterMs = Math.max(50, Math.ceil(((1 - client.tokens) * 1000) / RATE_PER_SECOND))
-    if (message?.t === 'query' && typeof message.id === 'number' && Number.isSafeInteger(message.id)) {
-      this.send(client, { t: 'result', id: message.id, error: true, busy: true, retryAfterMs })
-    } else if (message?.t === 'cmd') {
-      this.send(client, { t: 'error', message: 'busy', retryAfterMs })
-    }
-    // Pairing and hello from a socket not yet let in are dropped: there is nobody to tell.
+    const reply = busyReply(message, retryAfterMs)
+    if (reply) this.send(client, reply)
   }
 
   /**
@@ -504,7 +499,8 @@ export class LanServer {
     const query = findQuery(this.deps, client.kind, client.deviceId, name)
     const args = message.args === undefined ? [] : message.args
     if (!query || !Array.isArray(args) || args.length > MAX_QUERY_ARGS) {
-      logger.warn(
+      this.logAtMostOncePerMinute(
+        `lookup-refused:${query ? 'arguments' : 'name'}`,
         `[lan] device ${client.deviceId}: lookup refused (${query ? 'bad arguments' : 'unknown lookup'} ${logName(name)})`
       )
       // A lookup with arguments that cannot be right is refused, so the twin does not ask again; one with no such name is a failure.
@@ -531,16 +527,15 @@ export class LanServer {
         (data) => {
           const tookMs = this.deps.now() - startedAt
           if (tookMs > SLOW_QUERY_LOG_MS) logger.info(`[lan] lookup ${logName(name)} took ${tookMs} ms`)
-          this.send(client, { t: 'result', id, data })
+          if (name === 'airfields') this.sendText(client, () => this.keptAnswer(id, data as object))
+          else this.send(client, { t: 'result', id, data })
         },
         (error: unknown) => {
-          logger.warn(`[lan] lookup ${logName(name)} failed: ${describeError(error)}`)
-          this.send(
-            client,
-            error instanceof LookupRefusal
-              ? { t: 'result', id, error: true, refused: true, reason: error.reason }
-              : { t: 'result', id, error: true }
+          this.logAtMostOncePerMinute(
+            `lookup-failed:${logName(name)}`,
+            `[lan] lookup ${logName(name)} failed: ${describeError(error)}`
           )
+          this.send(client, failedReply(id, error))
         }
       )
       .finally(() => (client.pending[lane] -= 1))
@@ -566,14 +561,15 @@ export class LanServer {
       this.send(client, { t: 'paired', token })
       if (client.pairingOnly) {
         // The twin reconnects at once with its token in the upgrade request; this socket has done its one job.
-        client.socket.close(1000)
+        closeForGood(client, 1000)
         return
       }
       this.authenticate(client, deviceId, kind)
     } else {
-      if (result === 'wrong') logger.warn('[lan] wrong pairing code from a device')
+      if (result === 'wrong')
+        this.logAtMostOncePerMinute('wrong-code', '[lan] wrong pairing code from a device')
       this.send(client, { t: 'denied' })
-      client.socket.close()
+      closeForGood(client)
     }
   }
 
@@ -582,6 +578,8 @@ export class LanServer {
     token: unknown,
     said: { syncVersion?: unknown; syncSchema?: unknown }
   ): void {
+    // A device says hello once a connection; answering another would build and send the whole picture again.
+    if (client.deviceId !== null) return
     if (client.pairingOnly) return this.handleOlderTwinHello(client, token)
     const device = typeof token === 'string' ? this.deps.devices.find(hashToken(token)) : null
     // A twin's hello must carry the token its upgrade request did.
@@ -589,19 +587,19 @@ export class LanServer {
       client.headerTokenHash !== null &&
       (typeof token !== 'string' || hashToken(token) !== client.headerTokenHash)
     ) {
-      client.socket.close()
+      closeForGood(client)
       return
     }
     if (device === null) {
       this.send(client, { t: 'denied' })
-      client.socket.close()
+      closeForGood(client)
       return
     }
     if (this.deniedOnWrongSide(client, device.kind)) return
     // A known token whose kind is switched off: close without `denied`, so the device keeps the token and tries again when the
     // switch is back on. Only a holder of a valid token sees this, and it already knows the token is valid.
     if (!this.kindEnabled(device.kind)) {
-      client.socket.close()
+      closeForGood(client)
       return
     }
     this.deps.devices.touch(device.id)
@@ -621,7 +619,7 @@ export class LanServer {
     const device = typeof token === 'string' ? this.deps.devices.find(hashToken(token)) : null
     this.logAtMostOncePerMinute('older-twin', '[lan] a twin on an older WingLog tried to connect: update it')
     if (device !== null && device.kind === 'twin') this.updateNotes.noteOlderBuild(device.id)
-    client.socket.close()
+    closeForGood(client)
   }
 
   /**
@@ -641,7 +639,7 @@ export class LanServer {
       )
     }
     this.send(client, { t: 'denied' })
-    client.socket.close()
+    closeForGood(client)
     return true
   }
 
@@ -699,6 +697,10 @@ export class LanServer {
   }
 
   private send(client: Client, message: unknown): void {
+    this.sendText(client, () => JSON.stringify(message))
+  }
+
+  private sendText(client: Client, text: () => string): void {
     const { socket } = client
     if (socket.readyState !== socket.OPEN) return
     if (socket.bufferedAmount > MAX_BUFFERED_BYTES) {
@@ -706,6 +708,6 @@ export class LanServer {
       logger.warn(droppedForBacklog(client.deviceId, socket.bufferedAmount, MAX_BUFFERED_BYTES))
       return socket.terminate()
     }
-    socket.send(JSON.stringify(message))
+    socket.send(text())
   }
 }

@@ -84,3 +84,12 @@ describe('serializeAircraft / parseAircraftRecords', () => {
     expect(parseAircraftInput(row)).toEqual({ error: '"registration" is required' })
   })
 })
+
+describe('an operator that starts like a formula (security audit v2.0, B1)', () => {
+  it('is exported as text and read back as it was', () => {
+    const record = toAircraftExportRecord({ ...FLEET[0], operator: '=1+2' } as Aircraft)
+    const csv = serializeAircraft([record], 'csv')
+    expect(csv).toContain("'=1+2")
+    expect(parseAircraftRecords(csv, 'csv')[0]).toMatchObject({ operator: '=1+2' })
+  })
+})

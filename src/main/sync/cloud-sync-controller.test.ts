@@ -51,7 +51,7 @@ vi.mock('../db/backup', () => ({ backupBeforeFirstSync }))
 vi.mock('./cursor-sync', () => ({ runCursorSync, resetPeer }))
 
 const SESSION: StoredSession = {
-  email: 'callum.jones5@btinternet.com',
+  email: 'pilot@example.com',
   token: 'test-token',
   expiresAt: '2099-01-01T00:00:00.000Z'
 }
@@ -157,16 +157,8 @@ describe('CloudSyncController', () => {
     it('signs this computer out when the account it was signed in to has a new password (the service signs every device out)', async () => {
       loaded = SESSION
       const controller = new CloudSyncController(db, '/fake/db/path', '/fake/userdata', loaded)
-      const status = await controller.resetPassword(
-        ' Callum.Jones5@BTinternet.com ',
-        'ABCD2345',
-        'a brand new password'
-      )
-      expect(resetPassword).toHaveBeenCalledWith(
-        ' Callum.Jones5@BTinternet.com ',
-        'ABCD2345',
-        'a brand new password'
-      )
+      const status = await controller.resetPassword(' Pilot@Example.com ', 'ABCD2345', 'a brand new password')
+      expect(resetPassword).toHaveBeenCalledWith(' Pilot@Example.com ', 'ABCD2345', 'a brand new password')
       expect(clearSession).toHaveBeenCalledWith('/fake/userdata')
       expect(status.loggedIn).toBe(false)
     })

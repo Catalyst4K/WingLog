@@ -30,7 +30,7 @@ import { TrayController } from './window/TrayController'
 import { createElectronTray } from './window/electron-tray'
 import { appIconPath } from './window/app-icon-path'
 import { setApplicationMenu } from './window/electron-app-menu'
-import { keepWindowLocal } from './window/external-links'
+import { keepWindowLocal, loadOwnFilesOnly } from './window/external-links'
 import { upgradeFailure } from './upgrade-failure'
 import { isSystemDark, keepAppIconsInStep } from './window/electron-app-icons'
 import { E2E_DISPLAY_ENV, E2E_WINDOW_ENV, chooseDisplay, windowShow } from './e2e-window'
@@ -637,6 +637,8 @@ function createWindow(startHidden: boolean): BrowserWindow {
   })
 
   keepWindowLocal(window.webContents, (url) => shell.openExternal(url))
+  // From `__dirname`, as the page itself is: `getAppPath()` can spell an install behind a junction differently.
+  loadOwnFilesOnly(window.webContents.session.webRequest, join(__dirname, '../..'))
 
   // Running in the background: the window stays hidden until the tray icon opens it.
   window.on('ready-to-show', () => {
@@ -696,7 +698,7 @@ if (!gotSingleInstanceLock) {
   app
     .whenReady()
     // The saved cloud-sync session is read first, since safeStorage's methods are async (about a millisecond).
-    .then(() => loadSession(app.getPath('userData')))
+    .then(() => loadSession(app.getPath('userData'), __WINGLOG_CLOUD_SYNC_ENABLED__))
     .then((cloudSession) => startApp(cloudSession))
     .catch((error: unknown) => {
       // Without this, a startup failure (e.g. a missing/broken migration) leaves the process

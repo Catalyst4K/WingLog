@@ -5,17 +5,12 @@
  * is kept instead, and applied the same way at a later sync with that peer.
  */
 
+import { logSyncEvent } from './conflict-log'
 import type { WingLogDb } from '../db/client'
 import { dropDeferredRow, isTooFarAhead, listDeferredRows } from '../db/sync-deferred-repo'
 import { markOrigin } from '../db/sync-change-repo'
 import type { SyncRow, SyncTable } from '../backend/sync-client'
-import {
-  applyPulledRow,
-  isRefusedForNow,
-  linkPulledReplacements,
-  logSyncEvent,
-  type ApplyResult
-} from './sync-engine'
+import { applyPulledRow, isRefusedForNow, linkPulledReplacements, type ApplyResult } from './sync-engine'
 
 /** How the sim PC names a twin among its peers (`twinOrigin`). */
 export const TWIN_PEER_PREFIX = 'twin:'

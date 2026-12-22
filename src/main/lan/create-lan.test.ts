@@ -40,6 +40,7 @@ async function freePort(): Promise<number> {
 
 const NAVDATA = {
   hasTaxiNetwork: (icao: string) => icao === 'WSSS',
+  hasStands: () => false,
   getTaxiNetwork: (icao: string) => [{ icao }] as never,
   getStands: (icao: string) => Promise.resolve([{ icao }] as never),
   onAirportRefreshed: () => () => undefined,

@@ -9,7 +9,7 @@ here than in most small projects, and it isn't negotiable after the fact.
 ## Licensing of contributions
 
 WingLog is distributed under the **GNU General Public License v3.0**
-([`LICENSE`](./LICENSE)). Copyright in the first-party code is held by Callum Jones, who
+([`LICENSE`](../LICENSE)). Copyright in the first-party code is held by Callum Jones, who
 **retains the option to offer this software under other terms as well**, including a
 commercial licence.
 
@@ -43,7 +43,7 @@ Anything added to `dependencies` or `resources/` has to be compatible with **bot
 GPL-3.0 distribution and a potential commercial one. Practically, that rules out:
 
 - **Copyleft code libraries** (GPL, AGPL). LGPL is workable but carries real obligations —
-  see the node-simconnect section of [`THIRD-PARTY-LICENSES.md`](./THIRD-PARTY-LICENSES.md)
+  see the node-simconnect section of [`THIRD-PARTY-LICENSES.md`](../THIRD-PARTY-LICENSES.md)
   for what meeting them actually involves.
 - **Unlicensed data.** Scraped or undocumented third-party datasets are the easiest way to
   create a problem that only surfaces once money is involved.
@@ -62,6 +62,6 @@ ships no licence file. Don't ignore that warning.
 
 ## Working agreement
 
-[`CLAUDE.md`](./CLAUDE.md) is the working agreement for this repository — architecture
+[`CLAUDE.md`](../CLAUDE.md) is the working agreement for this repository — architecture
 boundaries, testing expectations, and the conventions that keep it consistent. It applies
 to human contributors just as much as to Claude Code sessions.
