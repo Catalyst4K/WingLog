@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { columnIndex, parseCsvRows, toCsv } from './csv'
+import { columnIndex, parseCsvRows, toCsv, unmarkCsvText } from './csv'
 
 describe('parseCsvRows', () => {
   it('splits plain rows on LF and CRLF, trims cells, and drops blank lines', () => {
@@ -59,5 +59,18 @@ describe('columnIndex', () => {
   it('finds a header case-insensitively, or -1', () => {
     expect(columnIndex(['Reg', 'Type'], 'type')).toBe(1)
     expect(columnIndex(['Reg'], 'nope')).toBe(-1)
+  })
+})
+
+describe('a cell a spreadsheet would run as a formula (security audit v2.0, B1)', () => {
+  it.each(['=HYPERLINK("x")', '+1+2', '-cmd', '@SUM(A1)'])('marks %j as text, and reads it back', (cell) => {
+    const written = parseCsvRows(toCsv([['h'], [cell]]))[1][0]
+    expect(written.startsWith("'")).toBe(true)
+    expect(unmarkCsvText(written)).toBe(cell)
+  })
+
+  it('leaves numbers, ordinary text and an apostrophe of the writer’s own alone', () => {
+    expect(toCsv([[-350, '-350', '+44', "'quoted'", 'G-ABCD']])).toBe("-350,-350,+44,'quoted',G-ABCD\r\n")
+    expect(unmarkCsvText("'quoted'")).toBe("'quoted'")
   })
 })

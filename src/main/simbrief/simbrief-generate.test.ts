@@ -8,7 +8,9 @@ const {
   clearStorageData,
   signSimbriefRequest,
   executeJavaScript,
-  FakeBrowserWindow
+  FakeBrowserWindow,
+  setPermissionRequestHandler,
+  setPermissionCheckHandler
 } = vi.hoisted(() => {
   // A minimal hand-rolled emitter rather than importing node:events — vi.hoisted's
   // factory runs before this file's own imports are initialized, so it can only use
@@ -53,7 +55,9 @@ const {
     clearStorageData: vi.fn(),
     signSimbriefRequest: vi.fn(),
     executeJavaScript: executeJavaScriptMock,
-    FakeBrowserWindow: FakeBrowserWindowImpl
+    FakeBrowserWindow: FakeBrowserWindowImpl,
+    setPermissionRequestHandler: vi.fn(),
+    setPermissionCheckHandler: vi.fn()
   }
 })
 
@@ -232,7 +236,14 @@ describe('functions backed by a real BrowserWindow/session', () => {
     FakeBrowserWindow.instances.length = 0
     cookiesGet.mockReset().mockResolvedValue([])
     clearStorageData.mockReset().mockResolvedValue(undefined)
-    fromPartition.mockReset().mockReturnValue({ cookies: { get: cookiesGet }, clearStorageData })
+    fromPartition.mockReset().mockReturnValue({
+      cookies: { get: cookiesGet },
+      clearStorageData,
+      setPermissionRequestHandler,
+      setPermissionCheckHandler
+    })
+    setPermissionRequestHandler.mockReset()
+    setPermissionCheckHandler.mockReset()
     signSimbriefRequest.mockReset()
     executeJavaScript.mockReset()
   })
@@ -330,8 +341,34 @@ describe('functions backed by a real BrowserWindow/session', () => {
     })
   })
 
+  describe('what a SimBrief page may have (security audit v2.0, B2)', () => {
+    it('refuses camera, microphone, location and other programs’ links', () => {
+      void loginToSimbrief()
+      const ask = setPermissionRequestHandler.mock.calls[0][0]
+      const check = setPermissionCheckHandler.mock.calls[0][0]
+      const done = vi.fn()
+      for (const permission of ['media', 'geolocation', 'openExternal', 'notifications']) {
+        ask(null, permission, done)
+        expect(check(null, permission)).toBe(false)
+      }
+      expect(done.mock.calls.flat()).toEqual([false, false, false, false])
+      expect(check(null, 'storage-access')).toBe(true)
+    })
+  })
+
   describe('createCustomAirframeFromShare', () => {
     const SHARE_URL = 'https://dispatch.simbrief.com/airframes/share/80_1709125568637'
+
+    it.each([
+      'https://example.com/airframes/share/80',
+      'http://dispatch.simbrief.com/airframes/share/80',
+      'https://dispatch.simbrief.com/home',
+      'file:///etc/passwd',
+      'not a url'
+    ])('opens no window for %s', async (address) => {
+      await expect(createCustomAirframeFromShare(address)).resolves.toBeNull()
+      expect(FakeBrowserWindow.instances).toHaveLength(0)
+    })
 
     it('resolves null when the window is closed before any save navigation', async () => {
       const promise = createCustomAirframeFromShare(SHARE_URL)

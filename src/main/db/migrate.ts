@@ -36,8 +36,9 @@ export function migrateDb(dbPath: string, migrationsFolder = 'drizzle'): void {
     migrate(db, { migrationsFolder })
   } finally {
     sqlite.pragma('foreign_keys = ON')
+    // Closed whether or not the migration worked, so a failed upgrade does not hold the file.
+    sqlite.close()
   }
-  sqlite.close()
 }
 
 /**

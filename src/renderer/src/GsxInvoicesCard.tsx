@@ -37,7 +37,8 @@ interface ReceiptDetail {
  */
 function parseDetail(receiptJson: string): ReceiptDetail {
   try {
-    return JSON.parse(receiptJson) as ReceiptDetail
+    const parsed: unknown = JSON.parse(receiptJson)
+    return typeof parsed === 'object' && parsed !== null ? (parsed as ReceiptDetail) : {}
   } catch {
     return {}
   }

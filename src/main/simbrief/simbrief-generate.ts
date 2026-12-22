@@ -3,6 +3,7 @@
  * own persistent session, the authorization value from winglog-backend, and reading the account's
  * username and pilot id from SimBrief's own pages.
  */
+import { logger } from '../logging/logger'
 import { runLogged } from '../logging/run-logged'
 import { BrowserWindow, session } from 'electron'
 import type { DispatchOpenSimBriefParams } from '../../shared/ipc'
@@ -69,6 +70,29 @@ export function buildGenerateUrl(
   return `${SIMBRIEF_WORKER_URL}?${query.toString()}`
 }
 
+/** What a SimBrief page may have: its sign-in's storage, and writing to the clipboard for its copy buttons. */
+const ALLOWED_PERMISSIONS: readonly string[] = [
+  'storage-access',
+  'top-level-storage-access',
+  'clipboard-sanitized-write'
+]
+
+/**
+ * A window on SimBrief's site, in its own persisted session. Electron grants a page whatever it asks for unless told otherwise (camera,
+ * microphone, location, opening other programs' links), and these windows have no address bar to show where they are.
+ *
+ * @param options The window's size, and whether it is shown.
+ * @returns The window.
+ */
+function simbriefWindow(options: Electron.BrowserWindowConstructorOptions): BrowserWindow {
+  const own = session.fromPartition(GENERATE_PARTITION)
+  own.setPermissionRequestHandler((_contents, permission, done) =>
+    done(ALLOWED_PERMISSIONS.includes(permission))
+  )
+  own.setPermissionCheckHandler((_contents, permission) => ALLOWED_PERMISSIONS.includes(permission))
+  return new BrowserWindow({ ...options, webPreferences: { partition: GENERATE_PARTITION } })
+}
+
 /**
  * Opens a SimBrief window in the persistent SimBrief session.
  *
@@ -77,11 +101,7 @@ export function buildGenerateUrl(
  */
 function openPopup(url: string): Promise<void> {
   return new Promise((resolve) => {
-    const popup = new BrowserWindow({
-      width: 600,
-      height: 700,
-      webPreferences: { partition: GENERATE_PARTITION }
-    })
+    const popup = simbriefWindow({ width: 600, height: 700 })
     popup.on('closed', () => resolve())
     runLogged('simbrief: open window', popup.loadURL(url))
   })
@@ -137,9 +157,8 @@ const ACCOUNT_PAGE_TIMEOUT_MS = 5000
  * @returns The value, or null.
  */
 async function readAccountField(dataKey: string): Promise<string | null> {
-  const win = new BrowserWindow({
-    show: false,
-    webPreferences: { partition: GENERATE_PARTITION }
+  const win = simbriefWindow({
+    show: false
   })
   try {
     await win.loadURL(ACCOUNT_PAGE_URL)
@@ -223,6 +242,16 @@ export function extractSavedAirframeId(url: string): string | null {
 }
 
 /**
+ * @param address What the renderer sent.
+ * @returns True for `https://dispatch.simbrief.com/airframes/share/…`.
+ */
+function isAirframeShareUrl(address: unknown): boolean {
+  if (typeof address !== 'string' || !URL.canParse(address)) return false
+  const url = new URL(address)
+  return url.origin === 'https://dispatch.simbrief.com' && url.pathname.startsWith('/airframes/share/')
+}
+
+/**
  * Opens a visible SimBrief airframe share link and waits for the pilot to review it and click **Save Airframe** in their own
  * session. This is a sanctioned cross-user mechanism (SimBrief's "Share Airframe" help text), not something that only
  * resolves for the link's original owner. Resolves with the resulting `<pilot_id>_<airframe_id>` once the save's navigation
@@ -233,11 +262,15 @@ export function extractSavedAirframeId(url: string): string | null {
  * @returns `<pilot_id>_<airframe_id>`, or null if the pilot closed the window first.
  */
 export function createCustomAirframeFromShare(shareUrl: string): Promise<string | null> {
+  // The address comes back from the renderer: only a share link is opened.
+  if (!isAirframeShareUrl(shareUrl)) {
+    logger.warn('[simbrief] not an airframe share link, so not opened')
+    return Promise.resolve(null)
+  }
   return new Promise((resolve) => {
-    const win = new BrowserWindow({
+    const win = simbriefWindow({
       width: 900,
-      height: 800,
-      webPreferences: { partition: GENERATE_PARTITION }
+      height: 800
     })
     let settled = false
 

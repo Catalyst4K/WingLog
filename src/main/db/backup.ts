@@ -10,7 +10,7 @@
  * producing one consistent file.
  */
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, unlinkSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import Database from 'better-sqlite3'
 
 const BACKUP_FILENAME_PREFIX = 'winglog-'
@@ -72,6 +72,7 @@ function snapshot(dbPath: string, backupsDir: string, prefix: string, keep: numb
  */
 function vacuumInto(dbPath: string, target: string): void {
   const unfinished = `${target}.part`
+  removeUnfinished(dirname(target))
   // Opened read-write, not readonly, so any content still sitting in the WAL is replayed
   // before the snapshot is taken rather than relying on VACUUM INTO's read-only WAL support.
   const sqlite = new Database(dbPath)
@@ -85,6 +86,18 @@ function vacuumInto(dbPath: string, target: string): void {
     throw error
   } finally {
     sqlite.close()
+  }
+}
+
+/**
+ * Deletes what a copy cut off by a crash or a power cut left behind: only one WingLog runs at a time, and a copy blocks until done.
+ *
+ * @param backupsDir Where snapshots go.
+ */
+function removeUnfinished(backupsDir: string): void {
+  for (const name of readdirSync(backupsDir)) {
+    if (name.endsWith('.part') || name.endsWith('.part-journal'))
+      rmSync(join(backupsDir, name), { force: true })
   }
 }
 

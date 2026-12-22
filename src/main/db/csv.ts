@@ -59,6 +59,27 @@ export function parseCsvRows(text: string): string[][] {
   return rows
 }
 
+/** A cell a spreadsheet would run as a formula starts with one of these. */
+const FORMULA_START = /^[=+\-@\t\r]/
+
+/**
+ * Text from outside can start like a formula: an apostrophe makes a spreadsheet show it instead. A number is left as it is.
+ *
+ * @param text A text cell.
+ * @returns The cell as it is written.
+ */
+function markAsText(text: string): string {
+  return FORMULA_START.test(text) && !Number.isFinite(Number(text)) ? `'${text}` : text
+}
+
+/**
+ * @param cell A cell of a file this app may have exported.
+ * @returns It without the apostrophe the export added.
+ */
+export function unmarkCsvText(cell: string): string {
+  return cell.startsWith("'") && FORMULA_START.test(cell.slice(1)) ? cell.slice(1) : cell
+}
+
 /** Quotes a field only when it must be (comma, quote, CR/LF, or edge whitespace that the
  *  parser would otherwise trim away). `null`/`undefined` become an empty field.
  *
@@ -67,7 +88,7 @@ export function parseCsvRows(text: string): string[][] {
  */
 function csvField(value: string | number | null | undefined): string {
   if (value === null || value === undefined) return ''
-  const text = String(value)
+  const text = typeof value === 'string' ? markAsText(value) : String(value)
   return /[",\r\n]|^\s|\s$/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
 }
 

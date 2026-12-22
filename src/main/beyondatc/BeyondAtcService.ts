@@ -303,7 +303,8 @@ export class BeyondAtcService extends EventEmitter<BeyondAtcServiceEvents> {
   answerClearance(sourceTs: unknown): void {
     // Only the time of boxes this service has shown: a made-up later time would silence every clearance after it.
     const shown = this.state.infoBoxesAt
-    if (typeof sourceTs !== 'number' || shown === null || sourceTs > shown) return
+    if (typeof sourceTs !== 'number' || !Number.isFinite(sourceTs) || shown === null || sourceTs > shown)
+      return
     const answered = this.state.clearanceAnsweredAt
     if (answered === null || sourceTs > answered) this.setState({ clearanceAnsweredAt: sourceTs })
   }

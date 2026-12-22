@@ -13,7 +13,7 @@
  */
 import type { Aircraft, Airline, DataFormat, Flight, Landing } from '@shared/ipc'
 import { t } from '../i18n'
-import { columnIndex, parseCsvRows, toCsv } from './csv'
+import { columnIndex, parseCsvRows, toCsv, unmarkCsvText } from './csv'
 
 export interface LogbookRecord {
   registration: string
@@ -307,5 +307,7 @@ export function parseLogbook(textInput: string, format: DataFormat): ParsedLogbo
   const [header, ...rows] = parseCsvRows(textInput)
   if (!header) throw new Error(t('errors.csvFileEmpty'))
   const names = header.map((h) => h.toLowerCase())
-  return rows.map((row) => toRecord(Object.fromEntries(names.map((name, i) => [name, row[i] ?? ''])), true))
+  return rows.map((row) =>
+    toRecord(Object.fromEntries(names.map((name, i) => [name, unmarkCsvText(row[i] ?? '')])), true)
+  )
 }

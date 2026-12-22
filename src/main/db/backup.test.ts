@@ -59,6 +59,25 @@ describe('backupDatabaseOnLaunch', () => {
     expect(readOrigins(join(backupsDir, backups[0]))).toEqual(['EGLL', 'KJFK'])
   })
 
+  it('clears away what a copy cut off by a crash left behind (security audit v2.0, B3)', () => {
+    parent = mkdtempSync(join(tmpdir(), 'winglog-backup-test-'))
+    const dbPath = join(parent, 'winglog.db')
+    seedDb(dbPath, ['EGLL'])
+    const backupsDir = join(parent, 'backups')
+    mkdirSync(backupsDir, { recursive: true })
+    for (const name of [
+      'winglog-20260101T000000000Z.db.part',
+      'winglog-20260101T000000000Z.db.part-journal'
+    ]) {
+      writeFileSync(join(backupsDir, name), 'half a copy')
+    }
+
+    backupDatabaseOnLaunch(dbPath, backupsDir)
+
+    expect(readdirSync(backupsDir).filter((name) => name.includes('.part'))).toEqual([])
+    expect(readdirSync(backupsDir)).toHaveLength(1)
+  })
+
   it('keeps only the newest N backups', () => {
     parent = mkdtempSync(join(tmpdir(), 'winglog-backup-test-'))
     const dbPath = join(parent, 'winglog.db')
