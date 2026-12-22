@@ -515,7 +515,7 @@ describe('SettingsView', () => {
       })
     })
 
-    it('has the Devices page in a release build too, with phones and tablets only', async () => {
+    it('has the Devices page in a build without multi-device too, with phones and tablets only', async () => {
       const user = userEvent.setup()
       renderSettings()
       await user.click(await screen.findByRole('tab', { name: 'Devices' }))

@@ -5,9 +5,9 @@ import { expect, test } from '@playwright/test'
 import { clickThatQuits } from './click-that-quits'
 import { launchMultiDeviceApp as launchApp, skipWithoutMultiDevice } from './multi-device-build'
 
-test('a Mac test build without a replay fixture still starts as a client', async () => {
-  test.skip(process.platform !== 'darwin', 'macOS host gating')
-  const app = await launchApp({ env: { WINGLOG_E2E_FIXTURE: '' } })
+test('a computer that cannot host the sim starts as a second computer, as a released Mac app does', async () => {
+  test.skip(process.platform === 'win32', 'Windows can host the sim')
+  const app = await launchApp({ env: { WINGLOG_E2E_SIM_PC: '' } })
   try {
     const capabilities = await app.window.evaluate(() => window.winglog.appGetCapabilities())
     skipWithoutMultiDevice(capabilities.multiDevice)
@@ -18,8 +18,8 @@ test('a Mac test build without a replay fixture still starts as a client', async
   }
 })
 
-// Part 1 of winglog-backend's docs/plans/multi-device.md: a client starts none of the host's services. Needs a build with the multi-device
-// flag (`npm run test:e2e:multi`); in a release-style build the run mode cannot be chosen and the test skips itself.
+// Part 1 of winglog-backend's docs/plans/multi-device.md: a client starts none of the host's services. In a build made with
+// WINGLOG_MULTI_DEVICE=0 the run mode cannot be chosen and the test skips itself.
 test('a client starts none of the host services and offers none of their settings, and the host comes back', async () => {
   const userDataDir = mkdtempSync(join(tmpdir(), 'winglog-e2e-runmode-'))
   try {

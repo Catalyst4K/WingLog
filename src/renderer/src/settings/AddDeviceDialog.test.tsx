@@ -8,7 +8,7 @@ import { QrCode } from './QrCode'
 
 const HOST: AppCapabilities = { runMode: 'host', canHostSim: true, multiDevice: true }
 const MAC: AppCapabilities = { runMode: 'client', canHostSim: false, multiDevice: true }
-const RELEASE: AppCapabilities = { runMode: 'host', canHostSim: true, multiDevice: false }
+const NO_MULTI_DEVICE: AppCapabilities = { runMode: 'host', canHostSim: true, multiDevice: false }
 
 const BASE: LanStatus = {
   settings: { enabled: true, port: 5051, twinEnabled: true },
@@ -412,7 +412,7 @@ describe('Add a device on the sim PC', () => {
 
   it('opens straight on the phone step in a build with phones only', async () => {
     const user = userEvent.setup()
-    const { api } = setup({ capabilities: RELEASE })
+    const { api } = setup({ capabilities: NO_MULTI_DEVICE })
     renderPage()
     await screen.findByText('Phones and tablets that show this PC’s flight. Each one is paired once.')
     const dialog = await openAdd(user)

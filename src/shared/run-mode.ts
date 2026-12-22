@@ -12,7 +12,7 @@ export interface AppCapabilities {
   runMode: RunMode
   /** Whether this computer can be the sim's host at all (Windows). */
   canHostSim: boolean
-  /** Whether the run mode can be chosen: false in a release build, where the app is always the host it has always been. */
+  /** Whether the run mode can be chosen: false in a build made without multi-device, where the app is always the sim's host. */
   multiDevice: boolean
 }
 
@@ -41,8 +41,8 @@ export function defaultRunMode(canHost: boolean): RunMode {
  * Settles the run mode for this launch.
  *
  * @param stored The saved choice, if any.
- * @param multiDevice Whether multi-device is built in (`__WINGLOG_MULTI_DEVICE__`). When it is not, the app is the host it has always been
- *   and a stored choice is ignored, so a release build can never be put into a mode it does not offer.
+ * @param multiDevice Whether multi-device is built in (`__WINGLOG_MULTI_DEVICE__`). When it is not, the app is the sim's host
+ *   and a stored choice is ignored, so such a build can never be put into a mode it does not offer.
  * @param canHost Whether this computer can host the sim. A computer that cannot is always a client, whatever was stored.
  * @returns The run mode to start in.
  */

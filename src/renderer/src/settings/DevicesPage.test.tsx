@@ -8,7 +8,7 @@ import { formatDate } from '../fleet/fleet-format'
 
 const HOST: AppCapabilities = { runMode: 'host', canHostSim: true, multiDevice: true }
 const MAC: AppCapabilities = { runMode: 'client', canHostSim: false, multiDevice: true }
-const RELEASE: AppCapabilities = { runMode: 'host', canHostSim: true, multiDevice: false }
+const NO_MULTI_DEVICE: AppCapabilities = { runMode: 'host', canHostSim: true, multiDevice: false }
 
 /** Two days before the test runs: the iPad's last visit. */
 const TWO_DAYS_AGO = new Date(Date.now() - 2 * 24 * 3600_000).toISOString()
@@ -360,7 +360,7 @@ describe('DevicesPage on the sim PC', () => {
   })
 
   it('in a build without multi-device: phones and tablets only, no Computers switch and no run mode', async () => {
-    setup({ capabilities: RELEASE, lan: { ...ON, devices: [IPAD] } })
+    setup({ capabilities: NO_MULTI_DEVICE, lan: { ...ON, devices: [IPAD] } })
     renderPage()
     expect(
       await screen.findByText('Phones and tablets that show this PC’s flight. Each one is paired once.')

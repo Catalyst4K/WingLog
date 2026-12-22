@@ -63,3 +63,15 @@ describe('cloud sync release safety', () => {
     }
   })
 })
+
+describe('multi-device release safety', () => {
+  it('no packaging script or CI workflow leaves two computers out of what ships', () => {
+    const dir = join('.github', 'workflows')
+    for (const file of readdirSync(dir)) {
+      expect(readFileSync(join(dir, file), 'utf8'), file).not.toContain('WINGLOG_MULTI_DEVICE')
+    }
+    for (const [name, command] of Object.entries(scripts)) {
+      if (name.startsWith('package')) expect(command, name).not.toContain('WINGLOG_MULTI_DEVICE')
+    }
+  })
+})

@@ -80,7 +80,8 @@ it('checks an app this Mac cannot start without starting it, and keeps it', () =
 it('removes nothing when any app fails its check', () => {
   const intel = output('x64', 'mac')
   expect(() =>
-    run({ check: "(app) => { if (app.includes('/mac/')) throw Error('bad signature') }" })
+    // Split on either separator: this runs on Windows too, where the path has backslashes.
+    run({ check: "(app) => { if (app.split(/[/\\\\]/).includes('mac')) throw Error('bad signature') }" })
   ).toThrow('bad signature')
   expect(existsSync(app)).toBe(true)
   expect(existsSync(intel.app)).toBe(true)

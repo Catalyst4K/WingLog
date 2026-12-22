@@ -29,12 +29,7 @@ export default defineConfig(({ command }) => {
           '@shared': resolve('src/shared')
         }
       },
-      define: {
-        ...define,
-        __WINGLOG_E2E_REPLAY_HOST__: JSON.stringify(
-          multiDeviceEnabled && process.env.WINGLOG_E2E_REPLAY_HOST_BUILD === '1'
-        )
-      }
+      define
     },
     preload: {
       plugins: [externalizeDepsPlugin()],

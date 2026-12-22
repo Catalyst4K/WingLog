@@ -99,8 +99,8 @@ test('first-launch setup', async () => {
     await expect(page.getByRole('dialog', { name: 'Welcome to WingLog' })).toBeVisible()
     await shot(page, 'setup-welcome')
     await page.getByRole('button', { name: 'Get started' }).click()
-    await page.getByRole('button', { name: 'Next' }).click()
-    await page.getByRole('button', { name: 'Next' }).click()
+    // Which computer this is, SimBrief, then language and units.
+    for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Next' }).click()
     await expect(page.getByRole('dialog', { name: 'Add-ons' })).toBeVisible()
     await shot(page, 'setup-addons')
   } finally {
