@@ -2,12 +2,15 @@
  * Folding a second copy of an aircraft into the first, for sync. An aircraft renamed on one device (B-HNR to B-KQH) is not matched to the
  * other device's copy by registration, so it arrives as a new, empty aircraft; the flights that both devices hold then show it is the same
  * aircraft (sync-engine.ts applyFlight).
+ *
+ * And what another computer calls an aircraft it shares with this one under its own uuid (`aircraftNameSeen:<their uuid>`), so that a rename
+ * over there can be told from the name it already had when the two were matched (DevVault sync-stamps.md, R10).
  */
 
 import { and, eq, isNull, like } from 'drizzle-orm'
 import type { WingLogDb } from './client'
 import { aircraft, appSetting, flight, scheduledFlight } from './schema'
-import { setSetting } from './settings-repo'
+import { getSetting, setSetting } from './settings-repo'
 
 /**
  * @param db The database.
@@ -20,6 +23,24 @@ export function getAircraftRegistrationByUuid(db: WingLogDb, uuid: string): stri
     .from(aircraft)
     .where(eq(aircraft.uuid, uuid))
     .get()?.registration
+}
+
+/**
+ * @param db The database.
+ * @param theirUuid The uuid another computer calls an aircraft by.
+ * @returns The registration that computer last gave it, or undefined when none has been noted since the two were matched.
+ */
+export function seenAircraftName(db: WingLogDb, theirUuid: string): string | undefined {
+  return getSetting(db, `aircraftNameSeen:${theirUuid}`)
+}
+
+/**
+ * @param db The database.
+ * @param theirUuid The uuid another computer calls an aircraft by.
+ * @param registration The registration it gives it now.
+ */
+export function rememberAircraftName(db: WingLogDb, theirUuid: string, registration: string): void {
+  setSetting(db, `aircraftNameSeen:${theirUuid}`, registration)
 }
 
 /**
@@ -68,6 +89,9 @@ export function mergeEmptyAircraft(
       .run()
     setSetting(tx, `aircraftAlias:${fromUuid}`, intoUuid)
     if (incomingUuid !== undefined) setSetting(tx, `aircraftAlias:${incomingUuid}`, intoUuid)
+    // The copy's name is the one the other computer has for it: that name must not rename the aircraft it is folded into.
+    const theirUuid = incomingUuid ?? fromUuid
+    if (seenAircraftName(tx, theirUuid) === undefined) rememberAircraftName(tx, theirUuid, from.registration)
     tx.delete(aircraft).where(eq(aircraft.id, fromId)).run()
   })
   return true

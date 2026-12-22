@@ -23,6 +23,7 @@ import type { WingLogDb } from '../db/client'
 import { SYNC_TABLES, type SyncRow, type SyncTable } from '../backend/sync-client'
 import {
   applyPulledRow,
+  inApplyOrder,
   isRefusedForNow,
   keepRowForLater,
   linkPulledReplacements,
@@ -228,7 +229,7 @@ async function pullTable(
     const known = knownBeforePull(db, peer, cursor)
     const page = await client.syncPullPage(session.email, session.token, table, cursor, known)
     takePageCounter(db, dbPath, peer, table, known, cursor, page)
-    for (const row of page.rows) {
+    for (const row of inApplyOrder(db, table, page.rows)) {
       await slice()
       const outcome = applyPageRow(db, dbPath, peer, table, row, result)
       if (outcome.ok && table === 'aircraft') pulledRows.push({ row, applied: outcome.applied })

@@ -14,14 +14,13 @@ import { eq } from 'drizzle-orm'
 import {
   getAircraftIdByUuid,
   getAircraftUuidByRegistration,
-  reviveAircraft,
   getAircraftUuidById,
   linkReplacedAircraftByUuid,
   upsertAircraftByUuid
 } from '../db/aircraft-repo'
 import type { WingLogDb } from '../db/client'
 import { hasInvoiceUnderOtherUuid, upsertFlightInvoiceByUuid } from '../db/flight-invoice-repo'
-import { mergeEmptyAircraft } from '../db/aircraft-merge-repo'
+import { mergeEmptyAircraft, rememberAircraftName } from '../db/aircraft-merge-repo'
 import { findLiveFlightByContent } from '../db/flight-match-repo'
 import { deleteTrackOfDeletedFlight } from '../db/track-point-repo'
 import {
@@ -37,7 +36,7 @@ import { markOrigin } from '../db/sync-change-repo'
 import { deferRow } from '../db/sync-deferred-repo'
 import { checkedPeerTime, isoSendTime } from '../db/sync-rows'
 import type { MergeOutcome } from '../db/merge-upsert'
-import { getSetting, setSetting } from '../db/settings-repo'
+import { setSetting } from '../db/settings-repo'
 import type { SyncRow, SyncTable } from '../backend/sync-client'
 import { aircraft, flight, flightInvoice, landing } from '../db/schema'
 import { getGsxRoutineByUuid } from '../db/gsx-routine-repo'
@@ -51,6 +50,12 @@ import {
   serializeScheduledFlight
 } from './virtual-airline-sync'
 import { airlineReference, writeAirlineReference } from './sync-airline-reference'
+import {
+  aircraftNameRule,
+  isRemovedDuplicate,
+  meetByRegistration,
+  resolveAircraftUuid
+} from './aircraft-matching'
 import { validateSyncFields } from './sync-row-validation'
 
 export interface SyncSession {
@@ -191,45 +196,29 @@ function serializeAircraft(db: WingLogDb, row: typeof aircraft.$inferSelect): Sy
 }
 
 /**
- * The local uuid of an aircraft that another device created under a different uuid but the same
- * registration. Registrations are unique, so two devices that each add the same aircraft offline would
- * otherwise never merge: the second one to arrive could not be applied.
+ * The order to apply a pulled page's or a twin's push's rows in. For aircraft: those already here first, and of those the ones whose
+ * registration is free before the ones taking a registration another aircraft still holds. So a rename is applied before a new aircraft with
+ * the old registration is matched by it, and a registration handed from one aircraft to another is free when it gets there.
  *
  * @param db The database.
- * @param uuid The uuid on the incoming row, or on a flight's reference to it.
- * @returns The local uuid it stands for, or the same uuid when it has no alias.
+ * @param table The rows' table.
+ * @param rows The rows, as they came.
+ * @returns The same rows, those of any other table as they were.
  */
-function resolveAircraftUuid(db: WingLogDb, uuid: string): string {
-  return getSetting(db, `aircraftAlias:${uuid}`) ?? uuid
-}
-
-/**
- * The first time another computer's aircraft is matched to one here by registration. If one of the two is deleted, it is a removed duplicate and
- * the aircraft is the live one: a deleted row arriving is remembered so nothing is taken from it, and a live one brings ours back.
- *
- * @param db The database.
- * @param theirUuid The uuid the other computer knows it by.
- * @param ourUuid The aircraft here with that registration.
- * @param isTheirsDeleted Whether the arriving row is deleted.
- */
-function meetByRegistration(
-  db: WingLogDb,
-  theirUuid: string,
-  ourUuid: string,
-  isTheirsDeleted: boolean
-): void {
-  if (isTheirsDeleted) setSetting(db, `aircraftAliasOfDeleted:${theirUuid}`, '1')
-  else reviveAircraft(db, ourUuid)
-}
-
-/**
- * @param db The database.
- * @param theirUuid The uuid on an arriving row.
- * @param data The row's fields.
- * @returns True for a deleted duplicate that was matched to an aircraft here: it says nothing about that aircraft.
- */
-function isRemovedDuplicate(db: WingLogDb, theirUuid: string, data: Record<string, unknown>): boolean {
-  return (data.deletedAt ?? null) !== null && !!getSetting(db, `aircraftAliasOfDeleted:${theirUuid}`)
+export function inApplyOrder(db: WingLogDb, table: SyncTable, rows: SyncRow[]): SyncRow[] {
+  if (table !== 'aircraft') return rows
+  const rank = (row: SyncRow): number => {
+    const uuid = resolveAircraftUuid(db, row.uuid)
+    if (getAircraftIdByUuid(db, uuid) === undefined) return 2
+    const registration = parseRowData(row.data)?.registration
+    const holder =
+      typeof registration === 'string' ? getAircraftUuidByRegistration(db, registration) : undefined
+    return holder === undefined || holder === uuid ? 0 : 1
+  }
+  return rows
+    .map((row) => ({ row, rank: rank(row) }))
+    .sort((a, b) => a.rank - b.rank)
+    .map((ranked) => ranked.row)
 }
 
 function applyAircraft(db: WingLogDb, row: SyncRow): ApplyResult {
@@ -251,11 +240,7 @@ function applyAircraft(db: WingLogDb, row: SyncRow): ApplyResult {
   if (isRemovedDuplicate(db, row.uuid, data)) return { ok: true, applied: false, uuid }
   // Live again over there, so a deletion it brings later is a real one.
   setSetting(db, `aircraftAliasOfDeleted:${row.uuid}`, '')
-  // A row reached through an alias is another device's name for an aircraft this device already has. Its other fields are merged, but not
-  // the registration: the other device's name for it (an old registration) must not rename the aircraft back. Nor is it when the new
-  // registration belongs to another aircraft here: a registration is unique, and the row's other fields must still arrive.
-  const holder = getAircraftUuidByRegistration(db, data.registration)
-  const keep = uuid === row.uuid && (holder === undefined || holder === uuid) ? [] : ['registration']
+  const { keep, noted } = aircraftNameRule(db, row.uuid, uuid, data.registration)
   try {
     const outcome = writeAirlineReference(db, 'aircraft', uuid, data, row.updatedAt, (tx, airlineFields) =>
       upsertAircraftByUuid(
@@ -270,6 +255,7 @@ function applyAircraft(db: WingLogDb, row: SyncRow): ApplyResult {
         { airlineId: data.airlineUuid }
       )
     )
+    if (noted !== undefined) rememberAircraftName(db, row.uuid, noted)
     return merged(outcome, uuid)
   } catch (err) {
     /* v8 ignore start -- better-sqlite3 always throws real Error instances; the String(err)
@@ -718,7 +704,7 @@ export async function applyPushedRows(
   const pulled: { row: SyncRow; applied: boolean }[] = []
   // A push can be hundreds of rows: the window gets the thread back between rows.
   const slice = timeSlicer()
-  for (const row of rows) {
+  for (const row of inApplyOrder(db, table, rows)) {
     await slice()
     const outcome = applyPulledRow(db, table, row, { pushedByTwin: true })
     if (outcome.ok) pulled.push({ row, applied: outcome.applied })
