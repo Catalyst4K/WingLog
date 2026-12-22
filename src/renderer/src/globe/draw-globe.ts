@@ -121,7 +121,8 @@ function drawSphere(ctx: CanvasRenderingContext2D, scene: GlobeScene, palette: G
   const { cx, cy, r, rotation } = scene.frame
   const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * HALO_REACH)
   halo.addColorStop(HALO_START, palette.halo)
-  halo.addColorStop(1, 'rgba(0, 0, 0, 0)')
+  // Fades to the glow's own colour: fading to clear black greys it on the way, which shows as a ring in light mode.
+  halo.addColorStop(1, palette.halo.replace(/[\d.]+\)$/, '0)'))
   ctx.fillStyle = halo
   circle(ctx, cx, cy, r * HALO_REACH)
   ctx.fill()
