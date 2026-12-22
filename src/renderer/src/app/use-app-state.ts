@@ -5,6 +5,7 @@
  * are in use-display-settings.ts.
  */
 
+import { createTelemetryStore, type TelemetryStore } from './telemetry-store'
 import { winglogApi } from '../data/winglog-api'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
@@ -14,8 +15,7 @@ import type {
   DispatchOfp,
   Flight,
   ProcedureSelection,
-  SimConnectionStatus,
-  SimTelemetry
+  SimConnectionStatus
 } from '@shared/ipc'
 import i18n from '../i18n'
 import type { LogbookTab } from '../logbook/logbook-tabs'
@@ -526,11 +526,11 @@ export function useNavigation(gsxRemoteEnabled: boolean, beyondAtcEnabled: boole
 /**
  * The sim connection's status and its latest telemetry.
  *
- * @returns The status, and the telemetry (null while not connected).
+ * @returns The status, and the store the telemetry is kept in (empty while not connected).
  */
-export function useSimConnection(): { simStatus: SimConnectionStatus; telemetry: SimTelemetry | null } {
+export function useSimConnection(): { simStatus: SimConnectionStatus; telemetry: TelemetryStore } {
   const [simStatus, setSimStatus] = useState<SimConnectionStatus>({ state: 'disconnected' })
-  const [telemetry, setTelemetry] = useState<SimTelemetry | null>(null)
+  const [telemetry] = useState(createTelemetryStore)
   useEffect(() => {
     // Pull current status in case the initial connect (main process starts it immediately
     // on app launch) already resolved before this component mounted — the push channel
@@ -540,14 +540,14 @@ export function useSimConnection(): { simStatus: SimConnectionStatus; telemetry:
       setSimStatus(status)
       // The sim stopped sending updates — clear the last-known values rather than
       // leaving them frozen on screen (e.g. Track's map overlay) looking current.
-      if (status.state !== 'connected') setTelemetry(null)
+      if (status.state !== 'connected') telemetry.set(null)
     })
-    const unsubscribeTelemetry = winglogApi().onSimTelemetry(setTelemetry)
+    const unsubscribeTelemetry = winglogApi().onSimTelemetry((sample) => telemetry.set(sample))
     return () => {
       unsubscribeStatus()
       unsubscribeTelemetry()
     }
-  }, [])
+  }, [telemetry])
   return { simStatus, telemetry }
 }
 

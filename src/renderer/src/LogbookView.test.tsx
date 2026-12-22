@@ -1554,6 +1554,19 @@ describe('FlightDetail', () => {
     await waitFor(() => expect(winglog.logbookGetStats).toHaveBeenCalledWith(9))
   })
 
+  it('says so, with a way back, when a flight’s page can’t be read', async () => {
+    setWinglog({
+      logbookListCompletedFlights: vi.fn().mockResolvedValue([makeFlight()]),
+      logbookGetFlight: vi.fn().mockRejectedValue(new Error('disk'))
+    })
+    const user = userEvent.setup()
+    render(<LogbookView weightUnit="kg" landingDistanceUnit="ft" />)
+    await user.click(await screen.findByText('TA100'))
+    await waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument())
+    await user.click(await screen.findByRole('button', { name: 'Back to logbook' }))
+    expect(await screen.findByText('TA100')).toBeInTheDocument()
+  })
+
   it('deletes a flight after confirming, and returns to the list', async () => {
     const winglog = setWinglog({
       logbookListCompletedFlights: vi.fn().mockResolvedValueOnce([makeFlight()]).mockResolvedValue([]),

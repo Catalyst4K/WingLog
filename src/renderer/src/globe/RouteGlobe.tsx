@@ -5,6 +5,7 @@
  * any page: the page gives it the routes, the airports, the opening view and where it sits.
  */
 
+import { useRedrawOnScreenChange } from './use-redraw-on-screen-change'
 import { useEffect, useMemo, useRef } from 'react'
 import { useDarkTheme } from '../flight-map/use-dark-theme'
 import { drawGlobe, type DrawnAirport, type DrawnRoute } from './draw-globe'
@@ -185,6 +186,8 @@ export function RouteGlobe(props: {
       requestDraw.current = () => {}
     }
   }, [])
+
+  useRedrawOnScreenChange(requestDraw)
 
   // A new opening view (the data arriving) starts from it, unless the user has already turned or zoomed the globe: a sync that moves
   // the logbook's middle mustn't take the view from them. Anything else that changes is just drawn again.

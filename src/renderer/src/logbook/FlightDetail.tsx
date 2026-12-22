@@ -55,6 +55,8 @@ export function FlightDetailLoader(
   const { t } = useTranslation()
   const { listRow, ...rest } = props
   const [loaded, setLoaded] = useState<LoadedFlight | null>(null)
+  // The id whose read failed, so the page says so rather than loading for ever.
+  const [failedId, setFailedId] = useState<number | null>(null)
   useEffect(() => {
     let cancelled = false
     runAsync(
@@ -63,9 +65,15 @@ export function FlightDetailLoader(
         winglogApi().logbookGetFlight(listRow.id),
         airportName(listRow.depIcao),
         airportName(listRow.arrIcao)
-      ]).then(([flight, dep, arr]) => {
-        if (!cancelled) setLoaded({ row: listRow, flight, airportNames: { dep, arr } })
-      })
+      ]).then(
+        ([flight, dep, arr]) => {
+          if (!cancelled) setLoaded({ row: listRow, flight, airportNames: { dep, arr } })
+        },
+        (error: unknown) => {
+          if (!cancelled) setFailedId(listRow.id)
+          throw error
+        }
+      )
     )
     return () => {
       cancelled = true
@@ -73,19 +81,30 @@ export function FlightDetailLoader(
   }, [listRow])
   // Keeps showing the previous copy while a re-fetch for the same flight is in flight, rather
   // than flashing "Loading…" after every list reload.
-  if (!loaded || loaded.row.id !== listRow.id)
-    return (
-      <PaddedPage>
-        <p className="text-sm text-muted-foreground">{t('logbookView.loading')}</p>
-      </PaddedPage>
-    )
-  if (!loaded.flight)
-    return (
-      <PaddedPage>
-        <p className="text-sm text-muted-foreground">{t('logbookView.flightNotFound')}</p>
-      </PaddedPage>
-    )
+  if (!loaded || loaded.row.id !== listRow.id) {
+    const message = failedId === listRow.id ? t('errorBoundary.message') : t('logbookView.loading')
+    return <FlightNotice message={message} onBack={props.onBack} />
+  }
+  if (!loaded.flight) return <FlightNotice message={t('logbookView.flightNotFound')} onBack={props.onBack} />
   return <FlightDetail {...rest} flight={loaded.flight} airportNames={loaded.airportNames} />
+}
+
+/**
+ * What stands in for a flight's page while it can't be shown, with a way back.
+ *
+ * @param props What to say, and Back.
+ * @returns The element.
+ */
+export function FlightNotice(props: { message: string; onBack: () => void }): React.JSX.Element {
+  const { t } = useTranslation()
+  return (
+    <PaddedPage>
+      <p className="text-sm text-muted-foreground">{props.message}</p>
+      <Button variant="outline" size="sm" className="mt-3" onClick={props.onBack}>
+        {t('logbookView.backToLogbook')}
+      </Button>
+    </PaddedPage>
+  )
 }
 
 /**

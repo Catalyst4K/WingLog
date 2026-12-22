@@ -137,3 +137,19 @@ describe('ErrorBoundary', () => {
     }
   })
 })
+
+describe('a quiet ErrorBoundary', () => {
+  it('shows nothing for the part that failed, and leaves the rest of the window', () => {
+    quiet()
+    render(
+      <>
+        <ErrorBoundary name="dialogs" quiet>
+          <Part explode />
+        </ErrorBoundary>
+        <p>the page</p>
+      </>
+    )
+    expect(screen.getByText('the page')).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+})

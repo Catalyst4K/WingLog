@@ -30,6 +30,7 @@ import { TrayController } from './window/TrayController'
 import { createElectronTray } from './window/electron-tray'
 import { appIconPath } from './window/app-icon-path'
 import { setApplicationMenu } from './window/electron-app-menu'
+import { keepWindowLocal } from './window/external-links'
 import { upgradeFailure } from './upgrade-failure'
 import { isSystemDark, keepAppIconsInStep } from './window/electron-app-icons'
 import { E2E_DISPLAY_ENV, E2E_WINDOW_ENV, chooseDisplay, windowShow } from './e2e-window'
@@ -634,6 +635,8 @@ function createWindow(startHidden: boolean): BrowserWindow {
       sandbox: false
     }
   })
+
+  keepWindowLocal(window.webContents, (url) => shell.openExternal(url))
 
   // Running in the background: the window stays hidden until the tray icon opens it.
   window.on('ready-to-show', () => {
