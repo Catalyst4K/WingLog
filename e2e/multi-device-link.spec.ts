@@ -726,11 +726,11 @@ test('a client pairs with the host by address and code, follows its sim and keep
 })
 
 /** Adds an aircraft on the Fleet page, as the pilot does: registration and type. */
-async function addAircraft(page: Page, registration: string): Promise<void> {
+async function addAircraft(page: Page, registration: string, icaoType = 'A320'): Promise<void> {
   await page.getByRole('tab', { name: 'Fleet' }).click()
   await page.getByRole('button', { name: 'New aircraft' }).click()
   await page.getByRole('textbox').first().fill(registration)
-  await page.getByPlaceholder('e.g. A350, Boeing, B77W, or type an ICAO code').fill('A320')
+  await page.getByPlaceholder('e.g. A350, Boeing, B77W, or type an ICAO code').fill(icaoType)
   await page.getByRole('button', { name: 'Save' }).click()
   await expect(page.getByText(registration).first()).toBeVisible()
 }
@@ -763,7 +763,7 @@ test('aircraft added on the second computer, before and after pairing, reach the
       }, port)
       const client = await launchApp({ userDataDir: clientDir })
       try {
-        await addAircraft(client.window, 'G-BOTH')
+        await addAircraft(client.window, 'G-BOTH', 'A321')
         await addAircraft(client.window, 'G-MACA')
         await client.window.evaluate(([a, c]) => window.winglog.hostLinkPair(a, c), [
           `127.0.0.1:${port}`,
@@ -771,6 +771,16 @@ test('aircraft added on the second computer, before and after pairing, reach the
         ] as const)
         await expect.poll(() => fleetOf(host.window), { timeout: 30_000 }).toEqual(['G-BOTH', 'G-MACA'])
         await expect.poll(() => fleetOf(client.window), { timeout: 30_000 }).toEqual(['G-BOTH', 'G-MACA'])
+
+        // Where both said something, the sim PC's stands: the second computer's copy only fills gaps.
+        for (const page of [host.window, client.window]) {
+          const type = () =>
+            page.evaluate(
+              async () =>
+                (await window.winglog.aircraftList()).find((a) => a.registration === 'G-BOTH')?.icaoType
+            )
+          await expect.poll(type).toBe('A320')
+        }
 
         await addAircraft(client.window, 'G-LATE')
         await expect

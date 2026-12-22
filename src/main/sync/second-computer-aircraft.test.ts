@@ -7,6 +7,7 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
+import type { NewAircraft } from '@shared/ipc'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAircraft, listAircraft, updateAircraft } from '../db/aircraft-repo'
 import { createDb, type WingLogDb } from '../db/client'
@@ -30,6 +31,11 @@ const SIM_PC_DETAILS = {
   currentIcao: 'EGLL'
 }
 const BARE = { registration: 'G-TEST', icaoType: 'A35K' }
+/** What Look up and Save send: a SimBrief type with no airframe, and the real operator. */
+const LOOKED_UP = { ...BARE, simbriefType: 'A35K', operator: 'Looked Up Air' }
+/** As the second computer's New aircraft adds one (fleet-handlers.ts). */
+const addOnSecond = (computer: Computer, input: NewAircraft) =>
+  createAircraft(computer.db, input, { fillsGapsOnly: true })
 
 function newComputer(): Computer {
   const { db } = createDb(':memory:')
@@ -80,7 +86,7 @@ describe('an aircraft added on a second computer', () => {
 
   it('before pairing reaches the sim PC at the first sync', async () => {
     at('2026-12-02T10:00:00Z')
-    createAircraft(second.db, { registration: 'G-MACA', icaoType: 'A320' })
+    addOnSecond(second, { registration: 'G-MACA', icaoType: 'A320' })
 
     at('2026-12-03T10:00:00Z')
     await syncOverLink(second, simPc)
@@ -93,24 +99,49 @@ describe('an aircraft added on a second computer', () => {
     at('2026-12-02T10:00:00Z')
     await syncOverLink(second, simPc)
     at('2026-12-03T10:00:00Z')
-    createAircraft(second.db, { registration: 'G-MACA', icaoType: 'A320' })
+    addOnSecond(second, { registration: 'G-MACA', icaoType: 'A320' })
     await syncOverLink(second, simPc)
 
     expect(registrations(simPc)).toEqual(['G-MACA', 'G-TEST'])
   })
 
-  it('with a registration the sim PC has is one aircraft, which keeps what the sim PC knew', async () => {
-    // Later than anything on the sim PC, and filled only where the pilot filled it in.
+  it.each([
+    ['as typed', LOOKED_UP],
+    ['in other letters', { ...LOOKED_UP, registration: 'g-test' }]
+  ])(
+    'with a registration the sim PC has (%s) is one aircraft, which keeps what the sim PC knew',
+    async (_name, input) => {
+      // Later than anything on the sim PC: the airframe group it brings has a type and no airframe id.
+      at('2026-12-02T10:00:00Z')
+      addOnSecond(second, input)
+
+      at('2026-12-03T10:00:00Z')
+      await syncOverLink(second, simPc)
+      await syncOverLink(second, simPc)
+
+      expect(listAircraft(simPc.db)).toHaveLength(1)
+      expect(listAircraft(second.db)).toHaveLength(1)
+      // The operator was empty on the sim PC, so the second computer's fills it.
+      for (const computer of [simPc, second]) {
+        expect(listAircraft(computer.db)[0]).toMatchObject({ ...SIM_PC_DETAILS, operator: 'Looked Up Air' })
+      }
+    }
+  )
+
+  it('by a paired computer before the sim PC’s own copy has reached it does not erase that copy', async () => {
     at('2026-12-02T10:00:00Z')
-    createAircraft(second.db, { ...BARE, operator: 'British Airways' })
+    await syncOverLink(second, simPc)
+    const late = { registration: 'G-NEWW', icaoType: 'A35K' }
+    const onSimPc = createAircraft(simPc.db, late)
+    updateAircraft(simPc.db, { ...late, ...SIM_PC_DETAILS, id: onSimPc.id })
 
     at('2026-12-03T10:00:00Z')
+    addOnSecond(second, { ...late, simbriefType: 'A35K' })
     await syncOverLink(second, simPc)
     await syncOverLink(second, simPc)
 
     for (const computer of [simPc, second]) {
-      expect(listAircraft(computer.db)).toHaveLength(1)
-      expect(listAircraft(computer.db)[0]).toMatchObject({ ...SIM_PC_DETAILS, operator: 'British Airways' })
+      expect(listAircraft(computer.db).find((a) => a.registration === 'G-NEWW')).toMatchObject(SIM_PC_DETAILS)
     }
   })
 })

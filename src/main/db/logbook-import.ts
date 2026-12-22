@@ -67,7 +67,7 @@ export function importFlightRows(db: WingLogDb, rows: ImportRow[]): LogbookImpor
     // entry so the import doesn't skip almost everything; flesh it out in Fleet later.
     let aircraft = getAircraftByRegistration(db, registration)
     if (!aircraft) {
-      aircraft = createAircraft(db, { registration, icaoType }, { imported: true })
+      aircraft = createAircraft(db, { registration, icaoType }, { fillsGapsOnly: true })
       summary.aircraftCreated++
     }
 

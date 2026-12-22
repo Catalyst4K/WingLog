@@ -104,7 +104,7 @@ describe('field times', () => {
   })
 
   it('gives an imported aircraft and flight no times, so they only fill what another computer lacks', () => {
-    const plane = createAircraft(db, { registration: 'G-TEST', icaoType: 'A35K' }, { imported: true })
+    const plane = createAircraft(db, { registration: 'G-TEST', icaoType: 'A35K' }, { fillsGapsOnly: true })
     const trip = createHistoricalFlight(db, {
       aircraftId: plane.id,
       depIcao: 'EGLL',

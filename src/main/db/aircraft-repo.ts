@@ -147,10 +147,13 @@ export function getAircraftIdByUuid(db: WingLogDb, uuid: string): number | undef
  * @returns The uuid, or undefined when there is no such aircraft.
  */
 export function getAircraftUuidByRegistration(db: WingLogDb, registration: string): string | undefined {
-  return (
-    db.select({ uuid: aircraft.uuid }).from(aircraft).where(eq(aircraft.registration, registration)).get()
-      ?.uuid ?? undefined
-  )
+  const all = db.select({ uuid: aircraft.uuid, registration: aircraft.registration }).from(aircraft).all()
+  const wanted = registration.toUpperCase()
+  // As typed first: two rows that differ only by case can exist on one computer, and each is then its own.
+  const found =
+    all.find((row) => row.registration === registration) ??
+    all.find((row) => row.registration.toUpperCase() === wanted)
+  return found?.uuid ?? undefined
 }
 
 /** The reverse of getAircraftIdByUuid — sync-engine.ts's push side needs an aircraft's
@@ -174,15 +177,16 @@ export function getAircraftUuidById(db: WingLogDb, id: number): string | null | 
  * @param db The database.
  * @param input The aircraft, already validated.
  * @param options How it came.
- * @param options.imported True for a row read from a file: it then only fills what another computer's copy lacks, and never replaces a
- *   value recorded there (sync merges by field time, and an import's fields have none).
+ * @param options.fillsGapsOnly True for a row read from a file, or added on a second computer: it then only fills what another computer's
+ *   copy lacks, and never replaces a value recorded there (sync merges by field time, and such a row's fields have none). A later edit
+ *   is timed as usual.
  * @returns The new aircraft.
  * @throws When `input.airlineId` names an airline that doesn't exist or is deleted.
  */
 export function createAircraft(
   db: WingLogDb,
   input: NewAircraft,
-  options: { imported?: boolean } = {}
+  options: { fillsGapsOnly?: boolean } = {}
 ): Aircraft {
   checkAirlineExists(db, input.airlineId)
   const [row] = db
@@ -191,7 +195,7 @@ export function createAircraft(
       ...input,
       uuid: randomUUID(),
       updatedAt: new Date().toISOString(),
-      ...(options.imported ? { fieldTimes: '{}' } : {})
+      ...(options.fillsGapsOnly ? { fieldTimes: '{}' } : {})
     })
     .returning()
     .all()

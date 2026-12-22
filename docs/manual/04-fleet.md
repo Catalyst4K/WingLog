@@ -18,7 +18,8 @@ tabs.
 The **Location** column shows where each aircraft is, updated when a flight ends there.
 
 On a [second computer](09-two-computers.md), an aircraft you add reaches the sim PC once the two are
-paired. If the sim PC already has that registration, the two become one aircraft.
+paired. If the sim PC already has that registration, the two become one aircraft and the sim PC's details are kept; an aircraft it
+had retired or replaced stays that way.
 
 ## Where the photos come from
 
