@@ -1,5 +1,5 @@
 /** The error for a database update that could not be applied, said in the person's own language. */
-import { createDb } from './db/client'
+import { createDb, type WingLogDbHandle } from './db/client'
 import { getAppLanguage } from './db/settings-repo'
 import { setMainLanguage, t } from './i18n'
 import { logger } from './logging/logger'
@@ -12,12 +12,15 @@ import { rootReason, UpgradeFailedError } from './startup-error'
  * @param systemLocale The operating system's language, for a "same as the system" setting.
  */
 export function useSavedLanguage(dbPath: string, systemLocale: string): void {
+  let handle: WingLogDbHandle | undefined
   try {
-    const { db, sqlite } = createDb(dbPath)
-    setMainLanguage(getAppLanguage(db), systemLocale)
-    sqlite.close()
+    handle = createDb(dbPath)
+    setMainLanguage(getAppLanguage(handle.db), systemLocale)
   } catch (error) {
     logger.warn('Could not read the language for the error message:', error)
+  } finally {
+    // A read that fails must not leave the file open: Windows then refuses to delete or replace it.
+    handle?.sqlite.close()
   }
 }
 
