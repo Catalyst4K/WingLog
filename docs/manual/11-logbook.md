@@ -1,7 +1,8 @@
 # Logbook
 
 Every completed flight lands in the Logbook. The top of the page shows your totals: flights, flight
-hours and miles flown.
+hours and miles flown. Dates and times of finished flights are in UTC; to see them in this computer's
+time instead, choose **Local** under **Settings → General → Units → Flight times**.
 
 If you run your own airlines ([Fleet](04-fleet.md)), choose **All**, **Personal** or an airline along the top. An airline's page lists
 the flights flown for it, from the date of its first flight, and its Stats cover only those flights. Home's totals always count every
@@ -15,6 +16,8 @@ landing. A record WingLog can't work out yet is left out. Beside the list (or un
 window) are your flights over the last 12 months, your most flown routes and your aircraft types.
 Click your longest flight, first flight or smoothest landing to open it. The records marked with a dot
 take turns on Home, one each time you open it.
+
+![The Stats tab](images/logbook-stats.png)
 
 ## Flights and Landings
 
@@ -55,7 +58,13 @@ where on the runway you touched down. Landings at airfields missing from WingLog
 
 ### Landing score
 
-Each landing gets a score out of 100. **Score breakdown** shows exactly where points went:
+Each landing gets a score out of 100. The score is kept with the landing, and worked out again if
+something it depends on changes, such as the aircraft's type. A landing that hasn't been scored shows
+a dash in the lists and **Not scored yet** on its landing card. With
+[two computers](09-two-computers.md), the sim PC does the scoring and the second computer shows its
+scores.
+
+**Score breakdown** shows exactly where points went:
 
 | Category | Points |
 |---|---|

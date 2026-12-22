@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { test, expect, type Page, type ElectronApplication } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { launchApp } from './launch-app'
 import { FakeBeyondAtcServer, LARGE_REAL_SNAPSHOT } from './beyondatc-server'
 import { FakeGsxRemoteServer, VHHH_BOOT_SNAPSHOT } from './gsx-remote-server'
@@ -20,18 +20,13 @@ import { electronBinary } from './electron-binary'
 // For a look at the whole UI rather than the manual: WINGLOG_SHOTS_OUT picks the folder and WINGLOG_SHOTS_THEME (light or dark) the theme.
 const OUT = process.env.WINGLOG_SHOTS_OUT ?? join(process.cwd(), 'docs', 'manual', 'images')
 const THEME: 'light' | 'dark' = process.env.WINGLOG_SHOTS_THEME === 'dark' ? 'dark' : 'light'
-const WIDTH = 1440
-const HEIGHT = 900
+// The page's size, set on the page itself: a window's borders differ between Windows and macOS, and a small
+// screen holds the window smaller than this.
+const WIDTH = 1424
+const HEIGHT = 861
 
-async function prepare(app: ElectronApplication, page: Page): Promise<void> {
-  await app.evaluate(
-    ({ BrowserWindow }, size) => {
-      const win = BrowserWindow.getAllWindows()[0]!
-      win.setSize(size.width, size.height)
-      win.center()
-    },
-    { width: WIDTH, height: HEIGHT }
-  )
+async function prepare(page: Page): Promise<void> {
+  await page.setViewportSize({ width: WIDTH, height: HEIGHT })
   // Light theme for print (or dark, for a look at it). App reads the theme at start, so reload to apply it.
   await page.evaluate((theme) => (globalThis as unknown as Window).winglog.settingsSetTheme(theme), THEME)
   await page.reload()
@@ -41,10 +36,17 @@ async function prepare(app: ElectronApplication, page: Page): Promise<void> {
 async function shot(page: Page, name: string): Promise<void> {
   // Let maps and charts settle before capturing.
   await page.waitForTimeout(1500)
-  await page.screenshot({ path: join(OUT, `${name}.png`) })
+  // One pixel for each CSS pixel, so a Retina screen gives the same size of picture as the PC.
+  await page.screenshot({ path: join(OUT, `${name}.png`), scale: 'css' })
 }
 
-function seededProfile(): string {
+/**
+ * A fresh profile with the committed replay flights in its logbook.
+ *
+ * @param globeRoutes Whether to add a few long imported routes, so Home's globe and Stats have more to show.
+ * @returns The profile's folder.
+ */
+function seededProfile(globeRoutes = false): string {
   const dir = mkdtempSync(join(tmpdir(), 'winglog-manual-shots-'))
   const electronBin = electronBinary()
   execFileSync(
@@ -57,7 +59,12 @@ function seededProfile(): string {
       'src/main/tracking/seed-e2e-completed-flight.test.ts'
     ],
     {
-      env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', WINGLOG_E2E_SEED_DB_PATH: join(dir, 'winglog.db') },
+      env: {
+        ...process.env,
+        ELECTRON_RUN_AS_NODE: '1',
+        WINGLOG_E2E_SEED_DB_PATH: join(dir, 'winglog.db'),
+        WINGLOG_E2E_GLOBE_ROUTES: globeRoutes ? '1' : '0'
+      },
       stdio: 'inherit'
     }
   )
@@ -80,12 +87,15 @@ const DEMO_CLEARANCE = [
   'CommsState: {"mode": "ready", "text": ""}'
 ]
 
+/** A transparent 1×1 GIF. */
+const BLANK_ICON = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
+
 test.beforeAll(() => mkdirSync(OUT, { recursive: true }))
 
 test('first-launch setup', async () => {
-  const { app, window: page, cleanup } = await launchApp({ keepSetup: true })
+  const { window: page, cleanup } = await launchApp({ keepSetup: true })
   try {
-    await prepare(app, page)
+    await prepare(page)
     await expect(page.getByRole('dialog', { name: 'Welcome to WingLog' })).toBeVisible()
     await shot(page, 'setup-welcome')
     await page.getByRole('button', { name: 'Get started' }).click()
@@ -100,9 +110,9 @@ test('first-launch setup', async () => {
 
 test('fleet, logbook and settings on a seeded profile', async () => {
   const userDataDir = seededProfile()
-  const { app, window: page, cleanup } = await launchApp({ userDataDir })
+  const { window: page, cleanup } = await launchApp({ userDataDir })
   try {
-    await prepare(app, page)
+    await prepare(page)
     // A small demo fleet alongside the seeded G-TEST.
     await page.evaluate(async () => {
       const api = (globalThis as unknown as Window).winglog
@@ -163,6 +173,32 @@ test('fleet, logbook and settings on a seeded profile', async () => {
   }
 })
 
+test('Home and the Logbook statistics', async () => {
+  const userDataDir = seededProfile(true)
+  const { window: page, cleanup } = await launchApp({ userDataDir })
+  try {
+    await prepare(page)
+    // Without the seed's circuits flight, which ends in a crash: not the landing to open the manual on.
+    await page.evaluate(async () => {
+      const api = (globalThis as unknown as Window).winglog
+      for (const flight of await api.flightList()) {
+        if (flight.depIcao === 'VHHH') await api.flightDelete(flight.id)
+      }
+    })
+    await page.reload()
+    await expect(page.getByRole('img', { name: /routes? on the globe/ })).toBeVisible()
+    // The globe draws its land after the page is up.
+    await page.waitForTimeout(3000)
+    await shot(page, 'home')
+    await page.getByRole('button', { name: /flights/ }).click()
+    await expect(page.getByRole('heading', { name: 'Records' })).toBeVisible()
+    await shot(page, 'logbook-stats')
+  } finally {
+    await cleanup()
+    rmSync(userDataDir, { recursive: true, force: true })
+  }
+})
+
 /** A plan and a weather report for the Dispatch screen, the way SimBrief and aviationweather.gov would give them (Hong Kong to Heathrow). */
 const DEMO_OFP = {
   ofpId: 'demo-ofp',
@@ -202,7 +238,7 @@ test('the Dispatch page with a fetched plan', async () => {
   const userDataDir = seededProfile()
   const { app, window: page, cleanup } = await launchApp({ userDataDir })
   try {
-    await prepare(app, page)
+    await prepare(page)
     await page.evaluate(() =>
       (globalThis as unknown as Window).winglog.aircraftCreate({
         registration: 'G-WLHV',
@@ -240,11 +276,7 @@ test('the Dispatch page with a fetched plan', async () => {
 
 test('a live free flight on Track', async () => {
   const fixturePath = join(process.cwd(), 'src/main/tracking/__fixtures__/short-hop-egll-egcc.ndjson')
-  const {
-    app,
-    window: page,
-    cleanup
-  } = await launchApp({
+  const { window: page, cleanup } = await launchApp({
     env: {
       WINGLOG_E2E_FIXTURE: fixturePath,
       WINGLOG_E2E_REPLAY_MODE: 'paced',
@@ -252,7 +284,7 @@ test('a live free flight on Track', async () => {
     }
   })
   try {
-    await prepare(app, page)
+    await prepare(page)
     await page.getByRole('tab', { name: 'Track' }).click()
     await page.getByRole('button', { name: 'Free flight' }).click()
     await page.getByRole('button', { name: 'Start tracking' }).click()
@@ -269,9 +301,9 @@ test('a live free flight on Track', async () => {
 
 test('the BeyondATC page', async () => {
   const server = await FakeBeyondAtcServer.start()
-  const { app, window: page, cleanup } = await launchApp({ env: server.env })
+  const { window: page, cleanup } = await launchApp({ env: server.env })
   try {
-    await prepare(app, page)
+    await prepare(page)
     await page.evaluate(() =>
       (globalThis as unknown as Window).winglog.settingsSetBeyondAtc({ enabled: true, host: '127.0.0.1' })
     )
@@ -290,9 +322,9 @@ test('the BeyondATC page', async () => {
 
 test('the Ground services page', async () => {
   const server = await FakeGsxRemoteServer.start()
-  const { app, window: page, cleanup } = await launchApp()
+  const { window: page, cleanup } = await launchApp()
   try {
-    await prepare(app, page)
+    await prepare(page)
     await page.evaluate(
       (port) =>
         (globalThis as unknown as Window).winglog.settingsSetGsxRemote({
@@ -303,7 +335,11 @@ test('the Ground services page', async () => {
       server.port
     )
     await server.waitForConnection()
-    server.sendSnapshot(VHHH_BOOT_SNAPSHOT)
+    // The fake's command icons aren't real pictures, and WingLog ships none of GSX's: show blanks, not broken ones.
+    const commandIcons = Object.fromEntries(
+      Object.keys(VHHH_BOOT_SNAPSHOT.commandIcons).map((key) => [key, BLANK_ICON])
+    )
+    server.sendSnapshot({ ...VHHH_BOOT_SNAPSHOT, commandIcons })
     await page.reload()
     await page.getByRole('tab', { name: 'Ground services' }).click()
     await expect(page.getByText('GSX Menu')).toBeVisible()

@@ -55,6 +55,10 @@ it. Nothing recorded before it closed is lost.
   off. It connects again by itself when WingLog is back.
 - A scanned QR code that does nothing has run out. Press **Add a device** for a new one.
 
+## The second computer won't connect
+
+See [If they won't connect](09-two-computers.md#if-they-wont-connect).
+
 ## The taxi chart is empty
 
 WingLog reads the taxiways of your flight's airports (departure, arrival and alternate) from the sim as soon as the sim is running

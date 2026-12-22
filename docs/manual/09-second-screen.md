@@ -18,8 +18,9 @@ WingLog listens on one address on your home network only, never on anything else
 
 Every device has to be paired once, with a code only this PC shows.
 
-1. On **Settings → Devices**, press **Add a device**. It shows a QR code, the page's address and a
-   six-digit code. (If phones and tablets were off, choosing to add one turns them on.)
+1. On **Settings → Devices**, press **Add a device** and choose **A phone or tablet**. It shows a QR
+   code, the page's address and a six-digit code. (If phones and tablets were off, choosing to add one
+   turns them on.)
 2. On the phone, **scan the QR code** with the camera: the page opens and pairs by itself. Or open
    the address by hand and type the six-digit code.
 3. When the phone has paired, WingLog says so: press **Done**. The phone remembers the pairing, so
@@ -29,7 +30,7 @@ The code works once and closes after 5 minutes. While the window is open WingLog
 expired code with a new one. Press **Close** to stop pairing. To pair another device, press **Add a
 device** again.
 
-**Paired with this PC** lists every phone and tablet, with a green light while it is connected, or
+**Paired with this PC** lists everything paired, with a green light while a device is connected, or
 when it last connected. **Rename** gives a device a name you'll recognise. **Remove** asks first, then
 sends the device back to the pairing screen straight away: it will need to pair again.
 

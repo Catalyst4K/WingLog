@@ -25,6 +25,9 @@ you have them.
 ## Home
 
 WingLog opens on **Home**, unless a flight is planned or in progress, when it opens on **Track**.
+
+![Home: your totals, a globe of the routes you have flown, and your last flight](images/home.png)
+
 Behind everything is a globe with a line for every route in your logbook; the more often you have flown
 a route, the stronger its line. Drag the globe to turn it, scroll or pinch to zoom, and double-click
 to return to the opening view. In a narrow window, scrolling moves the page; hold Ctrl while
@@ -41,16 +44,17 @@ scrolling, or pinch, to zoom.
 
 ## Requirements
 
-- Windows 10 or 11, 64-bit.
+- Windows 10 or 11, 64-bit, for the PC that runs the sim. A second computer can be a Mac or another
+  Windows PC (see [WingLog on two computers](09-two-computers.md)).
 - Microsoft Flight Simulator 2024 for live tracking. Fleet, Dispatch and the Logbook work without
   the sim running.
 - A free SimBrief account for flight planning.
 - Optional: GSX Pro, BeyondATC.
 
-## Your data stays on your PC
+## Your data stays on your computers
 
-Your fleet and logbook live in a database on your own computer. WingLog only goes online for the
-features that need it:
+Your fleet and logbook live in a database on your own computer (and, with two computers, a copy on
+each, kept in step over your home network). WingLog only goes online for the features that need it:
 
 | What | When | What's sent |
 |---|---|---|

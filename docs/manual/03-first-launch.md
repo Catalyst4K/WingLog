@@ -30,7 +30,8 @@ address and code the sim PC shows. Your fleet and logbook arrive from the sim PC
 paired, so don't add or import them on the second computer first: until then its empty **Fleet** and
 **Logbook** offer **Connect to a sim PC**, and there is no **New aircraft** button.
 
-You can change which computer this is later, under **Settings → Devices → This computer**.
+You can change which computer this is later, under **Settings → Devices → This computer**. Pairing and
+using the two together is covered in [WingLog on two computers](09-two-computers.md).
 
 ## About the add-ons step
 

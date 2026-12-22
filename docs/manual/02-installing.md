@@ -2,6 +2,9 @@
 
 ## Installing
 
+These steps are for Windows. To install on a Mac as a second computer, see
+[WingLog on two computers](09-two-computers.md).
+
 1. Download the installer, `WingLog-<version>-win-x64.exe`, from WingLog's GitHub releases page or
    from flightsim.to. Both always carry the same version.
 2. Run it. You can choose where WingLog is installed.
