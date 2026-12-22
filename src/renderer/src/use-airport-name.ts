@@ -1,7 +1,23 @@
-/** The name of the airport typed into a Dispatch field, shown quietly under it. */
+/** An airport's name from its code: under a Dispatch field as it is typed, and in a Logbook flight's headline. */
 
 import { useEffect, useState } from 'react'
 import { winglogApi } from './data/winglog-api'
+import { runAsync } from './report-error'
+
+/**
+ * The name of an airport.
+ *
+ * @param icao Its code.
+ * @returns The name, or null when the code is not a known airport or the lookup failed (a name is a courtesy).
+ */
+export function airportName(icao: string): Promise<string | null> {
+  const code = icao.trim().toUpperCase()
+  if (code.length !== 4) return Promise.resolve(null)
+  return Promise.resolve()
+    .then(() => winglogApi().airportSearch(code))
+    .then((options) => options.find((o) => o.icao === code)?.name ?? null)
+    .catch(() => null)
+}
 
 /**
  * Looks the airport up once the code is four letters long.
@@ -17,15 +33,12 @@ export function useAirportName(icao: string): string | null {
     let cancelled = false
     // Deferred a tick so the update runs in a timer callback, and so typing the fourth letter and the lookup do not race.
     const timer = setTimeout(() => {
-      Promise.resolve()
-        .then(() => winglogApi().airportSearch(code))
-        .then((options) => {
-          if (cancelled) return
-          const hit = options.find((o) => o.icao === code)
-          setFound(hit ? { icao: code, name: hit.name } : null)
+      runAsync(
+        'useAirportName',
+        airportName(code).then((name) => {
+          if (!cancelled) setFound(name === null ? null : { icao: code, name })
         })
-        // A name is a courtesy: a failed lookup leaves the field as it is.
-        .catch(() => undefined)
+      )
     }, 250)
     return () => {
       cancelled = true

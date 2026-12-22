@@ -267,6 +267,43 @@ test('a flight is a map page: the sheet scrolls up over the map, which stays put
   }
 })
 
+// v2-polish step 4: the headline grew when the airports' names arrived after the page, and the map framed the flight a second time.
+test('a flight’s headline is the same size from the moment it shows, at a wide and a narrow window', async () => {
+  const { app, window, cleanup } = await launchApp({ userDataDir })
+  try {
+    for (const width of [1280, 760]) {
+      await app.evaluate(
+        ({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0]!.setContentSize(w, 900),
+        width
+      )
+      await window.getByRole('tab', { name: 'Logbook' }).click()
+      const row = window.getByRole('row', { name: /EGLL.*EGCC/ })
+      await expect(row).toBeVisible()
+      // Every size the headline takes, sampled on each frame from before the click.
+      await window.evaluate(() => {
+        const sizes = new Set<string>()
+        ;(globalThis as { headlineSizes?: Set<string> }).headlineSizes = sizes
+        const sample = (): void => {
+          const headline = document.querySelector<HTMLElement>('[data-testid=flight-headline]')
+          if (headline) sizes.add(`${headline.offsetWidth}x${headline.offsetHeight}`)
+          requestAnimationFrame(sample)
+        }
+        sample()
+      })
+      await row.click()
+      await expect(window.getByTestId('flight-headline')).toContainText(/Heathrow.* to .*Manchester/)
+      await expect(window.locator('.maplibregl-marker')).toBeVisible()
+      const sizes = await window.evaluate(() => [
+        ...((globalThis as { headlineSizes?: Set<string> }).headlineSizes ?? [])
+      ])
+      expect(sizes).toHaveLength(1)
+      await window.getByRole('button', { name: 'Back to Logbook' }).click()
+    }
+  } finally {
+    await cleanup()
+  }
+})
+
 test('browses to a completed flight, sees its landing/track detail, and deletes it', async () => {
   const { window, cleanup } = await launchApp({ userDataDir })
   try {
