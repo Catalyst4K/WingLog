@@ -71,7 +71,7 @@
       "moreInfoFor": "{{label}} 자세히 보기",
       "flightTimes": "비행 시각",
       "localTime": "이 PC 시각",
-      "flightTimesHint": "완료한 비행(로그북, 항공기 페이지, 홈, 통계)에 적용됩니다. 운항 일정, 운항 계획, 비행 기록은 UTC를 유지합니다. ‘이 PC 시각’은 이 컴퓨터의 시각입니다."
+      "flightTimesHint": "완료한 비행(로그북, 항공기 페이지, 홈, 통계)에 적용됩니다. 운항 일정, 운항 계획, 비행 기록은 UTC를 유지합니다. ‘이 PC 시각’은 이 컴퓨터의 시간대를 따릅니다."
     },
     "tracking": {
       "cardTitle": "비행 기록",

@@ -1086,7 +1086,7 @@
       "date": "Data",
       "flight": "Volo",
       "airport": "Aeroporto / Pista",
-      "aircraft": "Aeromobile",
+      "aircraft": "Aereo",
       "touchdownRate": "Velocità al tocco",
       "gForce": "Fattore di carico",
       "score": "Punteggio"

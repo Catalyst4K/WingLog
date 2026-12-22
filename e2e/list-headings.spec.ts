@@ -64,7 +64,7 @@ async function spilling(page: Page, selector: string): Promise<string[]> {
 }
 
 test('no list heading overlaps another or is cut off, in any language or width', async () => {
-  test.setTimeout(240_000)
+  test.setTimeout(600_000)
   const userDataDir = mkdtempSync(join(tmpdir(), 'winglog-e2e-headings-'))
   try {
     execFileSync(
@@ -98,6 +98,7 @@ test('no list heading overlaps another or is cut off, in any language or width',
         })
       })
       const found: string[] = []
+      let sortedChecks = 0
       for (const locale of LOCALES) {
         await page.evaluate((language) => window.winglog.settingsSetAppLanguage(language), locale)
         await page.reload()
@@ -112,19 +113,33 @@ test('no list heading overlaps another or is cut off, in any language or width',
             const faults = [...(await overlaps(page, selector)), ...(await spilling(page, selector))]
             for (const fault of faults) found.push(`${locale} ${width} ${list}: ${fault}`)
           }
+          /** Sorting by a column adds an arrow to its heading, so each one is checked while it has it. */
+          const sorted = async (list: string, selector: string) => {
+            await at(list, selector)
+            const headings = page.locator(selector)
+            for (let i = 0; i < (await headings.count()); i++) {
+              const box = await headings.nth(i).boundingBox()
+              if (!box || box.width <= 1 || !(await headings.nth(i).textContent())) continue
+              await headings.nth(i).click()
+              if (await headings.nth(i).getAttribute('aria-sort')) sortedChecks++
+              await at(`${list}, sorted by column ${i + 1}`, selector)
+            }
+          }
           const open = async (tab: string) => page.locator(`[id$="-trigger-${tab}"]`).click()
           await open('fleet')
-          await at('Fleet', 'thead th')
+          await sorted('Fleet', 'thead th')
           await open('schedule')
-          await at('Schedule', '[data-testid="schedule-headings"] > span')
+          await sorted('Schedule', '[data-testid="schedule-headings"] > span')
           await open('logbook')
           await open('flights')
-          await at('Flights', 'thead th')
+          await sorted('Flights', 'thead th')
           await open('landings')
-          await at('Landings', 'thead th')
+          await sorted('Landings', 'thead th')
         }
       }
       expect(found).toEqual([])
+      // The sorted checks really had an arrow to measure.
+      expect(sortedChecks).toBeGreaterThan(LOCALES.length * WIDTHS.length)
     } finally {
       await cleanup()
     }

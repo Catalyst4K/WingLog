@@ -1098,7 +1098,7 @@
       "route": "Маршрут",
       "aircraft": "Літак",
       "block": "Блок-час",
-      "fuelBurn": "Паливо",
+      "fuelBurn": "Пальне",
       "landingScore": "Оцінка посадки"
     },
     "landingSortColumns": {
