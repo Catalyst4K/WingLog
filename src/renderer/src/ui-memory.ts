@@ -31,6 +31,8 @@ export interface UiMemory {
   trackDetailsOpen: boolean
   /** Whether Track's route profile is open over the map (closed by default). */
   routeProfileOpen: boolean
+  /** The aircraft the pilot picked in Dispatch, and the plan it was picked for. */
+  dispatchAircraft: { ofpId: string; aircraftId: number } | null
   /** The airfield list, fetched once (~43k rows), so it isn't sent over IPC again. */
   vfrAirfields: Airfield[] | null
 }
@@ -48,6 +50,7 @@ function initial(): UiMemory {
     mapKeyOpen: false,
     trackDetailsOpen: false,
     routeProfileOpen: false,
+    dispatchAircraft: null,
     vfrAirfields: null
   }
 }

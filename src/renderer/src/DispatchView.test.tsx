@@ -1115,6 +1115,35 @@ describe('DispatchView', () => {
     })
   })
 
+  describe('the aircraft of a plan', () => {
+    const second = () => makeAircraft({ id: 2, registration: 'G-EFGH' })
+
+    it('follows the next plan’s match rather than keeping the last one', async () => {
+      const dispatchFetchOfp = vi
+        .fn()
+        .mockResolvedValueOnce(makeOfp({ matchedAircraftId: 1 }))
+        .mockResolvedValueOnce(makeOfp({ ofpId: 'next', matchedAircraftId: 2 }))
+      const flightCreate = vi.fn().mockResolvedValue(makeFlight())
+      window.winglog = createWinglog({
+        aircraftList: vi.fn().mockResolvedValue([makeAircraft(), second()]),
+        dispatchFetchOfp,
+        flightCreate,
+        trackingGetActive: vi.fn().mockResolvedValue(null),
+        flightList: vi.fn().mockResolvedValue([])
+      })
+      const user = userEvent.setup()
+      render(<Harness />)
+      await user.click(screen.getByRole('button', { name: 'Fetch latest OFP' }))
+      await screen.findByRole('button', { name: 'Fly' })
+      await user.click(screen.getByRole('button', { name: 'Fetch latest OFP' }))
+      await waitFor(() => expect(dispatchFetchOfp).toHaveBeenCalledTimes(2))
+      await user.click(screen.getByRole('button', { name: 'Fly' }))
+      await waitFor(() =>
+        expect(flightCreate).toHaveBeenCalledWith(expect.objectContaining({ aircraftId: 2 }))
+      )
+    })
+  })
+
   describe('flying a plan', () => {
     async function loadOfpAndPickAircraft(): Promise<void> {
       const user = userEvent.setup()

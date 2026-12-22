@@ -36,7 +36,8 @@ export function useAccountRecovery(setStatus: Dispatch<SetStateAction<SyncStatus
    * @param err What the call threw.
    */
   function resetError(err: unknown): void {
-    if (err instanceof Error && err.message === 'not found')
+    // Electron puts its own words in front of what the main process threw.
+    if (err instanceof Error && /(^|Error: )not found$/.test(err.message))
       toast.error(t('settingsView.cloudSync.resetUnavailable'))
     else toastError(err)
   }

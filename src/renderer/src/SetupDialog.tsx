@@ -260,6 +260,15 @@ function SimbriefStep(): React.JSX.Element {
             setUsername(e.target.value)
             setSaved(false)
           }}
+          // Pressing Next without Save keeps what was typed, as the other steps do.
+          onBlur={() => {
+            if (username.trim() !== '' && !saved) {
+              runAsync(
+                'SetupDialog save SimBrief username',
+                winglogApi().settingsSetSimbriefUsername(username.trim())
+              )
+            }
+          }}
         />
         <Button type="submit" variant="outline" disabled={username.trim() === ''}>
           {t('setup.simbrief.save')}
