@@ -1118,6 +1118,39 @@ describe('DispatchView', () => {
   describe('the aircraft of a plan', () => {
     const second = () => makeAircraft({ id: 2, registration: 'G-EFGH' })
 
+    it('keeps the aircraft picked in the plan form when Dispatch is left and opened again', async () => {
+      const flightCreate = vi.fn().mockResolvedValue(makeFlight())
+      window.winglog = createWinglog({
+        aircraftList: vi.fn().mockResolvedValue([makeAircraft(), second()]),
+        dispatchFetchOfp: vi.fn().mockResolvedValue(makeOfp({ matchedAircraftId: 1 })),
+        flightCreate,
+        trackingGetActive: vi.fn().mockResolvedValue(null),
+        flightList: vi.fn().mockResolvedValue([])
+      })
+      const user = userEvent.setup()
+      function Tabbed(): React.JSX.Element {
+        const [ofp, setOfp] = useState<DispatchOfp | null>(null)
+        const [shown, setShown] = useState(true)
+        return (
+          <>
+            <button onClick={() => setShown((was) => !was)}>switch tab</button>
+            {shown && <Harness initialOfp={ofp} onOfpChangeSpy={setOfp} />}
+          </>
+        )
+      }
+      render(<Tabbed />)
+      await user.click(selectTriggerNear('Aircraft'))
+      await user.click(await screen.findByRole('option', { name: /G-EFGH/ }))
+      await user.click(screen.getByRole('button', { name: 'Fetch latest OFP' }))
+      await screen.findByRole('button', { name: 'Fly' })
+      await user.click(screen.getByRole('button', { name: 'switch tab' }))
+      await user.click(screen.getByRole('button', { name: 'switch tab' }))
+      await user.click(await screen.findByRole('button', { name: 'Fly' }))
+      await waitFor(() =>
+        expect(flightCreate).toHaveBeenCalledWith(expect.objectContaining({ aircraftId: 2 }))
+      )
+    })
+
     it('follows the next plan’s match rather than keeping the last one', async () => {
       const dispatchFetchOfp = vi
         .fn()

@@ -153,6 +153,9 @@ export function DispatchView(props: {
     // registration-match heuristic — that heuristic stays as a fallback for anyone who
     // fetches without going through that panel first.
     const aircraftId = (picked.current ? selectedAircraftId : null) ?? fetched.matchedAircraftId
+    // The pilot's pick goes with this plan too, so leaving Dispatch does not put the match in its place.
+    if (picked.current && aircraftId != null)
+      uiMemory().dispatchAircraft = { ofpId: fetched.ofpId, aircraftId }
     setSelectedAircraftId(aircraftId)
 
     const matched = aircraftId != null ? aircraft.find((a) => a.id === aircraftId) : undefined

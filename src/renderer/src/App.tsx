@@ -334,8 +334,11 @@ export default function App(): React.JSX.Element {
   return (
     <FlightTimesContext.Provider value={settings.flightTimes}>
       <SkyGround background={settings.background} dark={settings.dark}>
-        <ErrorBoundary name="banners" quiet>
+        {/* Apart from the banners: closing during a flight waits for this one's answer. */}
+        <ErrorBoundary name="close-question" quiet>
           <CloseConfirm />
+        </ErrorBoundary>
+        <ErrorBoundary name="banners" quiet>
           <StorageBanner />
           <UpdateBanner airborne={airborne} />
         </ErrorBoundary>
