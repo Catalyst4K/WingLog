@@ -17,8 +17,8 @@ vi.mock('electron', () => {
   const picture = {
     isEmpty: () => chosen.empty,
     getSize: () => ({ width: 300, height: 200 }),
-    crop: vi.fn(() => picture),
     resize: vi.fn(() => picture),
+    toBitmap: () => Buffer.alloc(128 * 128 * 4),
     toPNG: () => Buffer.alloc(chosen.pngBytes, 1)
   }
   return {
@@ -27,7 +27,8 @@ vi.mock('electron', () => {
       createFromBuffer: (bytes: Buffer) => {
         decode(bytes)
         return picture
-      }
+      },
+      createFromBitmap: () => picture
     }
   }
 })

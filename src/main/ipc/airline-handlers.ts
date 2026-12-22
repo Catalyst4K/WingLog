@@ -4,6 +4,7 @@ import { IpcChannels, type NewAirline } from '@shared/ipc'
 import { isRetired } from '@shared/aircraft'
 import { getLiveAircraftById, updateAircraft } from '../db/aircraft-repo'
 import { AIRLINE_LOGO_MAX_BYTES } from '../airlines/stored-logo'
+import { airlineLogoPng } from './airline-logo'
 import { CUSTOM_PHOTO_MAX_FILE_BYTES } from '@shared/aircraft-photo'
 import { readLimitedFile } from '../db/import-limits'
 import {
@@ -77,17 +78,7 @@ export function registerAirlineHandlers(
       throw new Error(t('errors.photoUnreadable'))
     const image = nativeImage.createFromBuffer(bytes)
     if (image.isEmpty()) throw new Error(t('errors.photoUnreadable'))
-    const { width, height } = image.getSize()
-    const side = Math.min(width, height)
-    const png = image
-      .crop({
-        x: Math.floor((width - side) / 2),
-        y: Math.floor((height - side) / 2),
-        width: side,
-        height: side
-      })
-      .resize({ width: 128, height: 128, quality: 'best' })
-      .toPNG()
+    const png = airlineLogoPng(image)
     if (!png.length || png.length > AIRLINE_LOGO_MAX_BYTES) throw new Error(t('errors.photoTooDetailed'))
     picked = 'data:image/png;base64,' + png.toString('base64')
     return picked
