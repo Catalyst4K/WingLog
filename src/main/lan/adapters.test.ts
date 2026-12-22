@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { NetworkInterfaceInfo } from 'node:os'
-import { chooseAddress, isPrivateIpv4, listLanAddresses } from './adapters'
+import { chooseAddress, isPrivateIpv4, listLanAddresses, keepsAddress, type LanAddress } from './adapters'
 
 function ipv4(address: string, internal = false): NetworkInterfaceInfo {
   return {
@@ -80,6 +80,43 @@ describe('listLanAddresses', () => {
     expect(listLanAddresses({})).toEqual([])
     expect(listLanAddresses({ Ethernet: undefined })).toEqual([])
     expect(listLanAddresses({ Ethernet: [ipv4('8.8.8.8')] })).toEqual([])
+  })
+})
+
+describe('keepsAddress', () => {
+  const on = (adapters: Record<string, string>): LanAddress[] =>
+    listLanAddresses(
+      Object.fromEntries(
+        Object.entries(adapters).map(([name, address]) => [
+          name,
+          [
+            {
+              address,
+              netmask: '255.255.255.0',
+              family: 'IPv4',
+              mac: '00',
+              internal: false,
+              cidr: `${address}/24`
+            }
+          ]
+        ])
+      )
+    )
+
+  it('stays while the address is still on a real adapter, whatever else has appeared', () => {
+    expect(keepsAddress(on({ Ethernet: '192.168.1.20', NordLynx: '10.5.0.2' }), '192.168.1.20')).toBe(true)
+  })
+
+  it('moves when the address has gone, is on a virtual adapter, or is link-local', () => {
+    expect(keepsAddress(on({ Ethernet: '192.168.1.21' }), '192.168.1.20')).toBe(false)
+    expect(keepsAddress(on({ NordLynx: '10.5.0.2' }), '10.5.0.2')).toBe(false)
+    expect(keepsAddress(on({ Ethernet: '169.254.3.4' }), '169.254.3.4')).toBe(false)
+  })
+
+  it('knows the VPNs whose adapter names do not say VPN', () => {
+    const names = ['NordLynx', 'WireGuard Tunnel', 'wg0', 'Mullvad', 'CloudflareWARP', 'Hamachi']
+    const listed = on(Object.fromEntries(names.map((name, i) => [name, `10.0.0.${i + 2}`])))
+    expect(listed.map((a) => a.kind)).toEqual(names.map(() => 'virtual'))
   })
 })
 

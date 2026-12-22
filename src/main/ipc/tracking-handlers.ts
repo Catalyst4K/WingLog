@@ -86,8 +86,14 @@ export function registerTrackingHandlers(ipcMain: IpcMain, deps: TrackingHandler
       input: { atcId: string; atcModel: string; title: string; latitude: number; longitude: number }
     ) => getFreeFlightPrefill((title) => getAircraftIdForTitle(db, title), input)
   )
-  ipcMain.handle(IpcChannels.trackingStop, () => deps.relay?.stop() ?? trackingController.stop())
-  ipcMain.handle(IpcChannels.trackingFinish, () => deps.relay?.finish() ?? trackingController.finish())
+  ipcMain.handle(
+    IpcChannels.trackingStop,
+    () => deps.relay?.stop(deps.mirroredActive?.()?.flightId) ?? trackingController.stop()
+  )
+  ipcMain.handle(
+    IpcChannels.trackingFinish,
+    () => deps.relay?.finish(deps.mirroredActive?.()?.flightId) ?? trackingController.finish()
+  )
   ipcMain.handle(
     IpcChannels.trackingGetActive,
     () => deps.mirroredActive?.() ?? trackingController.getActive() ?? null
@@ -263,6 +269,12 @@ export function registerFlightHandlers(ipcMain: IpcMain, deps: TrackingHandlerDe
     // Refuse to delete the flight currently being tracked out from under
     // TrackingController — stop() (same path flightCancel uses) first if it's the one.
     if (trackingController.getActive()?.flightId === id) trackingController.stop()
+    // A client never tracks a flight itself, so it cannot tell which one the sim PC is flying: only a finished or abandoned one is deleted
+    // here. A planned one is cancelled instead, which asks the sim PC first (audit M9).
+    if (deps.relay) {
+      const status = getFlight(db, id)?.status
+      if (status === 'active' || status === 'planned') throw new Error(t('errors.flightInProgressElsewhere'))
+    }
     deleteFlight(db, id, revertLocation === true)
     scheduleBackgroundSync()
     onFlightsChanged?.()

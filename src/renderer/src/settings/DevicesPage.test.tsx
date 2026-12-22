@@ -459,6 +459,22 @@ describe('DevicesPage on a client', () => {
     }
   )
 
+  it('offers a new pairing, and says what to check, when a pairing got no answer', async () => {
+    setup({ capabilities: MAC, link: { ...CONNECTED, state: 'unreachable', paired: false, hostSim: null } })
+    renderPage()
+    expect(await screen.findByRole('alert')).toHaveTextContent(/firewall allows WingLog/)
+    expect(screen.getByRole('button', { name: 'Add a device' })).toBeInTheDocument()
+  })
+
+  it('suggests what to check while the sim PC can’t be reached, and says when the pairing was not saved', async () => {
+    const { pushLink } = setup({ capabilities: MAC, link: { ...CONNECTED, state: 'offline', hostSim: null } })
+    renderPage()
+    expect(await screen.findByText(/address has changed/)).toBeInTheDocument()
+    pushLink({ ...CONNECTED, notSaved: true })
+    expect(await screen.findByRole('alert')).toHaveTextContent(/couldn’t be saved/)
+    expect(screen.queryByText(/address has changed/)).not.toBeInTheDocument()
+  })
+
   it('says which computer to update when the two run different versions of the sync', async () => {
     setup({
       capabilities: MAC,

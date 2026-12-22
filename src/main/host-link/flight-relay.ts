@@ -23,14 +23,27 @@ interface SyncNow {
   connected(): boolean
   /** What to tell the pilot when the link is not up, from where it stands. */
   refusal(): string
+  /** Which computer needs updating when the last sync was not tried because their versions differ; null otherwise. */
+  versionProblem?(): 'update-this-computer' | 'update-sim-pc' | null
+}
+
+/**
+ * @param sync The sync that did not end well.
+ * @returns What to tell the pilot: why the link is down, which computer to update (trying again cannot help two on different versions), or
+ *   that the sync failed.
+ */
+function notLevel(sync: SyncNow): Error {
+  if (!sync.connected()) return new Error(sync.refusal())
+  const problem = sync.versionProblem?.()
+  return new Error(t(problem ? `errors.simPcVersion.${problem}` : 'errors.simPcSyncFailed'))
 }
 
 /** The calls the tracking handlers make instead of acting on a flight themselves, when this computer is a client. */
 export interface FlightRelayPort {
   fly(flightId: number): Promise<void>
   start(flightId: number): Promise<void>
-  finish(): Promise<void>
-  stop(): Promise<void>
+  finish(flightId?: number): Promise<void>
+  stop(flightId?: number): Promise<void>
   cancel(flightId: number): Promise<void>
   /**
    * Has the sim PC start a free flight.
@@ -69,12 +82,24 @@ export class FlightRelay implements FlightRelayPort {
     return this.send('flight.start', flightId)
   }
 
-  async finish(): Promise<void> {
-    await this.connected().ask('flight.finish')
+  finish(flightId?: number): Promise<void> {
+    return this.end('flight.finish', flightId)
   }
 
-  async stop(): Promise<void> {
-    await this.connected().ask('flight.stop')
+  stop(flightId?: number): Promise<void> {
+    return this.end('flight.stop', flightId)
+  }
+
+  /**
+   * Ends the flight on the sim PC, naming it when this computer knows which it is.
+   *
+   * @param name The command.
+   * @param flightId The mirrored flight, as this computer knows it.
+   */
+  private async end(name: string, flightId: number | undefined): Promise<void> {
+    const { ask } = this.connected()
+    const uuid = flightId === undefined ? null : getFlightUuidById(this.db, flightId)
+    await (uuid ? ask(name, uuid) : ask(name))
   }
 
   cancel(flightId: number): Promise<void> {
@@ -85,9 +110,7 @@ export class FlightRelay implements FlightRelayPort {
     const { sync, ask } = this.connected()
     if (!sync.connected()) throw new Error(sync.refusal())
     // An aircraft added here a moment ago must reach the sim PC first, which names it by its uuid.
-    if (!(await sync.run())) {
-      throw new Error(sync.connected() ? t('errors.simPcSyncFailed') : sync.refusal())
-    }
+    if (!(await sync.run())) throw notLevel(sync)
     let aircraftUuid: string | null = null
     if (input.aircraftId !== null) {
       aircraftUuid = getAircraftUuidById(this.db, input.aircraftId) ?? null
@@ -154,9 +177,7 @@ export class FlightRelay implements FlightRelayPort {
     if (!sync.connected()) throw new Error(sync.refusal())
     // A failed sync with the link up when it ended (the two WingLogs are different versions, say) is not a reconnect to wait for. A link
     // that dropped and came back during the sync reads the same, which is fair: the sync did fail, and trying again is right.
-    if (!(await sync.run())) {
-      throw new Error(sync.connected() ? t('errors.simPcSyncFailed') : sync.refusal())
-    }
+    if (!(await sync.run())) throw notLevel(sync)
     await ask(name, uuid)
   }
 }

@@ -21,6 +21,10 @@ export interface Client {
   /** Whether it connected over TLS: only a twin may, and a twin may only. */
   secure: boolean
   deviceId: number | null
+  /** How much was still waiting to be sent to it just after the last ping, in bytes. */
+  queuedAtPing?: number
+  /** True once this end has closed the socket (the device was removed, or its kind switched off): anything it still sends is ignored. */
+  closing?: boolean
   /**
    * True for a socket on the TLS side that came with no token in its upgrade request: it may only pair (or, from a twin on an older WingLog, say hello,
    * which is answered by closing it). Its frames are capped at the small limit.
@@ -99,4 +103,30 @@ export function takeToken(client: Client, now: number): boolean {
   if (client.tokens < 1) return false
   client.tokens -= 1
   return true
+}
+
+/**
+ * Whether a socket is to be dropped as gone: it answered nothing since the last ping and took nothing that was waiting for it. A pong
+ * queues behind a long send, so on a slow link a device can be silent for longer than a ping round and still be receiving.
+ *
+ * @param client The socket, with what was waiting just after the last ping.
+ * @returns True when it has gone quiet.
+ */
+export function hasGoneQuiet(client: {
+  alive: boolean
+  queuedAtPing?: number
+  socket: { bufferedAmount: number }
+}): boolean {
+  return !client.alive && !(client.socket.bufferedAmount < (client.queuedAtPing ?? 0))
+}
+
+/**
+ * Closes a socket this end wants nothing more from: its device was removed or its kind switched off. The socket stays open for up to half
+ * a minute if the device ignores the close, so it is marked and listened to no more.
+ *
+ * @param client The socket.
+ */
+export function closeForGood(client: Client): void {
+  client.closing = true
+  client.socket.close()
 }

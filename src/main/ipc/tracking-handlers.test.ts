@@ -208,6 +208,19 @@ describe('tracking and flight IPC handlers', () => {
       expect(relay.setDestination).not.toHaveBeenCalled()
     })
 
+    it('deletes only a finished or abandoned flight here: one still planned or being flown is the sim PC’s to end', () => {
+      const invoke = registerWithRelay()
+      const aircraftId = createAircraft(db, { registration: 'G-MACD', icaoType: 'A320' }).id
+      for (const status of ['planned', 'active'] as const) {
+        const flight = createFlight(db, { aircraftId, depIcao: 'EGLL', arrIcao: 'EGCC', status })
+        expect(() => invoke(IpcChannels.flightDelete, flight.id)).toThrow('hasn’t finished')
+        expect(getLiveFlight(db, flight.id)).toBeDefined()
+      }
+      const done = createFlight(db, { aircraftId, depIcao: 'EGLL', arrIcao: 'EGCC', status: 'completed' })
+      invoke(IpcChannels.flightDelete, done.id)
+      expect(getLiveFlight(db, done.id)).toBeUndefined()
+    })
+
     it('plans a flight here and has the sim PC fly it, and cancels it there too', async () => {
       const invoke = registerWithRelay()
       const aircraftId = createAircraft(db, { registration: 'G-MACX', icaoType: 'A320' }).id

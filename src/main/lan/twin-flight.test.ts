@@ -237,6 +237,18 @@ describe('what a twin may make the sim PC do with a flight', () => {
     })
   })
 
+  it('ends only the flight a twin names: a Finish or Stop sent again cannot end one that has started since', () => {
+    const tracked = createFlight(db, { aircraftId, depIcao: 'EGLL', arrIcao: 'EGCC', status: 'active' })
+    tracking.getActive.mockReturnValue({ flightId: tracked.id, phase: 'cruise' })
+    expect(() => control().finish('another-uuid')).toThrow('not the one being tracked')
+    expect(() => control().stop('another-uuid')).toThrow('not the one being tracked')
+    expect(tracking.finish).not.toHaveBeenCalled()
+    expect(tracking.stop).not.toHaveBeenCalled()
+    control().finish(getFlightUuidById(db, tracked.id) as string)
+    expect(tracking.finish).toHaveBeenCalledTimes(1)
+    tracking.getActive.mockReturnValue(undefined)
+  })
+
   it('finishes and stops what is being tracked', () => {
     control().finish()
     control().stop()

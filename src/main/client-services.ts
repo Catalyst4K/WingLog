@@ -28,6 +28,7 @@ import { syncTrackPoints } from './host-link/track-point-sync'
 import { openHostSocket } from './host-link/ws-socket'
 import type { ProcedureSelectionStore } from './procedures/ProcedureSelectionStore'
 import { onLocalWrite } from './sync/local-write-hints'
+import { localSyncVersion } from './sync/sync-version'
 
 /**
  * Starts the link to the sim PC, if this computer was paired with one, and answers the renderer's calls about it.
@@ -81,6 +82,7 @@ export function startClientServices(deps: {
       if (!window.isDestroyed()) window.webContents.send(IpcChannels.hostLinkStatus, status)
     },
     sync,
+    syncSchema: localSyncVersion(db).schema,
     // The sim PC's flight ids mean nothing here: its points are re-labelled with this computer's id for the same flight (by uuid).
     mapTopic: (topic, payload) => mapFlightTopic(mirror, topic, payload),
     onFlight: (flight, track) => {
@@ -105,7 +107,8 @@ export function startClientServices(deps: {
     {
       run: () => sync.run(),
       connected: () => link.getStatus().state === 'connected',
-      refusal: () => link.refusalText()
+      refusal: () => link.refusalText(),
+      versionProblem: () => sync.status().problem
     },
     (name, ...args) => link.query(name, ...args)
   )

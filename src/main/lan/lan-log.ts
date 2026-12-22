@@ -77,3 +77,17 @@ export function logDeviceReport(client: Client, code: unknown, detail: unknown, 
     `[lan] device ${client.deviceId} reports ${known}${text ? `: ${text}` : ''}`
   )
 }
+
+/**
+ * Writes how many of a device's messages were refused as busy since the last round, once a round, so a flood is one line.
+ *
+ * @param client The device.
+ * @param periodMs How long a round is, in milliseconds.
+ */
+export function logBusyRefusals(client: Client, periodMs: number): void {
+  if (client.busyRefusals === 0) return
+  logger.warn(
+    `[lan] device ${client.deviceId ?? 'not paired'}: ${client.busyRefusals} messages refused as busy in the last ${periodMs / 1000} s`
+  )
+  client.busyRefusals = 0
+}

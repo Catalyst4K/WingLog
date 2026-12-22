@@ -51,7 +51,7 @@ import { PlannedRoutePublisher } from './PlannedRoutePublisher'
 import { staticFilesFrom } from './static-files'
 import type { HostIdentity, HostIdentityStore } from './host-identity-store'
 import { logger } from '../logging/logger'
-import { SYNC_PROTOCOL_VERSION } from '../sync/sync-version'
+import { localSyncVersion, SYNC_PROTOCOL_VERSION } from '../sync/sync-version'
 
 /** What the second screen needs from the rest of the app. */
 export interface CreateLanDeps {
@@ -473,6 +473,7 @@ export function createLan({
     staticFile: (path) => (files ??= staticFilesFrom(pageFolder))(path),
     identity: identityStore ? () => loadIdentityRevokingTwins(db, identityStore) : undefined,
     syncVersion: SYNC_PROTOCOL_VERSION,
+    syncSchema: localSyncVersion(db).schema,
     now: () => Date.now()
   })
   followLocalWrites(server)

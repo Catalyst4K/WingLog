@@ -25,6 +25,7 @@ import { createTlsServer, LanListener, loadHostIdentity } from './lan-listener'
 import {
   droppedForBacklog,
   dueForLog,
+  logBusyRefusals,
   logDeviceReport,
   logOncePerMinute,
   REPORT_LOG_INTERVAL_MS
@@ -32,7 +33,15 @@ import {
 import { LAN_TOPICS, lanTopicsOf } from './lan-topics'
 import { cleanDeviceName, hashToken, newDeviceToken, PAIRING_WINDOW_MS, PairingWindow } from './pairing'
 import { PhaseWatch } from './phase-watch'
-import { ABUSE_FACTOR, newClient, RATE_PER_SECOND, takeToken, type Client } from './lan-client'
+import {
+  ABUSE_FACTOR,
+  closeForGood,
+  hasGoneQuiet,
+  newClient,
+  RATE_PER_SECOND,
+  takeToken,
+  type Client
+} from './lan-client'
 import type { LanServerDeps } from './lan-server-deps'
 import { routeUpgrade, slotsRefusal } from './lan-upgrade'
 import { SleepingTwins } from './sleeping-twins'
@@ -281,7 +290,7 @@ export class LanServer {
    */
   disconnectKind(kind: LanDeviceKind): void {
     if (kind === 'twin') this.sleeping.clear()
-    for (const client of this.clients) if (client.kind === kind) client.socket.close()
+    for (const client of this.clients) if (client.kind === kind) closeForGood(client)
   }
 
   /**
@@ -292,8 +301,9 @@ export class LanServer {
   disconnectDevice(deviceId: number): void {
     this.sleeping.forget(deviceId)
     for (const client of [...this.clients].filter((open) => open.deviceId === deviceId)) {
+      // The socket stays open for up to half a minute if the device ignores the close, and must be listened to no more.
       this.send(client, { t: 'denied' })
-      client.socket.close()
+      closeForGood(client)
     }
   }
 
@@ -301,28 +311,16 @@ export class LanServer {
   private pingClients(): void {
     this.syncFlight()
     for (const client of this.clients) {
-      this.logBusyRefusals(client)
-      if (!client.alive) {
+      logBusyRefusals(client, this.deps.heartbeatMs ?? HEARTBEAT_MS)
+      if (hasGoneQuiet(client)) {
         client.socket.terminate()
         continue
       }
       client.alive = false
       client.socket.ping()
       if (client.deviceId !== null) this.send(client, { t: 'hb' })
+      client.queuedAtPing = client.socket.bufferedAmount
     }
-  }
-
-  /**
-   * Writes how many of a device's messages were refused as busy since the last round, once a round, so a flood is one line.
-   *
-   * @param client The device.
-   */
-  private logBusyRefusals(client: Client): void {
-    if (client.busyRefusals === 0) return
-    logger.warn(
-      `[lan] device ${client.deviceId ?? 'not paired'}: ${client.busyRefusals} messages refused as busy in the last ${(this.deps.heartbeatMs ?? HEARTBEAT_MS) / 1000} s`
-    )
-    client.busyRefusals = 0
   }
 
   private handleHttp(req: IncomingMessage, res: ServerResponse): void {
@@ -431,6 +429,7 @@ export class LanServer {
   }
 
   private handleMessage(client: Client, text: string): void {
+    if (client.closing) return
     const now = this.deps.now()
     // Spent before the text is read, so a frame that is not JSON costs the same as any other (security audit S3).
     if (!takeToken(client, now)) return this.refuse(client, parseIncoming(text), now)
@@ -439,7 +438,7 @@ export class LanServer {
     // A socket that came with no token may pair, or (a twin on an older WingLog) say hello, and nothing else.
     if (client.pairingOnly && message.t !== 'pair' && message.t !== 'hello') return
     if (message.t === 'pair') return this.handlePair(client, message, now)
-    if (message.t === 'hello') return this.handleHello(client, message.token, message.syncVersion)
+    if (message.t === 'hello') return this.handleHello(client, message.token, message)
     if (client.deviceId === null) return
     if (message.t === 'query') return this.handleQuery(client, message)
     if (message.t === 'report') return logDeviceReport(client, message.code, message.detail, now)
@@ -578,7 +577,11 @@ export class LanServer {
     }
   }
 
-  private handleHello(client: Client, token: unknown, syncVersion: unknown): void {
+  private handleHello(
+    client: Client,
+    token: unknown,
+    said: { syncVersion?: unknown; syncSchema?: unknown }
+  ): void {
     if (client.pairingOnly) return this.handleOlderTwinHello(client, token)
     const device = typeof token === 'string' ? this.deps.devices.find(hashToken(token)) : null
     // A twin's hello must carry the token its upgrade request did.
@@ -602,7 +605,7 @@ export class LanServer {
       return
     }
     this.deps.devices.touch(device.id)
-    if (device.kind === 'twin') this.updateNotes.noteVersion(device.id, syncVersion, this.deps.syncVersion)
+    if (device.kind === 'twin') this.updateNotes.noteVersion(device.id, said, this.deps)
     this.authenticate(client, device.id, device.kind)
   }
 

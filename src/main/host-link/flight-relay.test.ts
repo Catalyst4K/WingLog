@@ -74,7 +74,9 @@ describe('FlightRelay', () => {
     const relay = bound()
     await relay.finish()
     await relay.stop()
-    expect(calls).toEqual(['flight.finish:', 'flight.stop:'])
+    await relay.finish(flightId)
+    await relay.stop(flightId)
+    expect(calls).toEqual(['flight.finish:', 'flight.stop:', `flight.finish:${uuid}`, `flight.stop:${uuid}`])
   })
 
   it('refuses Cancel and Start with the reconnecting message while the link is down, without trying to sync', async () => {
@@ -109,6 +111,27 @@ describe('FlightRelay', () => {
       `flight.setDeparture:${uuid},`,
       'sync'
     ])
+  })
+
+  it('names the computer to update when the two versions differ, rather than asking to try again', async () => {
+    for (const [problem, text] of [
+      ['update-this-computer', 'Update WingLog on this computer'],
+      ['update-sim-pc', 'Update WingLog on the sim PC']
+    ] as const) {
+      const relay = new FlightRelay(db)
+      const ask = vi.fn(() => Promise.resolve(undefined))
+      relay.bind(
+        {
+          run: () => Promise.resolve(false),
+          connected: () => true,
+          refusal: () => '',
+          versionProblem: () => problem
+        },
+        ask
+      )
+      await expect(relay.fly(flightId)).rejects.toThrow(text)
+      expect(ask).not.toHaveBeenCalled()
+    }
   })
 
   it('does not sync after an airport the sim PC refused, and passes the refusal on', async () => {

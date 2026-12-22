@@ -136,6 +136,8 @@ export type HostLinkState =
   | 'offline'
   /** The code was wrong, or the host's pairing window had closed. */
   | 'wrong-code'
+  /** A pairing got no answer: the sim PC is not at that address, its firewall or this computer's network permission is in the way. */
+  | 'unreachable'
   /** The sim PC showed another certificate than the one this computer paired with: it was reinstalled or reset, or something is pretending to be it. The token is kept and never sent. */
   | 'certificate-changed'
 
@@ -149,6 +151,8 @@ export interface HostLinkStatus {
    * so, being set while a pairing is still being tried (and left there by a wrong code).
    */
   paired: boolean
+  /** True when the pairing works now but could not be written to disk, so it is lost when WingLog closes. */
+  notSaved?: boolean
   /** The sim PC's own SimConnect state, as the host last said it; null before it has. */
   hostSim: 'connected' | 'connecting' | 'disconnected' | null
   /** Keeping this computer's fleet and logbook in step with the sim PC's. */
