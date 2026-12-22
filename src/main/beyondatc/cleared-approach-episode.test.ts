@@ -32,9 +32,16 @@ describe('ClearedApproachEpisodes', () => {
     expect(episodes.onInfoBoxes(CLEARED, 860_000)).toBe(860_000)
   })
 
-  it('exactly 90 s is still the same episode', () => {
+  it('a box missing for exactly 90 s is still the same episode', () => {
     const episodes = new ClearedApproachEpisodes()
     expect(episodes.onInfoBoxes(CLEARED, 0)).toBe(0)
-    expect(episodes.onInfoBoxes(CLEARED, 90_000)).toBeNull()
+    expect(episodes.onInfoBoxes(OTHER, 1000)).toBeNull()
+    expect(episodes.onInfoBoxes(CLEARED, 91_000)).toBeNull()
+  })
+
+  it('a box that stays up through a long quiet spell, with nothing sent, is the same episode', () => {
+    const episodes = new ClearedApproachEpisodes()
+    expect(episodes.onInfoBoxes(CLEARED, 0)).toBe(0)
+    expect(episodes.onInfoBoxes(CLEARED, 600_000)).toBeNull()
   })
 })

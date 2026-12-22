@@ -714,7 +714,8 @@ export class TrackingController extends EventEmitter<TrackingControllerEvents> {
     // must not overwrite landing #1 with what should be landing #2.
     this.landingSeq = this.store.countLandings(flightId)
     this.touchdown = initialTouchdownState()
-    this.fuelOutFinalized = this.offRecorded
+    // A flight first tracked in the air never gets an OFF time: a point in the air says as much that it left long ago.
+    this.fuelOutFinalized = this.offRecorded || points.some((point) => !point.onGround)
     // No persisted "this was a free flight" flag exists on the row — inferred instead from
     // the one thing that's always true of a free flight and never true of a dispatched one
     // today: Dispatch's save action hard-requires an OFP (free-flight-tracking.md's own

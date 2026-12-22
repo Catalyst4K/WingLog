@@ -457,6 +457,28 @@ describe('A go-around after a touchdown', () => {
     expect(r.goArounds[0].atTick).toBe(3 + 12 - 1)
   })
 
+  it.each([1, 2])(
+    'a touch of %i s forgets the height flown before it, so climbing away is not an approach and a second go-around',
+    (touch) => {
+      const high: PhaseState = {
+        ...LANDING,
+        approach: { ...LANDING.approach, highAltM: 3000, airRun: 30, airMaxAglM: 900 }
+      }
+      const climbOut = repeat(20, {
+        altitudeAglM: 120,
+        altitudeM: 130,
+        verticalSpeedMs: 4,
+        groundSpeedMs: 70
+      })
+      const level = repeat(20, { altitudeAglM: 120, altitudeM: 130, verticalSpeedMs: 0, groundSpeedMs: 70 })
+      const r = run(high, [...rollout(touch), ...climbOut, ...level, ...climbOut], {
+        nearestAirport: near(0.5)
+      })
+      expect(r.goArounds.map((g) => g.goAround.kind)).toEqual(['afterTouchdown'])
+      expect(r.phases).not.toContain('approach')
+    }
+  )
+
   it('a bounce that comes back down is not a go-around', () => {
     // Four airborne samples (it goes to climb), then back on the ground: backOnGround returns it to landing.
     const r = run(LANDING, [...rollout(3), ...airborne(4), ...rollout(6)], { nearestAirport: near(0.5) })

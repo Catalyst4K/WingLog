@@ -222,6 +222,8 @@ function onTheGround(m: ApproachMemory): void {
     m.gearUpSeen = false
     m.gearUpSamples = 0
     m.lastAirRun = 0
+    // The height flown before this landing says nothing about what follows it, even when the touch is too short to reset it below.
+    m.highAltM = Number.NEGATIVE_INFINITY
   }
   m.notClimbingSamples = 0
   m.climbSamples = 0
