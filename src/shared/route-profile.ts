@@ -122,6 +122,8 @@ export function zoomWindow(
 
 /** A step climb: where the aircraft leaves its cruise level, and the level it climbs to. */
 export interface StepClimb {
+  /** The last fix flown level before the rise; empty when it has no name. */
+  ident: string
   atNm: number
   fromFt: number
   toFt: number
@@ -149,7 +151,12 @@ export function stepClimbs(points: ProfilePoint[]): StepClimb[] {
     if (!before || !level || !rise) continue
     const isLevel = Math.abs(level.altitudeFt - before.altitudeFt) <= LEVEL_TOLERANCE_FT
     if (isLevel && level.altitudeFt >= CRUISE_MIN_FT && rise.altitudeFt - level.altitudeFt >= STEP_MIN_FT)
-      steps.push({ atNm: level.distanceNm, fromFt: level.altitudeFt, toFt: rise.altitudeFt })
+      steps.push({
+        ident: level.ident.trim(),
+        atNm: level.distanceNm,
+        fromFt: level.altitudeFt,
+        toFt: rise.altitudeFt
+      })
   }
   return steps
 }

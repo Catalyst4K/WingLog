@@ -1,6 +1,5 @@
 /** The altitude profile of the planned route under Track's map (winglog-backend docs/plans/v2-design.md, "Track"). */
 
-import { ArrowUp } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { AltitudeUnit } from '@shared/ipc'
@@ -17,6 +16,7 @@ import type { Waypoint } from '@shared/route'
 import { SegmentButton, SegmentedGroup } from '../settings/ui/SettingsCard'
 import { formatAltitude } from '../units'
 import { formatNumber } from '../app-locale'
+import { StepClimbs } from './StepClimbs'
 
 /** How much of the route is shown: all of it, or this many nautical miles around the aircraft. */
 type Zoom = 'route' | 250 | 100
@@ -74,7 +74,7 @@ function visibleStretch(
 
 /**
  * The plan's altitude against the distance along the route: a thin dashed magenta line (the plan), and the aircraft's own place on it
- * in ink, and a small up arrow above the line where each planned step climb starts. It draws what the waypoints carry: fixes with no planned altitude are left out of the line. While the aircraft is on the
+ * in ink, and a small up arrow above the line where each planned step climb starts, with its fix and level above the chart. It draws what the waypoints carry: fixes with no planned altitude are left out of the line. While the aircraft is on the
  * route it can be zoomed to the stretch around it: the next 250 or 100 nm, with the height scaled to that stretch.
  *
  * @param props The planned waypoints, the aircraft's position and altitude when it is flying, and the altitude unit.
@@ -123,7 +123,11 @@ export function RouteProfile(props: {
           {along !== null && <ZoomControl zoom={zoom} onChange={setZoom} />}
         </span>
       </figcaption>
-      <div className="relative">
+      <StepClimbs
+        altitudeUnit={props.altitudeUnit ?? 'ft'}
+        unmeasuredPx={WIDTH}
+        steps={steps.map((step) => ({ step, atX: x(step.atNm) / WIDTH, atY: (y(step.fromFt) - 2) / HEIGHT }))}
+      >
         <svg
           viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
           preserveAspectRatio="none"
@@ -159,25 +163,7 @@ export function RouteProfile(props: {
             />
           )}
         </svg>
-        {steps.map((step) => (
-          // An HTML arrow over the chart: the chart is stretched to its width, which would squash a drawn one.
-          <ArrowUp
-            key={step.atNm}
-            aria-label={t('trackView.profile.stepClimb', {
-              altitude: formatAltitude(step.toFt, props.altitudeUnit ?? 'ft')
-            })}
-            role="img"
-            aria-hidden={false}
-            data-testid="route-profile-step"
-            strokeWidth={2.5}
-            className="absolute size-3 -translate-x-1/2 -translate-y-full text-plan"
-            style={{
-              left: `${(x(step.atNm) / WIDTH) * 100}%`,
-              top: `${((y(step.fromFt) - 2) / HEIGHT) * 100}%`
-            }}
-          />
-        ))}
-      </div>
+      </StepClimbs>
     </figure>
   )
 }

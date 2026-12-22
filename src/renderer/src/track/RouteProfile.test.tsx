@@ -88,15 +88,76 @@ describe('RouteProfile step climbs', () => {
     wp('KJFK', 8, 13)
   ]
 
-  it('marks where each planned step climb starts with an up arrow, naming the level it climbs to', () => {
+  const labels = (): (string | null)[] =>
+    screen.queryAllByTestId('route-profile-step-label').map((label) => label.textContent)
+
+  it('marks where each planned step climb starts with an up arrow, labelled with its fix and the level it climbs to', () => {
     render(<RouteProfile waypoints={STEPPED} aircraft={null} altitudeUnit="ft" />)
     expect(screen.getAllByTestId('route-profile-step')).toHaveLength(1)
-    expect(screen.getByRole('img', { name: /^Step climb to 36,000.ft$/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Step climb at MID to 36,000.ft$/ })).toBeInTheDocument()
+    expect(labels()).toEqual([expect.stringMatching(/^MID ↑ 36,000.ft$/)])
   })
 
-  it('draws no arrow for a route without a step climb', () => {
+  it('writes the label in the chosen unit', () => {
+    render(<RouteProfile waypoints={STEPPED} aircraft={null} altitudeUnit="m" />)
+    expect(labels()).toEqual([expect.stringMatching(/^MID ↑ 10,973.m$/)])
+  })
+
+  it('gives the level alone for a step at an unnamed fix', () => {
+    const unnamed = STEPPED.map((w) => (w.ident === 'MID' ? { ...w, ident: '' } : w))
+    render(<RouteProfile waypoints={unnamed} aircraft={null} altitudeUnit="ft" />)
+    expect(screen.getByRole('button', { name: /^Step climb to 36,000.ft$/ })).toBeInTheDocument()
+    expect(labels()).toEqual([expect.stringMatching(/^↑ 36,000.ft$/)])
+  })
+
+  // Two steps a short leg apart on a long route: their labels can't both fit beside each other.
+  const CLOSE = [
+    wp('EGLL', 0, 83),
+    wp('TOC', 2, 32000),
+    wp('FIRST', 20, 32000),
+    wp('UP', 20.3, 34000),
+    wp('SECND', 20.6, 34000),
+    wp('UPTWO', 20.9, 36000),
+    wp('END', 60, 36000),
+    wp('KJFK', 64, 13)
+  ]
+
+  it.each(['hover', 'focus', 'tap'])(
+    'shows a label with no room beside its neighbour on %s, in the neighbour’s place',
+    async (how) => {
+      const user = userEvent.setup()
+      render(<RouteProfile waypoints={CLOSE} aircraft={null} altitudeUnit="ft" />)
+      expect(labels()).toEqual([expect.stringMatching(/^FIRST /)])
+      const second = screen.getByRole('button', { name: /at SECND/ })
+      if (how === 'hover') await user.hover(second)
+      else if (how === 'tap') await user.pointer({ keys: '[TouchA]', target: second })
+      else {
+        await user.tab()
+        await user.tab()
+        expect(second).toHaveFocus()
+      }
+      expect(labels()).toEqual([expect.stringMatching(/^SECND ↑ 36,000.ft$/)])
+      if (how === 'focus') await user.tab()
+      else await user.unhover(second)
+      if (how !== 'tap') expect(labels()).toEqual([expect.stringMatching(/^FIRST /)])
+    }
+  )
+
+  it('keeps the labels of the steps inside a zoomed stretch, the ones at its edges within the row', async () => {
+    const user = userEvent.setup()
+    render(
+      <RouteProfile waypoints={STEPPED} aircraft={{ lon: 3, lat: 0, altitudeFt: 34000 }} altitudeUnit="ft" />
+    )
+    await user.click(screen.getByRole('button', { name: '100 nm' }))
+    const [label] = screen.getAllByTestId('route-profile-step-label')
+    expect(Number.parseFloat(label!.style.left)).toBeGreaterThanOrEqual(0)
+    expect(label).toHaveTextContent('MID')
+  })
+
+  it('draws no arrow, and no row for labels, on a route without a step climb', () => {
     render(<RouteProfile waypoints={ROUTE} aircraft={null} altitudeUnit="ft" />)
     expect(screen.queryByTestId('route-profile-step')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('route-profile-step-label')).not.toBeInTheDocument()
   })
 
   it('keeps the zoom buttons low, no taller than the words beside them', () => {
