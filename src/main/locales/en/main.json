@@ -87,5 +87,12 @@
     "quit": "Quit WingLog",
     "tooltip": "WingLog",
     "tooltipTracking": "WingLog: tracking a flight"
+  },
+  "updateWithoutBackup": {
+    "title": "No backup",
+    "message": "No backup could be made. Update anyway, or quit?",
+    "detail": "This version of WingLog changes your logbook's database, and the copy it takes first failed: {{reason}}\n\nIf you quit, nothing is changed.",
+    "quit": "Quit",
+    "update": "Update anyway"
   }
 }

@@ -8,7 +8,6 @@ import { runLogged } from './logging/run-logged'
 import { onQuit, onQuitRequested } from './logging/on-quit'
 import { backfillAircraftPhotos } from './aircraft-lookup/photo-backfill'
 import { planespottersUserAgent } from './aircraft-lookup/planespotters-client'
-import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { canHostApp } from './e2e-sim-pc'
 import { canShowTray, currentPlatform, quitsWhenAllWindowsClose } from './platform/platform'
@@ -32,6 +31,7 @@ import { appIconPath } from './window/app-icon-path'
 import { setApplicationMenu } from './window/electron-app-menu'
 import { keepWindowLocal, loadOwnFilesOnly } from './window/external-links'
 import { upgradeFailure } from './upgrade-failure'
+import { backUpAtLaunch, UpdateDeclinedError } from './launch-backup'
 import { isSystemDark, keepAppIconsInStep } from './window/electron-app-icons'
 import { E2E_DISPLAY_ENV, E2E_WINDOW_ENV, chooseDisplay, windowShow } from './e2e-window'
 import { app, BrowserWindow, dialog, ipcMain, screen, shell } from 'electron'
@@ -41,11 +41,10 @@ import { installProcessGuards } from './logging/process-guards'
 import { DiskSpaceMonitor } from './storage/disk-space'
 import { registerStorageHandlers } from './ipc/storage-handlers'
 import { setMainLanguage, t } from './i18n'
-import { backupBeforeUpgrade, backupDatabaseOnLaunch } from './db/backup'
 import { createDb, type WingLogDb } from './db/client'
 import { startStorageMaintenance } from './db/storage-maintenance'
 import type { Database as SqliteDatabase } from 'better-sqlite3'
-import { hasPendingMigrations, migrateDb } from './db/migrate'
+import { migrateDb } from './db/migrate'
 import { describeWithCauses, UpgradeFailedError } from './startup-error'
 import { reconcileCounterMark } from './sync/counter-mark'
 import { backfillOperatorIcao } from './db/operator-icao-backfill'
@@ -112,18 +111,13 @@ function openDatabase(userDataPath: string): {
 
   // Safety net against a bad migration or a corrupted database (PLAN.md §M7) — snapshot
   // whatever's there now, before migrateDb below applies this version's migrations to it.
-  // A no-op on a fresh install (backupDatabaseOnLaunch checks dbPath exists first).
-  let backedUp = false
-  try {
-    // The copy from before an update is kept apart, so later launches don't prune it away.
-    const isUpgrade = existsSync(dbPath) && hasPendingMigrations(dbPath, migrationsFolder)
-    const takeBackup = isUpgrade ? backupBeforeUpgrade : backupDatabaseOnLaunch
-    takeBackup(dbPath, join(userDataPath, 'backups'))
-    backedUp = true
-  } catch (error) {
-    // Never block startup over a failed backup — logged for visibility, not fatal.
-    logger.error('DB backup-on-launch failed:', error)
-  }
+  // A no-op on a fresh install.
+  const backedUp = backUpAtLaunch({
+    dbPath,
+    backupsDir: join(userDataPath, 'backups'),
+    migrationsFolder,
+    systemLocale: app.getLocale()
+  })
 
   try {
     migrateDb(dbPath, migrationsFolder)
@@ -701,6 +695,8 @@ if (!gotSingleInstanceLock) {
     .then(() => loadSession(app.getPath('userData'), __WINGLOG_CLOUD_SYNC_ENABLED__))
     .then((cloudSession) => startApp(cloudSession))
     .catch((error: unknown) => {
+      // Chosen, not a failure: quit with nothing changed and nothing more to say.
+      if (error instanceof UpdateDeclinedError) return app.exit(0)
       // Without this, a startup failure (e.g. a missing/broken migration) leaves the process
       // running with no window and no visible error — indistinguishable from "still loading"
       // until someone goes looking for it. A native dialog is the one thing guaranteed to work

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-const made = vi.hoisted(() => ({ bitmap: Buffer.alloc(0), size: { width: 0, height: 0 } }))
+const made = vi.hoisted(() => ({ bitmap: Buffer.alloc(0) as Buffer, size: { width: 0, height: 0 } }))
 vi.mock('electron', () => ({
   nativeImage: {
     createFromBitmap: (bitmap: Buffer, size: { width: number; height: number }) => {
