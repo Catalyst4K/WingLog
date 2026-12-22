@@ -918,6 +918,95 @@ describe('LanConnection', () => {
     })
   })
 
+  describe('sleep and wake (a twin whose computer sleeps)', () => {
+    function connectedLink() {
+      const made = setup('tok')
+      made.link.start()
+      made.sockets[0].open()
+      made.sockets[0].say({ t: 'snapshot', topics: {}, flight: null })
+      return made
+    }
+
+    it('tells the PC it is going to sleep, closes the link and opens no other while asleep', () => {
+      const { link, sockets, states } = connectedLink()
+
+      link.sleep()
+      vi.advanceTimersByTime(60_000)
+
+      expect(sockets[0].sent.at(-1)).toEqual({ t: 'asleep' })
+      expect(sockets[0].closed).toBe(true)
+      expect(states).toEqual(['connected', 'offline'])
+      expect(sockets).toHaveLength(1)
+    })
+
+    it('connects again at once on waking, however long it slept', () => {
+      const { link, sockets } = connectedLink()
+      link.sleep()
+      vi.setSystemTime(Date.now() + 8 * 60 * 60 * 1000)
+
+      link.wake()
+
+      expect(sockets).toHaveLength(2)
+      sockets[1].open()
+      sockets[1].say({ t: 'snapshot', topics: {}, flight: null })
+      expect(link.state).toBe('connected')
+    })
+
+    it('stays closed through dark wakes, short runs with a long sleep between them', () => {
+      const { link, sockets } = connectedLink()
+      link.sleep()
+
+      for (let i = 0; i < 6; i++) {
+        vi.setSystemTime(Date.now() + 15 * 60_000)
+        vi.advanceTimersByTime(45_000)
+      }
+
+      expect(sockets).toHaveLength(1)
+    })
+
+    it('opens the link again if the computer stays awake for two minutes and no wake was announced', () => {
+      const { link, sockets } = connectedLink()
+      link.sleep()
+      vi.setSystemTime(Date.now() + 60 * 60_000)
+
+      vi.advanceTimersByTime(3 * 60_000)
+
+      expect(sockets).toHaveLength(2)
+    })
+
+    it('leaves a link alone on an unlock when the PC has just been heard from', () => {
+      const { link, sockets } = connectedLink()
+      vi.advanceTimersByTime(5_000)
+
+      link.wake()
+
+      expect(sockets).toHaveLength(1)
+    })
+
+    it('replaces a link on an unlock when nothing has been heard for a while', () => {
+      const { link, sockets } = connectedLink()
+      vi.setSystemTime(Date.now() + 20_000)
+
+      link.wake()
+
+      expect(sockets).toHaveLength(2)
+    })
+
+    it('does nothing on sleep or wake with no token, or once stopped', () => {
+      const unpaired = setup()
+      unpaired.link.start()
+      unpaired.link.sleep()
+      unpaired.link.wake()
+      expect(unpaired.sockets).toHaveLength(0)
+
+      const stopped = connectedLink()
+      stopped.link.stop()
+      stopped.link.sleep()
+      stopped.link.wake()
+      expect(stopped.sockets).toHaveLength(1)
+    })
+  })
+
   it('never waits longer than ten seconds between attempts', () => {
     const { link, sockets } = setup('tok')
     link.start()

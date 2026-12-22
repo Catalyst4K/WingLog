@@ -258,6 +258,16 @@ export class HostLink {
     return t(`errors.refusal.${reason satisfies RefusalReason}`)
   }
 
+  /** This computer is going to sleep: the sim PC is told, and the link stays closed until `wake`. */
+  sleep(): void {
+    this.connection?.sleep()
+  }
+
+  /** This computer has woken or been unlocked: the link is opened again at once if it is not plainly up. */
+  wake(): void {
+    this.connection?.wake()
+  }
+
   /** Closes the link for good (the app is quitting). */
   stop(): void {
     this.close()

@@ -7,6 +7,8 @@ export type Incoming =
   | { t: 'cmd'; name: unknown; args: unknown }
   | { t: 'query'; id: unknown; name: unknown; args: unknown }
   | { t: 'report'; code: unknown; detail?: unknown }
+  /** A twin says its computer is going to sleep, so it will be silent until it connects again. */
+  | { t: 'asleep' }
 
 /**
  * @param name A lookup's name as a device sent it.
@@ -34,5 +36,6 @@ export function parseIncoming(text: string): Incoming | null {
   if (record.t === 'cmd') return { t: 'cmd', name: record.name, args: record.args }
   if (record.t === 'query') return { t: 'query', id: record.id, name: record.name, args: record.args }
   if (record.t === 'report') return { t: 'report', code: record.code, detail: record.detail }
+  if (record.t === 'asleep') return { t: 'asleep' }
   return null
 }

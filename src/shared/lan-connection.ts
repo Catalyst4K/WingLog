@@ -16,6 +16,7 @@ import {
 } from '@shared/lan-queries'
 import { queryFailedReport } from '@shared/lan-report'
 import { parseServerMessage } from '@shared/lan-server-message'
+import { SleepHold } from '@shared/sleep-hold'
 
 /** Where the link stands. */
 export type LanLinkState =
@@ -86,6 +87,8 @@ const RETRY_BASE_MS = 1000
 const STALE_MS = 35_000
 /** How often the link checks it has heard from the PC. */
 const STALE_CHECK_MS = 5_000
+/** A link heard from this recently is left alone on a wake, in milliseconds: the PC sends a heartbeat every 10 seconds. */
+const HEARD_RECENTLY_MS = 15_000
 
 /** Longest wait between reconnect attempts, in milliseconds. */
 const MAX_BACKOFF_MS = 10_000
@@ -135,6 +138,8 @@ export class LanConnection {
   private readonly trackListeners = new Set<() => void>()
   private nextQueryId = 1
   private lastHeard = 0
+  /** Set while the link is held closed for sleep. */
+  private held: SleepHold | null = null
   private watchdog: ReturnType<typeof setInterval> | null = null
   /** Lookups out with the PC, by the id they were sent with. */
   private readonly inFlight = new Map<number, Lookup>()
@@ -335,6 +340,7 @@ export class LanConnection {
   /** Connects with the stored token, or waits for a code when there is none. */
   start(): void {
     this.stopped = false
+    this.held = null
     if (!this.watchdog) this.watchdog = setInterval(() => this.checkHeard(), STALE_CHECK_MS)
     if (this.store.get()) this.connect()
     else this.setState('needs-pairing')
@@ -347,10 +353,37 @@ export class LanConnection {
   resume(): void {
     if (this.stopped || this.pairingCode !== null || !this.store.get()) return
     if (this.current === 'needs-pairing' || this.current === 'wrong-code') return
+    this.held = null
     if (this.retry) clearTimeout(this.retry)
     this.retry = null
     this.backoff = 1000
     this.connect()
+  }
+
+  /**
+   * This computer is going to sleep: tells the PC, closes the link and opens no other until `wake`, so that a sleeping computer's brief
+   * dark wakes do not each reconnect it.
+   */
+  sleep(): void {
+    if (this.stopped || this.held || this.pairingCode !== null || !this.store.get()) return
+    if (this.current === 'needs-pairing' || this.current === 'wrong-code') return
+    this.held = new SleepHold(STALE_CHECK_MS)
+    this.log('this computer is going to sleep: the link is closed until it wakes')
+    if (this.socket && this.current === 'connected') this.socket.send(JSON.stringify({ t: 'asleep' }))
+    if (this.retry) clearTimeout(this.retry)
+    this.retry = null
+    // Forgotten before it is closed, so its close is not taken for the link dropping and retried.
+    const old = this.socket
+    this.socket = null
+    old?.close()
+    this.holdLookups()
+    this.setState('offline')
+  }
+
+  /** This computer has woken, or been unlocked: connects at once, unless the link is up and the PC has just been heard from. */
+  wake(): void {
+    if (!this.held && this.current === 'connected' && Date.now() - this.lastHeard < HEARD_RECENTLY_MS) return
+    this.resume()
   }
 
   /** Closes the link and stops reconnecting. */
@@ -528,6 +561,10 @@ export class LanConnection {
 
   /** A link that says it is connected but has heard nothing for a while is dead (the PC froze or went away): say so and reconnect. */
   private checkHeard(): void {
+    if (this.held?.missedWake()) {
+      this.log('awake for two minutes with no wake announced: the link is opened again')
+      this.resume()
+    }
     this.failStaleLookups()
     if (this.current !== 'connected' || Date.now() - this.lastHeard < STALE_MS) return
     this.log(

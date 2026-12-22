@@ -35,6 +35,7 @@ import { PhaseWatch } from './phase-watch'
 import { ABUSE_FACTOR, newClient, RATE_PER_SECOND, takeToken, type Client } from './lan-client'
 import type { LanServerDeps } from './lan-server-deps'
 import { routeUpgrade, slotsRefusal } from './lan-upgrade'
+import { SleepingTwins } from './sleeping-twins'
 import { TwinUpdateNotes } from './twin-update-notes'
 
 export type { LanServerDeps, StaticFile } from './lan-server-deps'
@@ -99,6 +100,7 @@ export class LanServer {
   /** The pending hint to twins, so a burst of writes sends one. */
   private syncHint: NodeJS.Timeout | null = null
   private readonly clients = new Set<Client>()
+  private readonly sleeping = new SleepingTwins()
   /** The flight the connected devices were last told about. */
   private sentFlightId: number | null = null
   private lastFlightKey: string | null = null
@@ -124,6 +126,11 @@ export class LanServer {
   /** @returns The twins whose WingLog needs updating ('device') or whose sim PC side does ('sim-pc'), by device id; cleared when the twin next connects at the same version. */
   get updateNeeded(): ReadonlyMap<number, 'device' | 'sim-pc'> {
     return this.updateNotes.all
+  }
+
+  /** @returns The ids of the twins that said they were going to sleep and have not connected since. */
+  get asleepDeviceIds(): ReadonlySet<number> {
+    return this.sleeping.all
   }
 
   /** @returns The ids of the paired devices with an open, authenticated connection right now. */
@@ -191,6 +198,7 @@ export class LanServer {
     if (this.heartbeat) clearInterval(this.heartbeat)
     this.heartbeat = null
     this.pairings.clear()
+    this.sleeping.clear()
     for (const client of [...this.clients]) client.socket.terminate()
     const listener = this.listener
     this.listener = null
@@ -272,6 +280,7 @@ export class LanServer {
    * @param kind The kind.
    */
   disconnectKind(kind: LanDeviceKind): void {
+    if (kind === 'twin') this.sleeping.clear()
     for (const client of this.clients) if (client.kind === kind) client.socket.close()
   }
 
@@ -281,6 +290,7 @@ export class LanServer {
    * @param deviceId The device.
    */
   disconnectDevice(deviceId: number): void {
+    this.sleeping.forget(deviceId)
     for (const client of [...this.clients].filter((open) => open.deviceId === deviceId)) {
       this.send(client, { t: 'denied' })
       client.socket.close()
@@ -433,6 +443,7 @@ export class LanServer {
     if (client.deviceId === null) return
     if (message.t === 'query') return this.handleQuery(client, message)
     if (message.t === 'report') return logDeviceReport(client, message.code, message.detail, now)
+    if (message.t === 'asleep') return this.sleeping.fellAsleep(client, this.clients)
     try {
       dispatchCommand(commandsFor(this.deps, client.kind), message.name, message.args)
     } catch (error) {
@@ -633,6 +644,7 @@ export class LanServer {
 
   private authenticate(client: Client, deviceId: number, kind: LanDeviceKind): void {
     clearTimeout(client.authTimer)
+    this.sleeping.forget(deviceId)
     client.deviceId = deviceId
     client.kind = kind
     const topics = lanTopicsOf(this.deps.hub.snapshot())

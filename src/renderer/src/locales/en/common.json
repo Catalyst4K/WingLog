@@ -311,6 +311,7 @@
         "screen": "Phone or tablet"
       },
       "connected": "Connected",
+      "asleep": "Asleep",
       "remove": "Remove",
       "removeNamed": "Remove {{name}}",
       "removeTitle": "Remove {{name}}?",

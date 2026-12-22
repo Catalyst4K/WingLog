@@ -148,6 +148,13 @@ test('a computer pairs with the sim PC through Add a device on both sides, after
         })
         await expect(list.getByText('Computer', { exact: true })).toBeVisible()
         await expect(list.getByText('Connected', { exact: true })).toBeVisible()
+
+        // The client's computer goes to sleep and says so; on waking it reconnects at once (winglog-backend's docs/plans/v2-polish.md,
+        // step 6). The events are the ones Electron raises for a real sleep and wake, raised here by hand.
+        await client.app.evaluate(({ powerMonitor }) => void powerMonitor.emit('suspend'))
+        await expect(list.getByText('Asleep', { exact: true })).toBeVisible({ timeout: 10_000 })
+        await client.app.evaluate(({ powerMonitor }) => void powerMonitor.emit('resume'))
+        await expect(list.getByText('Connected', { exact: true })).toBeVisible({ timeout: 10_000 })
         // The request was used once: asked again, this run says no.
         expect(await client.window.evaluate(() => window.winglog.appTakeOpenConnectOnStart())).toBe(false)
       } finally {

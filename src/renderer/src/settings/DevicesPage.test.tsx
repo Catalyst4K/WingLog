@@ -19,6 +19,7 @@ const MAC_TWIN: LanDevice = {
   createdAt: '2026-11-20T10:00:00.000Z',
   lastSeenAt: '2026-11-23T09:00:00.000Z',
   connected: true,
+  asleep: false,
   needsUpdate: null
 }
 const IPAD: LanDevice = {
@@ -28,6 +29,7 @@ const IPAD: LanDevice = {
   createdAt: '2026-11-21T10:00:00.000Z',
   lastSeenAt: TWO_DAYS_AGO,
   connected: false,
+  asleep: false,
   needsUpdate: null
 }
 
@@ -164,6 +166,12 @@ describe('DevicesPage on the sim PC', () => {
     setup({ lan: { ...ON, devices: [{ ...IPAD, lastSeenAt: null }] } })
     renderPage()
     expect(await screen.findByText('Never connected')).toBeInTheDocument()
+  })
+
+  it('says a computer that told this PC it was going to sleep is asleep', async () => {
+    setup({ lan: { ...ON, devices: [{ ...MAC_TWIN, connected: false, asleep: true }] } })
+    renderPage()
+    expect(await screen.findByText('Asleep')).toBeInTheDocument()
   })
 
   it('asks before it removes a device, and removes it only on Remove', async () => {

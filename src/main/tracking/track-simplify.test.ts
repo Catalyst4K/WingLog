@@ -275,6 +275,17 @@ describe('simplifyTrackPoints', () => {
     })
   })
 
+  it('keeps the airborne point either side of each ground run, where the screens read takeoff and touchdown', () => {
+    // A dead-straight line at a steady speed and height: nothing but the ground join would keep these.
+    const points = Array.from({ length: 30 }, (_, i) =>
+      point({ id: i, longitude: -0.46 + i * 0.001, onGround: i < 10 || i >= 20 })
+    )
+
+    const kept = simplifyTrackPoints(points).map((p) => p.id)
+
+    expect(kept).toEqual(expect.arrayContaining([9, 10, 19, 20]))
+  })
+
   it('preserves original point order', () => {
     const points = Array.from({ length: 200 }, (_, i) =>
       point({ id: i, latitude: 30 + Math.sin(i / 10), longitude: -20 + i * 0.02 })

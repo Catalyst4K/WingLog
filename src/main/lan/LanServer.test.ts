@@ -1739,6 +1739,34 @@ describe('LanServer', () => {
         )
       })
 
+      it('marks a twin that says it is going to sleep, drops it at once, and unmarks it when it connects again', async () => {
+        const { connectTwin, pairTwin } = await setup()
+        const { client, token } = await pairTwin()
+        const id = [...server!.connectedDeviceIds][0]
+
+        client.send({ t: 'asleep' })
+        await client.waitFor(() => client.closed)
+        expect([...server!.asleepDeviceIds]).toEqual([id])
+        expect(server!.connectedDeviceIds.size).toBe(0)
+
+        const back = await connectTwin({ Authorization: `Bearer ${token}` })
+        back.send({ t: 'hello', token })
+        await back.message('snapshot')
+        expect(server!.asleepDeviceIds.size).toBe(0)
+      })
+
+      it('takes no such word from a phone', async () => {
+        const { pair } = await setup()
+        const { client } = await pair()
+
+        client.send({ t: 'asleep' })
+        client.send({ t: 'query', id: 1, name: 'echo', args: [] })
+        await client.message('result')
+
+        expect(server!.asleepDeviceIds.size).toBe(0)
+        expect(client.closed).toBe(false)
+      })
+
       it('writes the detail a code takes, as one line, and none for a code that takes none', async () => {
         vi.mocked(logger.warn).mockClear()
         const { pair } = await setup()

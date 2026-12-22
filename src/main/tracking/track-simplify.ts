@@ -64,8 +64,9 @@ function latLonSegmentDistanceMeters(point: LatLon, segStart: LatLon, segEnd: La
 }
 
 /** Indices to keep from each contiguous on-ground run, simplified at the ground tolerance.
- *  Each run's first and last point are always kept, so the air/ground join stays exactly
- *  where it was recorded.
+ *  Each run's first and last point are always kept, and so is the airborne point either side of
+ *  it, so the air/ground join stays exactly where it was recorded (the screens read the takeoff
+ *  time from the first airborne point).
  *
  * @param points A flight's track, in order.
  * @returns Indices into `points`, run by run.
@@ -77,6 +78,8 @@ function groundRouteIndices(points: TrackPoint[]): number[] {
     const onGround = i < points.length && points[i].onGround
     if (onGround && runStart === -1) runStart = i
     if (!onGround && runStart !== -1) {
+      if (runStart > 0) indices.push(runStart - 1)
+      if (i < points.length) indices.push(i)
       const run = points.slice(runStart, i)
       for (const index of simplifyIndices(run, GROUND_ROUTE_TOLERANCE_M, latLonSegmentDistanceMeters)) {
         indices.push(runStart + index)
