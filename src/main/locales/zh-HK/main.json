@@ -68,15 +68,15 @@
       "no-aircraft": "模擬飛行電腦的機隊中沒有該飛機，或已退役。",
       "sim-not-connected": "模擬器尚未連接到模擬飛行電腦。請先啟動模擬器，然後再試。"
     },
-    "upgradeFailed": "WingLog 無法為此版本更新你的飛行日誌，因此未能啟動。飛行日誌未被更改。其副本位於 {{folder}}。\n\n{{reason}}",
+    "upgradeFailed": "WingLog 無法為此版本更新你的飛行紀錄冊，因此未能啟動。飛行紀錄冊未被更改。其副本位於 {{folder}}。\n\n{{reason}}",
     "flightNumberFormat": "請輸入航班編號，例如 02 或 123A",
-    "scheduleGone": "此計劃航班已更改，或已不在班次表中",
+    "scheduleGone": "此計劃航班已更改，或已不在航班計劃中",
     "airlineCode": "ICAO 代碼為三個字母，IATA 代碼為兩個字母或數字",
     "simPcVersion": {
-      "update-this-computer": "此電腦的 WingLog 版本比模擬器電腦舊。請在此電腦更新 WingLog，然後再試一次。",
-      "update-sim-pc": "模擬器電腦的 WingLog 版本比此電腦舊。請在模擬器電腦更新 WingLog，然後再試一次。"
+      "update-this-computer": "此電腦的 WingLog 版本比模擬飛行電腦舊。請在此電腦更新 WingLog，然後再試一次。",
+      "update-sim-pc": "模擬飛行電腦的 WingLog 版本比此電腦舊。請在模擬飛行電腦更新 WingLog，然後再試一次。"
     },
-    "flightInProgressElsewhere": "此航班尚未結束。請先完成或取消，再刪除。"
+    "flightInProgressElsewhere": "此航班尚未結束。請先結束或取消該航班，再刪除。"
   },
   "labels": {
     "unknownRegistration": "（未知）",

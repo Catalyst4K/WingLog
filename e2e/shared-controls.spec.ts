@@ -67,8 +67,13 @@ test('Layers switches share their right edge and retain focus while toggling', a
       const taxi = page.getByRole('switch', { name: 'Taxi chart' })
       await expect(vfr).toBeVisible()
       await expect(taxi).toBeVisible()
-      const [a, b] = await Promise.all([vfr.boundingBox(), taxi.boundingBox()])
-      expect(a!.x + a!.width).toBeCloseTo(b!.x + b!.width)
+      // Polled: the panel scales as it opens, so two boxes read while it does can differ by a fraction of a pixel.
+      await expect
+        .poll(async () => {
+          const [a, b] = await Promise.all([vfr.boundingBox(), taxi.boundingBox()])
+          return Math.abs(a!.x + a!.width - (b!.x + b!.width))
+        })
+        .toBeLessThan(0.005)
       const was = await vfr.getAttribute('aria-checked')
       await vfr.focus()
       await vfr.press('Space')

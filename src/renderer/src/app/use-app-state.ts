@@ -7,7 +7,7 @@
 
 import { createTelemetryStore, type TelemetryStore } from './telemetry-store'
 import { winglogApi } from '../data/winglog-api'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import type {
   AppPage,
@@ -57,6 +57,12 @@ export interface FlightPlan {
   procedureSelection: ProcedureSelection
   /** Whether the choice held for the flight has been asked for and answered: until then `procedureSelection` is only the empty start. */
   selectionRead: boolean
+  /** The saved flight's own choice. It differs from `procedureSelection` only while a plan for another leg is drafted. */
+  flightSelection: ProcedureSelection
+  setFlightSelection: (action: React.SetStateAction<ProcedureSelection>) => void
+  /** The choice an ATC clearance changes: the flight's, or the plan's while nothing has been flown. */
+  liveSelection: ProcedureSelection
+  setLiveSelection: (action: React.SetStateAction<ProcedureSelection>) => void
   /** Changes the choice. For a flight that has been saved it is also sent to the main process, which holds the choice and tells every
    *  screen; for a plan not yet saved as a flight (Dispatch's) it stays here until Fly saves it. */
   setProcedureSelection: (action: React.SetStateAction<ProcedureSelection>) => void
@@ -141,6 +147,97 @@ function useDraft(): Pick<FlightPlan, 'scheduled' | 'setScheduled' | 'draftRoute
 }
 
 /**
+ * One procedure choice, with a ref that has the latest for changes arriving in the same moment and for listeners made once.
+ *
+ * @returns The choice, the ref, and what sets both.
+ */
+function useSelection(): [
+  ProcedureSelection,
+  React.RefObject<ProcedureSelection>,
+  (next: ProcedureSelection) => void
+] {
+  const [selection, setSelection] = useState<ProcedureSelection>(emptyProcedureSelection())
+  const ref = useRef(selection)
+  const apply = useCallback((next: ProcedureSelection): void => {
+    ref.current = next
+    setSelection(next)
+  }, [])
+  return [selection, ref, apply]
+}
+
+/**
+ * The procedure choices, lifted here (not local to either view) so Dispatch and Track always agree. There are two, as a plan for the next
+ * leg can be fetched while a flight is being flown:
+ * - the flight's, for a flight that has been saved: the main process holds it (winglog-backend's
+ *   docs/plans/taxi-and-second-screen-robustness.md, stage 4), changes are sent there and its copy comes back, so the PC window, a phone
+ *   and a restart agree;
+ * - the draft's, for a plan not yet saved as a flight (a fetched OFP, before Fly): only here.
+ *
+ * Whether there is a flight at all is the main process's to say (it sends a choice for the flight it shows, and null when it shows none), as
+ * this window has no plan of its own for a free flight, or for one the sim PC started while a plan was drafted here.
+ *
+ * @param unsaved Whether Dispatch shows a plan not yet saved as a flight.
+ * @returns Both choices, and what changes them.
+ */
+function useProcedureChoices(unsaved: boolean) {
+  const [flightSelection, flightRef, applyFlight] = useSelection()
+  const [draftSelection, draftRef, applyDraft] = useSelection()
+  const [hasFlight, setHasFlight] = useState(false)
+
+  // A choice announced or answered by the main process. Null keeps what is shown: the flight's plan goes, when it goes, by itself.
+  const follow = useCallback(
+    (announced: ProcedureSelection | null): void => {
+      setHasFlight(announced !== null)
+      if (announced && JSON.stringify(flightRef.current) !== JSON.stringify(announced)) applyFlight(announced)
+    },
+    [flightRef, applyFlight]
+  )
+
+  // Asks the main process for the choice it holds now.
+  const readHeld = (): void =>
+    runAsync('App trackingGetProcedureSelection', winglogApi().trackingGetProcedureSelection().then(follow))
+
+  const setFlightSelection = (action: React.SetStateAction<ProcedureSelection>): void => {
+    const next = typeof action === 'function' ? action(flightRef.current) : action
+    if (JSON.stringify(next) === JSON.stringify(flightRef.current)) return
+    const previous = flightRef.current
+    applyFlight(next)
+    winglogApi()
+      .trackingSetProcedureSelection(next)
+      .catch((error: unknown) => {
+        reportError('App trackingSetProcedureSelection', error)
+        // Said to the pilot too: a client's choice the sim PC left out (it shows another flight now) arrives here in their language.
+        toast.error(error instanceof Error ? error.message : String(error))
+        // Nobody heard it (a client whose link to the sim PC is down): show the choice that is really held, unless a newer one was made since.
+        if (JSON.stringify(flightRef.current) === JSON.stringify(next)) applyFlight(previous)
+      })
+  }
+
+  // Changes the choice of the plan Dispatch shows.
+  const setProcedureSelection = (action: React.SetStateAction<ProcedureSelection>): void => {
+    if (!unsaved) return setFlightSelection(action)
+    applyDraft(typeof action === 'function' ? action(draftRef.current) : action)
+  }
+
+  // An ATC clearance is for the flight; while there is none, and a plan is drafted, it is for the plan.
+  const forDraft = unsaved && !hasFlight
+
+  return {
+    flightSelection,
+    applyFlight,
+    draftRef,
+    applyDraft,
+    follow,
+    readHeld,
+    procedureSelection: unsaved ? draftSelection : flightSelection,
+    setProcedureSelection,
+    setFlightSelection,
+    liveSelection: forDraft ? draftSelection : flightSelection,
+    setLiveSelection: forDraft ? setProcedureSelection : setFlightSelection
+  }
+}
+
+/**
  * The flight plan lifted out of Dispatch and Track: the fetched OFP, which one has been flown,
  * and the live procedure selection. Restored after a restart from the flight in progress, and
  * cleared when tracking auto-completes on whatever tab the user is on.
@@ -158,20 +255,10 @@ export function useFlightPlan(): FlightPlan {
   // planning this" from "already flying this, showing it for reference" apart, and that
   // distinction has to survive the same tab-switch-and-back as dispatchOfp itself.
   const [dispatchedOfpId, setDispatchedOfpId] = useState<string | null>(null)
-  // The procedure selection Dispatch and Track show, lifted here (not local to either view) so they always agree on what's chosen.
-  // For a flight that has been saved the main process holds the choice (winglog-backend's docs/plans/taxi-and-second-screen-robustness.md,
-  // stage 4): changes are sent to it and its copy comes back, so the PC window, a phone and a restart all agree. For a plan that has not been
-  // saved yet (a fetched OFP, before Fly) it is only here, seeded from SimBrief's own choice whenever a genuinely new OFP loads (see
-  // onDispatchOfpChange below). The ref keeps the latest value for the changes that arrive in the same moment and for the listeners below.
-  const [procedureSelection, setLocalSelection] = useState<ProcedureSelection>(emptyProcedureSelection())
-  const selectionRef = useRef(procedureSelection)
-  function applySelection(next: ProcedureSelection): void {
-    selectionRef.current = next
-    setLocalSelection(next)
-  }
-  // A plan not yet turned into a flight: its choice is the window's alone, and main's copy (an older flight's) must not change it or be
-  // changed by it.
+  // A plan not yet turned into a flight: main's copy (an older flight's) must not change its choice or be changed by it.
   const unsaved = dispatchOfp !== null && dispatchedOfpId !== dispatchOfp.ofpId
+  const choices = useProcedureChoices(unsaved)
+  const { applyFlight, applyDraft, follow, readHeld, setFlightSelection, setProcedureSelection } = choices
   const unsavedRef = useRef(unsaved)
   const shownOfpIdRef = useRef(dispatchOfp?.ofpId ?? null)
   // The flight this window already knows was dispatched, shown or not (a plan not yet flown may be shown over it).
@@ -181,21 +268,15 @@ export function useFlightPlan(): FlightPlan {
     shownOfpIdRef.current = dispatchOfp?.ofpId ?? null
     dispatchedOfpIdRef.current = dispatchedOfpId
   })
-  function setProcedureSelection(action: React.SetStateAction<ProcedureSelection>): void {
-    const next = typeof action === 'function' ? action(selectionRef.current) : action
-    if (JSON.stringify(next) === JSON.stringify(selectionRef.current)) return
-    const previous = selectionRef.current
-    applySelection(next)
-    if (unsaved) return
-    winglogApi()
-      .trackingSetProcedureSelection(next)
-      .catch((error: unknown) => {
-        reportError('App trackingSetProcedureSelection', error)
-        // Said to the pilot too: a client's choice the sim PC left out (it shows another flight now) arrives here in their language.
-        toast.error(error instanceof Error ? error.message : String(error))
-        // Nobody heard it (a client whose link to the sim PC is down): show the choice that is really held, unless a newer one was made since.
-        if (JSON.stringify(selectionRef.current) === JSON.stringify(next)) applySelection(previous)
-      })
+
+  // Fly has saved the plan shown as a flight: its choice is the flight's from now on, as the main process then holds it (it may have
+  // suggested an approach).
+  function onDispatched(ofpId: string | null): void {
+    if (ofpId !== null && ofpId === shownOfpIdRef.current && unsavedRef.current) {
+      applyFlight(choices.draftRef.current)
+      readHeld()
+    }
+    setDispatchedOfpId(ofpId)
   }
 
   // Wraps setDispatchOfp so a *new* OFP (a different ofpId, including "cleared to null")
@@ -207,7 +288,7 @@ export function useFlightPlan(): FlightPlan {
     // Compared with what is shown now, not what was when this function was made: a fetched plan arrives long after the click, and the
     // flight may have ended meanwhile.
     if ((ofp?.ofpId ?? null) !== shownOfpIdRef.current) {
-      applySelection(ofp ? seedProcedureSelectionFromOfp(ofp.ofpJson) : emptyProcedureSelection())
+      applyDraft(ofp ? seedProcedureSelectionFromOfp(ofp.ofpJson) : emptyProcedureSelection())
     }
     shownOfpIdRef.current = ofp?.ofpId ?? null
     setDispatchOfp(ofp)
@@ -223,6 +304,9 @@ export function useFlightPlan(): FlightPlan {
     // A plan fetched for the next leg and not yet flown is still the pilot's: only the flight that ended is forgotten.
     if (!unsavedRef.current) onDispatchOfpChange(null)
     setDispatchedOfpId(null)
+    applyFlight(emptyProcedureSelection())
+    // Another planned flight may be the one shown now.
+    readHeld()
   }
 
   const onFlightEndedRef = useEndsOnShutdown(onFlightEnded)
@@ -253,21 +337,16 @@ export function useFlightPlan(): FlightPlan {
           dispatchedOfpIdRef.current = result.ofp.ofpId
           setDispatchOfp(result.ofp)
           setDispatchedOfpId(result.ofp.ofpId)
-          applySelection(selectionFromFlight(result.flight))
+          applyFlight(selectionFromFlight(result.flight))
         })
     )
   }
-  useEffect(restoreInProgress, [onFlightEndedRef])
+  useEffect(restoreInProgress, [onFlightEndedRef, applyFlight])
   useDataChanged(restoreInProgress)
 
   // The procedures can also be chosen on a second screen (a phone on the home network), and the suggested approach is chosen in the main
   // process: it announces each change, so Dispatch and Track here follow it, whichever page is open. An announcement equal to what is
-  // already chosen changes nothing, which is what stops the echo of our own changes. Not while a plan is being drafted: the announcement is
-  // for the flight shown, not for it.
-  const follow = (announced: ProcedureSelection | null): void => {
-    if (!announced || unsavedRef.current) return
-    if (JSON.stringify(selectionRef.current) !== JSON.stringify(announced)) applySelection(announced)
-  }
+  // already chosen changes nothing, which is what stops the echo of our own changes. It is the flight's: a plan being drafted keeps its own.
   const selectionRead = useHeldChoice(follow)
 
   function onDiscardPlan(): void {
@@ -280,7 +359,7 @@ export function useFlightPlan(): FlightPlan {
     dispatchedOfpIdRef.current = null
     restoreInProgress()
     // The flight's own row can lag behind the choice held for it (a second computer before its next sync): the held one is the newer.
-    runAsync('App trackingGetProcedureSelection', winglogApi().trackingGetProcedureSelection().then(follow))
+    readHeld()
   }
 
   function startDraft(next: Draft): void {
@@ -295,8 +374,12 @@ export function useFlightPlan(): FlightPlan {
     startDraft,
     dispatchOfp,
     dispatchedOfpId,
-    setDispatchedOfpId,
-    procedureSelection,
+    setDispatchedOfpId: onDispatched,
+    procedureSelection: choices.procedureSelection,
+    flightSelection: choices.flightSelection,
+    setFlightSelection,
+    liveSelection: choices.liveSelection,
+    setLiveSelection: choices.setLiveSelection,
     selectionRead,
     setProcedureSelection,
     onDispatchOfpChange,
@@ -346,7 +429,7 @@ export function useOrphanedFlight(
       // The flight's own persisted selection (whatever was last chosen before the crash),
       // not a blank one — matches how a completed flight's Logbook map reads its selection
       // back (selectionFromFlight), just resuming instead of reviewing.
-      plan.setProcedureSelection(selectionFromFlight(orphanedFlight))
+      plan.setFlightSelection(selectionFromFlight(orphanedFlight))
       onResumed()
       setOrphanedFlight(null)
     },
@@ -358,8 +441,7 @@ export function useOrphanedFlight(
       // prompt) — clear it back out rather than leaving Dispatch showing a "Flying" badge
       // for a flight that's now abandoned.
       if (orphanedFlight.ofpId && orphanedFlight.ofpId === plan.dispatchOfp?.ofpId) {
-        plan.onDispatchOfpChange(null)
-        plan.setDispatchedOfpId(null)
+        plan.onFlightEnded()
       }
       onDiscarded()
       setOrphanedFlight(null)

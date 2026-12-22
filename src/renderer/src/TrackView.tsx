@@ -191,6 +191,21 @@ function CardsColumn({
 }
 
 /**
+ * The procedure choice Track shows and changes. A plan fetched for the next leg has its own, which a saved flight shown here must neither
+ * show nor take.
+ *
+ * @param flight The saved flight shown, if any.
+ * @param props Track's choice for it, and the draft's.
+ * @returns The choice and what changes it.
+ */
+function shownChoice(
+  flight: LogbookFlight | undefined,
+  props: Pick<React.ComponentProps<typeof TrackView>, 'selection' | 'onSelectionChange' | 'draft'>
+): { selection: ProcedureSelection; onSelectionChange: (next: ProcedureSelection) => void } {
+  return !flight && props.draft ? props.draft : props
+}
+
+/**
  * The tracked flight, else the newest planned one, else the OFP Dispatch fetched last.
  *
  * @param flight The tracked flight, else the newest planned one.
@@ -246,6 +261,8 @@ export function TrackView(props: {
    *  editable here, live, not just at Dispatch time. */
   selection: ProcedureSelection
   onSelectionChange: (next: ProcedureSelection) => void
+  /** The choice of a plan fetched and not yet flown, which `previewOfp` is. It is shown and changed only while no saved flight is. */
+  draft?: { selection: ProcedureSelection; onSelectionChange: (next: ProcedureSelection) => void }
   /** Called whenever a flight stops being current here — cancelled (active or planned),
    *  finished manually, or auto-completed via shutdown detection — so Dispatch's
    *  persisted OFP reference (which otherwise survives independently of this) can be
@@ -381,9 +398,10 @@ export function TrackView(props: {
   )
   // A saved flight's route is the one the main process built, as on a second screen; a plan that is not a flight yet is assembled here
   // with the current selection spliced in, by the function Dispatch's preview uses (docs/plans/navdata-without-navigraph.md, Phase 5).
-  const liveWaypoints = useShownRoute(previewFlight, airports, props.selection)
+  const { selection, onSelectionChange } = shownChoice(previewFlight, props)
+  const liveWaypoints = useShownRoute(previewFlight, airports, selection)
   const profileAircraft = useProfileAircraft(props.telemetry, Boolean(active))
-  const { sidIdent, starIdent, approachIdent } = props.selection
+  const { sidIdent, starIdent, approachIdent } = selection
   const procedureNames = useMemo(
     () => ({ sid: sidIdent, star: starIdent, approach: approachIdent }),
     [sidIdent, starIdent, approachIdent]
@@ -393,8 +411,8 @@ export function TrackView(props: {
   // retries navdata that couldn't be fetched before it was.
   useDefaultApproach(
     airports,
-    props.selection,
-    props.onSelectionChange,
+    selection,
+    onSelectionChange,
     liveWaypoints,
     props.telemetry != null,
     previewFlight === undefined
@@ -413,8 +431,8 @@ export function TrackView(props: {
     airports || active ? (
       <FlightToolbar
         airports={airports}
-        selection={props.selection}
-        onSelectionChange={props.onSelectionChange}
+        selection={selection}
+        onSelectionChange={onSelectionChange}
         windSpeedUnit={props.windSpeedUnit}
       />
     ) : null

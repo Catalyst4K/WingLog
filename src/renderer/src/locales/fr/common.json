@@ -641,8 +641,8 @@
       "flights_one": "{{figure}} vol",
       "flights_other": "{{figure}} vols"
     },
-    "scheduledToo_one": "Son {{count}} vol programmé sera aussi supprimé.",
-    "scheduledToo_other": "Ses {{count}} vols programmés seront aussi supprimés."
+    "scheduledToo_one": "{{count}} vol programmé de cet appareil sera aussi supprimé.",
+    "scheduledToo_other": "{{count}} vols programmés de cet appareil seront aussi supprimés."
   },
   "clientEmpty": {
     "unpaired": "Votre flotte et votre carnet seront récupérés depuis le PC du simulateur une fois cet ordinateur appairé avec lui.",

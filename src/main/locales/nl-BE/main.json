@@ -70,13 +70,13 @@
     },
     "upgradeFailed": "WingLog kon je logboek niet bijwerken voor deze versie en is daarom niet gestart. Je logboek is niet gewijzigd. Kopieën staan in {{folder}}.\n\n{{reason}}",
     "flightNumberFormat": "Voer een vluchtnummer in, zoals 02 of 123A",
-    "scheduleGone": "Deze geplande vlucht is gewijzigd of staat niet meer in het schema",
+    "scheduleGone": "Deze geplande vlucht is gewijzigd of staat niet meer in het vluchtschema",
     "airlineCode": "Een ICAO-code heeft drie letters en een IATA-code twee letters of cijfers",
     "simPcVersion": {
       "update-this-computer": "WingLog op deze computer is ouder dan op de sim-pc. Werk WingLog op deze computer bij en probeer het opnieuw.",
       "update-sim-pc": "WingLog op de sim-pc is ouder dan op deze computer. Werk WingLog op de sim-pc bij en probeer het opnieuw."
     },
-    "flightInProgressElsewhere": "Deze vlucht is nog niet afgerond. Rond hem af of annuleer hem voordat je hem verwijdert."
+    "flightInProgressElsewhere": "Deze vlucht is nog niet afgerond. Rond ze af of annuleer ze voordat je ze verwijdert."
   },
   "labels": {
     "unknownRegistration": "(onbekend)",

@@ -3,7 +3,7 @@ import { act, renderHook } from '@testing-library/react'
 import type { DispatchOfp, ProcedureSelection, WingLogApi } from '@shared/ipc'
 import { emptyProcedureSelection, seedProcedureSelectionFromOfp } from '@shared/procedure-selection'
 import { toast } from 'sonner'
-import { useFlightPlan } from './use-app-state'
+import { useFlightPlan, useOrphanedFlight } from './use-app-state'
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() } }))
 
@@ -466,6 +466,144 @@ describe('useFlightPlan: a plan for the next leg when the flight in progress end
     expect(result.current.dispatchOfp).toBeNull()
     expect(result.current.dispatchedOfpId).toBeNull()
     expect(result.current.procedureSelection).toEqual(emptyProcedureSelection())
+  })
+})
+
+describe('useFlightPlan: a plan for the next leg has a choice of its own', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  const DRAFT = { ofpId: 'OFP-NEXT', ofpJson: SEEDED_OFP_JSON } as DispatchOfp
+
+  /**
+   * A flight in progress, with a plan for the next leg fetched over it.
+   *
+   * @returns The hook's result, and what the window sent and is told.
+   */
+  async function flyingWithADraft() {
+    const pc = withWinglog(CHOSEN)
+    window.winglog.dispatchGetInProgressFlight = vi.fn().mockResolvedValue({
+      flight: { id: 7, ofpId: 'OFP-PC', status: 'active', ofpJson: '{}' },
+      ofp: { ofpId: 'OFP-PC', ofpJson: '{}' }
+    })
+    const { result } = renderHook(() => useFlightPlan())
+    await act(async () => undefined)
+    act(() => result.current.onDispatchOfpChange(DRAFT))
+    return { result, pc }
+  }
+
+  it('shows the plan its own, and keeps the flight’s choice for Track', async () => {
+    const { result } = await flyingWithADraft()
+    expect(result.current.procedureSelection).toEqual(seedProcedureSelectionFromOfp(SEEDED_OFP_JSON))
+    expect(result.current.flightSelection).toEqual(CHOSEN)
+    expect(result.current.liveSelection).toEqual(CHOSEN)
+  })
+
+  it('sends a change made on Track, or by an ATC clearance, for the flight, and leaves the plan’s alone', async () => {
+    const { result, pc } = await flyingWithADraft()
+    act(() => result.current.setFlightSelection((prev) => ({ ...prev, approachIdent: 'ILS 09' })))
+    act(() => result.current.setLiveSelection((prev) => ({ ...prev, starIdent: 'ATC1A' })))
+    expect(pc.set).toHaveBeenLastCalledWith({ ...CHOSEN, approachIdent: 'ILS 09', starIdent: 'ATC1A' })
+    expect(result.current.procedureSelection).toEqual(seedProcedureSelectionFromOfp(SEEDED_OFP_JSON))
+  })
+
+  it('follows a phone for the flight while the plan is drafted', async () => {
+    const { result, pc } = await flyingWithADraft()
+    act(() => pc.announce({ ...CHOSEN, sidIdent: 'PHONE1A' }))
+    expect(result.current.flightSelection.sidIdent).toBe('PHONE1A')
+    expect(result.current.procedureSelection.sidIdent).not.toBe('PHONE1A')
+  })
+
+  it('gives the flight the plan’s choice once Fly saves it', async () => {
+    const { result } = await flyingWithADraft()
+    act(() => result.current.setProcedureSelection((prev) => ({ ...prev, sidIdent: 'NEXT1A' })))
+    act(() => result.current.setDispatchedOfpId(DRAFT.ofpId))
+    expect(result.current.flightSelection.sidIdent).toBe('NEXT1A')
+    expect(result.current.procedureSelection.sidIdent).toBe('NEXT1A')
+  })
+
+  it('takes an ATC clearance for the plan while nothing has been flown', async () => {
+    const pc = withWinglog()
+    const { result } = renderHook(() => useFlightPlan())
+    await act(async () => undefined)
+    act(() => result.current.onDispatchOfpChange(DRAFT))
+    act(() => result.current.setLiveSelection((prev) => ({ ...prev, sidIdent: 'ATC1A' })))
+    expect(result.current.liveSelection.sidIdent).toBe('ATC1A')
+    expect(result.current.procedureSelection.sidIdent).toBe('ATC1A')
+    expect(pc.set).not.toHaveBeenCalled()
+  })
+})
+
+describe('useFlightPlan: whether there is a flight is the main process’s to say', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  const DRAFT = { ofpId: 'OFP-NEXT', ofpJson: '{}' } as DispatchOfp
+  const PICK = (prev: ProcedureSelection): ProcedureSelection => ({ ...prev, starIdent: 'ATC1A' })
+
+  /**
+   * A window with a plan drafted and, as far as its own plan goes, no flight.
+   *
+   * @returns The hook's result and the main process's side.
+   */
+  async function drafting() {
+    const pc = withWinglog()
+    const { result } = renderHook(() => useFlightPlan())
+    await act(async () => undefined)
+    act(() => result.current.onDispatchOfpChange(DRAFT))
+    return { result, pc }
+  }
+
+  it('gives a clearance to a free flight, or a sim PC’s flight, that the window has no plan of', async () => {
+    const { result, pc } = await drafting()
+    act(() => pc.announce(emptyProcedureSelection()))
+    act(() => result.current.setLiveSelection(PICK))
+    expect(pc.set).toHaveBeenCalledWith(expect.objectContaining({ starIdent: 'ATC1A' }))
+    expect(result.current.procedureSelection.starIdent).toBeNull()
+  })
+
+  it('gives it to the plan once the flight is ended somewhere else', async () => {
+    const { result, pc } = await drafting()
+    act(() => pc.announce(CHOSEN))
+    act(() => pc.announce(null))
+    act(() => result.current.setLiveSelection(PICK))
+    expect(pc.set).not.toHaveBeenCalled()
+    expect(result.current.procedureSelection.starIdent).toBe('ATC1A')
+  })
+
+  it('takes what the main process holds after Fly, such as the approach it suggested', async () => {
+    const { result } = await drafting()
+    const held = { ...emptyProcedureSelection(), approachIdent: 'ILS 09' }
+    vi.mocked(window.winglog.trackingGetProcedureSelection).mockResolvedValue(held)
+    await act(async () => result.current.setDispatchedOfpId(DRAFT.ofpId))
+    expect(result.current.flightSelection).toEqual(held)
+    expect(result.current.procedureSelection).toEqual(held)
+  })
+
+  it('shows the choice of another planned flight when one remains after the flight ends', async () => {
+    const { result } = await drafting()
+    vi.mocked(window.winglog.trackingGetProcedureSelection).mockResolvedValue(CHOSEN)
+    await act(async () => result.current.onFlightEnded())
+    expect(result.current.flightSelection).toEqual(CHOSEN)
+  })
+
+  it('forgets the choice of a leftover flight discarded at start', async () => {
+    withWinglog(CHOSEN)
+    const orphan = { id: 7, ofpId: 'OFP-PC', status: 'active', ofpJson: '{}' }
+    window.winglog.dispatchGetInProgressFlight = vi
+      .fn()
+      .mockResolvedValue({ flight: orphan, ofp: { ofpId: 'OFP-PC', ofpJson: '{}' } })
+    window.winglog.trackingGetOrphanedFlight = vi.fn().mockResolvedValue(orphan)
+    window.winglog.trackingDiscardOrphaned = vi.fn().mockResolvedValue(undefined)
+    const { result } = renderHook(() => {
+      const plan = useFlightPlan()
+      return { plan, prompt: useOrphanedFlight(plan, () => undefined) }
+    })
+    await act(async () => undefined)
+    vi.mocked(window.winglog.trackingGetProcedureSelection).mockResolvedValue(null)
+
+    await act(async () => result.current.prompt.onDiscard())
+
+    expect(result.current.plan.dispatchOfp).toBeNull()
+    expect(result.current.plan.liveSelection).toEqual(emptyProcedureSelection())
   })
 })
 
