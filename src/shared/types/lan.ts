@@ -23,6 +23,8 @@ export interface LanDevice {
   lastSeenAt: string | null
   /** Whether the device has an open connection to this PC right now. */
   connected: boolean
+  /** True while a twin that said its computer was going to sleep has not connected again. */
+  asleep: boolean
   /**
    * For a twin on another sync version (or on a build from before the token travelled in the upgrade request): which WingLog needs updating,
    * 'device' for the twin and 'sim-pc' for this one. Null when none does, or when it is not known.

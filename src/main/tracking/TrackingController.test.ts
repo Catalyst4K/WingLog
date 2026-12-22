@@ -241,6 +241,9 @@ describe('TrackingController', () => {
     sim.setLastTelemetry(telemetry({}))
     const controller = new TrackingController(dbFlightStore(db), sim)
     controller.start(flightId)
+    const events: string[] = []
+    controller.on('point', (point) => events.push(point.phase))
+    controller.on('completed', () => events.push('completed'))
 
     sim.emit('telemetry', telemetry({ engineCombustion1: true }))
     sim.emit('telemetry', telemetry({ engineCombustion1: true, groundSpeedMs: 5 }))
@@ -278,6 +281,13 @@ describe('TrackingController', () => {
     const finished = getFlight(db, flightId)
     expect(finished?.status).toBe('completed')
     expect(controller.getActive()).toBeUndefined()
+    // All these ticks share one instant, as two ticks under a second apart do: the shutdown point is still stored and sent, and
+    // before the completion, so the window showing the flight hears that it ended.
+    expect(events.slice(-2)).toEqual(['shutdown', 'completed'])
+    // Nothing follows it: a window can't be told about the finished flight again.
+    const heard = events.length
+    sim.emit('telemetry', telemetry({ engineCombustion1: false, onGround: true, groundSpeedMs: 0 }))
+    expect(events).toHaveLength(heard)
   })
 
   it("records the landing's verticalSpeedMs from the last airborne tick, not the touchdown tick", () => {

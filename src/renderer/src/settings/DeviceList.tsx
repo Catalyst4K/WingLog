@@ -19,12 +19,13 @@ import { formatDate } from '../fleet/fleet-format'
 /**
  * @param device A paired device.
  * @param t The translation function.
- * @returns What the row says of its connection: connected now, when it was last seen, or that it never connected.
+ * @returns What the row says of its connection: asleep, connected now, when it was last seen, or that it never connected.
  */
 function deviceState(
   device: LanDevice,
   t: (key: string, options?: Record<string, unknown>) => string
 ): string {
+  if (device.asleep) return t('settingsView.devices.asleep')
   if (device.connected) return t('settingsView.devices.connected')
   return device.lastSeenAt
     ? t('lan.settings.lastSeen', { when: formatDate(new Date(device.lastSeenAt).toISOString()) })
@@ -95,7 +96,7 @@ function DeviceRow(props: {
   const [refused, setRefused] = useState(false)
   return (
     <div className="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2">
-      <StatusLight state={device.connected ? 'green' : 'off'} hollow />
+      <StatusLight state={device.connected && !device.asleep ? 'green' : 'off'} hollow />
       {editing ? (
         <NameEditor
           name={device.name}

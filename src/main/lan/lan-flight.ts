@@ -1,6 +1,6 @@
 /** What the second-screen server tells a device about the flight, read-only and assembled here so no database handle crosses. */
 
-import type { Flight, LanDeviceKind, LanFlightSnapshot, ProcedureSelection } from '@shared/ipc'
+import type { Flight, LanDeviceKind, LanFlightSnapshot, ProcedureSelection, TrackPoint } from '@shared/ipc'
 import { eq } from 'drizzle-orm'
 import { airline } from '../db/schema'
 import { screenOfp } from '@shared/screen-ofp'
@@ -10,6 +10,7 @@ import { storedAirlineLogo } from '../airlines/stored-logo'
 import { getLiveAircraftById } from '../db/aircraft-repo'
 import { getFlightUuidById, getLiveFlight, listFlightSummaries } from '../db/flight-repo'
 import { listTrackPoints } from '../db/track-point-repo'
+import { simplifyTrackPoints } from '../tracking/track-simplify'
 
 /**
  * The flight as one kind of device is sent it: each gets only the part of the OFP it reads. Another WingLog reads none of it from the
@@ -114,8 +115,20 @@ export function lanFlightSnapshot(
         arrivalIcao: flight.selectedArrivalIcao
       }
     },
-    trackPoints: listTrackPoints(db, flight.id)
+    trackPoints: trackForDevices(db, flight.id)
   }
+}
+
+/**
+ * The track as a device is sent it: thinned as the app's own screens draw it, so that a long flight's message stays a few hundred KB
+ * however often a device reconnects. A twin still gets every point for its own database, by LAN sync.
+ *
+ * @param db The database.
+ * @param flightId The flight.
+ * @returns The points that shape the track, without the ones a cleanup excluded.
+ */
+function trackForDevices(db: WingLogDb, flightId: number): TrackPoint[] {
+  return simplifyTrackPoints(listTrackPoints(db, flightId).filter((p) => p.excludedReason == null))
 }
 
 function flightAirlineMark(

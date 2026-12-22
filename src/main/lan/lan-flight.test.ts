@@ -5,6 +5,9 @@ import { createDb } from '../db/client'
 import { createAirline, deleteAirline } from '../db/airline-repo'
 import { createAircraft } from '../db/aircraft-repo'
 import { createFlight, getFlightUuidById, recordOn } from '../db/flight-repo'
+import { createTrackPoint, listTrackPoints } from '../db/track-point-repo'
+import { FlightMirror } from '../host-link/flight-mirror'
+import { simplifyTrackPoints } from '../tracking/track-simplify'
 import { flightForDevice, lanFlightKey, lanFlightSnapshot } from './lan-flight'
 
 function freshDb() {
@@ -13,7 +16,77 @@ function freshDb() {
   return db
 }
 
+/**
+ * A long flight as it records, one point a second: a taxi out with a corner, a climb, a cruise with a turn and a step climb, a
+ * descent, a landing and a taxi in, with the small noise real altitude and speed readings carry.
+ */
+function recordLongFlight(db: ReturnType<typeof freshDb>, flightId: number, count: number): void {
+  const start = Date.parse('2026-12-01T08:00:00Z')
+  db.transaction((tx) => {
+    for (let i = 0; i < count; i++) {
+      const onGround = i < 300 || i >= count - 300
+      const climbed = Math.min(1, Math.max(0, (i - 300) / 900), Math.max(0, (count - 300 - i) / 900))
+      const altitudeM = onGround ? 25 : 25 + climbed * (i > count / 2 ? 11_900 : 11_300) + (i % 7)
+      const speedMs = onGround ? 8 : 90 + climbed * 140 + (i % 5) * 0.2
+      createTrackPoint(tx, {
+        flightId,
+        tsUtc: new Date(start + i * 1000).toISOString(),
+        latitude: 51 - i * 0.002 + (i < 150 ? i * 0.00001 : 0),
+        longitude: -0.4 + i * 0.001 + (i > count / 3 ? (i - count / 3) * 0.002 : 0),
+        altitudeM,
+        altitudeAglM: onGround ? 0 : altitudeM,
+        indicatedAirspeedMs: speedMs,
+        groundSpeedMs: speedMs,
+        verticalSpeedMs: 0,
+        headingTrueDeg: 90,
+        pitchDeg: 2,
+        bankDeg: 0,
+        phase: onGround ? 'taxi' : 'cruise',
+        onGround,
+        fuelKg: 50_000 - i,
+        pressureAltitudeM: altitudeM,
+        machSpeed: 0.8,
+        gForce: 1,
+        windSpeedMs: 12,
+        windDirectionDeg: 270,
+        resumeSegment: 0,
+        simRate: 1,
+        excludedReason: null
+      })
+    }
+  })
+}
+
 describe('lanFlightSnapshot', () => {
+  it('keeps a 5,000-point flight under 1 MiB, and a twin draws the same track from it as the sim PC does', () => {
+    const db = freshDb()
+    const aircraftId = createAircraft(db, { registration: '9V-SKA', icaoType: 'A388' }).id
+    const flight = createFlight(db, { aircraftId, depIcao: 'EGLL', arrIcao: 'WSSS', status: 'active' })
+    recordLongFlight(db, flight.id, 5000)
+    const all = listTrackPoints(db, flight.id)
+
+    const snapshot = lanFlightSnapshot(db, flight.id)
+    const sent = JSON.stringify(snapshot)
+
+    expect(JSON.stringify(all).length).toBeGreaterThan(1024 * 1024)
+    expect(Buffer.byteLength(sent)).toBeLessThan(1024 * 1024)
+    const mirror = new FlightMirror(() => 7)
+    const received = JSON.parse(sent) as NonNullable<typeof snapshot>
+    mirror.setFlight(received, () => received.trackPoints)
+    const onTwin = simplifyTrackPoints(mirror.livePoints(7) ?? [])
+    expect(onTwin.map((p) => p.id)).toEqual(simplifyTrackPoints(all).map((p) => p.id))
+  })
+
+  it('leaves the points a cleanup excluded out of what a device is sent', () => {
+    const db = freshDb()
+    const aircraftId = createAircraft(db, { registration: '9V-SKA', icaoType: 'A388' }).id
+    const flight = createFlight(db, { aircraftId, depIcao: 'EGLL', arrIcao: 'WSSS', status: 'active' })
+    recordLongFlight(db, flight.id, 700)
+    db.run(sql`UPDATE track_point SET excluded_reason = 'teleport' WHERE id = 1`)
+
+    expect(lanFlightSnapshot(db, flight.id)?.trackPoints.map((p) => p.id)).not.toContain(1)
+  })
+
   it('is null when nothing is being tracked', () => {
     expect(lanFlightSnapshot(freshDb(), undefined)).toBeNull()
   })

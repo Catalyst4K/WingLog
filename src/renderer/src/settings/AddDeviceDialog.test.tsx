@@ -27,6 +27,7 @@ const BASE: LanStatus = {
       createdAt: 'x',
       lastSeenAt: null,
       connected: false,
+      asleep: false,
       needsUpdate: null
     }
   ]
@@ -107,6 +108,7 @@ function setup(
             createdAt: 'y',
             lastSeenAt: null,
             connected: true,
+            asleep: false,
             needsUpdate: null
           }
         ]

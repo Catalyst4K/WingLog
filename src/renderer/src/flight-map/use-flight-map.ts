@@ -16,7 +16,7 @@ import type { Waypoint } from '@shared/route'
 import { uiMemory } from '../ui-memory'
 import { recolourBasemap } from './basemap-style'
 import { BackgroundMinute } from '../sky/background-minute'
-import { animateLatestLeg, clearLiveTrail, jumpAcrossGap, showFirstPoint } from './live-trail'
+import { animateLatestLeg, clearLiveTrail, jumpAcrossGap, logZoomCommand, showFirstPoint } from './live-trail'
 import {
   addFlightLayers,
   applyLabelStyle,
@@ -417,7 +417,8 @@ export function useTrailLayers(
     const next = lastPoint ? followBand(lastPoint, previous) : null
     followBandRef.current = next
     if (!mapReady || !mapRef.current || !live || !followEnabled) return
-    if (previous === null || next === null || previous === next) return
+    if (!lastPoint || previous === null || next === null || previous === next) return
+    logZoomCommand(`follow band ${previous} to ${next}`, lastPoint, zoomForBand(next))
     mapRef.current.easeTo({ zoom: zoomForBand(next), duration: 1000 })
     // Only on a band change itself.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only on a band change

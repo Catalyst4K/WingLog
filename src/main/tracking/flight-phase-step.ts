@@ -567,7 +567,9 @@ function backOnGround(s: PhaseState, t: SimTelemetry): boolean {
  * @returns True when enough time has passed since the last point.
  */
 function shouldRecord(s: PhaseState, t: SimTelemetry, nowMs: number): boolean {
-  if (s.lastPointAtMs === null) return true
+  // The tick that ends the flight is always recorded: it is how the window showing the flight hears that it ended. Telemetry arrives
+  // about once a second, a few milliseconds early as often as late, so waiting for the interval lost it on one flight in five.
+  if (s.lastPointAtMs === null || s.phase === 'shutdown') return true
   const elapsedS = (nowMs - s.lastPointAtMs) / 1000
   let interval = 1
   if (s.phase === 'cruise') interval = CRUISE_TRACK_INTERVAL_S

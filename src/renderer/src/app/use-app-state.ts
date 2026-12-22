@@ -220,7 +220,8 @@ export function useFlightPlan(): FlightPlan {
   // and also driven directly below for the auto-detected shutdown case, which must clear
   // this regardless of which tab the user is on when it fires — see the effect below.
   function onFlightEnded(): void {
-    onDispatchOfpChange(null)
+    // A plan fetched for the next leg and not yet flown is still the pilot's: only the flight that ended is forgotten.
+    if (!unsavedRef.current) onDispatchOfpChange(null)
     setDispatchedOfpId(null)
   }
 

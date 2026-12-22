@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import type {
   Aircraft,
+  AirportOption,
   Flight,
   Landing,
   LandingListRow,
@@ -364,6 +365,7 @@ function buildRawWinglog(overrides: Partial<WingLogApi> = {}): WingLogApi {
     logbookGetRouteMap: vi.fn().mockResolvedValue({ routes: [], skippedRoutes: 0 }),
     airportPositions: vi.fn().mockResolvedValue([]),
     // FlightDetail (opened from the list)
+    airportSearch: vi.fn().mockResolvedValue([]),
     trackPointList: vi.fn().mockResolvedValue([]),
     trackEstimateGet: vi.fn().mockResolvedValue([]),
     logbookListLandings: vi.fn().mockResolvedValue([]),
@@ -1861,6 +1863,41 @@ describe('A flight as a map page (glass-map-pages.md step 2, board 14)', () => {
     await userEvent.click(await screen.findByText('TA100'))
     await screen.findByRole('heading', { name: 'TA100' })
   }
+
+  // v2-polish step 4: a name arriving after the page made the headline grow, and the map frame the flight a second time.
+  it("waits for the airports' names, so the headline is whole when it first shows", async () => {
+    const answers: (() => void)[] = []
+    const names: Record<string, string> = { EGLL: 'London Heathrow', EGKK: 'London Gatwick' }
+    setWinglog({
+      logbookListCompletedFlights: vi.fn().mockResolvedValue([makeFlight()]),
+      aircraftList: vi.fn().mockResolvedValue([makeAircraft()]),
+      airportSearch: vi.fn(
+        (icao: string) =>
+          new Promise<AirportOption[]>((resolve) =>
+            answers.push(() => resolve([{ icao, name: names[icao] } as AirportOption]))
+          )
+      )
+    })
+    render(<LogbookView weightUnit="kg" landingDistanceUnit="ft" />)
+    await userEvent.click(await screen.findByText('TA100'))
+    await waitFor(() => expect(answers).toHaveLength(2))
+    expect(screen.queryByTestId('flight-headline')).not.toBeInTheDocument()
+    await act(async () => answers.forEach((answer) => answer()))
+    expect(screen.getByTestId('flight-headline')).toHaveTextContent('London Heathrow to London Gatwick')
+  })
+
+  it('shows the page without the names when they cannot be looked up', async () => {
+    setWinglog({
+      logbookListCompletedFlights: vi.fn().mockResolvedValue([makeFlight()]),
+      aircraftList: vi.fn().mockResolvedValue([makeAircraft()]),
+      airportSearch: vi.fn().mockRejectedValue(new Error('no database'))
+    })
+    render(<LogbookView weightUnit="kg" landingDistanceUnit="ft" />)
+    await userEvent.click(await screen.findByText('TA100'))
+    const headline = await screen.findByTestId('flight-headline')
+    expect(within(headline).getByRole('heading', { name: 'TA100' })).toBeInTheDocument()
+    expect(headline).not.toHaveTextContent('London')
+  })
 
   it('puts Back, the flight and its actions in the headline card, the network beside the route', async () => {
     await openFlight({ ofpJson: '{}', onlineNetwork: 'vatsim', onlineCallsign: 'BAW23' })

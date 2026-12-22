@@ -150,7 +150,7 @@ export type { AppCapabilities, RunMode } from './run-mode'
 export type GsxRoutinesResult = { ok: true; routines: GsxRoutine[] } | { ok: false; reason: string }
 
 /** The tags a screen may write an info line to main.log under (`appLogRendererInfo`); anything else is dropped by main. */
-export const RENDERER_INFO_TAGS = ['atc-prompt'] as const
+export const RENDERER_INFO_TAGS = ['atc-prompt', 'map-zoom'] as const
 
 /** One of `RENDERER_INFO_TAGS`. */
 export type RendererInfoTag = (typeof RENDERER_INFO_TAGS)[number]

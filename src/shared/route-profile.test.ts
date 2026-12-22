@@ -160,7 +160,7 @@ describe('stepClimbs', () => {
       point(260, 36000),
       point(400, 36000)
     ]
-    expect(stepClimbs(points)).toEqual([{ atNm: 200, fromFt: 34000, toFt: 36000 }])
+    expect(stepClimbs(points)).toEqual([{ ident: '', atNm: 200, fromFt: 34000, toFt: 36000 }])
   })
 
   it('does not count the climb to the first cruise level, which rises through the fixes without a level leg', () => {
@@ -172,6 +172,61 @@ describe('stepClimbs', () => {
   it('does not count a low plateau, a departure constraint, or a rise too small to be a step', () => {
     expect(stepClimbs([point(0, 0), point(5, 6000), point(15, 6000), point(30, 14000)])).toEqual([])
     expect(stepClimbs([point(0, 0), point(100, 35000), point(200, 35000), point(300, 35400)])).toEqual([])
+  })
+
+  const named = (ident: string, distanceNm: number, altitudeFt: number): ProfilePoint => ({
+    ident,
+    distanceNm,
+    altitudeFt
+  })
+
+  it('names the step after the last fix flown level, not the fix before it or the one climbed to', () => {
+    const points = [named('AAAAA', 0, 33000), named('DAGGA', 100, 33000), named('BBBBB', 160, 37000)]
+    expect(stepClimbs(points)).toEqual([{ ident: 'DAGGA', atNm: 100, fromFt: 33000, toFt: 37000 }])
+  })
+
+  it('leaves the name empty for an unnamed fix, and tells repeated names apart by their place', () => {
+    const points = [
+      named('A', 0, 30000),
+      named('  ', 100, 30000),
+      named('FIX', 160, 32000),
+      named('FIX', 300, 32000),
+      named('B', 360, 34000),
+      named('FIX', 500, 34000),
+      named('C', 560, 36000)
+    ]
+    expect(stepClimbs(points).map((s) => [s.ident, s.atNm])).toEqual([
+      ['', 100],
+      ['FIX', 300],
+      ['FIX', 500]
+    ])
+  })
+
+  it('names the last level fix that has a planned altitude when the fix after it has none', () => {
+    const profile = routeProfile([
+      waypoint('EGLL', 0, 0),
+      waypoint('AAAAA', 1, 33000),
+      waypoint('DAGGA', 3, 33000),
+      waypoint('NOALT', 4, 0),
+      waypoint('BBBBB', 5, 37000),
+      waypoint('KJFK', 8, 0)
+    ])
+    expect(stepClimbs(profile?.points ?? []).map((s) => s.ident)).toEqual(['DAGGA'])
+  })
+
+  it('follows a climb that passes a fix on the way up, to the level it reaches', () => {
+    // SimBrief puts a part-way altitude on a fix reached during the climb: the first leg alone is too small to count.
+    const small = [
+      named('AAAAA', 0, 35000),
+      named('STEPA', 100, 35000),
+      named('MIDWY', 130, 35600),
+      named('BBBBB', 160, 37000),
+      named('CCCCC', 300, 37000)
+    ]
+    expect(stepClimbs(small)).toEqual([{ ident: 'STEPA', atNm: 100, fromFt: 35000, toFt: 37000 }])
+    // Here the first leg alone is big enough, but its altitude is not the planned level.
+    const large = small.map((p) => (p.ident === 'MIDWY' ? { ...p, altitudeFt: 36200 } : p))
+    expect(stepClimbs(large).map((s) => s.toFt)).toEqual([37000])
   })
 
   it('finds each of several steps', () => {

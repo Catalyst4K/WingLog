@@ -2,6 +2,7 @@ import { test, expect, type ElectronApplication, type Page } from '@playwright/t
 import { launchApp } from './launch-app'
 import { FakeBeyondAtcServer, LARGE_REAL_SNAPSHOT } from './beyondatc-server'
 import { FakeGsxRemoteServer, VHHH_BOOT_SNAPSHOT } from './gsx-remote-server'
+import { PLAN } from './offline-ofp'
 
 /**
  * Track, BeyondATC and Ground services at phone and tablet widths (winglog-backend's
@@ -299,6 +300,88 @@ test('all nine tabs keep to one line at every width, in the longest languages to
           .toBeLessThan(60)
         await expectNoHorizontalScroll(page)
       }
+    }
+  } finally {
+    await cleanup()
+  }
+})
+
+/** A long flight with three step climbs, the last two a short leg apart so that their labels can't both be shown at once. */
+const STEPPED_OFP = JSON.stringify({
+  ...JSON.parse(PLAN.ofpJson),
+  navlog: {
+    fix: [
+      ['EGLL', -0.5, 0],
+      ['TOC', 2, 31000],
+      ['ALPHA', 12, 31000],
+      ['CLB1', 14, 33000],
+      ['BRAVO', 30, 33000],
+      ['CLB2', 31, 35000],
+      ['CHARL', 32, 35000],
+      ['CLB3', 33, 37000],
+      ['TOD', 55, 37000],
+      ['EDDF', 60, 0]
+    ].map(([ident, lon, altitude]) => ({ ident, pos_long: lon, pos_lat: 50, altitude_feet: altitude }))
+  }
+})
+
+test('the route profile names each step climb, its labels never over each other or off the panel', async () => {
+  const { app, window: page, cleanup } = await launchApp()
+  try {
+    const aircraft = await page.evaluate(() =>
+      window.winglog.aircraftCreate({ registration: 'G-DISP', icaoType: 'A320', currentIcao: 'EGLL' })
+    )
+    await app.evaluate(
+      ({ ipcMain }, ofp) => {
+        ipcMain.removeHandler('dispatch:fetch-ofp')
+        ipcMain.handle('dispatch:fetch-ofp', () => ofp)
+      },
+      { ...PLAN, matchedAircraftId: aircraft.id, ofpJson: STEPPED_OFP }
+    )
+    await page.getByRole('tab', { name: 'Dispatch' }).click()
+    await page.getByRole('button', { name: 'Fetch latest OFP' }).click()
+    await page.getByRole('button', { name: 'Fly', exact: true }).click()
+    await page.getByRole('tab', { name: 'Track' }).click()
+    await page.getByRole('button', { name: 'Profile' }).click()
+
+    const panel = page.getByTestId('route-profile')
+    const arrows = page.getByTestId('route-profile-step')
+    const labels = page.getByTestId('route-profile-step-label')
+    /** Every label shown is inside the panel and clear of the others. */
+    const expectLabelsClear = async (): Promise<void> => {
+      const bounds = (await panel.boundingBox())!
+      const boxes = []
+      for (const label of await labels.all()) boxes.push((await label.boundingBox())!)
+      boxes.sort((a, b) => a.x - b.x)
+      for (const [index, box] of boxes.entries()) {
+        expect(box.x).toBeGreaterThanOrEqual(bounds.x)
+        expect(box.x + box.width).toBeLessThanOrEqual(bounds.x + bounds.width)
+        const next = boxes[index + 1]
+        if (next) expect(box.x + box.width).toBeLessThanOrEqual(next.x)
+      }
+    }
+
+    for (const [width, height] of [
+      [1280, 800],
+      [760, 1000],
+      [360, 780]
+    ] as const) {
+      await setWidth(app, width, height)
+      await expect(arrows).toHaveCount(3)
+      // The row's width reaches the labels through a ResizeObserver.
+      await page.waitForTimeout(300)
+      await expectLabelsClear()
+      // Each arrow shows its own fix and level, whether by keyboard or by the mouse.
+      for (const [index, fix] of ['ALPHA', 'BRAVO', 'CHARL'].entries()) {
+        await arrows.nth(index).focus()
+        await expect(labels.filter({ hasText: new RegExp(`^${fix} ↑ 3[357],000`) })).toBeVisible()
+        await expectLabelsClear()
+        await arrows.nth(index).blur()
+      }
+      await arrows.nth(2).hover()
+      await expect(labels.filter({ hasText: /^CHARL/ })).toBeVisible()
+      await page.mouse.move(0, 0)
+      await expectNoHorizontalScroll(page)
     }
   } finally {
     await cleanup()

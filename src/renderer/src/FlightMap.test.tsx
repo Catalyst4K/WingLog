@@ -2055,6 +2055,106 @@ describe('FlightMap: the theme switches while it is open', () => {
   })
 })
 
+describe('FlightMap: no zoom of its own in a steady cruise (v2-polish step 3)', () => {
+  const FL350_M = 10_668
+  const cruise = (id: number, overrides: Partial<TrackPoint> = {}): TrackPoint =>
+    point({
+      id,
+      tsUtc: new Date(Date.UTC(2026, 11, 17, 2) + id * 5000).toISOString(),
+      longitude: -0.5 + id * 0.01,
+      altitudeM: FL350_M + (id % 3) * 4,
+      pressureAltitudeM: FL350_M + (id % 3) * 4,
+      onGround: false,
+      phase: 'cruise',
+      ...overrides
+    })
+
+  /** The zooms the map asked for after framing the first point. */
+  const zoomCommands = (map: FakeMapInstance): unknown[] =>
+    [...map.easeTo.mock.calls, ...map.jumpTo.mock.calls.slice(1)].filter(
+      (call) => (call[0] as { zoom?: number }).zoom !== undefined
+    )
+
+  /** Gives the map each new track in turn, as Track does while it follows. */
+  async function fly(rerender: (next: FlightMapProps) => void, tracks: TrackPoint[][]): Promise<void> {
+    for (const trackPoints of tracks) {
+      await act(async () => rerender({ route: [], trackPoints, live: true }))
+    }
+  }
+
+  const points = Array.from({ length: 8 }, (_, i) => cruise(i))
+  /** A steady leg, a lost stretch, a new resume segment, and the track read again as a new list after a reconnect. */
+  const steadyCruise = [
+    points.slice(0, 2),
+    points.slice(0, 3),
+    [...points.slice(0, 3), cruise(200)],
+    [...points.slice(0, 3), cruise(200), cruise(201, { resumeSegment: 1 })],
+    points.map((p) => ({ ...p }))
+  ]
+
+  it('asks for no zoom through new points, a gap, a new segment and a reloaded track', async () => {
+    const { map, rerender } = await renderReady({ route: [], trackPoints: [points[0]!], live: true })
+    await fly(rerender, steadyCruise)
+
+    expect(zoomCommands(map)).toEqual([])
+  })
+
+  it('leaves a zoom the pilot chose when the track empties and comes back', async () => {
+    const user = userEvent.setup()
+    const { map, rerender } = await renderReady({ route: [], trackPoints: [points[0]!], live: true })
+    await user.click(screen.getByRole('button', { name: 'Zoom out' }))
+    map.handlers['moveend']![0]!()
+    await fly(rerender, [[], points])
+
+    expect(map.jumpTo).toHaveBeenLastCalledWith({ center: [points.at(-1)!.longitude, 51] })
+    expect(zoomCommands(map)).toEqual([])
+  })
+
+  it('asks for no zoom with follow off, even through a descent', async () => {
+    const user = userEvent.setup()
+    const { map, rerender } = await renderReady({ route: [], trackPoints: [points[0]!], live: true })
+    await user.click(screen.getByRole('button', { name: 'Stop centering on aircraft' }))
+    const low = cruise(9, { altitudeM: 2000, pressureAltitudeM: 2000 })
+    await fly(rerender, [points, [...points, low]])
+
+    expect(zoomCommands(map)).toEqual([])
+    expect(map.easeTo).not.toHaveBeenCalled()
+  })
+
+  it('still steps in through FL250, 10,000 ft and touchdown, saying why, and recentres without zooming', async () => {
+    const user = userEvent.setup()
+    const appLogRendererInfo = vi.fn().mockResolvedValue(undefined)
+    ;(window as unknown as { winglog: unknown }).winglog = { appLogRendererInfo }
+    const { map, rerender } = await renderReady({ route: [], trackPoints: [points[0]!], live: true })
+    const at = (id: number, altitudeM: number, onGround = false): TrackPoint =>
+      cruise(id, { altitudeM, pressureAltitudeM: altitudeM, onGround })
+    const descent = [at(10, 6000), at(11, 2500), at(12, 30, true)]
+    await fly(
+      rerender,
+      descent.map((_, i) => [...points, ...descent.slice(0, i + 1)])
+    )
+
+    expect(zoomCommands(map)).toEqual([
+      [{ zoom: 10, duration: 1000 }],
+      [{ zoom: 11, duration: 1000 }],
+      [{ zoom: FOLLOW_ZOOM_GROUND, duration: 1000 }]
+    ])
+    const logged = appLogRendererInfo.mock.calls as [string, string][]
+    expect(logged.map(([tag, line]) => [tag, line.split(':')[0]])).toEqual([
+      ['map-zoom', 'first point shown'],
+      ['map-zoom', 'follow band 2 to 1'],
+      ['map-zoom', 'follow band 1 to 0'],
+      ['map-zoom', 'follow band 0 to ground']
+    ])
+    expect(logged[1]![1]).toContain('zoom 10, 19685 ft pressure, airborne, point ')
+
+    await user.click(screen.getByRole('button', { name: 'Stop centering on aircraft' }))
+    map.easeTo.mockClear()
+    await user.click(screen.getByRole('button', { name: 'Center on aircraft' }))
+    expect(map.easeTo).toHaveBeenCalledWith({ center: [descent[2]!.longitude, 51], duration: 500 })
+  })
+})
+
 describe('FlightMap: background through the day', () => {
   it('keeps the original colours where there is no clock, as on the phone', async () => {
     const { FlightMap, instances } = await loadFlightMap()

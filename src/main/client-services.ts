@@ -4,7 +4,7 @@
  * this computer's fleet and logbook in step with the sim PC's.
  */
 import { hostname } from 'node:os'
-import { app, ipcMain, shell, type BrowserWindow } from 'electron'
+import { app, ipcMain, powerMonitor, shell, type BrowserWindow } from 'electron'
 import { IpcChannels } from '@shared/ipc'
 import type { WingLogDb } from './db/client'
 import { shownFlightUuid } from './procedures/shown-flight-uuid'
@@ -13,6 +13,7 @@ import { runLogged } from './logging/run-logged'
 import { onQuit } from './logging/on-quit'
 import type { LiveHub } from './live/LiveHub'
 import { HostLink } from './host-link/HostLink'
+import { followPower } from './host-link/follow-power'
 import { followHostFlight, onSyncLanded, showHeldRoute } from './host-link/client-follow'
 import { mapFlightTopic, type FlightMirror } from './host-link/flight-mirror'
 import type { FlightRelay } from './host-link/flight-relay'
@@ -116,6 +117,7 @@ export function startClientServices(deps: {
   })
   // A change made here reaches the sim PC soon after.
   onLocalWrite(() => sync.syncSoon(SYNC_AFTER_WRITE_MS))
+  followPower(powerMonitor, link)
   runLogged('host link at launch', link.start())
   onQuit(app, 'cloud sync stop', () => sync.stop())
   onQuit(app, 'host link stop', () => link.stop())

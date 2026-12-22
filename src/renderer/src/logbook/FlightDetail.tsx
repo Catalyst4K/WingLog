@@ -19,6 +19,7 @@ import { GsxInvoicesCard } from '../GsxInvoicesCard'
 import { useConfirm } from '../hooks/use-confirm'
 import { TrackToolsMenu } from './TrackToolsMenu'
 import { asyncHandler, runAsync } from '../report-error'
+import { airportName } from '../use-airport-name'
 import { isFreeFlight } from './logbook-format'
 import { FlightHeadline, FlightSummary } from './FlightSummary'
 import { RouteLegend } from './RouteLegend'
@@ -29,15 +30,22 @@ import { AltitudeChart, FuelChart, SpeedChart } from './FlightCharts'
 import { LandingCard } from './LandingCard'
 import { useFlightProfile, useFlightRoute, useFlightTrack, useTrackEstimate } from './use-flight-detail'
 
+/** What the loader fetches before the page is shown. */
+interface LoadedFlight {
+  row: LogbookFlight
+  flight: Flight | null
+  airportNames: { dep: string | null; arr: string | null }
+}
+
 /**
- * Fetches the opened flight in full (OFP included) before showing it — the list rows are
+ * Fetches the opened flight in full (OFP included) and its airports' names before showing it — the list rows are
  * LogbookFlight, which leave the ~90 KB OFP out (see LogbookFlight in ipc.ts).
  *
  * @param props FlightDetail's props, with the list row instead of the full flight.
  * @returns The element.
  */
 export function FlightDetailLoader(
-  props: Omit<React.ComponentProps<typeof FlightDetail>, 'flight'> & {
+  props: Omit<React.ComponentProps<typeof FlightDetail>, 'flight' | 'airportNames'> & {
     /** The list's own row for this flight. A new object every time the list reloads (after
      *  linking an aircraft, say), which re-fetches the full flight so the detail never shows
      *  a stale copy — real bug caught by free-flight.spec.ts while building this. */
@@ -46,16 +54,18 @@ export function FlightDetailLoader(
 ): React.JSX.Element {
   const { t } = useTranslation()
   const { listRow, ...rest } = props
-  const [loaded, setLoaded] = useState<{ row: LogbookFlight; flight: Flight | null } | null>(null)
+  const [loaded, setLoaded] = useState<LoadedFlight | null>(null)
   useEffect(() => {
     let cancelled = false
     runAsync(
       'LogbookView logbookGetFlight',
-      winglogApi()
-        .logbookGetFlight(listRow.id)
-        .then((flight) => {
-          if (!cancelled) setLoaded({ row: listRow, flight })
-        })
+      Promise.all([
+        winglogApi().logbookGetFlight(listRow.id),
+        airportName(listRow.depIcao),
+        airportName(listRow.arrIcao)
+      ]).then(([flight, dep, arr]) => {
+        if (!cancelled) setLoaded({ row: listRow, flight, airportNames: { dep, arr } })
+      })
     )
     return () => {
       cancelled = true
@@ -75,7 +85,7 @@ export function FlightDetailLoader(
         <p className="text-sm text-muted-foreground">{t('logbookView.flightNotFound')}</p>
       </PaddedPage>
     )
-  return <FlightDetail {...rest} flight={loaded.flight} />
+  return <FlightDetail {...rest} flight={loaded.flight} airportNames={loaded.airportNames} />
 }
 
 /**
@@ -88,6 +98,7 @@ export function FlightDetailLoader(
  */
 function FlightDetail(props: {
   flight: Flight
+  airportNames: LoadedFlight['airportNames']
   aircraft: Aircraft | undefined
   /** The full fleet — only needed to power AddFlightToFleetDialog's "link to existing"
    *  choice, unlike `aircraft` above (this flight's own linked aircraft, if any). */
@@ -207,6 +218,7 @@ function FlightDetail(props: {
             onElement={onHeadline}
             flight={flight}
             aircraft={props.aircraft}
+            airportNames={props.airportNames}
             backLabel={
               props.backToAircraft ? t('logbookView.backToAircraft') : t('logbookView.backToLogbook')
             }

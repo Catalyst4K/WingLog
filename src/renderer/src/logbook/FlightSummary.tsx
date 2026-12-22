@@ -10,7 +10,6 @@ import { cn } from '@/lib/utils'
 import { StatCell, StatStrip } from '@/components/StatStrip'
 import { AirlineLogo } from '../AirlineLogo'
 import { displayIcao } from '../display-icao'
-import { useAirportName } from '../use-airport-name'
 import { useFlightTimes } from '../app/flight-times-context'
 import { formatClock } from '../format-day'
 import { formatFlightLength } from '../track-times'
@@ -29,6 +28,8 @@ import { NETWORK_NAMES } from '../flight-map/network-names'
 export function FlightHeadline(props: {
   flight: Flight
   aircraft: Aircraft | undefined
+  /** The two airports' names, looked up before the page is shown: arriving later they made the card grow and the map move. */
+  airportNames: { dep: string | null; arr: string | null }
   backLabel: string
   onBack: () => void
   actions: React.ReactNode
@@ -39,8 +40,7 @@ export function FlightHeadline(props: {
   const { t } = useTranslation()
   const times = useFlightTimes()
   const { flight, aircraft, onElement } = props
-  const depName = useAirportName(flight.depIcao)
-  const arrName = useAirportName(flight.arrIcao)
+  const { dep: depName, arr: arrName } = props.airportNames
   const subtitle = [
     depName && arrName ? t('logbookView.airportsTo', { dep: depName, arr: arrName }) : null,
     formatFlightDate(flight.actualOutUtc, times),

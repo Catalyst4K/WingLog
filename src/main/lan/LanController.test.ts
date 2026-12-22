@@ -23,6 +23,7 @@ class FakeServer implements LanServerPort {
   connectionCount = 0
   connectedDeviceIds = new Set<number>()
   updateNeeded = new Map<number, 'device' | 'sim-pc'>()
+  asleepDeviceIds = new Set<number>()
   certificatePin: string | null = null
   starts: [string, number][] = []
   stops = 0
@@ -70,7 +71,7 @@ function setup(
   let network = interfaces
   let route: string | null = null
   let clock = 1_000_000
-  const devices: Omit<LanDevice, 'connected' | 'needsUpdate'>[] = [
+  const devices: Omit<LanDevice, 'connected' | 'asleep' | 'needsUpdate'>[] = [
     { id: 1, kind: 'screen', name: 'iPad', createdAt: 'x', lastSeenAt: null }
   ]
   const revoke = vi.fn((id: number) => devices.some((d) => d.id === id))
@@ -290,6 +291,16 @@ describe('LanController', () => {
       ])
       server.connectedDeviceIds = new Set()
       expect(controller.getStatus().devices.every((d) => !d.connected)).toBe(true)
+    })
+
+    it('marks a twin that said it was going to sleep', () => {
+      const { controller, server, devices } = setup()
+      devices.push({ id: 2, kind: 'twin', name: 'MacBook Air', createdAt: 'y', lastSeenAt: null })
+      server.asleepDeviceIds = new Set([2])
+      expect(controller.getStatus().devices.map((d) => [d.id, d.asleep])).toEqual([
+        [1, false],
+        [2, true]
+      ])
     })
 
     it('marks a twin whose WingLog needs updating, and the computer that does, and nothing for a device the server has no word on', () => {

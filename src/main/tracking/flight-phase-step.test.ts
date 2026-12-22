@@ -290,6 +290,14 @@ describe('stepPhase', () => {
       expect(run(landedTaxi, [allOff])[0]?.phase).toBe('shutdown')
     })
 
+    // The window that shows the flight learns it has ended from this point, so it can't wait for the recording interval: telemetry
+    // arrives about once a second, a few milliseconds early as often as late.
+    it('records the shutdown tick even when it comes under a second after the last point', () => {
+      const step = stepPhase({ ...landedTaxi, lastPointAtMs: T0 }, telemetry(parked), T0 + 990, SETTINGS)
+      expect(step.state.phase).toBe('shutdown')
+      expect(step.record).toBe(true)
+    })
+
     it('does not shut down while still rolling with the engines off', () => {
       expect(run(landedTaxi, [{ ...parked, groundSpeedMs: 1 }])[0]?.phase).toBe('taxi')
     })
