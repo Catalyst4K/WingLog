@@ -173,12 +173,29 @@ function useSelection(): [
  *   and a restart agree;
  * - the draft's, for a plan not yet saved as a flight (a fetched OFP, before Fly): only here.
  *
+ * Whether there is a flight at all is the main process's to say (it sends a choice for the flight it shows, and null when it shows none), as
+ * this window has no plan of its own for a free flight, or for one the sim PC started while a plan was drafted here.
+ *
  * @param unsaved Whether Dispatch shows a plan not yet saved as a flight.
  * @returns Both choices, and what changes them.
  */
 function useProcedureChoices(unsaved: boolean) {
   const [flightSelection, flightRef, applyFlight] = useSelection()
   const [draftSelection, draftRef, applyDraft] = useSelection()
+  const [hasFlight, setHasFlight] = useState(false)
+
+  // A choice announced or answered by the main process. Null keeps what is shown: the flight's plan goes, when it goes, by itself.
+  const follow = useCallback(
+    (announced: ProcedureSelection | null): void => {
+      setHasFlight(announced !== null)
+      if (announced && JSON.stringify(flightRef.current) !== JSON.stringify(announced)) applyFlight(announced)
+    },
+    [flightRef, applyFlight]
+  )
+
+  // Asks the main process for the choice it holds now.
+  const readHeld = (): void =>
+    runAsync('App trackingGetProcedureSelection', winglogApi().trackingGetProcedureSelection().then(follow))
 
   const setFlightSelection = (action: React.SetStateAction<ProcedureSelection>): void => {
     const next = typeof action === 'function' ? action(flightRef.current) : action
@@ -202,15 +219,21 @@ function useProcedureChoices(unsaved: boolean) {
     applyDraft(typeof action === 'function' ? action(draftRef.current) : action)
   }
 
+  // An ATC clearance is for the flight; while there is none, and a plan is drafted, it is for the plan.
+  const forDraft = unsaved && !hasFlight
+
   return {
     flightSelection,
-    flightRef,
     applyFlight,
-    draftSelection,
     draftRef,
     applyDraft,
+    follow,
+    readHeld,
+    procedureSelection: unsaved ? draftSelection : flightSelection,
+    setProcedureSelection,
     setFlightSelection,
-    setProcedureSelection
+    liveSelection: forDraft ? draftSelection : flightSelection,
+    setLiveSelection: forDraft ? setProcedureSelection : setFlightSelection
   }
 }
 
@@ -235,7 +258,7 @@ export function useFlightPlan(): FlightPlan {
   // A plan not yet turned into a flight: main's copy (an older flight's) must not change its choice or be changed by it.
   const unsaved = dispatchOfp !== null && dispatchedOfpId !== dispatchOfp.ofpId
   const choices = useProcedureChoices(unsaved)
-  const { applyFlight, applyDraft, setFlightSelection, setProcedureSelection } = choices
+  const { applyFlight, applyDraft, follow, readHeld, setFlightSelection, setProcedureSelection } = choices
   const unsavedRef = useRef(unsaved)
   const shownOfpIdRef = useRef(dispatchOfp?.ofpId ?? null)
   // The flight this window already knows was dispatched, shown or not (a plan not yet flown may be shown over it).
@@ -246,10 +269,12 @@ export function useFlightPlan(): FlightPlan {
     dispatchedOfpIdRef.current = dispatchedOfpId
   })
 
-  // Fly has saved the plan shown as a flight: its choice is the flight's from now on.
+  // Fly has saved the plan shown as a flight: its choice is the flight's from now on, as the main process then holds it (it may have
+  // suggested an approach).
   function onDispatched(ofpId: string | null): void {
     if (ofpId !== null && ofpId === shownOfpIdRef.current && unsavedRef.current) {
       applyFlight(choices.draftRef.current)
+      readHeld()
     }
     setDispatchedOfpId(ofpId)
   }
@@ -280,6 +305,8 @@ export function useFlightPlan(): FlightPlan {
     if (!unsavedRef.current) onDispatchOfpChange(null)
     setDispatchedOfpId(null)
     applyFlight(emptyProcedureSelection())
+    // Another planned flight may be the one shown now.
+    readHeld()
   }
 
   const onFlightEndedRef = useEndsOnShutdown(onFlightEnded)
@@ -320,10 +347,6 @@ export function useFlightPlan(): FlightPlan {
   // The procedures can also be chosen on a second screen (a phone on the home network), and the suggested approach is chosen in the main
   // process: it announces each change, so Dispatch and Track here follow it, whichever page is open. An announcement equal to what is
   // already chosen changes nothing, which is what stops the echo of our own changes. It is the flight's: a plan being drafted keeps its own.
-  const follow = (announced: ProcedureSelection | null): void => {
-    if (!announced) return
-    if (JSON.stringify(choices.flightRef.current) !== JSON.stringify(announced)) applyFlight(announced)
-  }
   const selectionRead = useHeldChoice(follow)
 
   function onDiscardPlan(): void {
@@ -336,7 +359,7 @@ export function useFlightPlan(): FlightPlan {
     dispatchedOfpIdRef.current = null
     restoreInProgress()
     // The flight's own row can lag behind the choice held for it (a second computer before its next sync): the held one is the newer.
-    runAsync('App trackingGetProcedureSelection', winglogApi().trackingGetProcedureSelection().then(follow))
+    readHeld()
   }
 
   function startDraft(next: Draft): void {
@@ -352,12 +375,11 @@ export function useFlightPlan(): FlightPlan {
     dispatchOfp,
     dispatchedOfpId,
     setDispatchedOfpId: onDispatched,
-    procedureSelection: unsaved ? choices.draftSelection : choices.flightSelection,
+    procedureSelection: choices.procedureSelection,
     flightSelection: choices.flightSelection,
     setFlightSelection,
-    // An ATC clearance is for the flight being flown; before anything is flown it is for the plan.
-    liveSelection: unsaved && dispatchedOfpId === null ? choices.draftSelection : choices.flightSelection,
-    setLiveSelection: unsaved && dispatchedOfpId === null ? setProcedureSelection : setFlightSelection,
+    liveSelection: choices.liveSelection,
+    setLiveSelection: choices.setLiveSelection,
     selectionRead,
     setProcedureSelection,
     onDispatchOfpChange,
@@ -419,8 +441,7 @@ export function useOrphanedFlight(
       // prompt) — clear it back out rather than leaving Dispatch showing a "Flying" badge
       // for a flight that's now abandoned.
       if (orphanedFlight.ofpId && orphanedFlight.ofpId === plan.dispatchOfp?.ofpId) {
-        plan.onDispatchOfpChange(null)
-        plan.setDispatchedOfpId(null)
+        plan.onFlightEnded()
       }
       onDiscarded()
       setOrphanedFlight(null)

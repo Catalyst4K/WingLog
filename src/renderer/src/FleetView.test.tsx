@@ -621,7 +621,9 @@ describe('FleetView', () => {
       const user = userEvent.setup()
       await user.click(await screen.findByText('G-RET'))
       await user.click(await screen.findByRole('button', { name: 'Retire' }))
-      expect(await screen.findByText(/2 scheduled flights for this aircraft will be deleted too\./)).toBeInTheDocument()
+      expect(
+        await screen.findByText(/2 scheduled flights for this aircraft will be deleted too\./)
+      ).toBeInTheDocument()
     })
 
     it('retires an aircraft after confirming, saying its history is kept', async () => {

@@ -3,7 +3,7 @@ import { act, renderHook } from '@testing-library/react'
 import type { DispatchOfp, ProcedureSelection, WingLogApi } from '@shared/ipc'
 import { emptyProcedureSelection, seedProcedureSelectionFromOfp } from '@shared/procedure-selection'
 import { toast } from 'sonner'
-import { useFlightPlan } from './use-app-state'
+import { useFlightPlan, useOrphanedFlight } from './use-app-state'
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() } }))
 
@@ -530,6 +530,80 @@ describe('useFlightPlan: a plan for the next leg has a choice of its own', () =>
     expect(result.current.liveSelection.sidIdent).toBe('ATC1A')
     expect(result.current.procedureSelection.sidIdent).toBe('ATC1A')
     expect(pc.set).not.toHaveBeenCalled()
+  })
+})
+
+describe('useFlightPlan: whether there is a flight is the main process’s to say', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  const DRAFT = { ofpId: 'OFP-NEXT', ofpJson: '{}' } as DispatchOfp
+  const PICK = (prev: ProcedureSelection): ProcedureSelection => ({ ...prev, starIdent: 'ATC1A' })
+
+  /**
+   * A window with a plan drafted and, as far as its own plan goes, no flight.
+   *
+   * @returns The hook's result and the main process's side.
+   */
+  async function drafting() {
+    const pc = withWinglog()
+    const { result } = renderHook(() => useFlightPlan())
+    await act(async () => undefined)
+    act(() => result.current.onDispatchOfpChange(DRAFT))
+    return { result, pc }
+  }
+
+  it('gives a clearance to a free flight, or a sim PC’s flight, that the window has no plan of', async () => {
+    const { result, pc } = await drafting()
+    act(() => pc.announce(emptyProcedureSelection()))
+    act(() => result.current.setLiveSelection(PICK))
+    expect(pc.set).toHaveBeenCalledWith(expect.objectContaining({ starIdent: 'ATC1A' }))
+    expect(result.current.procedureSelection.starIdent).toBeNull()
+  })
+
+  it('gives it to the plan once the flight is ended somewhere else', async () => {
+    const { result, pc } = await drafting()
+    act(() => pc.announce(CHOSEN))
+    act(() => pc.announce(null))
+    act(() => result.current.setLiveSelection(PICK))
+    expect(pc.set).not.toHaveBeenCalled()
+    expect(result.current.procedureSelection.starIdent).toBe('ATC1A')
+  })
+
+  it('takes what the main process holds after Fly, such as the approach it suggested', async () => {
+    const { result } = await drafting()
+    const held = { ...emptyProcedureSelection(), approachIdent: 'ILS 09' }
+    vi.mocked(window.winglog.trackingGetProcedureSelection).mockResolvedValue(held)
+    await act(async () => result.current.setDispatchedOfpId(DRAFT.ofpId))
+    expect(result.current.flightSelection).toEqual(held)
+    expect(result.current.procedureSelection).toEqual(held)
+  })
+
+  it('shows the choice of another planned flight when one remains after the flight ends', async () => {
+    const { result } = await drafting()
+    vi.mocked(window.winglog.trackingGetProcedureSelection).mockResolvedValue(CHOSEN)
+    await act(async () => result.current.onFlightEnded())
+    expect(result.current.flightSelection).toEqual(CHOSEN)
+  })
+
+  it('forgets the choice of a leftover flight discarded at start', async () => {
+    withWinglog(CHOSEN)
+    const orphan = { id: 7, ofpId: 'OFP-PC', status: 'active', ofpJson: '{}' }
+    window.winglog.dispatchGetInProgressFlight = vi
+      .fn()
+      .mockResolvedValue({ flight: orphan, ofp: { ofpId: 'OFP-PC', ofpJson: '{}' } })
+    window.winglog.trackingGetOrphanedFlight = vi.fn().mockResolvedValue(orphan)
+    window.winglog.trackingDiscardOrphaned = vi.fn().mockResolvedValue(undefined)
+    const { result } = renderHook(() => {
+      const plan = useFlightPlan()
+      return { plan, prompt: useOrphanedFlight(plan, () => undefined) }
+    })
+    await act(async () => undefined)
+    vi.mocked(window.winglog.trackingGetProcedureSelection).mockResolvedValue(null)
+
+    await act(async () => result.current.prompt.onDiscard())
+
+    expect(result.current.plan.dispatchOfp).toBeNull()
+    expect(result.current.plan.liveSelection).toEqual(emptyProcedureSelection())
   })
 })
 

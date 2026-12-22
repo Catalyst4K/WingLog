@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { emptyProcedureSelection } from '@shared/procedure-selection'
 import { EMPTY_BEYONDATC_STATE } from '@shared/beyondatc-state'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -1408,6 +1409,31 @@ describe('App', () => {
         )
       )
       expect(screen.queryByText(PROMPT)).not.toBeInTheDocument()
+    })
+
+    it('gives the clearance to the flight being flown, not to the next leg’s plan drafted over it', async () => {
+      const { pushBoxes, winglog } = withBoxListener({
+        trackingGetProcedureSelection: vi.fn().mockResolvedValue(emptyProcedureSelection()),
+        dispatchFetchOfp: vi.fn().mockResolvedValue(makeOfp({ ofpId: 'ofp-next', flightNumber: 'TA101' }))
+      })
+      const user = userEvent.setup()
+      render(<App />)
+      await screen.findByText('Home', { selector: 'h1' })
+      await clickTab(user, 'Dispatch')
+      await user.click(screen.getByRole('button', { name: 'Fetch latest OFP' }))
+      await screen.findByRole('heading', { name: 'TA101 · EGLL → EDDF' })
+
+      pushBoxes([
+        { title: 'Taxi to Runway', info: '07R' },
+        { title: 'SID', info: 'PECA3A' }
+      ])
+      await user.click(await screen.findByRole('button', { name: 'Update' }))
+
+      await waitFor(() =>
+        expect(winglog.trackingSetProcedureSelection).toHaveBeenLastCalledWith(
+          expect.objectContaining({ sidIdent: 'PECA3A', departureRunway: '07R' })
+        )
+      )
     })
 
     it("matches BeyondATC's R-NAV approach to the sim's own RNAV name before offering it (WSSS, 2026-10-02)", async () => {
