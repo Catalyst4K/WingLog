@@ -34,18 +34,22 @@ describe('shouldApplyPulledRow', () => {
 
 describe('chooseWholeRow', () => {
   const AT = '2026-11-11T12:00:00.000Z'
-  const whole = (content: string, extra: Partial<WholeRow> = {}) => ({ updatedAt: AT, content, ...extra })
+  const whole = (content: string, extra: { deletedAt?: string } = {}) => ({
+    updatedAt: AT,
+    content,
+    ...extra
+  })
   const DELETED = { deletedAt: AT }
 
   it('takes a row that is new here, one with no time here, or a later one, and keeps a later one of its own', () => {
     expect(chooseWholeRow(undefined, whole('a'))).toBe('take')
-    expect(chooseWholeRow(whole('z', { updatedAt: null }), whole('a'))).toBe('take')
-    expect(chooseWholeRow(whole('z', { updatedAt: '2026-11-11T11:00:00.000Z' }), whole('a'))).toBe('take')
-    expect(chooseWholeRow(whole('a', { updatedAt: '2026-11-11T13:00:00.000Z' }), whole('z'))).toBe('keep')
+    expect(chooseWholeRow({ ...whole('z'), updatedAt: null }, whole('a'))).toBe('take')
+    expect(chooseWholeRow({ ...whole('z'), updatedAt: '2026-11-11T11:00:00.000Z' }, whole('a'))).toBe('take')
+    expect(chooseWholeRow({ ...whole('a'), updatedAt: '2026-11-11T13:00:00.000Z' }, whole('z'))).toBe('keep')
   })
 
   it('reads a time in SQLite’s form as the ISO time it means', () => {
-    expect(chooseWholeRow(whole('a', { updatedAt: '2026-11-11 13:00:00' }), whole('z'))).toBe('keep')
+    expect(chooseWholeRow({ ...whole('a'), updatedAt: '2026-11-11 13:00:00' }, whole('z'))).toBe('keep')
   })
 
   it.each([
