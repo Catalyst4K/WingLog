@@ -5,8 +5,10 @@
 
 import type { GeoJSONSource, Map as MapLibreMap, Marker } from 'maplibre-gl'
 import type { TrackPoint } from '@shared/ipc'
+import { METRES_PER_FOOT } from '@shared/units'
 import { followBand, zoomForBand } from '../follow-zoom'
 import { updateSourceData } from '../map-source'
+import { logInfo } from '../report-error'
 import { uiMemory } from '../ui-memory'
 import {
   lineString,
@@ -24,6 +26,22 @@ function trailSources(map: MapLibreMap): {
     source: map.getSource<GeoJSONSource>(TRAIL_SOURCE_ID),
     tipSource: map.getSource<GeoJSONSource>(TRAIL_TIP_SOURCE_ID)
   }
+}
+
+/**
+ * Writes a zoom the map chose by itself to main.log, with what it chose it from, so that an unexpected one can be traced
+ * (winglog-backend's docs/plans/v2-polish.md, step 3).
+ *
+ * @param why What made the map choose a zoom.
+ * @param point The point it chose from.
+ * @param zoom The zoom it asked for.
+ */
+export function logZoomCommand(why: string, point: TrackPoint, zoom: number): void {
+  const feet = Math.round((point.pressureAltitudeM ?? point.altitudeM) / METRES_PER_FOOT)
+  const altitude = `${feet} ft ${point.pressureAltitudeM == null ? 'true' : 'pressure'}`
+  const where = point.onGround ? 'on the ground' : 'airborne'
+  const age = Math.round((Date.now() - Date.parse(point.tsUtc)) / 1000)
+  logInfo('map-zoom', `${why}: zoom ${zoom}, ${altitude}, ${where}, point ${age} s old`)
 }
 
 /**
@@ -85,11 +103,11 @@ export function showFirstPoint(
   // in for the ground/altitude follow zoom.
   if (uiMemory().liveCamera && uiMemory().liveZoomChosenByUser)
     map.jumpTo({ center: [to.longitude, to.latitude] })
-  else
-    map.jumpTo({
-      center: [to.longitude, to.latitude],
-      zoom: zoomForBand(followBand(to, null))
-    })
+  else {
+    const zoom = zoomForBand(followBand(to, null))
+    logZoomCommand('first point shown', to, zoom)
+    map.jumpTo({ center: [to.longitude, to.latitude], zoom })
+  }
   // Show the map once the tiles at the aircraft are drawn, not before.
   map.once('idle', onFramed)
 }

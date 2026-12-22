@@ -35,6 +35,14 @@ describe('followBand / zoomForBand (Callum, 2026-10-02: 11, 10, 9 by altitude)',
     ).toBe(9)
   })
 
+  it('stays in one band through a long cruise: sensor noise, step climbs and a lower level', () => {
+    let band = followBand(air(35_000), null)
+    for (const ft of [35_004, 34_988, 35_012, 37_000, 36_996, 39_000, 40_000, 39_996, 26_000]) {
+      band = followBand(air(ft), band)
+      expect(zoomForBand(band)).toBe(9)
+    }
+  })
+
   it('goes straight to ground on touchdown, whatever the previous band', () => {
     expect(followBand({ onGround: true, altitudeM: 8, pressureAltitudeM: 8 }, 0)).toBe('ground')
   })
