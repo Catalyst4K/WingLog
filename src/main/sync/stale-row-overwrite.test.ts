@@ -21,7 +21,7 @@ import {
   updateAircraft
 } from '../db/aircraft-repo'
 import { createDb, type WingLogDb } from '../db/client'
-import { createFlight, createHistoricalFlight } from '../db/flight-repo'
+import { completeFlight, createFlight, createHistoricalFlight, startFlight } from '../db/flight-repo'
 import { highestChangeSeq, ownEpoch } from '../db/sync-change-repo'
 import { aircraft, flight } from '../db/schema'
 import { LanSyncClient } from '../host-link/lan-sync-client'
@@ -166,6 +166,72 @@ describe('a later copy of a row does not erase what another computer holds', () 
     await runCursorSync(simPc.db, cloud, SESSION, simPc.dbPath, 'cloud')
 
     expect(onlyAircraft(simPc)).toMatchObject(DETAILS)
+  })
+
+  /**
+   * The G-XLEL report (winglog-backend's docs/plans/v2-polish.md, step 2): a flight finished on the sim PC moved the aircraft there, but not
+   * as a change to send, so the other computer kept the old airport and later gave it back.
+   */
+  describe('where an aircraft is after a flight', () => {
+    const bare = { registration: 'G-TEST', icaoType: 'A35K' }
+
+    async function parkedAtWsss(): Promise<void> {
+      at('2026-11-19T09:00:00Z')
+      createAircraft(simPc.db, bare)
+      updateAircraft(simPc.db, { ...bare, id: onlyAircraft(simPc).id, currentIcao: 'WSSS' })
+      await syncOverLink(second, simPc)
+      expect(onlyAircraft(second).currentIcao).toBe('WSSS')
+    }
+
+    function fly(depIcao: string, arrIcao: string): void {
+      const flown = createFlight(simPc.db, { aircraftId: onlyAircraft(simPc).id, depIcao, arrIcao })
+      startFlight(simPc.db, flown.id, 90_000)
+      completeFlight(simPc.db, flown.id, 9_000)
+    }
+
+    it('reaches the other computer over the link, survives an unrelated edit made there before it heard, and follows the return leg', async () => {
+      await parkedAtWsss()
+
+      at('2026-12-04T13:38:00Z')
+      fly('WSSS', 'EGLL')
+      at('2026-12-05T09:00:00Z')
+      updateAircraft(second.db, { ...bare, id: onlyAircraft(second).id, operator: 'Speedbird' })
+      await syncOverLink(second, simPc)
+      await syncOverLink(second, simPc)
+
+      expect(onlyAircraft(simPc)).toMatchObject({ currentIcao: 'EGLL', operator: 'Speedbird' })
+      expect(onlyAircraft(second)).toMatchObject({ currentIcao: 'EGLL', operator: 'Speedbird' })
+
+      at('2026-12-17T10:33:00Z')
+      fly('EGLL', 'WSSS')
+      await syncOverLink(second, simPc)
+
+      expect(onlyAircraft(second).currentIcao).toBe('WSSS')
+    })
+
+    it('reaches the other computer through the cloud, and a later move the pilot makes there wins', async () => {
+      const cloud = new FakeCloud()
+      const syncBoth = async (): Promise<void> => {
+        for (const computer of [simPc, second, simPc]) {
+          await runCursorSync(computer.db, cloud, SESSION, computer.dbPath, 'cloud')
+        }
+      }
+      at('2026-11-19T09:00:00Z')
+      createAircraft(simPc.db, bare)
+      updateAircraft(simPc.db, { ...bare, id: onlyAircraft(simPc).id, currentIcao: 'WSSS' })
+      await syncBoth()
+
+      at('2026-12-04T13:38:00Z')
+      fly('WSSS', 'EGLL')
+      await syncBoth()
+      expect(onlyAircraft(second).currentIcao).toBe('EGLL')
+
+      at('2026-12-06T09:00:00Z')
+      updateAircraft(second.db, { ...bare, id: onlyAircraft(second).id, currentIcao: 'VHHH' })
+      await syncBoth()
+
+      expect(onlyAircraft(simPc).currentIcao).toBe('VHHH')
+    })
   })
 
   it('when a paired computer changes another field of a copy it has not yet refreshed', async () => {

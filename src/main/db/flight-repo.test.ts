@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { createDb, type WingLogDb } from './client'
 import { createAircraft, getAircraftById, getAircraftByRegistration } from './aircraft-repo'
@@ -180,6 +180,8 @@ describe('flight repo', () => {
     expect(created.blockMinutes).toBe(754) // 22:16 -> next day 10:50
     expect(created.airMinutes).toBeNull() // no off/on data in a summary logbook export
     expect(created.fuelBurnKg).toBeNull()
+    // Imports are not in order, so they never move the aircraft.
+    expect(getAircraftById(db, aircraftId)?.currentIcao).toBeNull()
   })
 
   describe('createFreeFlight (free-flight-tracking.md)', () => {
@@ -441,6 +443,30 @@ describe('flight repo', () => {
       completeFlight(db, created.id, 4000)
 
       expect(getAircraftByRegistration(db, 'G-ABCD')?.currentIcao).toBe('VHHH')
+    })
+
+    it('stamps the aircraft when completion moves it, so the new airport is counted as a change to send', () => {
+      const before = getAircraftByRegistration(db, 'G-ABCD')!
+      db.update(aircraftTable)
+        .set({ updatedAt: '2026-01-01T00:00:00.000Z' })
+        .where(eq(aircraftTable.id, before.id))
+        .run()
+      const created = createFlight(db, { aircraftId, depIcao: 'EGLL', arrIcao: 'VHHH' })
+      startFlight(db, created.id, 10000)
+      completeFlight(db, created.id, 4000)
+
+      const row = db.select().from(aircraftTable).where(eq(aircraftTable.id, before.id)).get()
+      expect(row?.updatedAt).not.toBe('2026-01-01T00:00:00.000Z')
+    })
+
+    it('leaves the flight unfinished when the aircraft cannot be moved: the two are written together', () => {
+      const created = createFlight(db, { aircraftId, depIcao: 'EGLL', arrIcao: 'VHHH' })
+      startFlight(db, created.id, 10000)
+      db.run(sql`CREATE TRIGGER fail_move BEFORE UPDATE ON aircraft BEGIN SELECT RAISE(ABORT, 'no'); END`)
+
+      expect(() => completeFlight(db, created.id, 4000)).toThrow()
+
+      expect(getFlight(db, created.id)?.status).toBe('active')
     })
 
     it('completes a free flight with no fleet aircraft without touching the aircraft table', () => {
