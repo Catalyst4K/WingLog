@@ -2,6 +2,7 @@
  * Asks before the window closes while a flight is being tracked (winglog-backend's docs/plans/tray.md), so a click meant to minimise
  * does not end the recording. Closing with no flight in progress is not held back, and neither is Windows shutting down.
  */
+import type { RunMode } from '@shared/run-mode'
 
 /** The close event, which can be cancelled. */
 export interface CloseEventLike {
@@ -30,6 +31,18 @@ export interface CloseGuardDeps {
   quit: () => void
   /** Called when the pilot answers No to a quit that was asked for (Cmd+Q, an update, tray Quit): undo what the quit request set up. */
   onQuitCancelled?: () => void
+}
+
+/**
+ * Whether there is a flight a close would stop. Never on a client: the flight in its database is the sim PC's, which goes on recording without
+ * it, and a client is offered neither resume nor discard afterwards.
+ *
+ * @param runMode Whether this is the sim PC or a client.
+ * @param hasFlight Whether the database holds a flight in progress.
+ * @returns True when closing should ask first.
+ */
+export function flightHoldsClose(runMode: RunMode, hasFlight: () => boolean): boolean {
+  return runMode !== 'client' && hasFlight()
 }
 
 /** Holds a close while a flight is in progress, until the pilot confirms. */

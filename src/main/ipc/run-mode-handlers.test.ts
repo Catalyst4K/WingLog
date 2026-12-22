@@ -5,7 +5,14 @@ import { appCapabilities } from '@shared/run-mode'
 import { createDb, type WingLogDb } from '../db/client'
 import { createAircraft } from '../db/aircraft-repo'
 import { createFlight } from '../db/flight-repo'
-import { getRunMode, getSetting, setOpenConnectOnStart, setRunMode } from '../db/settings-repo'
+import {
+  getRunMode,
+  getSetting,
+  getStartWithWindows,
+  setOpenConnectOnStart,
+  setRunMode,
+  setStartWithWindows
+} from '../db/settings-repo'
 import { registerRunModeHandlers } from './run-mode-handlers'
 import { setSetupCompleted } from '../setup/first-run'
 import { fakeIpc } from './fake-ipc'
@@ -19,6 +26,7 @@ describe('run mode IPC handlers', () => {
   })
 
   const relaunch = vi.fn()
+  const setLoginItem = vi.fn()
   let tracking = false
 
   function register(multiDevice: boolean, canHost: boolean): ReturnType<typeof fakeIpc>['invoke'] {
@@ -28,10 +36,26 @@ describe('run mode IPC handlers', () => {
       db,
       capabilities: appCapabilities(getRunMode(db), multiDevice, canHost),
       flightActive: () => tracking,
+      setLoginItem,
       relaunch
     })
     return ipc.invoke
   }
+
+  it('undoes Start with Windows as a sim PC becomes a client, which is not offered the switch', () => {
+    setStartWithWindows(db, true)
+    setLoginItem.mockClear()
+    register(true, true)(IpcChannels.settingsSetRunMode, 'client')
+    expect(getStartWithWindows(db)).toBe(false)
+    expect(setLoginItem).toHaveBeenCalledWith(false)
+  })
+
+  it('leaves the sign-in list alone when Start with Windows was never on', () => {
+    setLoginItem.mockClear()
+    register(true, true)(IpcChannels.appUseAnotherPcSimAndRestart)
+    expect(getRunMode(db)).toBe('client')
+    expect(setLoginItem).not.toHaveBeenCalled()
+  })
 
   it('says what this run is, decided from the saved choice at startup', () => {
     setRunMode(db, 'client')

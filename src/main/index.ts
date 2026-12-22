@@ -21,16 +21,18 @@ import { startClientServices } from './client-services'
 import { flightMirrorFor } from './host-link/flight-mirror'
 import { FlightRelay } from './host-link/flight-relay'
 import { flightControl as makeFlightControl, type FlightControl } from './lan/twin-flight'
-import { CloseGuard } from './window/CloseGuard'
+import { CloseGuard, flightHoldsClose } from './window/CloseGuard'
 import { keepWindowWhenClosed } from './window/WindowKeeper'
 import { CloseQuestion } from './window/CloseQuestion'
 import { registerWindowHandlers } from './ipc/window-handlers'
 import { TrayController } from './window/TrayController'
 import { createElectronTray } from './window/electron-tray'
 import { appIconPath } from './window/app-icon-path'
+import { setApplicationMenu } from './window/electron-app-menu'
+import { upgradeFailure } from './upgrade-failure'
 import { isSystemDark, keepAppIconsInStep } from './window/electron-app-icons'
 import { E2E_DISPLAY_ENV, E2E_WINDOW_ENV, chooseDisplay, windowShow } from './e2e-window'
-import { app, BrowserWindow, dialog, ipcMain, Menu, screen, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, screen, shell } from 'electron'
 import { IpcChannels } from '@shared/ipc'
 import { initLogger, logger } from './logging/logger'
 import { installProcessGuards } from './logging/process-guards'
@@ -42,7 +44,7 @@ import { createDb, type WingLogDb } from './db/client'
 import { startStorageMaintenance } from './db/storage-maintenance'
 import type { Database as SqliteDatabase } from 'better-sqlite3'
 import { hasPendingMigrations, migrateDb } from './db/migrate'
-import { describeWithCauses, rootReason, UpgradeFailedError } from './startup-error'
+import { describeWithCauses, UpgradeFailedError } from './startup-error'
 import { reconcileCounterMark } from './sync/counter-mark'
 import { backfillOperatorIcao } from './db/operator-icao-backfill'
 import { findAirlineForOperator } from './airlines/airline-search'
@@ -88,27 +90,6 @@ import { loadSession, type StoredSession } from './backend/session-store'
 import { CloudSyncController } from './sync/cloud-sync-controller'
 
 /**
- * The error for a database update that could not be applied. The migrator undoes the whole update, so the logbook is as it was; the person is
- * told that, where the copies are and why it failed, in their own language (read from the database, which still opens).
- *
- * @param dbPath The database file.
- * @param backupsDir Where the copies are.
- * @param cause What the migrator threw.
- * @returns The error to stop the launch with.
- */
-function upgradeFailure(dbPath: string, backupsDir: string, cause: unknown): UpgradeFailedError {
-  try {
-    const { db, sqlite } = createDb(dbPath)
-    setMainLanguage(getAppLanguage(db), app.getLocale())
-    sqlite.close()
-  } catch (error) {
-    logger.warn('Could not read the language for the error message:', error)
-  }
-  const message = t('errors.upgradeFailed', { folder: backupsDir, reason: rootReason(cause) })
-  return new UpgradeFailedError(message, { cause })
-}
-
-/**
  * Opens the database, first backing up what's there, then migrating it to this version's
  * schema.
  *
@@ -145,7 +126,10 @@ function openDatabase(userDataPath: string): {
   try {
     migrateDb(dbPath, migrationsFolder)
   } catch (error) {
-    throw upgradeFailure(dbPath, join(userDataPath, 'backups'), error)
+    throw upgradeFailure(
+      { dbPath, backupsDir: join(userDataPath, 'backups'), systemLocale: app.getLocale() },
+      error
+    )
   }
   const handle = createDb(dbPath)
   // A database put back from a backup has a counter below the mark kept beside it: it gets a new epoch, so the devices it syncs with start again.
@@ -263,7 +247,7 @@ function registerAppAreas(deps: {
   const updateService = startUpdates(db, window, () => isFlightInProgress(db))
   onQuit(app, 'update service stop', () => updateService.stop())
   const offer = backgroundOfferFor(capabilities)
-  const trayController = startWindowBehaviour(db, window, trackingController, offer)
+  const trayController = startWindowBehaviour(db, window, trackingController, { offer, capabilities })
   registerSettingsHandlers(ipcMain, {
     db,
     trackingController,
@@ -280,6 +264,7 @@ function registerAppAreas(deps: {
     db,
     capabilities,
     flightActive: () => trackingController.getActive() !== undefined,
+    setLoginItem: (openAtLogin) => app.setLoginItemSettings({ openAtLogin }),
     // A normal quit, so every quit step runs, then the new run starts.
     relaunch: () => {
       if (shouldRelaunch(app.isPackaged, process.env[E2E_NO_RELAUNCH_ENV])) app.relaunch()
@@ -398,9 +383,7 @@ function startApp(cloudSession: StoredSession | null): void {
   // freshly thrown error picks up a new language with no restart needed.
   setMainLanguage(getAppLanguage(db), app.getLocale())
 
-  // No native menu bar — in-app navigation (the top tab bar in App.tsx) is the only
-  // way to move around; a bare File/Edit/Window bar above it was clutter, not useful.
-  Menu.setApplicationMenu(null)
+  setApplicationMenu()
   const window = createWindow(startHiddenAtLaunch(db, capabilities))
   startStorageMaintenance(sqlite, backedUp)
   // Live state (sim, tracking, GSX Remote, BeyondATC) goes through one hub, and the window
@@ -528,14 +511,16 @@ function startApp(cloudSession: StoredSession | null): void {
  * @param db The database, which holds the setting.
  * @param window The main window.
  * @param trackingController Says whether a flight is being tracked, for the tray's tooltip.
- * @param offer Whether running in the background is offered, which keeps the tray icon up.
+ * @param run What this run is and offers.
+ * @param run.offer Whether running in the background is offered, which keeps the tray icon up.
+ * @param run.capabilities Whether this is a client, which never asks before closing: its flight is the sim PC's, and goes on without it.
  * @returns The controller, so Settings can apply a change at once.
  */
 function startWindowBehaviour(
   db: WingLogDb,
   window: BrowserWindow,
   trackingController: TrackingController,
-  offer: BackgroundOffer
+  { offer, capabilities }: { offer: BackgroundOffer; capabilities: AppCapabilities }
 ): TrayController {
   const currentIconPath = (): string =>
     appIconPath(app.isPackaged, process.resourcesPath, app.getAppPath(), isSystemDark(), currentPlatform())
@@ -564,7 +549,9 @@ function startWindowBehaviour(
   const closeGuard = new CloseGuard({
     window,
     // A flight loaded with Fly counts before the sim connects and tracking starts. An e2e run closes the app mid-flight, with no one to answer.
-    isFlightInProgress: () => !process.env['WINGLOG_E2E_NO_CLOSE_PROMPT'] && isFlightInProgress(db),
+    isFlightInProgress: () =>
+      !process.env['WINGLOG_E2E_NO_CLOSE_PROMPT'] &&
+      flightHoldsClose(capabilities.runMode, () => isFlightInProgress(db)),
     confirmClose: () => closeQuestion.ask(),
     onError: (error) => logger.warn('close confirmation failed:', error),
     quit: () => app.quit(),

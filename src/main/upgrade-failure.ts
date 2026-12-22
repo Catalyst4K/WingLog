@@ -1,0 +1,32 @@
+/** The error for a database update that could not be applied, said in the person's own language. */
+import { createDb } from './db/client'
+import { getAppLanguage } from './db/settings-repo'
+import { setMainLanguage, t } from './i18n'
+import { logger } from './logging/logger'
+import { rootReason, UpgradeFailedError } from './startup-error'
+
+/**
+ * The migrator undoes the whole update, so the logbook is as it was; the person is told that, where the copies are and why it failed. The
+ * language is read from the database, which still opens.
+ *
+ * @param failure Where things are.
+ * @param failure.dbPath The database file.
+ * @param failure.backupsDir Where the copies are.
+ * @param failure.systemLocale The operating system's language, for a "same as the system" setting.
+ * @param cause What the migrator threw.
+ * @returns The error to stop the launch with.
+ */
+export function upgradeFailure(
+  { dbPath, backupsDir, systemLocale }: { dbPath: string; backupsDir: string; systemLocale: string },
+  cause: unknown
+): UpgradeFailedError {
+  try {
+    const { db, sqlite } = createDb(dbPath)
+    setMainLanguage(getAppLanguage(db), systemLocale)
+    sqlite.close()
+  } catch (error) {
+    logger.warn('Could not read the language for the error message:', error)
+  }
+  const message = t('errors.upgradeFailed', { folder: backupsDir, reason: rootReason(cause) })
+  return new UpgradeFailedError(message, { cause })
+}

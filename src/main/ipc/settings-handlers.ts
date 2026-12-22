@@ -225,7 +225,9 @@ export function registerSettingsHandlers(
     if (patch.hostOnly !== undefined) setHostOnly(db, patch.hostOnly)
     if (patch.startWithWindows !== undefined) {
       setStartWithWindows(db, patch.startWithWindows)
-      background?.setLoginItem(patch.startWithWindows)
+      // Only an installed copy that offers it may register itself (a development run would register the wrong program); off is always taken.
+      if (!patch.startWithWindows || background?.loginItemAvailable)
+        background?.setLoginItem(patch.startWithWindows)
     }
     trayController.sync()
   })

@@ -28,6 +28,7 @@ import {
 import { getAircraftIdForTitle } from '../db/settings-repo'
 import { getFreeFlightPrefill } from '../tracking/free-flight'
 import { startFreeFlight } from './start-free-flight'
+import { newFlightFrom } from './new-flight-input'
 import type { AutoStartDetector } from '../tracking/AutoStartDetector'
 import type { TrackingController } from '../tracking/TrackingController'
 
@@ -179,7 +180,7 @@ async function planOnClientAndFly(
     onFlightsChanged
   } = deps
   trackingController.stop()
-  const flight = createFlight(db, input)
+  const flight = createFlight(db, newFlightFrom(input))
   try {
     await relay.fly(flight.id)
   } catch (error) {
@@ -237,7 +238,7 @@ export function registerFlightHandlers(ipcMain: IpcMain, deps: TrackingHandlerDe
     if (relay) return planOnClientAndFly(deps, relay, input)
     trackingController.stop()
     abandonAllPlanned(db)
-    const flight = createFlight(db, input)
+    const flight = createFlight(db, newFlightFrom(input))
     autoStartDetector.arm(flight.id, getLastTelemetry(), flight.depIcao)
     scheduleBackgroundSync()
     onFlightsChanged?.()
