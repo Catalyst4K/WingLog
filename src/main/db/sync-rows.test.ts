@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  checkedPeerTime,
-  chooseWholeRow,
-  isoSendTime,
-  shouldApplyPulledRow,
-  type WholeRow
-} from './sync-rows'
+import { checkedPeerTime, chooseWholeRow, isoSendTime, shouldApplyPulledRow } from './sync-rows'
 
 const row = (
   uuid: string | null,
