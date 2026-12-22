@@ -211,7 +211,10 @@ test('a client pairs with the host by address and code, follows its sim and keep
         WINGLOG_E2E_BEYONDATC_PORT: String(await freePort()),
         WINGLOG_E2E_FIXTURE: fixture,
         WINGLOG_E2E_REPLAY_MODE: 'paced',
-        WINGLOG_E2E_REPLAY_SPEED: '200'
+        // Held until the first flight is started below, so nothing starts one by itself first; then about 200 seconds of flight, so it is
+        // still playing when the last one is started, however slow the runner (the test's limit is 120).
+        WINGLOG_E2E_REPLAY_HOLD: '1',
+        WINGLOG_E2E_REPLAY_SPEED: '20'
       }
     })
     try {
