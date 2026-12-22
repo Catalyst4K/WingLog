@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAircraft, deleteAircraft, listAircraft, updateAircraft } from '../db/aircraft-repo'
 import { mergeEmptyAircraft } from '../db/aircraft-merge-repo'
 import { createDb, type WingLogDb } from '../db/client'
+import { createFlight, listFlights } from '../db/flight-repo'
 import { ownEpoch } from '../db/sync-change-repo'
 import { LanSyncClient } from '../host-link/lan-sync-client'
 import { twinSyncDeviceQueries, twinSyncQueries } from '../lan/twin-sync'
@@ -418,6 +419,65 @@ describe('a match only one of the computers knows about (sync-stamps.md, R10)', 
     const expected = isAdded ? ['G-NEWW/A35K', 'G-TEST/B738'] : ['G-NEWW/A35K']
     expect(fleet(simPc)).toEqual(expected)
     expect(fleet(second)).toEqual(expected)
+  })
+
+  it('does not merge two aircraft on a third computer that meets them all at once', async () => {
+    await matchOnTheSecondOnly()
+    at('2026-12-03T10:00:00Z')
+    rename(second, 'G-TEST', 'G-NEWW')
+    createAircraft(second.db, { registration: 'G-TEST', icaoType: 'B738' })
+    at('2026-12-03T12:00:00Z')
+    setOperator(second, 'G-NEWW', 'Later Edit Air')
+    await syncCloud(second)
+    const third = newComputer()
+
+    at('2026-12-04T10:00:00Z')
+    await syncCloud(third)
+
+    expect(fleet(third)).toEqual(['G-NEWW/A35K', 'G-TEST/B738'])
+    rmSync(third.dir, { recursive: true, force: true })
+  })
+
+  it.each([
+    ['', '2026-12-03T10:00:00Z'],
+    [', even when that computer’s clock was a year fast', '2027-12-03T10:00:00Z']
+  ])(
+    'takes a rename the sim PC made before the second computer added its copy%s',
+    async (_name, secondClock) => {
+      at('2026-12-01T10:00:00Z')
+      createAircraft(simPc.db, { registration: 'G-TEST', icaoType: 'A35K' })
+      await syncCloud(simPc)
+      at('2026-12-02T10:00:00Z')
+      rename(simPc, 'G-TEST', 'G-PCNM')
+      at(secondClock)
+      createAircraft(second.db, { registration: 'G-TEST', icaoType: 'A35K' })
+      await syncCloud(second)
+
+      await level('2026-12-04')
+      expect(fleet(simPc)).toEqual(['G-PCNM/A35K'])
+      expect(fleet(second)).toEqual(['G-PCNM/A35K'])
+      at('2026-12-05T10:00:00Z')
+      createAircraft(simPc.db, { registration: 'G-TEST', icaoType: 'B738' })
+      await level('2026-12-05')
+
+      expect(fleet(simPc)).toEqual(['G-PCNM/A35K', 'G-TEST/B738'])
+      expect(fleet(second)).toEqual(['G-PCNM/A35K', 'G-TEST/B738'])
+    }
+  )
+
+  it('files a flight under the aircraft here that already has the new registration', async () => {
+    await matchOnTheSecondOnly()
+    at('2026-12-03T10:00:00Z')
+    rename(second, 'G-TEST', 'G-NEWW')
+    createAircraft(simPc.db, { registration: 'G-NEWW', icaoType: 'A35K' })
+    const renamed = listAircraft(second.db)[0]
+    createFlight(second.db, { aircraftId: renamed.id, depIcao: 'EGLL', arrIcao: 'VHHH' })
+    await syncCloud(second)
+
+    await level('2026-12-04')
+
+    const [flown] = listFlights(simPc.db)
+    expect(listAircraft(simPc.db).find((a) => a.id === flown.aircraftId)?.registration).toBe('G-NEWW')
   })
 
   it('keeps the sim PC’s later name when the second computer only edited something else', async () => {

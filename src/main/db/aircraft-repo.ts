@@ -4,7 +4,7 @@
  * (docs/plans/virtual-airline.md) follow it: they move with a replacement and leave the Schedule when it is retired or deleted.
  */
 import { randomUUID } from 'node:crypto'
-import { and, eq, isNull, or, isNotNull } from 'drizzle-orm'
+import { and, eq, isNull, or, isNotNull, sql } from 'drizzle-orm'
 import type { Aircraft, AircraftUpdate, NewAircraft } from '@shared/ipc'
 import { t } from '../i18n'
 import { aircraft, flight, scheduledFlight } from './schema'
@@ -427,6 +427,29 @@ export function reviveAircraft(db: WingLogDb, uuid: string): void {
     .set({ deletedAt: null, updatedAt: nextStamp(aircraft.updatedAt) })
     .where(and(eq(aircraft.uuid, uuid), isNotNull(aircraft.deletedAt)))
     .run()
+}
+
+/**
+ * Marks an aircraft's registration as set now, later than another computer's copy, so that this computer's name is the one that crosses.
+ * The field-times trigger stamps only what changed, so the name's time is written after the row's.
+ *
+ * @param db The database.
+ * @param uuid The aircraft's sync uuid.
+ * @param after The time the other computer's copy gives its name.
+ */
+export function restampRegistration(db: WingLogDb, uuid: string, after: string): void {
+  db.transaction((tx) => {
+    tx.update(aircraft)
+      .set({ updatedAt: nextStamp(aircraft.updatedAt, after) })
+      .where(eq(aircraft.uuid, uuid))
+      .run()
+    tx.update(aircraft)
+      .set({
+        fieldTimes: sql`json_set(case when json_valid(${aircraft.fieldTimes}) then ${aircraft.fieldTimes} else '{}' end, '$.registration', ${aircraft.updatedAt})`
+      })
+      .where(eq(aircraft.uuid, uuid))
+      .run()
+  })
 }
 
 /**

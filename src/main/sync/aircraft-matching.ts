@@ -11,7 +11,12 @@ import {
   type AircraftMatch,
   type SeenName
 } from '../db/aircraft-merge-repo'
-import { getAircraftIdByUuid, getAircraftUuidByRegistration, reviveAircraft } from '../db/aircraft-repo'
+import {
+  getAircraftIdByUuid,
+  getAircraftUuidByRegistration,
+  restampRegistration,
+  reviveAircraft
+} from '../db/aircraft-repo'
 import type { WingLogDb } from '../db/client'
 import { getSetting, setSetting } from '../db/settings-repo'
 
@@ -49,6 +54,23 @@ function sentMatches(sent: unknown): AircraftMatch[] {
 }
 
 /**
+ * @param sent The `matched` list an aircraft row arrived with.
+ * @returns The uuids of the copies it names.
+ */
+export function matchedUuids(sent: unknown): string[] {
+  return sentMatches(sent).map((match) => match.uuid)
+}
+
+/**
+ * @param a A registration.
+ * @param b Another.
+ * @returns True when they are the same: a registration's case does not count.
+ */
+function isSameRegistration(a: string, b: string): boolean {
+  return a.toUpperCase() === b.toUpperCase()
+}
+
+/**
  * @param db The database.
  * @param sent The `matched` list an aircraft row arrived with.
  * @returns The aircraft here that one of those copies is, and the name the row had when the two were matched.
@@ -74,12 +96,14 @@ export function knownAircraftUuid(db: WingLogDb, theirUuid: string, sent: unknow
 
 /**
  * Matches a row under a uuid not known here to an aircraft here, and remembers the alias: the one a copy it was matched with elsewhere is,
- * whatever either is called now, or else the one with the same registration.
+ * whatever either is called now, or else the one with the same registration. A row renamed to a registration another aircraft here holds is
+ * about that one. A match learned from the row's list is not sent on; one made by registration is.
  *
  * @param db The database.
  * @param theirUuid The uuid on the arriving row.
  * @param data The row's fields.
  * @param data.registration Its registration.
+ * @param data.namedAt When its computer set that registration.
  * @param data.matched Its `matched` list.
  * @param data.deletedAt When it was deleted, if it was.
  * @returns The aircraft here, or undefined when the row is about none of them.
@@ -87,17 +111,35 @@ export function knownAircraftUuid(db: WingLogDb, theirUuid: string, sent: unknow
 export function matchUnknownAircraft(
   db: WingLogDb,
   theirUuid: string,
-  data: { registration: string; matched?: unknown; deletedAt?: unknown }
+  data: { registration: string; namedAt: string; matched?: unknown; deletedAt?: unknown }
 ): string | undefined {
-  const linked = linkedAircraft(db, data.matched)
-  const ours = linked?.uuid ?? getAircraftUuidByRegistration(db, data.registration)
+  const holder = getAircraftUuidByRegistration(db, data.registration)
+  const found = linkedAircraft(db, data.matched)
+  const isRenamedToHeld =
+    found !== undefined &&
+    holder !== undefined &&
+    holder !== found.uuid &&
+    !isSameRegistration(data.registration, found.name.registration)
+  const linked = isRenamedToHeld ? undefined : found
+  const ours = linked?.uuid ?? holder
   if (ours === undefined) return undefined
   setSetting(db, `aircraftAlias:${theirUuid}`, ours)
-  const name = linked?.name ?? aircraftNameNow(db, ours)
-  if (name) rememberMatchedName(db, theirUuid, name)
-  // Matched elsewhere, the row may have been renamed since: the name it had then is what a rename is told from.
-  if (linked) rememberAircraftName(db, theirUuid, linked.name)
+  const name = aircraftNameNow(db, ours)
+  if (!linked && name) rememberMatchedName(db, theirUuid, name)
   meetFirstTime(db, theirUuid, ours, (data.deletedAt ?? null) !== null)
+  if (linked) {
+    // Matched elsewhere, the row may have been renamed since: the name it had then is what a rename is told from.
+    rememberAircraftName(db, theirUuid, linked.name)
+    const matchedAs = linked.name.registration
+    // It still has that name and ours has another, set here before this computer knew of the copy: ours is the later name.
+    if (
+      name &&
+      isSameRegistration(data.registration, matchedAs) &&
+      !isSameRegistration(name.registration, matchedAs)
+    ) {
+      restampRegistration(db, ours, data.namedAt)
+    }
+  }
   return ours
 }
 

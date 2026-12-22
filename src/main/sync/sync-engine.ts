@@ -59,6 +59,7 @@ import {
   aircraftNameRule,
   isRemovedDuplicate,
   knownAircraftUuid,
+  matchedUuids,
   matchUnknownAircraft,
   resolveAircraftUuid
 } from './aircraft-matching'
@@ -207,7 +208,9 @@ function serializeAircraft(db: WingLogDb, row: typeof aircraft.$inferSelect): Sy
 /**
  * The order to apply a pulled page's or a twin's push's rows in. For aircraft: those already here first, and of those the ones whose
  * registration is free before the ones taking a registration another aircraft still holds. So a rename is applied before a new aircraft with
- * the old registration is matched by it, and a registration handed from one aircraft to another is free when it gets there.
+ * the old registration is matched by it, and a registration handed from one aircraft to another is free when it gets there. Of those not here
+ * yet, the copies another row was matched with come first, then the rows that carry a match: a computer meeting them all at once would
+ * otherwise match the new aircraft to the renamed one's copy.
  *
  * @param db The database.
  * @param table The rows' table.
@@ -216,10 +219,14 @@ function serializeAircraft(db: WingLogDb, row: typeof aircraft.$inferSelect): Sy
  */
 export function inApplyOrder(db: WingLogDb, table: SyncTable, rows: SyncRow[]): SyncRow[] {
   if (table !== 'aircraft') return rows
+  const named = new Set(rows.flatMap((row) => matchedUuids(parseRowData(row.data)?.matched)))
   const rank = (row: SyncRow): number => {
     const data = parseRowData(row.data)
     const uuid = knownAircraftUuid(db, row.uuid, data?.matched)
-    if (uuid === undefined) return 2
+    if (uuid === undefined) {
+      if (named.has(row.uuid)) return 2
+      return matchedUuids(data?.matched).length > 0 ? 3 : 4
+    }
     const registration = data?.registration
     const holder =
       typeof registration === 'string' ? getAircraftUuidByRegistration(db, registration) : undefined
@@ -239,14 +246,14 @@ function applyAircraft(db: WingLogDb, row: SyncRow): ApplyResult {
   const checked = validateSyncFields(aircraft, data, ['replacedByAircraftId', 'airlineId'])
   if (!checked.ok) return checked
   let uuid = resolveAircraftUuid(db, row.uuid)
+  const theirName = { registration: data.registration, at: registrationTime(data.fieldTimes, row.updatedAt) }
   if (getAircraftIdByUuid(db, uuid) === undefined) {
-    const identity = { registration: data.registration, matched: data.matched, deletedAt: data.deletedAt }
+    const identity = { ...theirName, namedAt: theirName.at, matched: data.matched, deletedAt: data.deletedAt }
     uuid = matchUnknownAircraft(db, row.uuid, identity) ?? uuid
   }
   if (isRemovedDuplicate(db, row.uuid, data)) return { ok: true, applied: false, uuid }
   // Live again over there, so a deletion it brings later is a real one.
   setSetting(db, `aircraftAliasOfDeleted:${row.uuid}`, '')
-  const theirName = { registration: data.registration, at: registrationTime(data.fieldTimes, row.updatedAt) }
   const { keep, noted } = aircraftNameRule(db, row.uuid, uuid, theirName)
   try {
     const outcome = writeAirlineReference(db, 'aircraft', uuid, data, row.updatedAt, (tx, airlineFields) =>
