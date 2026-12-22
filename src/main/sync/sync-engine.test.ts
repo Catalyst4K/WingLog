@@ -24,7 +24,8 @@ import {
   MAX_PUSH_ROWS,
   MAX_ROW_DATA_BYTES,
   serializeChange,
-  splitPushBatches
+  splitPushBatches,
+  isSyncUuid
 } from './sync-engine'
 
 /** Later than any row made while the tests run, yet inside the day a peer's row time may be ahead of the clock (`checkedPeerTime`). */
@@ -632,6 +633,16 @@ describe('sync-engine', () => {
     ])('refuses a row timed with %s, and writes nothing', (_name, updatedAt) => {
       const outcome = applyPulledRow(db, 'aircraft', aircraftRow('timed-row', updatedAt))
       expect(outcome).toMatchObject({ ok: false })
+      expect(db.select().from(aircraft).all()).toHaveLength(0)
+    })
+
+    it('refuses a row whose uuid the backend would refuse (security audit v2.0, C2)', () => {
+      for (const uuid of ['', 'x'.repeat(65)]) {
+        expect(applyPulledRow(db, 'aircraft', aircraftRow(uuid, SOON))).toEqual({
+          ok: false,
+          error: 'invalid uuid'
+        })
+      }
       expect(db.select().from(aircraft).all()).toHaveLength(0)
     })
 
@@ -1535,5 +1546,12 @@ describe('sync-conflicts.log (security audit v2.0, A6)', () => {
     expect(statSync(`${log}.1`).size).toBe(MAX_CONFLICT_LOG_BYTES + 1)
     expect(JSON.parse(readFileSync(log, 'utf8')).reason).toHaveLength(300)
     rmSync(dir, { recursive: true, force: true })
+  })
+})
+
+describe('a row’s uuid (security audit v2.0, C2)', () => {
+  it('is 1 to 64 characters of text, as the backend asks', () => {
+    expect(['a', 'x'.repeat(64)].every(isSyncUuid)).toBe(true)
+    expect(['', 'x'.repeat(65), 5, null].some(isSyncUuid)).toBe(false)
   })
 })

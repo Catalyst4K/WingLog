@@ -610,6 +610,8 @@ export function applyPulledRow(
   pulled: SyncRow,
   from: { pushedByTwin?: boolean } = {}
 ): ApplyResult {
+  // The backend refuses a whole push for one bad uuid, so such a row is never stored.
+  if (!isSyncUuid(pulled.uuid)) return { ok: false, error: 'invalid uuid' }
   // Every row from outside goes through here (the cloud pull, a twin's pull, a twin's push), so this is the one place its time is checked.
   const now = Date.now()
   const updatedAt = checkedPeerTime(pulled.updatedAt, now)
@@ -673,6 +675,14 @@ export function keepRowForLater(
       ? `${why}: kept, and tried again at each sync`
       : `${why}, and its time is more than a month ahead or too much is already kept for this peer: passed over`
   })
+}
+
+/**
+ * @param uuid A row's id, as a peer sent it or as this database holds it.
+ * @returns True when the backend takes it: text of 1 to 64 characters.
+ */
+export function isSyncUuid(uuid: unknown): boolean {
+  return typeof uuid === 'string' && uuid.length >= 1 && uuid.length <= 64
 }
 
 /** The backend's push limits (winglog-backend `routes/sync.ts`): rows per request, one row's data, and

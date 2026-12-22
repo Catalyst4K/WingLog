@@ -697,7 +697,7 @@ if (!gotSingleInstanceLock) {
   app
     .whenReady()
     // The saved cloud-sync session is read first, since safeStorage's methods are async (about a millisecond).
-    .then(() => loadSession(app.getPath('userData')))
+    .then(() => loadSession(app.getPath('userData'), __WINGLOG_CLOUD_SYNC_ENABLED__))
     .then((cloudSession) => startApp(cloudSession))
     .catch((error: unknown) => {
       // Without this, a startup failure (e.g. a missing/broken migration) leaves the process

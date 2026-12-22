@@ -47,11 +47,13 @@ export async function saveSession(userDataPath: string, session: StoredSession):
  *  case to a caller: there's no usable session, log in again.
  *
  * @param userDataPath Electron's userData directory.
+ * @param cloudSync Whether this build has cloud sync. A build without it never reads a session a dev build left on this computer (they
+ *   share one data folder), and leaves the file for the dev build.
  * @returns The session, or null.
  */
-export async function loadSession(userDataPath: string): Promise<StoredSession | null> {
+export async function loadSession(userDataPath: string, cloudSync: boolean): Promise<StoredSession | null> {
   const path = sessionFilePath(userDataPath)
-  if (!existsSync(path)) return null
+  if (!cloudSync || !existsSync(path)) return null
   try {
     const { result, shouldReEncrypt } = await safeStorage.decryptStringAsync(readFileSync(path))
     const session = JSON.parse(result) as StoredSession
