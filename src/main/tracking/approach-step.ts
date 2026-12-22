@@ -36,6 +36,9 @@ const GO_AROUND_VS_MS = 2.5
 const GO_AROUND_SAMPLES = 10
 /** It is logged only if the approach's lowest point was at or below this height above the ground (metres, 2,000 ft). */
 const GO_AROUND_LOW_AGL_M = 2000 * METRES_PER_FOOT
+/** ... and was this close to a runway end: low flying farther out is not an approach given up (Callum, 2026-12-22; the two real go-arounds
+ *  were lowest at 0.4 and 0.2 nm). */
+const GO_AROUND_NEAR_RUNWAY_M = 3 * METRES_PER_NM
 /** Airborne samples before a touchdown counts as one, and the height it must have reached (a spawn flicker or a bounce is not). */
 const TOUCHDOWN_MIN_AIR_SAMPLES = 3
 const TOUCHDOWN_MIN_AIR_AGL_M = 10
@@ -82,7 +85,8 @@ export interface ApproachMemory {
   highAltM: number
   /** Consecutive samples climbing at the go-around rate, in Approach. */
   climbSamples: number
-  /** The lowest height above the ground since Approach began, and when and where. Infinity before it begins. */
+  /** The lowest height above the ground since Approach began, and when and where. Infinity before it begins. `lowIcao` is set only when that
+   *  lowest point can be logged as a go-around: low enough and near enough to a runway. */
   lowAglM: number
   lowAtMs: number | null
   lowIcao: string | null
@@ -343,7 +347,8 @@ function noteLowest(m: ApproachMemory, t: SimTelemetry, nowMs: number, ctx: Appr
   m.lowAglM = t.altitudeAglM
   m.lowAtMs = nowMs
   // The airport is only needed when the approach gets low enough to be logged as a go-around.
-  m.lowIcao = t.altitudeAglM <= GO_AROUND_LOW_AGL_M ? (ctx.nearest()?.icao ?? null) : null
+  const near = t.altitudeAglM <= GO_AROUND_LOW_AGL_M ? ctx.nearest() : null
+  m.lowIcao = near !== null && near.distanceM <= GO_AROUND_NEAR_RUNWAY_M ? near.icao : null
 }
 
 /** What a tick in Approach decided. */
@@ -375,7 +380,7 @@ export function stepApproach(
   m.climbSamples = t.verticalSpeedMs >= GO_AROUND_VS_MS ? m.climbSamples + 1 : 0
   if (m.climbSamples < GO_AROUND_SAMPLES) return { outcome: 'stay', goAround: null }
   const logged =
-    m.lowAglM <= GO_AROUND_LOW_AGL_M && m.lowAtMs !== null
+    m.lowIcao !== null && m.lowAtMs !== null
       ? { atMs: m.lowAtMs, kind: 'approach' as const, icao: m.lowIcao }
       : null
   // The go-around starts the memory again: the highest point is here, and the gear lever has to be seen up again.
