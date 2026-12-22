@@ -31,6 +31,7 @@ import { uiMemory } from '../ui-memory'
 import { msToKt } from '../units'
 import { LayersPanel, type LayerControlProps } from './LayersPanel'
 import { NETWORK_NAMES } from './network-names'
+import { appLocale } from '../app-locale'
 
 const MAP_CONTROL_BUTTON_CLASS_NAME = 'bg-popover/85 backdrop-blur-sm hover:bg-popover'
 /** A button in the PC map's glass column: no fill of its own while off, the panel's glass shows through. */
@@ -403,7 +404,7 @@ function TelemetryReadout(props: {
           },
           props.transition
         ).valueFt
-      ).toLocaleString()} ft`
+      ).toLocaleString(appLocale())} ft`
     : na
   const heading = telemetry ? `${Math.round(telemetry.headingTrueDeg)}°` : na
   if (props.compact) {

@@ -14,6 +14,7 @@ import { winglogApi } from '../data/winglog-api'
 import { useConfirm } from '../hooks/use-confirm'
 import { asyncHandler, reportError, runAsync } from '../report-error'
 import { SettingsCard } from './ui/SettingsCard'
+import { formatDate } from '../fleet/fleet-format'
 
 /**
  * @param device A paired device.
@@ -26,7 +27,7 @@ function deviceState(
 ): string {
   if (device.connected) return t('settingsView.devices.connected')
   return device.lastSeenAt
-    ? t('lan.settings.lastSeen', { when: new Date(device.lastSeenAt).toLocaleString() })
+    ? t('lan.settings.lastSeen', { when: formatDate(new Date(device.lastSeenAt).toISOString()) })
     : t('lan.settings.neverSeen')
 }
 

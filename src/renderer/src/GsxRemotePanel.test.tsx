@@ -935,7 +935,10 @@ describe('GsxRemotePanel', () => {
 
 describe('GsxRemotePanel when the sim PC is away', () => {
   const show = (link: ReturnType<typeof clientLink>, settings: unknown) => {
-    withWinglog({ settingsGetGsxRemote: vi.fn().mockResolvedValue(settings), ...link.api } as Partial<WingLogApi>)
+    withWinglog({
+      settingsGetGsxRemote: vi.fn().mockResolvedValue(settings),
+      ...link.api
+    } as Partial<WingLogApi>)
     render(
       <CapabilitiesContext.Provider value={CLIENT}>
         <GsxRemotePanel />
@@ -949,7 +952,7 @@ describe('GsxRemotePanel when the sim PC is away', () => {
   })
 
   it('says the sim PC can’t be reached, not that it is off', async () => {
-    show(clientLink('unreachable'), makeSettings({ enabled: false }))
+    show(clientLink('offline'), makeSettings({ enabled: false }))
     expect(await screen.findByText(/Can’t reach the sim PC/)).toBeInTheDocument()
     expect(screen.queryByText(/GSX Remote Control is off/)).not.toBeInTheDocument()
   })
@@ -960,8 +963,11 @@ describe('GsxRemotePanel when the sim PC is away', () => {
   })
 
   it('reads the setting again once the link is back', async () => {
-    const link = clientLink('unreachable')
-    const read = vi.fn().mockResolvedValueOnce(makeSettings({ enabled: false })).mockResolvedValue(makeSettings())
+    const link = clientLink('offline')
+    const read = vi
+      .fn()
+      .mockResolvedValueOnce(makeSettings({ enabled: false }))
+      .mockResolvedValue(makeSettings())
     withWinglog({ settingsGetGsxRemote: read, ...link.api } as Partial<WingLogApi>)
     render(
       <CapabilitiesContext.Provider value={CLIENT}>

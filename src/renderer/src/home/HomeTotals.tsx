@@ -5,6 +5,7 @@ import { METRES_PER_NM } from '@shared/geo'
 import type { HomeStats } from '@shared/ipc'
 import { WingLogMark } from '../components/WingLogMark'
 import { cn } from '@/lib/utils'
+import { useFlightTimes } from '../app/flight-times-context'
 import { recordWords, type RecordKey } from './home-facts'
 
 const MINUTES_PER_HOUR = 60
@@ -24,8 +25,11 @@ export function HomeTotals(props: {
 }): React.JSX.Element {
   const { t, i18n } = useTranslation()
   const number = new Intl.NumberFormat(i18n.language)
+  const times = useFlightTimes()
   const { totals } = props.stats
-  const fact = props.fact ? recordWords(props.stats.records, props.fact, t, i18n.language, 'home') : null
+  const fact = props.fact
+    ? recordWords(props.stats.records, props.fact, t, i18n.language, 'home', times)
+    : null
   const hours = Math.floor(totals.blockMinutes / MINUTES_PER_HOUR)
   const nm = Math.round(totals.distanceM / METRES_PER_NM)
   const big: [string, string][] = [

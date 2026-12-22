@@ -16,6 +16,7 @@ import {
 import type { Waypoint } from '@shared/route'
 import { SegmentButton, SegmentedGroup } from '../settings/ui/SettingsCard'
 import { formatAltitude } from '../units'
+import { formatNumber } from '../app-locale'
 
 /** How much of the route is shown: all of it, or this many nautical miles around the aircraft. */
 type Zoom = 'route' | 250 | 100
@@ -117,7 +118,7 @@ export function RouteProfile(props: {
         <span className="flex flex-wrap items-center gap-3">
           <span className="font-mono">
             {formatAltitude(zoomed ? highestFt : profile.maxAltitudeFt, props.altitudeUnit ?? 'ft')} ·{' '}
-            {Math.round(zoomed ? view.toNm - view.fromNm : profile.totalNm).toLocaleString()} nm
+            {formatNumber(Math.round(zoomed ? view.toNm - view.fromNm : profile.totalNm))} nm
           </span>
           {along !== null && <ZoomControl zoom={zoom} onChange={setZoom} />}
         </span>

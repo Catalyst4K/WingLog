@@ -7,6 +7,7 @@
 
 import type { Airfield, TrackPoint } from '@shared/ipc'
 import { destinationPoint, greatCircleNm, initialBearingDeg, METRES_PER_NM } from '@shared/geo'
+import { formatNumber } from './app-locale'
 
 const RAD = Math.PI / 180
 
@@ -193,7 +194,7 @@ export function nearestAirfield(lat: number, lon: number, airfields: Airfield[])
  * @returns The readout text.
  */
 export function formatNearest(n: NearestAirfield): string {
-  const distance = n.distanceNm < 10 ? n.distanceNm.toFixed(1) : String(Math.round(n.distanceNm))
+  const distance = formatNumber(n.distanceNm, n.distanceNm < 10 ? 1 : 0)
   const bearing = String(Math.round(n.bearingDeg) % 360).padStart(3, '0')
   return `${n.airfield.icao}${n.airfield.name ? ` ${n.airfield.name}` : ''} · ${distance} nm · ${bearing}°`
 }

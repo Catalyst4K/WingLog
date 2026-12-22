@@ -37,6 +37,7 @@ import {
   type GsxSettings,
   type TrackingSettings,
   type LandingDistanceUnit,
+  type FlightTimes,
   type MapLanguage,
   type NavdataProcedureKind,
   type NewFlight,
@@ -128,6 +129,9 @@ const api: WingLogApi = {
   settingsGetLandingDistanceUnit: () => ipcRenderer.invoke(IpcChannels.settingsGetLandingDistanceUnit),
   settingsSetLandingDistanceUnit: (unit: LandingDistanceUnit) =>
     ipcRenderer.invoke(IpcChannels.settingsSetLandingDistanceUnit, unit),
+  settingsGetFlightTimes: () => ipcRenderer.invoke(IpcChannels.settingsGetFlightTimes),
+  settingsSetFlightTimes: (times: FlightTimes) =>
+    ipcRenderer.invoke(IpcChannels.settingsSetFlightTimes, times),
   settingsGetTheme: () => ipcRenderer.invoke(IpcChannels.settingsGetTheme),
   settingsSetTheme: (theme: Theme) => ipcRenderer.invoke(IpcChannels.settingsSetTheme, theme),
   settingsGetBackground: () => ipcRenderer.invoke(IpcChannels.settingsGetBackground),

@@ -13,6 +13,7 @@ import { LIST_ROW_CLASS, listRowProps } from '../components/list-row'
 import type { RowFocusHandlers } from '../globe/use-list-focus'
 import { AirlineLabel } from './DetailCards'
 import { airportAndStand, formatDate } from './fleet-format'
+import { formatNumber } from '../app-locale'
 
 export type FleetSortKey = 'registration' | 'type' | 'airline' | 'location' | 'stand' | 'hours' | 'flights'
 
@@ -79,7 +80,7 @@ export function ActiveFleetTable(props: {
               icao,
               props.lastParked.find((p) => p.aircraftId === a.id)
             )
-            const hours = s ? s.totalHours.toFixed(1) : '0.0'
+            const hours = formatNumber(s?.totalHours ?? 0, 1)
             const cycles = s?.totalCycles ?? 0
             const focus = props.rowFocus?.(a)
             return (

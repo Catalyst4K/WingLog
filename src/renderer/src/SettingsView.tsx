@@ -12,6 +12,7 @@ import type {
   AppLanguage,
   AppVersion,
   LandingDistanceUnit,
+  FlightTimes,
   MapLanguage,
   Theme,
   Background,
@@ -79,6 +80,8 @@ interface AppWideSettings {
   onWindSpeedUnitChange: (unit: WindSpeedUnit) => void
   landingDistanceUnit: LandingDistanceUnit
   onLandingDistanceUnitChange: (unit: LandingDistanceUnit) => void
+  flightTimes: FlightTimes
+  onFlightTimesChange: (times: FlightTimes) => void
   mapLanguage: MapLanguage
   onMapLanguageChange: (language: MapLanguage) => void
   appLanguage: AppLanguage
@@ -110,6 +113,8 @@ function InterfacePanel(props: AppWideSettings): React.JSX.Element {
           onWindSpeedUnitChange={props.onWindSpeedUnitChange}
           landingDistanceUnit={props.landingDistanceUnit}
           onLandingDistanceUnitChange={props.onLandingDistanceUnitChange}
+          flightTimes={props.flightTimes}
+          onFlightTimesChange={props.onFlightTimesChange}
         />
       </SettingsCard>
 

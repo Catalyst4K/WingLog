@@ -7,6 +7,7 @@ import { SectionHeading } from '@/components/SectionHeading'
 import { SegmentButton, SegmentedGroup } from '../settings/ui/SettingsCard'
 import { formatWeight } from '../units'
 import type { FlightProfile } from './use-flight-detail'
+import { formatNumber } from '../app-locale'
 
 // Recharts SVG props take any CSS color, including our design-token custom properties — this keeps the charts on the same palette as the
 // rest of the app: what was flown in the text colour, a thick line, with hairline gridlines and the axes in the mono face.
@@ -139,8 +140,8 @@ export function AltitudeChart(props: { profile: FlightProfile }): React.JSX.Elem
         name="Altitude"
         yUnit=" ft"
         yWidth={70}
-        formatTick={(v) => v.toLocaleString()}
-        formatValue={(v) => `${Math.round(v).toLocaleString()} ft`}
+        formatTick={(v) => formatNumber(v)}
+        formatValue={(v) => `${formatNumber(Math.round(v))} ft`}
       />
     </ChartSection>
   )
@@ -179,9 +180,9 @@ export function SpeedChart(props: {
         name={speedMode === 'ias' ? 'IAS' : 'Mach'}
         yUnit={speedMode === 'ias' ? ' kt' : ''}
         yWidth={60}
-        formatTick={speedMode === 'mach' ? (v) => v.toFixed(2) : (v) => v.toLocaleString()}
+        formatTick={speedMode === 'mach' ? (v) => formatNumber(v, 2) : (v) => formatNumber(v)}
         formatValue={(v) =>
-          speedMode === 'ias' ? `${Math.round(v).toLocaleString()} kt` : `M${v.toFixed(2)}`
+          speedMode === 'ias' ? `${formatNumber(Math.round(v))} kt` : `M${formatNumber(v, 2)}`
         }
       />
     </ChartSection>

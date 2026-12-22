@@ -94,7 +94,8 @@ test('no list heading overlaps another, in any language or width', async () => {
           await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width)
           const at = async (list: string, selector: string) => {
             await expect(page.locator(selector).first()).toBeAttached()
-            for (const pair of await overlaps(page, selector)) found.push(`${locale} ${width} ${list}: ${pair}`)
+            for (const pair of await overlaps(page, selector))
+              found.push(`${locale} ${width} ${list}: ${pair}`)
           }
           const open = async (tab: string) => page.locator(`[id$="-trigger-${tab}"]`).click()
           await open('fleet')

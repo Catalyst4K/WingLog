@@ -8,7 +8,9 @@ import { Button } from '@/components/ui/button'
 import { SectionHeading } from '@/components/SectionHeading'
 import { AirlineLogo } from '../AirlineLogo'
 import { LandingScoreBadge } from '../LandingScoreBadge'
-import { formatMinutes, msToFpm, msToKt } from '../units'
+import { useFlightTimes } from '../app/flight-times-context'
+import { formatFlightLength } from '../track-times'
+import { msToFpm, msToKt } from '../units'
 import { formatDay } from '../format-day'
 import { runAsync } from '../report-error'
 
@@ -136,6 +138,7 @@ export function LandingHistoryCard(props: {
   onOpenFlight: (flightId: number) => void
 }): React.JSX.Element {
   const { t } = useTranslation()
+  const times = useFlightTimes()
   const [landings, setLandings] = useState<AircraftLanding[]>([])
 
   useEffect(() => {
@@ -164,7 +167,7 @@ export function LandingHistoryCard(props: {
                 className="grid min-h-11 cursor-pointer grid-cols-[6.5rem_5.25rem_minmax(0,1fr)_5.5rem_auto] items-center gap-3 border-t border-border text-left text-sm transition-colors hover:bg-[var(--glass-solid)]"
               >
                 <span className="font-mono text-sm text-muted-foreground">
-                  {new Date(l.touchdownTsUtc).toLocaleDateString()}
+                  {formatDay(l.touchdownTsUtc, times)}
                 </span>
                 <span className="font-mono tabular-nums text-foreground">{fpm} fpm</span>
                 <span className="text-foreground">
@@ -205,6 +208,7 @@ export function AircraftFlightsCard(props: {
   onOpenFlight: (flightId: number) => void
 }): React.JSX.Element {
   const { t } = useTranslation()
+  const times = useFlightTimes()
   const [flights, setFlights] = useState<Flight[]>([])
 
   useEffect(() => {
@@ -227,13 +231,15 @@ export function AircraftFlightsCard(props: {
               onClick={() => props.onOpenFlight(f.id)}
               className="grid min-h-[42px] cursor-pointer grid-cols-[6.5rem_5.5rem_minmax(0,1fr)_4rem] items-center gap-3 border-t border-border text-left text-sm transition-colors hover:bg-[var(--glass-solid)]"
             >
-              <span className="font-mono text-sm text-muted-foreground">{formatDay(f.actualOutUtc)}</span>
+              <span className="font-mono text-sm text-muted-foreground">
+                {formatDay(f.actualOutUtc, times)}
+              </span>
               <span className="font-medium text-foreground">{f.flightNumber ?? '—'}</span>
               <span className="text-foreground">
                 {f.depIcao} → {f.arrIcao}
               </span>
               <span className="text-right font-mono tabular-nums text-foreground">
-                {formatMinutes(f.blockMinutes)}
+                {formatFlightLength(f.blockMinutes)}
               </span>
             </button>
           ))}

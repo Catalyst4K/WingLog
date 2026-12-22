@@ -16,12 +16,12 @@ import { cn } from '@/lib/utils'
 import { AirlineLogo } from '../AirlineLogo'
 import { displayIcao } from '../display-icao'
 import { flightLabel } from '../flight-label'
-import { formatDuration } from '../track-times'
+import { formatFlightLength } from '../track-times'
 import { msToFpm } from '../units'
+import { useFlightTimes } from '../app/flight-times-context'
+import { dateLanguage, dayHeading } from '../schedule/schedule-format'
 import { shortDate } from './home-facts'
 import type { FlightNow, HomeData, LastFlight } from './use-home-data'
-
-const MS_PER_MINUTE = 60_000
 
 /** Where the pane's sections lead. */
 export interface PaneActions {
@@ -215,7 +215,8 @@ function LastFlightSection(props: {
   onOpenDispatch: () => void
   onOpenFlight: (flightId: number) => void
 }): React.JSX.Element {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
+  const times = useFlightTimes()
   const { last } = props
   if (!last) {
     return (
@@ -237,14 +238,11 @@ function LastFlightSection(props: {
   const date = flightDate(flight)
   const block =
     flight.blockMinutes !== null
-      ? t('home.lastFlight.block', { time: formatDuration(flight.blockMinutes * MS_PER_MINUTE) })
+      ? t('home.lastFlight.block', { time: formatFlightLength(flight.blockMinutes) })
       : null
   return (
     <section className="min-w-0">
-      <SectionHeading
-        title={t('home.lastFlight.title')}
-        aside={date ? shortDate(date, i18n.language) : undefined}
-      />
+      <SectionHeading title={t('home.lastFlight.title')} aside={date ? shortDate(date, times) : undefined} />
       <button
         type="button"
         title={t('home.lastFlight.open')}
@@ -321,7 +319,7 @@ function FromHereSection(props: {
                 <span className="ml-auto shrink-0 text-sm whitespace-nowrap text-muted-foreground">
                   {t('home.records.times', { count: suggestion.flights })}
                   {suggestion.averageBlockMinutes !== null &&
-                    ` · ${formatDuration(suggestion.averageBlockMinutes * MS_PER_MINUTE)}`}
+                    ` · ${formatFlightLength(suggestion.averageBlockMinutes)}`}
                 </span>
                 <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
               </button>
@@ -336,11 +334,9 @@ function FromHereSection(props: {
 function NextScheduled(props: { row: ScheduledFlight; onOpen?: () => void }): React.JSX.Element {
   const { t, i18n } = useTranslation()
   const row = props.row
-  const date = new Intl.DateTimeFormat(i18n.language, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-    timeZone: 'UTC'
-  }).format(new Date(row.scheduledOutUtc))
+  // The same day and 24-hour UTC time as the Schedule's own rows.
+  const day = dayHeading(row.scheduledOutUtc.slice(0, 10), Date.now(), dateLanguage(i18n.language))
+  const date = `${day.date} · ${row.scheduledOutUtc.slice(11, 16)}`
   return (
     <section>
       <SectionHeading title={t('schedule.next')} />

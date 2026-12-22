@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event'
 import type { Aircraft, AircraftLanding, Flight, FleetStats, LogbookFlight, WingLogApi } from '@shared/ipc'
 import i18n from './i18n'
 import { FleetView } from './FleetView'
+import { FlightTimesContext } from './app/flight-times-context'
 
 // sonner's real toast has nothing to render into in these tests (no <Toaster/> mounted)
 // and isn't a spy — mock it so `toast.error`/`toast.success` assertions work, matching the
@@ -1292,6 +1293,37 @@ describe('FleetView', () => {
       render(<FleetView onOpenFlightInLogbook={vi.fn()} initialAircraftId={1} />)
       await screen.findByText('EGLL → EGKK')
       expect(screen.getAllByText('—').length).toBeGreaterThan(0)
+    })
+  })
+
+  describe('dates and flight lengths on the aircraft page', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals()
+      vi.unstubAllEnvs()
+    })
+
+    it.each([
+      ['utc', /17\. Dez\. 2026|17\. Dez 2026/],
+      ['local', /18\. Dez\. 2026|18\. Dez 2026/]
+    ] as const)('writes both cards in German, on the %s day', async (times, day) => {
+      // 23:30 UTC on 17 December: already the 18th in Hong Kong.
+      const late = '2026-12-17T23:30:00.000Z'
+      vi.stubGlobal('navigator', { languages: ['de-DE'] })
+      vi.stubEnv('TZ', 'Asia/Hong_Kong')
+      await i18n.changeLanguage('de')
+      setWinglog({
+        aircraftList: vi.fn().mockResolvedValue([makeAircraft()]),
+        fleetListLandings: vi.fn().mockResolvedValue([makeLanding({ touchdownTsUtc: late })]),
+        fleetListFlights: vi.fn().mockResolvedValue([makeFlight({ actualOutUtc: late, blockMinutes: 91 })])
+      })
+      render(
+        <FlightTimesContext.Provider value={times}>
+          <FleetView onOpenFlightInLogbook={vi.fn()} initialAircraftId={1} />
+        </FlightTimesContext.Provider>
+      )
+      await screen.findByText('TA100')
+      expect(await screen.findAllByText(day)).toHaveLength(2)
+      expect(screen.getByText('1:31')).toBeInTheDocument()
     })
   })
 })

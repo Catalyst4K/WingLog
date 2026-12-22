@@ -10,6 +10,8 @@ import { AircraftPhoto } from '../AircraftPhoto'
 import { AircraftFlightsCard, LandingHistoryCard, SimBriefProfileCard } from './DetailCards'
 import { AirlineLogo } from '../AirlineLogo'
 import { formatDate, useLocationLabel } from './fleet-format'
+import { formatNumber } from '../app-locale'
+import { useFlightTimes } from '../app/flight-times-context'
 import { formatDay } from '../format-day'
 
 /**
@@ -148,6 +150,7 @@ export function AircraftDetail(props: {
   onBack: () => void
 }): React.JSX.Element {
   const { t } = useTranslation()
+  const times = useFlightTimes()
   const a = props.aircraft
   const s = props.stats
   const currentIcao = a.currentIcao ?? s?.lastArrIcao ?? null
@@ -185,11 +188,11 @@ export function AircraftDetail(props: {
               {locationLabel(currentIcao, props.lastParked)}
             </Figure>
             <Figure label={t('fleetView.detail.fields.totalHours')}>
-              {s ? s.totalHours.toFixed(1) : '0.0'}
+              {formatNumber(s?.totalHours ?? 0, 1)}
             </Figure>
             <Figure label={t('fleetView.detail.fields.flights')}>{s?.totalCycles ?? 0}</Figure>
             <Figure label={t('fleetView.detail.fields.lastFlight')}>
-              {formatDay(s?.lastFlightInUtc ?? null)}
+              {formatDay(s?.lastFlightInUtc ?? null, times)}
             </Figure>
           </dl>
           <SimBriefProfileCard aircraft={a} />

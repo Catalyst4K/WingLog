@@ -72,7 +72,11 @@ function withWinglog(overrides: Partial<WingLogApi> = {}): void {
 
 describe('BeyondAtcPanel when the sim PC is away', () => {
   /** A client's link to the sim PC in a given state, with a way to change it as the main process would. */
-  function show(state: string, read: () => Promise<BeyondAtcSettings>, paired = true): (next: string) => void {
+  function show(
+    state: string,
+    read: () => Promise<BeyondAtcSettings>,
+    paired = true
+  ): (next: string) => void {
     let push: (status: unknown) => void = () => {}
     withWinglog({
       settingsGetBeyondAtc: vi.fn(read),
@@ -97,7 +101,7 @@ describe('BeyondAtcPanel when the sim PC is away', () => {
   })
 
   it('says the sim PC can’t be reached, not that it is off', async () => {
-    show('unreachable', off)
+    show('offline', off)
     expect(await screen.findByText(/Can’t reach the sim PC/)).toBeInTheDocument()
     expect(screen.queryByText(/BeyondATC integration is off/)).not.toBeInTheDocument()
   })
@@ -109,7 +113,7 @@ describe('BeyondAtcPanel when the sim PC is away', () => {
 
   it('reads the setting again once the link is back', async () => {
     let on = false
-    const push = show('unreachable', async () => makeSettings({ enabled: on }))
+    const push = show('offline', async () => makeSettings({ enabled: on }))
     expect(await screen.findByText(/Can’t reach the sim PC/)).toBeInTheDocument()
     on = true
     act(() => push('connected'))

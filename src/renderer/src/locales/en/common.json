@@ -61,7 +61,10 @@
       "metarWindSpeedHint": "Only the formatted wind line changes; the raw METAR on Dispatch stays as reported.",
       "landingDistances": "Landing distances",
       "landingDistancesHint": "Used on a flight’s landing card and touchdown diagram.",
-      "moreInfoFor": "More info about {{label}}"
+      "moreInfoFor": "More info about {{label}}",
+      "flightTimes": "Flight times",
+      "localTime": "Local",
+      "flightTimesHint": "Used for finished flights: the Logbook, aircraft pages, Home and Stats. Schedule, Dispatch and Track stay in UTC."
     },
     "tracking": {
       "cardTitle": "Tracking",

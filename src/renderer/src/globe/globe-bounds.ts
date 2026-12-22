@@ -168,17 +168,11 @@ export function airportClear(
 ): boolean {
   const ring = CURRENT_RING_PX + 1
   const box = { left: x - ring, top: y - ring, right: x + ring, bottom: y + ring }
-  if (
-    !insideGlobeBounds([box.left, box.top], bounds) ||
-    !insideGlobeBounds([box.right, box.bottom], bounds)
-  )
+  if (!insideGlobeBounds([box.left, box.top], bounds) || !insideGlobeBounds([box.right, box.bottom], bounds))
     return false
   const covered = obstacles.some(
     (other) =>
-      box.left < other.right &&
-      box.right > other.left &&
-      box.top < other.bottom &&
-      box.bottom > other.top
+      box.left < other.right && box.right > other.left && box.top < other.bottom && box.bottom > other.top
   )
   return !covered && placeLabel([x, y], CODE_WIDTH_PX, 1, bounds, obstacles) !== null
 }

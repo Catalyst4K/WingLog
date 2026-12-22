@@ -11,6 +11,8 @@ import { Button } from '@/components/ui/button'
 import { useCapabilities } from './app/capabilities-context'
 import { asyncHandler, runAsync } from './report-error'
 import { SectionHeading } from '@/components/SectionHeading'
+import { appLocale } from './app-locale'
+import { formatDate } from './fleet/fleet-format'
 
 function serviceGroupLabel(group: FlightInvoice['serviceGroup'], t: TFunction): string {
   return t(`gsxInvoicesCard.serviceGroup.${group}`)
@@ -56,7 +58,7 @@ function rateKey(currency: string, date: string): string {
 }
 
 function formatMoney(amount: number, currency: string): string {
-  return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(amount)
+  return new Intl.NumberFormat(appLocale(), { style: 'currency', currency }).format(amount)
 }
 
 /**
@@ -317,7 +319,7 @@ export function GsxInvoicesCard(props: { flightId: number }): React.JSX.Element 
             {notailCandidates.map((c) => (
               <div key={c.jsonPath} className="flex items-center justify-between gap-3 text-sm">
                 <span className="text-foreground">
-                  {serviceGroupLabel(c.serviceGroup, t)} · {c.icao} · {new Date(c.issuedUtc).toLocaleString()}
+                  {serviceGroupLabel(c.serviceGroup, t)} · {c.icao} · {formatDate(c.issuedUtc)}
                 </span>
                 <Button
                   type="button"

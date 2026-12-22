@@ -448,8 +448,7 @@ export function GsxRemotePanel(props: { canEditRoutines?: boolean; fullPage?: bo
   const commandBar = useLiveTopic('gsxRemoteCommandBar', EMPTY_COMMAND_BAR)
   const atcStand = useAtcAssignedStand()
 
-  useEffect(() => {
-  }, [])
+  useEffect(() => {}, [])
 
   if (settings === null)
     return <p className="p-4 text-xs text-muted-foreground">{t('gsxRemotePanel.loading')}</p>

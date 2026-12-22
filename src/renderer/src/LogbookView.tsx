@@ -36,6 +36,7 @@ import { FlightsTable } from './logbook/FlightsTable'
 import { LogbookList } from './logbook/LogbookList'
 import { PaddedPage } from './components/PaddedPage'
 import type { LogbookTab } from './logbook/logbook-tabs'
+import { appLocale } from './app-locale'
 
 type View = { kind: 'list' } | { kind: 'detail'; id: number }
 
@@ -284,12 +285,12 @@ function LogbookAirlineFilters({
   airline: ReturnType<typeof useAirlineLogbook>
   flights: LogbookFlight[]
 }): React.JSX.Element | null {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   if (useClientPairing() === 'unpaired') return null
   const current = airline.current
   const date =
     current &&
-    new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeZone: 'UTC' }).format(
+    new Intl.DateTimeFormat(appLocale(), { dateStyle: 'medium', timeZone: 'UTC' }).format(
       new Date(current.createdAt)
     )
   return (

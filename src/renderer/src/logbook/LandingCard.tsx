@@ -18,6 +18,7 @@ import { formatCentrelineOffset, formatPitchDeg, formatRunwayDistance, msToFpm, 
 import { runAsync } from '../report-error'
 import { DETAIL_GRID_CLASS, DetailField } from './DetailField'
 import { SectionHeading } from '@/components/SectionHeading'
+import { formatNumber } from '../app-locale'
 
 /** The fuller companion to Fleet's per-aircraft history (docs/decisions.md,
  *  landing-analysis entry) — a Logbook entry is already the place for full flight detail,
@@ -119,7 +120,7 @@ function LandingFields(props: {
       />
       <DetailField
         label={t('logbookView.landingCard.gForce')}
-        value={landing.gForce.toFixed(2)}
+        value={formatNumber(landing.gForce, 2)}
         warn={isCategoryBad(categoryScore('gForce'))}
       />
       {/* As on the canvas (r3-flight): the attitude on one row, and where it touched down on one, so the list is as tall as the map beside it. */}
@@ -132,8 +133,8 @@ function LandingFields(props: {
         }
         value={[
           formatPitchDeg(landing.pitchDeg),
-          `${landing.bankDeg.toFixed(1)}°`,
-          landing.crabDeg != null ? `${landing.crabDeg.toFixed(1)}°` : '—'
+          `${formatNumber(landing.bankDeg, 1)}°`,
+          landing.crabDeg != null ? `${formatNumber(landing.crabDeg, 1)}°` : '—'
         ].join(' · ')}
       />
       <DetailField

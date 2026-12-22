@@ -63,6 +63,15 @@ describe('settings IPC handlers', () => {
     })
   })
 
+  it('keeps flight times in UTC until local is chosen, and refuses anything else', () => {
+    expect(invoke(IpcChannels.settingsGetFlightTimes)).toBe('utc')
+    invoke(IpcChannels.settingsSetFlightTimes, 'local')
+    for (const bad of ['gmt', '', null, 7]) {
+      expect(() => invoke(IpcChannels.settingsSetFlightTimes, bad)).toThrow('Flight times are UTC or local')
+    }
+    expect(invoke(IpcChannels.settingsGetFlightTimes)).toBe('local')
+  })
+
   it('keeps the time of day until the background is set, and refuses a value that is not one of the two', () => {
     expect(invoke(IpcChannels.settingsGetBackground)).toBe('timeOfDay')
     invoke(IpcChannels.settingsSetBackground, 'plain')

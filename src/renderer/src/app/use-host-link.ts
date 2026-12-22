@@ -62,7 +62,10 @@ export type SimPcAway = 'unpaired' | 'unreachable' | null
  * @param read The read.
  * @returns The setting (null until read), and why it can't be trusted.
  */
-export function useSimPcSetting<T>(where: string, read: () => Promise<T>): { setting: T | null; away: SimPcAway } {
+export function useSimPcSetting<T>(
+  where: string,
+  read: () => Promise<T>
+): { setting: T | null; away: SimPcAway } {
   const isClient = useCapabilities().runMode === 'client'
   const link = useHostLinkStatus(isClient)
   const connected = link?.state === 'connected'

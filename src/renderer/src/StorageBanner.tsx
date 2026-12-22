@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { TriangleAlert } from 'lucide-react'
 import type { StorageStatus } from '@shared/ipc'
 import { useLiveTopic } from './live/LiveClient'
+import { formatNumber } from './app-locale'
 
 const GIB = 1024 ** 3
 const UNKNOWN: StorageStatus = { freeBytes: null, level: 'ok', saveFailing: false }
@@ -20,7 +21,7 @@ export function StorageBanner(): React.JSX.Element | null {
   const status = useLiveTopic('storageStatus', UNKNOWN)
   if (status.level === 'ok' && !status.saveFailing) return null
 
-  const free = status.freeBytes === null ? '' : `${(status.freeBytes / GIB).toFixed(1)} GB`
+  const free = status.freeBytes === null ? '' : `${formatNumber(status.freeBytes / GIB, 1)} GB`
   const urgent = status.saveFailing || status.level === 'critical'
   const message = status.saveFailing
     ? t('storage.saveFailing')

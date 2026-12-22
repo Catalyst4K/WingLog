@@ -370,7 +370,7 @@ test("browses the Landings sub-tab and switches between a flight's several landi
 })
 
 test('a stacked Logbook puts its totals on one line beside the preview actions', async () => {
-  const { app, window, cleanup } = await launchApp({ userDataDir })
+  const { app, window: page, cleanup } = await launchApp({ userDataDir })
   try {
     await app.evaluate(({ ipcMain }) => {
       ipcMain.removeHandler('logbook:get-stats')
@@ -381,17 +381,17 @@ test('a stacked Logbook puts its totals on one line beside the preview actions',
         totalNm: 8_215_330
       }))
     })
-    await window.reload()
-    await window.getByRole('tab', { name: 'Logbook' }).click()
-    const card = window.getByTestId('list-count-card')
-    const globe = window.getByRole('button', { name: 'View globe' })
-    const table = window.getByRole('table')
+    await page.reload()
+    await page.getByRole('tab', { name: 'Logbook' }).click()
+    const card = page.getByTestId('list-count-card')
+    const globe = page.getByRole('button', { name: 'View globe' })
+    const table = page.getByRole('table')
     for (const width of [760, 960, 1079, 1080, 1280]) {
       await app.evaluate(
         ({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0]!.setContentSize(w, 773),
         width
       )
-      await expect.poll(() => window.evaluate(() => innerWidth)).toBe(width)
+      await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width)
       await expect(card).toContainText('12,408')
       await expect(card).toContainText('8,215,330')
       if (width >= 1080) {
@@ -412,28 +412,28 @@ test('a stacked Logbook puts its totals on one line beside the preview actions',
       }
     }
     // German's longer words wrap rather than push the page sideways.
-    await window.evaluate(() => window.winglog.settingsSetAppLanguage('de'))
-    await window.reload()
-    await window.getByRole('tab', { name: 'Logbuch' }).click()
+    await page.evaluate(() => window.winglog.settingsSetAppLanguage('de'))
+    await page.reload()
+    await page.getByRole('tab', { name: 'Logbuch' }).click()
     for (const width of [760, 960]) {
       await app.evaluate(
         ({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0]!.setContentSize(w, 773),
         width
       )
-      await expect.poll(() => window.evaluate(() => innerWidth)).toBe(width)
+      await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width)
       await expect(card).toBeVisible()
       const box = (await card.boundingBox())!
       expect(box.x + box.width).toBeLessThanOrEqual(width)
-      expect(await window.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
     }
-    await window.evaluate(() => window.winglog.settingsSetAppLanguage('en'))
-    await window.reload()
-    await window.getByRole('tab', { name: 'Logbook' }).click()
+    await page.evaluate(() => window.winglog.settingsSetAppLanguage('en'))
+    await page.reload()
+    await page.getByRole('tab', { name: 'Logbook' }).click()
 
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(960, 773))
-    await window.getByRole('tab', { name: 'Stats' }).click()
+    await page.getByRole('tab', { name: 'Stats' }).click()
     await expect(card).toHaveCount(0)
-    await window.getByRole('tab', { name: 'Landings' }).click()
+    await page.getByRole('tab', { name: 'Landings' }).click()
     await expect(card).toBeVisible()
   } finally {
     await cleanup()

@@ -14,6 +14,8 @@ import { SortableHead } from '../SortableHead'
 import { msToFpm } from '../units'
 import { runAsync } from '../report-error'
 import { LIST_ROW_CLASS, listRowProps } from '../components/list-row'
+import { formatNumber } from '../app-locale'
+import { useFlightTimes } from '../app/flight-times-context'
 import { formatDay } from '../format-day'
 import type { RowFocusHandlers } from '../globe/use-list-focus'
 import { landingComparators, landingSortColumns, type LandingSortKey } from './sorting'
@@ -64,6 +66,7 @@ export function LandingsTable(props: {
   sort?: ReturnType<typeof useSortable<LandingListRow, LandingSortKey>>
 }): React.JSX.Element {
   const { t } = useTranslation()
+  const times = useFlightTimes()
   const [ownLandings, setOwnLandings] = useState<LandingListRow[] | undefined>(undefined)
 
   useEffect(() => {
@@ -134,7 +137,7 @@ export function LandingsTable(props: {
               })}
               className={LIST_ROW_CLASS}
             >
-              <TableCell className="font-mono text-sm">{formatDay(l.touchdownTsUtc)}</TableCell>
+              <TableCell className="font-mono text-sm">{formatDay(l.touchdownTsUtc, times)}</TableCell>
               <TableCell>{l.flightNumber ?? '—'}</TableCell>
               <TableCell>
                 {l.icao ? displayIcao(l.icao) : '—'}
@@ -143,7 +146,7 @@ export function LandingsTable(props: {
               </TableCell>
               <TableCell>{l.aircraftRegistration}</TableCell>
               <TableCell className="font-mono">{Math.round(msToFpm(l.verticalSpeedMs))} fpm</TableCell>
-              <TableCell className="font-mono">{l.gForce.toFixed(2)}</TableCell>
+              <TableCell className="font-mono">{formatNumber(l.gForce, 2)}</TableCell>
               <TableCell className="text-center">
                 <LandingScoreBadge score={l.score} />
               </TableCell>
