@@ -26,7 +26,7 @@ import { launchApp } from './launch-app'
  * below before touching anything that depends on telemetry.
  */
 test('starts a free flight from Track and finds it, completed, in the Logbook', async () => {
-  // A whole replayed flight: up to 30 s on CI's software rendering.
+  // Several clicks and a round trip to the Logbook: near the usual 30 s on CI's software rendering.
   test.setTimeout(90_000)
   const fixturePath = join(process.cwd(), 'src/main/tracking/__fixtures__/tier2-vfr-no-ofp-short-hop.ndjson')
 
@@ -70,6 +70,24 @@ test('starts a free flight from Track and finds it, completed, in the Logbook', 
     // scrubbed G-TEST, a real C172) is still captured on the flight row either way.
     await expect(window.getByRole('combobox', { name: 'Aircraft' })).toContainText('None')
     await expect(window.getByLabel('Registration')).toHaveValue('G-TEST')
+    // Listening before the replay is released: its whole flight (airborne, then on the ground again) lasts about 4 s at this speed, which
+    // a slow runner can spend on the clicks below, and no telemetry follows the end of the replay.
+    await window.evaluate(() => {
+      const page = globalThis as unknown as {
+        winglog: { onSimTelemetry: (l: (t: { onGround: boolean }) => void) => () => void }
+        landed: Promise<void>
+      }
+      page.landed = new Promise<void>((resolve) => {
+        let airborne = false
+        const off = page.winglog.onSimTelemetry((t) => {
+          if (!t.onGround) airborne = true
+          else if (airborne) {
+            off()
+            resolve()
+          }
+        })
+      })
+    })
     await window.getByRole('button', { name: 'Start tracking' }).click()
 
     // Now actively tracking, with no planned flight ever having existed for it.
@@ -94,26 +112,8 @@ test('starts a free flight from Track and finds it, completed, in the Logbook', 
     // brake never set (flight-replay.test.ts's own describe block has the same real-data
     // quirk) — shutdown detection never fires on its own, so a pilot presses "Finish & save"
     // here, same as this does.
-    // Wait for the replayed flight to land (airborne, then on the ground again) before
-    // finishing: the off time, which the Free flight badge needs, is recorded on climb.
-    await window.evaluate(
-      () =>
-        new Promise<void>((resolve) => {
-          const api = (
-            globalThis as unknown as {
-              winglog: { onSimTelemetry: (l: (t: { onGround: boolean }) => void) => () => void }
-            }
-          ).winglog
-          let airborne = false
-          const off = api.onSimTelemetry((t) => {
-            if (!t.onGround) airborne = true
-            else if (airborne) {
-              off()
-              resolve()
-            }
-          })
-        })
-    )
+    // Wait for the replayed flight to land before finishing: the off time, which the Free flight badge needs, is recorded on climb.
+    await window.evaluate(() => (globalThis as unknown as { landed: Promise<void> }).landed)
     await window.getByRole('button', { name: 'Finish & save' }).click()
     const confirmDialog = window.getByRole('alertdialog')
     await confirmDialog.getByRole('button', { name: 'Finish & save' }).click()

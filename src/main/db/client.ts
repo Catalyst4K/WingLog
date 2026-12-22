@@ -18,8 +18,14 @@ export interface WingLogDbHandle {
  */
 export function createDb(dbPath: string): WingLogDbHandle {
   const sqlite = new Database(dbPath)
-  sqlite.pragma('journal_mode = WAL')
-  sqlite.pragma('foreign_keys = ON')
+  try {
+    sqlite.pragma('journal_mode = WAL')
+    sqlite.pragma('foreign_keys = ON')
+  } catch (error) {
+    // A file that is not a database opens and fails here: it must not be left open, or Windows refuses to delete or replace it.
+    sqlite.close()
+    throw error
+  }
   const db = drizzle(sqlite, { schema })
   return { sqlite, db }
 }

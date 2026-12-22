@@ -1,6 +1,7 @@
-import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import Database from 'better-sqlite3'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createDb } from './db/client'
@@ -58,6 +59,17 @@ describe('upgradeFailure', () => {
 
     // SQLite removes its shared-memory file when the last connection closes.
     expect(existsSync(`${dbPath}-shm`)).toBe(false)
+  })
+
+  it('closes a file that turns out not to be a database', () => {
+    const dbPath = join(dir, 'winglog.db')
+    writeFileSync(dbPath, 'not a database, and long enough for SQLite to read a header from it and say so')
+    const close = vi.spyOn(Database.prototype, 'close')
+
+    upgradeFailure({ dbPath, backupsDir: dir, systemLocale: 'en-GB', backedUp: true }, cause)
+
+    expect(close).toHaveBeenCalledTimes(1)
+    close.mockRestore()
   })
 
   it('still says it when the database cannot be read', () => {

@@ -176,11 +176,13 @@ test('a flight’s badges stay inside their own columns at every list width', as
       await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width)
       // The window has its new width before the columns have been laid out to it: wait for them to settle.
       const spilling = (): Promise<(string | null)[]> =>
-        page.getByTestId('list-column').evaluate((column) =>
-          Array.from(column.querySelectorAll('td'))
+        page.getByTestId('list-column').evaluate(async (column) => {
+          // Two frames, so a layout still being changed for this width is not the one read.
+          await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+          return Array.from(column.querySelectorAll('td'))
             .filter((cell) => cell.scrollWidth > cell.clientWidth)
             .map((cell) => cell.textContent)
-        )
+        })
       await expect.poll(spilling, { message: `cells spilling at ${width} px` }).toEqual([])
     }
   } finally {
