@@ -67,7 +67,16 @@
       "flight-planned": "Un vol est planifié sur le PC du simulateur. Démarrez-le ou annulez-le d'abord là-bas.",
       "no-aircraft": "Le PC du simulateur n'a pas cet avion dans sa flotte, ou cet avion est retiré.",
       "sim-not-connected": "Le simulateur n'est pas encore connecté au PC du simulateur. Lancez le simulateur, puis réessayez."
-    }
+    },
+    "upgradeFailed": "WingLog n’a pas pu mettre à jour votre carnet de vol pour cette version et n’a donc pas démarré. Votre carnet de vol n’a pas été modifié. Des copies se trouvent dans {{folder}}.\n\n{{reason}}",
+    "flightNumberFormat": "Saisissez un numéro de vol tel que 02 ou 123A",
+    "scheduleGone": "Ce vol programmé a changé ou n’est plus au programme",
+    "airlineCode": "Un code OACI comporte trois lettres et un code IATA deux lettres ou chiffres",
+    "simPcVersion": {
+      "update-this-computer": "Le WingLog de cet ordinateur est plus ancien que celui du PC du simulateur. Mettez à jour WingLog sur cet ordinateur, puis réessayez.",
+      "update-sim-pc": "Le WingLog du PC du simulateur est plus ancien que celui de cet ordinateur. Mettez à jour WingLog sur le PC du simulateur, puis réessayez."
+    },
+    "flightInProgressElsewhere": "Ce vol n’est pas terminé. Terminez-le ou annulez-le avant de le supprimer."
   },
   "labels": {
     "unknownRegistration": "(inconnue)",

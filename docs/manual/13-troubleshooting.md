@@ -84,5 +84,5 @@ The bar goes away on its own once there is room again. Emptying the Recycle Bin 
 
 Open an issue at
 [github.com/Catalyst4K/WingLog/issues](https://github.com/Catalyst4K/WingLog/issues). Say what you
-were doing and what you expected, and attach `logs\main.log` from `%APPDATA%\WingLog` (see
-[Installing and updating](02-installing.md)).
+were doing and what you expected, and attach `main.log`: on Windows from `%APPDATA%\WingLog\logs`,
+on a Mac from `~/Library/Logs/winglog` (see [Installing and updating](02-installing.md)).

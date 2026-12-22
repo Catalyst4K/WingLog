@@ -659,6 +659,22 @@ describe('TrackingController', () => {
     expect(getFlight(db, flightId)?.fuelOutKg).toBe(8700)
   })
 
+  it('keeps the departure fuel of a flight first tracked in the air when it is resumed', () => {
+    sim.setLastTelemetry(telemetry({ fuelTotalKg: 50_000, onGround: false, groundSpeedMs: 200 }))
+    const before = new TrackingController(dbFlightStore(db), sim)
+    before.start(flightId)
+    sim.emit('telemetry', telemetry({ fuelTotalKg: 50_000, onGround: false, groundSpeedMs: 200 }))
+    expect(getFlight(db, flightId)?.fuelOutKg).toBe(50_000)
+
+    // WingLog restarts: a new controller on a new sim connection.
+    const sim2 = fakeSimConnectService()
+    const after = new TrackingController(dbFlightStore(db), sim2)
+    after.resume(flightId)
+    sim2.emit('telemetry', telemetry({ fuelTotalKg: 20_000, onGround: false, groundSpeedMs: 200 }))
+
+    expect(getFlight(db, flightId)?.fuelOutKg).toBe(50_000)
+  })
+
   it('finish() is a no-op when nothing is being tracked', () => {
     const controller = new TrackingController(dbFlightStore(db), sim)
     expect(() => controller.finish()).not.toThrow()

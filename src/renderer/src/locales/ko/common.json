@@ -300,7 +300,8 @@
         "offline": "연결할 수 없어 재시도 중",
         "wrong-code": "잘못된 코드",
         "certificate-changed": "인증서 변경됨",
-        "unpaired": "페어링 안 됨"
+        "unpaired": "페어링 안 됨",
+        "unreachable": "시뮬레이터 PC에 연결할 수 없습니다"
       },
       "refused": {
         "certificate-changed": "페어링 후 시뮬레이터 PC의 보안 인증서가 바뀌었습니다. 해당 PC에서 WingLog를 다시 설치하거나 데이터를 초기화했다면 다시 페어링하세요. 그 외에는 네트워크에서 누군가 시뮬레이터 PC를 사칭하고 있을 수 있습니다."
@@ -309,7 +310,10 @@
       "versionProblem": {
         "update-this-computer": "이 컴퓨터의 WingLog 버전이 시뮬레이터 PC의 버전보다 낮아 로그북과 보유 항공기가 동기화되지 않습니다. 이 컴퓨터에서 WingLog를 업데이트하세요.",
         "update-sim-pc": "시뮬레이터 PC의 WingLog 버전이 이 컴퓨터의 버전보다 낮아 로그북과 보유 항공기가 동기화되지 않습니다. 시뮬레이터 PC에서 WingLog를 업데이트하세요."
-      }
+      },
+      "unreachableHelp": "주소가 시뮬레이터 PC에 표시된 것과 같은지, 두 컴퓨터가 같은 네트워크에 있는지, 시뮬레이터 PC의 방화벽이 WingLog를 허용하는지 확인하세요. Mac에서는 시스템 설정 → 개인정보 보호 및 보안 → 로컬 네트워크에서 WingLog를 허용하세요.",
+      "offlineHelp": "시뮬레이터 PC에서 WingLog가 실행 중인지 확인하세요. 시뮬레이터 PC의 주소가 바뀌었다면(그 PC의 기기 화면에 표시됩니다) 여기에서 해제한 뒤 다시 추가하세요.",
+      "notSaved": "이 컴퓨터에 페어링을 저장할 수 없었습니다. WingLog를 닫은 뒤에는 다시 페어링해야 합니다."
     },
     "twin": {
       "notReachable": "홈 네트워크에서 연결할 수 없습니다.",
@@ -424,7 +428,8 @@
         "offline": "연결 불가",
         "unpaired": "페어링 안 됨",
         "wrong-code": "페어링 안 됨",
-        "certificate-changed": "인증서 변경됨"
+        "certificate-changed": "인증서 변경됨",
+        "unreachable": "응답 없음"
       },
       "simPcUnpaired": "페어링된 시뮬레이터 PC 없음",
       "simPcNoSim": "시뮬레이터 PC에 연결됨. 시뮬레이터 실행 안 됨",
@@ -623,7 +628,8 @@
     "listRow": {
       "hours": "{{hours}}시간",
       "flights_other": "{{figure}}회"
-    }
+    },
+    "scheduledToo_other": "예정 비행 {{count}}편도 삭제됩니다."
   },
   "clientEmpty": {
     "unpaired": "시뮬레이터 PC와 페어링하면 보유 항공기와 로그북을 가져옵니다.",

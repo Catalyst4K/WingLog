@@ -12,7 +12,8 @@ const EPISODE_GAP_MS = 90_000
 
 /** Tells when each episode of the box starts. */
 export class ClearedApproachEpisodes {
-  private lastSeenMs = Number.NEGATIVE_INFINITY
+  /** When the box was first found missing; null while it is shown. It has been missing for ever before its first showing. */
+  private missingSinceMs: number | null = Number.NEGATIVE_INFINITY
 
   /**
    * @param boxes The InfoBoxes BeyondATC shows now.
@@ -20,9 +21,13 @@ export class ClearedApproachEpisodes {
    * @returns The start of a new episode (`nowMs`), or null when the box is not shown or this is the same episode.
    */
   onInfoBoxes(boxes: readonly BeyondAtcInfoBox[], nowMs: number): number | null {
-    if (!boxes.some((box) => box.title === CLEARED_APPROACH_TITLE)) return null
-    const isNew = nowMs - this.lastSeenMs > EPISODE_GAP_MS
-    this.lastSeenMs = nowMs
+    if (!boxes.some((box) => box.title === CLEARED_APPROACH_TITLE)) {
+      this.missingSinceMs ??= nowMs
+      return null
+    }
+    // Measured from when it went, not from when it was last seen: nothing is sent while the boxes don't change.
+    const isNew = this.missingSinceMs !== null && nowMs - this.missingSinceMs > EPISODE_GAP_MS
+    this.missingSinceMs = null
     return isNew ? nowMs : null
   }
 }

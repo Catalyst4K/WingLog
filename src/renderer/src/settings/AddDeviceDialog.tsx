@@ -271,7 +271,12 @@ function ClientAddDevice(props: { onClose: () => void }): React.JSX.Element {
       {tried && link?.state === 'connected' ? (
         <DoneStep words={t('settingsView.addDevice.connectedToSimPc')} onDone={props.onClose} />
       ) : (
-        <ConnectStep onConnect={connect} refused={refused} state={state} />
+        <ConnectStep
+          onConnect={connect}
+          refused={refused}
+          state={state}
+          help={tried && link?.state === 'unreachable' ? t('settingsView.hostLink.unreachableHelp') : null}
+        />
       )}
     </DialogFrame>
   )

@@ -57,6 +57,8 @@ export interface HostLinkDeps {
    * Left out, every topic is passed on as it came.
    */
   mapTopic?: (topic: LiveTopic, payload: unknown) => unknown
+  /** The newest migration this computer's database has applied, said in the hello so the sim PC can name the computer to update. */
+  syncSchema?: number
   /** Told the flight the sim PC shows (null when none or the link is gone), and a way to read the track it has recorded so far. */
   onFlight?: (flight: LanFlightSnapshot | null, track: () => TrackPoint[]) => void
   /** Keeps the two databases in step; asked to sync when the link comes up and when the sim PC says it changed. Left out in tests of the link alone. */
@@ -77,8 +79,10 @@ export class HostLink {
   private pairing = false
   /** The pin of the certificate the sim PC showed on the pairing connection. */
   private seenPin: string | null = null
-  /** Why the last connection was refused, until a connection succeeds or the pilot pairs again or forgets the sim PC. */
-  private refusal: SocketRefusal | null = null
+  /** Why the last connection was refused or a pairing got no answer, until a connection succeeds or the pilot pairs again or forgets the sim PC. */
+  private refusal: SocketRefusal | 'unreachable' | null = null
+  /** Whether the last pairing could not be written to disk. */
+  private notSaved = false
   private hostSim: HostLinkStatus['hostSim'] = null
   /** The state last written to the log. */
   private loggedState: HostLinkState | null = null
@@ -98,6 +102,7 @@ export class HostLink {
       state,
       address: this.address,
       paired: this.token !== null && this.pin !== null,
+      ...(this.notSaved ? { notSaved: true } : {}),
       hostSim: this.hostSim,
       sync: this.deps.sync?.status() ?? { state: 'idle', lastSyncedAt: null, problem: null }
     }
@@ -153,6 +158,9 @@ export class HostLink {
     this.seenPin = null
     this.pairing = true
     this.refusal = null
+    this.notSaved = false
+    this.clearHostScreens()
+    this.hostSim = null
     // The sim PC may have a new or restored database whose counter starts low: what was sent to and taken from the one before means nothing now.
     this.deps.sync?.forgetCursors()
     // Another WingLog pairs as a twin, with the code of the host's Pair another WingLog, not the second screen's.
@@ -169,6 +177,8 @@ export class HostLink {
     this.seenPin = null
     this.pairing = false
     this.refusal = null
+    this.notSaved = false
+    this.clearHostScreens()
     this.hostSim = null
     this.deps.sync?.forgetCursors()
     this.deps.store.clear()
@@ -289,6 +299,8 @@ export class HostLink {
         }
         this.deps.store.save({ address, token, pin: this.pin }).catch((error: unknown) => {
           logger.warn('[host-link] could not store the token:', error)
+          this.notSaved = true
+          this.emit()
         })
       },
       clear: () => {
@@ -303,15 +315,19 @@ export class HostLink {
       (url) => this.deps.createSocket(url, this.socketPin(), this.pairing ? null : this.token),
       this.deps.deviceName,
       (line) => logger.info(`[host-link] ${line}`),
-      SYNC_PROTOCOL_VERSION
+      SYNC_PROTOCOL_VERSION,
+      this.deps.syncSchema ?? null
     )
     this.connection = connection
     this.unsubscribers = [
       connection.onState((state) => {
         // A host that cannot be reached must not leave its last telemetry on screen as if it were live.
-        if (state === 'offline') {
-          this.hostSimChanged('disconnected')
-          this.forgetGsxQuestion()
+        if (state === 'offline') this.clearHostScreens()
+        // Removed on the sim PC, or a pairing that got no answer: nothing on screen is the sim PC's any more.
+        if (state === 'needs-pairing') {
+          this.clearHostScreens()
+          this.deps.onFlight?.(null, () => [])
+          if (this.pairing) this.refusal ??= 'unreachable'
         }
         // Each time the link comes up, the two databases are brought level.
         if (state === 'connected') {
@@ -389,12 +405,22 @@ export class HostLink {
     if (gsxRemotePrompt) this.deps.hub.publish('gsxRemotePrompt', null)
   }
 
+  /** Takes what came live from the sim PC off this computer's screens: the sim's state and GSX's open question. */
+  private clearHostScreens(): void {
+    this.setHostSim('disconnected')
+    this.forgetGsxQuestion()
+  }
+
   private hostSimChanged(state: NonNullable<HostLinkStatus['hostSim']>): void {
+    this.setHostSim(state)
+    this.emit()
+  }
+
+  private setHostSim(state: NonNullable<HostLinkStatus['hostSim']>): void {
     if (state === 'disconnected' && this.hostSim !== 'disconnected') {
       this.deps.hub.publish('simConnectionStatus', { state: 'disconnected' })
     }
     this.hostSim = state
-    this.emit()
   }
 
   /** Says in main.log when the link's state changes (connected, offline, a refusal), once per change, so a quiet log can be told from a dropped link. */

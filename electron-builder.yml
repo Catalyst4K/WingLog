@@ -84,4 +84,7 @@ mac:
         - x64
         - arm64
   category: public.app-category.utilities
+  # What macOS says when it first asks about the local network (two computers, and phones as a second screen).
+  extendInfo:
+    NSLocalNetworkUsageDescription: WingLog uses your home network to reach your sim PC, and to show your flight on your phone.
   artifactName: ${productName}-${version}-mac-${arch}.${ext}

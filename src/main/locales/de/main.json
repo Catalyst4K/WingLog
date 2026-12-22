@@ -67,7 +67,16 @@
       "flight-planned": "Am Sim-PC ist ein Flug geplant. Starte ihn dort oder brich ihn zuerst ab.",
       "no-aircraft": "Der Sim-PC hat dieses Flugzeug nicht in seiner Flotte, oder es ist ausgemustert.",
       "sim-not-connected": "Der Simulator ist noch nicht mit dem Sim-PC verbunden. Starte den Simulator und versuche es dann erneut."
-    }
+    },
+    "upgradeFailed": "WingLog konnte dein Flugbuch nicht für diese Version aktualisieren und wurde deshalb nicht gestartet. Dein Flugbuch wurde nicht verändert. Kopien davon liegen in {{folder}}.\n\n{{reason}}",
+    "flightNumberFormat": "Gib eine Flugnummer wie 02 oder 123A ein",
+    "scheduleGone": "Dieser geplante Flug wurde geändert oder steht nicht mehr im Flugplan",
+    "airlineCode": "Ein ICAO-Code hat drei Buchstaben, ein IATA-Code zwei Buchstaben oder Ziffern",
+    "simPcVersion": {
+      "update-this-computer": "WingLog auf diesem Computer ist älter als auf dem Sim-PC. Aktualisiere WingLog auf diesem Computer und versuche es dann erneut.",
+      "update-sim-pc": "WingLog auf dem Sim-PC ist älter als auf diesem Computer. Aktualisiere WingLog auf dem Sim-PC und versuche es dann erneut."
+    },
+    "flightInProgressElsewhere": "Dieser Flug ist noch nicht beendet. Beende ihn oder brich ihn ab, bevor du ihn löschst."
   },
   "labels": {
     "unknownRegistration": "(unbekannt)",

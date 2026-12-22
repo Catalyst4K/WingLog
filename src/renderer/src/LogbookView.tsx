@@ -24,7 +24,7 @@ import type {
 import { useResetSignal } from './hooks/use-reset-signal'
 import { useSortable } from './hooks/use-sortable'
 import { asyncHandler, runAsync } from './report-error'
-import { FlightDetailLoader } from './logbook/FlightDetail'
+import { FlightDetailLoader, FlightNotice } from './logbook/FlightDetail'
 import {
   landingComparators,
   SORT_KEYS,
@@ -35,7 +35,6 @@ import {
 import { filterByOnline, type OnlineFilter } from './logbook/online-filter'
 import { FlightsTable } from './logbook/FlightsTable'
 import { LogbookList } from './logbook/LogbookList'
-import { PaddedPage } from './components/PaddedPage'
 import type { LogbookTab } from './logbook/logbook-tabs'
 
 type View = { kind: 'list' } | { kind: 'detail'; id: number }
@@ -200,12 +199,11 @@ export function LogbookView(props: {
 
   if (view.kind === 'detail') {
     const flight = flights.find((f) => f.id === view.id)
-    if (!flight)
-      return (
-        <PaddedPage>
-          <p className="text-sm text-muted-foreground">{t('logbookView.flightNotFound')}</p>
-        </PaddedPage>
-      )
+    // Opened from Home or Fleet, the flight is asked for before the list has arrived.
+    if (!flight) {
+      const message = loading ? t('logbookView.loading') : t('logbookView.flightNotFound')
+      return <FlightNotice message={message} onBack={() => setView({ kind: 'list' })} />
+    }
     // Only the exact flight that was opened from Fleet sends "Back" there — navigating
     // to a different flight from Logbook's own list (even after arriving via Fleet)
     // falls back to the ordinary "back to list" behaviour.
@@ -230,9 +228,13 @@ export function LogbookView(props: {
         }
         onDeleted={() => {
           setView({ kind: 'list' })
+          airline.refresh()
           runAsync('LogbookView reload', reload())
         }}
-        onAircraftLinked={asyncHandler('LogbookView reload', () => reload())}
+        onAircraftLinked={asyncHandler('LogbookView reload', () => {
+          airline.refresh()
+          return reload()
+        })}
       />
     )
   }

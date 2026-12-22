@@ -5,12 +5,12 @@ import { getAircraftIdByUuid, getAircraftUuidById } from '../db/aircraft-repo'
 import type { WingLogDb } from '../db/client'
 import { normaliseFieldTimes } from '../db/field-merge'
 import { fieldUnits } from '../db/field-units'
-import { mergeUpsert } from '../db/merge-upsert'
+import { laterThan, mergeUpsert } from '../db/merge-upsert'
 import { airline, scheduledFlight } from '../db/schema'
 import { shouldApplyPulledRow, checkedPeerTime } from '../db/sync-rows'
 import { resolveAirlineReferences } from './sync-airline-reference'
 import { validateSyncFields } from './sync-row-validation'
-import type { ApplyResult } from './sync-engine'
+import { missingParent, type ApplyResult } from './sync-engine'
 
 /**
  * @param db Local database.
@@ -102,10 +102,15 @@ export function applyAirline(db: WingLogDb, row: SyncRow, data: Record<string, u
   const remoteDelete = existing != null && existing.deletedAt == null && typeof data.deletedAt === 'string'
   const newer = shouldApplyPulledRow(existing, row.updatedAt)
   const applied = newer || remoteDelete
+  // The row here is not the sender's when a delete on one side beat a later edit on the other: it gets a time after both, so it is sent on
+  // and every computer ends up deleted.
+  const olderDelete = !newer && remoteDelete
+  const keptDelete = newer && keepLocalDelete
+  const after = (): string => laterThan(existing?.updatedAt ?? '', row.updatedAt)
   db.transaction((tx) => {
-    if (!newer && remoteDelete) {
+    if (olderDelete) {
       tx.update(airline)
-        .set({ deletedAt: data.deletedAt as string })
+        .set({ deletedAt: data.deletedAt as string, updatedAt: after() })
         .where(eq(airline.uuid, row.uuid))
         .run()
     } else if (applied) {
@@ -120,7 +125,7 @@ export function applyAirline(db: WingLogDb, row: SyncRow, data: Record<string, u
         ...checked.fields,
         name: data.name as string,
         createdAt: data.createdAt as string,
-        updatedAt: row.updatedAt,
+        updatedAt: keptDelete ? after() : row.updatedAt,
         ...(keepLocalDelete ? { deletedAt: existing?.deletedAt } : {})
       }
       if (existing) tx.update(airline).set(values).where(eq(airline.uuid, row.uuid)).run()
@@ -131,7 +136,7 @@ export function applyAirline(db: WingLogDb, row: SyncRow, data: Record<string, u
     }
     resolveAirlineReferences(tx, row.uuid)
   })
-  return { ok: true, applied, uuid: row.uuid }
+  return { ok: true, applied, keptLocal: olderDelete || keptDelete, uuid: row.uuid }
 }
 
 function validSchedule(data: Record<string, unknown>): boolean {
@@ -168,7 +173,7 @@ export function applyScheduledFlight(
   if (!checked.ok) return checked
   const aircraftUuid = data.aircraftUuid as string
   const aircraftId = getAircraftIdByUuid(db, resolveAircraft(db, aircraftUuid))
-  if (aircraftId === undefined) return { ok: false, error: `unknown aircraft ${aircraftUuid}` }
+  if (aircraftId === undefined) return missingParent('aircraft', aircraftUuid)
   const result = mergeUpsert(db, scheduledFlight, {
     ...checked.fields,
     fieldTimes: data.fieldTimes,

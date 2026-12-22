@@ -8,7 +8,14 @@ import { parseRunMode, type AppCapabilities } from '@shared/run-mode'
 import type { WingLogDb } from '../db/client'
 import type { UseAnotherPcSimResult } from '@shared/ipc'
 import { getInProgressFlight } from '../db/flight-repo'
-import { getRunMode, setOpenConnectOnStart, setRunMode, takeOpenConnectOnStart } from '../db/settings-repo'
+import {
+  getRunMode,
+  getStartWithWindows,
+  setOpenConnectOnStart,
+  setRunMode,
+  setStartWithWindows,
+  takeOpenConnectOnStart
+} from '../db/settings-repo'
 import { isSetupCompleted } from '../setup/first-run'
 
 /**
@@ -19,6 +26,7 @@ import { isSetupCompleted } from '../setup/first-run'
  * @param deps.capabilities What this run is, decided at startup (see `appCapabilities`).
  * @param deps.flightActive Whether a flight is being tracked now. A restart is refused then, and also while a flight is loaded (planned
  *   with Fly, not yet tracking), the same check the close question makes: otherwise that question could cancel the quit half way.
+ * @param deps.setLoginItem Sets whether Windows starts WingLog at sign-in.
  * @param deps.relaunch Starts the app again through a normal quit (`app.relaunch()` then `app.quit()`), so every quit step runs.
  */
 export function registerRunModeHandlers(
@@ -27,9 +35,25 @@ export function registerRunModeHandlers(
     db,
     capabilities,
     flightActive,
+    setLoginItem,
     relaunch
-  }: { db: WingLogDb; capabilities: AppCapabilities; flightActive: () => boolean; relaunch: () => void }
+  }: {
+    db: WingLogDb
+    capabilities: AppCapabilities
+    flightActive: () => boolean
+    setLoginItem: (openAtLogin: boolean) => void
+    relaunch: () => void
+  }
 ): void {
+  /**
+   * A client is not offered Start with Windows, so a sim PC's choice of it is undone as it becomes one: nothing could turn it off after.
+   */
+  const becomeClient = (): void => {
+    setRunMode(db, 'client')
+    if (!getStartWithWindows(db)) return
+    setStartWithWindows(db, false)
+    setLoginItem(false)
+  }
   ipcMain.handle(IpcChannels.appGetCapabilities, () => capabilities)
   ipcMain.handle(IpcChannels.settingsGetRunMode, () => getRunMode(db))
   ipcMain.handle(IpcChannels.settingsSetRunMode, (_event, value: unknown) => {
@@ -39,7 +63,8 @@ export function registerRunModeHandlers(
     const mode = parseRunMode(typeof value === 'string' ? value : null)
     if (!mode) throw new Error('Unknown run mode')
     if (mode === 'host' && !capabilities.canHostSim) throw new Error('This computer cannot be the sim host')
-    setRunMode(db, mode)
+    if (mode === 'client') becomeClient()
+    else setRunMode(db, mode)
   })
   // Add a device → "Use another PC's sim" → Restart now, on a sim PC (devices-page.md, decided 2026-11-27), and the first-launch setup's
   // "This computer connects to the sim PC" → Restart WingLog (multi-device.md, step 2): the switch and the restart are one step, so closing
@@ -48,7 +73,7 @@ export function registerRunModeHandlers(
     if (!capabilities.multiDevice || capabilities.runMode !== 'host')
       throw new Error('Only a sim PC in a multi-device build can switch to another PC’s sim')
     if (flightActive() || getInProgressFlight(db) !== undefined) return 'flight-active'
-    setRunMode(db, 'client')
+    becomeClient()
     // From the setup itself, the next launch shows the client's setup, which ends on Connect to a sim PC: asking for that dialog at start
     // too would open it on top of the setup.
     if (isSetupCompleted(db)) setOpenConnectOnStart(db)

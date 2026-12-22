@@ -11,6 +11,7 @@
   },
   "startupFailed": "WingLog failed to start",
   "errors": {
+    "upgradeFailed": "WingLog could not update your logbook for this version, so it has not started. Your logbook has not been changed. Copies of it are in {{folder}}.\n\n{{reason}}",
     "aircraftHasFlights": "This aircraft still has flights — replace it instead, or delete its flights first",
     "aircraftCannotReplaceSelf": "An aircraft cannot replace itself",
     "aircraftAlreadyReplaced": "{{registration}} has already been replaced",
@@ -41,11 +42,19 @@
     "plannedFlightDestinationFromPlan": "A planned flight's destination comes from its flight plan",
     "plannedFlightDepartureFromPlan": "A planned flight's departure comes from its flight plan",
     "notValidAirportCode": "That is not a valid airport code",
+    "flightNumberFormat": "Enter a flight number such as 02 or 123A",
+    "scheduleGone": "This scheduled flight has changed, or is no longer on the schedule",
+    "airlineCode": "An ICAO code is three letters, and an IATA code two letters or digits",
     "noFlightBeingTracked": "No flight is being tracked",
     "simPcNotConnected": "The sim PC isn't connected right now (the link may be reconnecting). Try again in a moment.",
     "simPcNotPaired": "This computer isn't paired with a sim PC. Pair it in Settings → Devices.",
     "simPcRefused": "This computer refused the sim PC's connection. See Settings → Devices.",
     "simPcSyncFailed": "Couldn't bring this computer up to date with the sim PC. Try again, or check Settings → Devices.",
+    "simPcVersion": {
+      "update-this-computer": "This computer’s WingLog is older than the sim PC’s. Update WingLog on this computer, then try again.",
+      "update-sim-pc": "The sim PC’s WingLog is older than this computer’s. Update WingLog on the sim PC, then try again."
+    },
+    "flightInProgressElsewhere": "This flight hasn’t finished. Finish or cancel it before deleting it.",
     "simPcTurnedDown": "The sim PC turned that down. The flight may have changed there: look at WingLog on the sim PC.",
     "simPcDidNotAnswer": "The sim PC didn't answer in time. Try again in a moment.",
     "procedureChoiceOtherFlight": "The sim PC is showing a different flight now, so it didn't apply this choice. Check the flight and choose again.",

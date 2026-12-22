@@ -15,7 +15,7 @@ export interface LanAddress {
 
 /** Adapter names that are not a network a phone can be on. */
 const VIRTUAL_ADAPTER =
-  /vethernet|wsl|hyper-v|docker|vbox|virtualbox|vmware|vmnet|vpn|tailscale|zerotier|loopback|tun\d|tap\d|utun/i
+  /vethernet|wsl|hyper-v|docker|vbox|virtualbox|vmware|vmnet|vpn|tailscale|zerotier|loopback|tun\d|tap\d|utun|nordlynx|wireguard|\bwg\d|mullvad|\bwarp\b|cloudflarewarp|hamachi/i
 
 /**
  * @param address A dotted IPv4 address.
@@ -48,6 +48,20 @@ export function listLanAddresses(
     }
   }
   return [...found.filter((a) => a.kind === 'physical'), ...found.filter((a) => a.kind === 'virtual')]
+}
+
+/**
+ * Whether the server should stay on the address it is listening on: that address is still on a real adapter. A VPN or a second network
+ * that takes over the default route then does not move the server off the home network. A link-local address (given when no router
+ * answered) is not held on to, so the server moves when the PC gets a real one.
+ *
+ * @param addresses The list from `listLanAddresses`.
+ * @param bound The address the server is listening on.
+ * @returns True to stay where it is.
+ */
+export function keepsAddress(addresses: LanAddress[], bound: string): boolean {
+  if (bound.startsWith('169.254.')) return false
+  return addresses.some((a) => a.kind === 'physical' && a.address === bound)
 }
 
 /**

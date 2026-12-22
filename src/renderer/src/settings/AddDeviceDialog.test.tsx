@@ -423,6 +423,19 @@ describe('Add a device on the sim PC', () => {
 })
 
 describe('Add a device on a client: Connect to a sim PC', () => {
+  it('says what to check when the sim PC could not be reached', async () => {
+    const user = userEvent.setup()
+    const { pushLink } = setup({ capabilities: MAC })
+    renderPage()
+    const dialog = await openAdd(user)
+    await user.type(within(dialog).getByRole('textbox', { name: 'Address' }), '192.168.1.20:5051')
+    await user.type(within(dialog).getByRole('textbox', { name: 'Pairing code' }), '123456')
+    await user.click(within(dialog).getByRole('button', { name: 'Connect' }))
+    pushLink({ ...UNPAIRED, state: 'unreachable', address: '192.168.1.20:5051' })
+    expect(await within(dialog).findByText('Couldn’t reach the sim PC')).toBeInTheDocument()
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(/same network.*firewall allows WingLog/)
+  })
+
   it('connects with the address and code typed, then says it is connected, and Done closes it', async () => {
     const user = userEvent.setup()
     const { api, pushLink } = setup({ capabilities: MAC })

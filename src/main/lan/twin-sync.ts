@@ -8,7 +8,7 @@
 import { LookupRefusal } from '@shared/lan-refusal'
 import type { WingLogDb } from '../db/client'
 import { SYNC_TABLES, type SyncRow, type SyncTable } from '../backend/sync-client'
-import { getFlightIdByUuid } from '../db/flight-repo'
+import { getFlightIdByUuid, resolveFlightUuid } from '../db/flight-repo'
 import { getSetting, setSetting } from '../db/settings-repo'
 import {
   clearPeerOrigin,
@@ -22,6 +22,7 @@ import { applyPushedRows, MAX_PUSH_ROWS, MAX_ROW_DATA_BYTES, serializeChange } f
 import { localSyncVersion } from '../sync/sync-version'
 import { readTwinSettings } from '../sync/twin-settings'
 import { retryDeferredRows, TWIN_PEER_PREFIX } from '../sync/deferred-rows'
+import { snapshotBeforeFirstPeerSync } from '../sync/first-sync-backup'
 import { raiseCounterMark } from '../sync/counter-mark'
 
 /** The most one page of changed rows carries, in bytes and rows: a whole table in one answer could be tens of megabytes. */
@@ -227,7 +228,8 @@ export interface TrackPage {
  * @returns The next page of the flight's points, or an empty one for a flight this computer does not have.
  */
 export function trackPointsPage(db: WingLogDb, uuid: string, offset: number): TrackPage {
-  const flightId = getFlightIdByUuid(db, uuid)
+  // The twin may know a flight both computers had already by its own uuid for it.
+  const flightId = getFlightIdByUuid(db, resolveFlightUuid(db, uuid))
   if (flightId === undefined) return { points: [], next: null }
   const points = listTrackPointRows(db, flightId, offset, TRACK_PAGE_ROWS)
   const end = offset + points.length
@@ -287,6 +289,7 @@ export function twinSyncDeviceQueries(
       const checkedTable = tableArg(table)
       const checkedKnown = knownArg(known)
       const checkedCursor = cursorArg(cursor)
+      snapshotBeforeFirstPeerSync(db, dbPath, twinOrigin(deviceId))
       // Before the page is built, so the rows a restored twin lost are in it.
       noteTwinSelfEpoch(db, deviceId, checkedKnown.selfEpoch)
       // A twin that says it has seen past this counter changes the epoch, and every other twin starts again: once per twin and run is enough for a
@@ -311,6 +314,7 @@ export function twinSyncDeviceQueries(
       // Checked now, so a bad request is refused at once; the rows are then applied a few at a time.
       const checkedTable = tableArg(table)
       const checkedRows = rowsArg(rows)
+      snapshotBeforeFirstPeerSync(db, dbPath, twinOrigin(deviceId))
       noteTwinSelfEpoch(db, deviceId, epochArg(selfEpoch) as string)
       // Rows this twin sent earlier that were kept for a time ahead of this computer's clock, which may have caught up now (step 23).
       if (retryDeferredRows(db, dbPath, twinOrigin(deviceId), checkedTable) > 0) onApplied()

@@ -900,6 +900,67 @@ describe('HostLink', () => {
     expect(link.getStatus().state).toBe('connected')
   })
 
+  describe('a pairing that gets no answer, and a pairing that ends', () => {
+    it('says the sim PC could not be reached when the socket closes before the code is answered, not "Not paired"', () => {
+      const link = make(memoryStore())
+      link.pair('192.168.1.20:5051', '123456')
+      sockets[0]?.drop()
+      expect(link.getStatus()).toMatchObject({ state: 'unreachable', paired: false })
+      // The next try starts clean.
+      link.pair('192.168.1.21:5051', '123456')
+      expect(link.getStatus().state).toBe('connecting')
+    })
+
+    it('takes the sim PC’s live sim state and flight off this computer when it is removed there', () => {
+      const flights: unknown[] = []
+      const link = new HostLink({
+        hub,
+        store: memoryStore(),
+        createSocket: (url, pin) => {
+          const socket = new FakeSocket(url)
+          sockets.push(socket)
+          pins.push(pin)
+          return socket
+        },
+        deviceName: 'WingLog on MAC',
+        onStatus: () => undefined,
+        onFlight: (flight) => flights.push(flight)
+      })
+      pairThroughSnapshot(link)
+      flights.length = 0
+      sockets.at(-1)?.hear({ t: 'denied' })
+      expect(link.getStatus()).toMatchObject({ state: 'unpaired', hostSim: 'disconnected' })
+      expect(hub.snapshot().simConnectionStatus).toEqual({ state: 'disconnected' })
+      expect(flights).toEqual([null])
+    })
+
+    it('takes the sim state off this computer on Forget too', () => {
+      const link = make(memoryStore())
+      pairThroughSnapshot(link)
+      link.forget()
+      expect(hub.snapshot().simConnectionStatus).toEqual({ state: 'disconnected' })
+      expect(link.getStatus().hostSim).toBeNull()
+    })
+
+    it('says when the pairing could not be written to disk', async () => {
+      const store = memoryStore()
+      store.save = () => Promise.reject(new Error('keychain refused'))
+      const link = make(store)
+      pairThroughSnapshot(link)
+      await vi.waitFor(() => expect(link.getStatus().notSaved).toBe(true))
+      link.forget()
+      expect(link.getStatus().notSaved).toBeFalsy()
+    })
+
+    /** Pairs through the newest socket, up to the snapshot: the reconnect after `paired` is the sim PC's own close. */
+    function pairThroughSnapshot(link: HostLink): void {
+      link.pair('192.168.1.20:5051', '123456')
+      sockets.at(-1)?.open()
+      pins.at(-1)?.onCertificate(PIN)
+      for (const listener of [{ t: 'paired', token: 'tok-1' }, SNAPSHOT]) sockets.at(-1)?.hear(listener)
+    }
+  })
+
   describe('the pinned certificate (security audit M4)', () => {
     /** A link with a pin stored, started, whose first socket is open. */
     async function stored(store = memoryStore({ address: '192.168.1.20:5051', token: 'saved', pin: PIN })) {

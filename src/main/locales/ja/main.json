@@ -67,7 +67,16 @@
       "flight-planned": "シムPCにフライトが計画されています。先にシムPCで開始するか、キャンセルしてください。",
       "no-aircraft": "シムPCの機材にその機体がないか、退役済みです。",
       "sim-not-connected": "シミュレーターがまだシムPCに接続されていません。シミュレーターを起動してから、もう一度お試しください。"
-    }
+    },
+    "upgradeFailed": "このバージョン用にログブックを更新できなかったため、WingLog は起動しませんでした。ログブックは変更されていません。コピーは {{folder}} にあります。\n\n{{reason}}",
+    "flightNumberFormat": "02 や 123A のような便名を入力してください",
+    "scheduleGone": "この運航予定は変更されたか、予定からなくなりました",
+    "airlineCode": "ICAO コードは英字 3 文字、IATA コードは英数字 2 文字です",
+    "simPcVersion": {
+      "update-this-computer": "このコンピューターの WingLog はシム PC より古いバージョンです。このコンピューターの WingLog を更新してから、もう一度お試しください。",
+      "update-sim-pc": "シム PC の WingLog はこのコンピューターより古いバージョンです。シム PC の WingLog を更新してから、もう一度お試しください。"
+    },
+    "flightInProgressElsewhere": "このフライトは終了していません。削除する前に終了するかキャンセルしてください。"
   },
   "labels": {
     "unknownRegistration": "（不明）",

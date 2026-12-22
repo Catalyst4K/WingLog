@@ -1,7 +1,8 @@
 /** The Dispatch tab: plan or fetch a SimBrief flight, pick its aircraft, and fly it. */
 
+import { uiMemory } from './ui-memory'
 import { winglogApi } from './data/winglog-api'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import type { ScheduleDispatch } from '@shared/ipc'
@@ -18,7 +19,26 @@ import { useLiveWaypoints } from './procedure-selection'
 import { useDefaultApproach } from './use-default-approach'
 import { OfpCard, PlanFlightCard } from './dispatch/DispatchCards'
 import { PANEL_OPENER_CLASS } from './dispatch/panel-classes'
-import { flightFromOfp, planRequest, useDispatchLists, usePlanForm } from './dispatch/use-dispatch-state'
+import {
+  flightFromOfp,
+  scheduledUuidFor,
+  planRequest,
+  useDispatchLists,
+  usePlanForm
+} from './dispatch/use-dispatch-state'
+
+/**
+ * The aircraft of an unflown plan when Dispatch is opened again: the pilot's pick for it, else the one it matched.
+ *
+ * @param ofp The plan held, if any.
+ * @param flownOfpId The plan already being flown.
+ * @returns The aircraft, or null.
+ */
+function aircraftForPlan(ofp: DispatchOfp | null, flownOfpId: string | null): number | null {
+  if (!ofp || ofp.ofpId === flownOfpId) return null
+  const memory = uiMemory().dispatchAircraft
+  return memory?.ofpId === ofp.ofpId ? memory.aircraftId : ofp.matchedAircraftId
+}
 
 /**
  * The Dispatch tab.
@@ -73,7 +93,11 @@ export function DispatchView(props: {
   }
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const [selectedAircraftId, setSelectedAircraftId] = useState<number | null>(
-    props.scheduled?.flight.aircraftId ?? null
+    () => props.scheduled?.flight.aircraftId ?? aircraftForPlan(props.ofp, props.dispatchedOfpId)
+  )
+  // Whether that is the pilot's own choice: one matched from a plan must not carry over to the next plan.
+  const picked = useRef(
+    props.scheduled != null || (props.ofp != null && uiMemory().dispatchAircraft?.ofpId === props.ofp.ofpId)
   )
   const [fetching, setFetching] = useState(false)
   const [generating, setGenerating] = useState(false)
@@ -104,6 +128,7 @@ export function DispatchView(props: {
   function handlePlanAircraftChange(id: number): void {
     if (id !== props.scheduled?.flight.aircraftId) props.clearScheduled?.()
     form.chooseAircraft(id, aircraft, fleetStats)
+    picked.current = id != null
     setSelectedAircraftId(id)
   }
 
@@ -127,7 +152,10 @@ export function DispatchView(props: {
     // A flight already chosen in the "Plan a flight" panel above takes priority over the
     // registration-match heuristic — that heuristic stays as a fallback for anyone who
     // fetches without going through that panel first.
-    const aircraftId = selectedAircraftId ?? fetched.matchedAircraftId
+    const aircraftId = (picked.current ? selectedAircraftId : null) ?? fetched.matchedAircraftId
+    // The pilot's pick goes with this plan too, so leaving Dispatch does not put the match in its place.
+    if (picked.current && aircraftId != null)
+      uiMemory().dispatchAircraft = { ofpId: fetched.ofpId, aircraftId }
     setSelectedAircraftId(aircraftId)
 
     const matched = aircraftId != null ? aircraft.find((a) => a.id === aircraftId) : undefined
@@ -245,6 +273,9 @@ export function DispatchView(props: {
     })
     if (!ok) return
     setAirframeCapture(null)
+    picked.current = false
+    uiMemory().dispatchAircraft = null
+    setSelectedAircraftId(null)
     props.onDiscardPlan()
   }
 
@@ -262,15 +293,7 @@ export function DispatchView(props: {
     setSaving(true)
     try {
       const input = flightFromOfp(ofp, selectedAircraftId, props.selection)
-      const scheduled = props.scheduled?.flight
-      if (
-        scheduled &&
-        input.aircraftId === scheduled.aircraftId &&
-        input.depIcao === scheduled.depIcao &&
-        input.arrIcao === scheduled.arrIcao
-      ) {
-        input.scheduledFlightUuid = scheduled.uuid
-      }
+      input.scheduledFlightUuid = await scheduledUuidFor(props.scheduled?.flight.uuid, input)
       await winglogApi().flightCreate(input)
       props.clearScheduled?.()
       // The OFP itself stays put — Dispatch doubles as a weights/info reference for
@@ -280,6 +303,7 @@ export function DispatchView(props: {
       // The plan shown is now the flight's: matched to the aircraft flying it, for the logo beside its flight number once the choice
       // below is cleared (flight-447-notes step 3), as a restored flight's plan is.
       props.onOfpChange({ ...ofp, matchedAircraftId: selectedAircraftId })
+      picked.current = false
       setSelectedAircraftId(null)
       form.reset()
       props.onPlanned?.()
@@ -367,6 +391,9 @@ export function DispatchView(props: {
                 selectedAircraftId={selectedAircraftId}
                 onSelectAircraft={(id) => {
                   if (id !== props.scheduled?.flight.aircraftId) props.clearScheduled?.()
+                  picked.current = id != null
+                  uiMemory().dispatchAircraft =
+                    ofp && id != null ? { ofpId: ofp.ofpId, aircraftId: id } : null
                   setSelectedAircraftId(id)
                 }}
                 onViewOfpPdf={handleViewOfpPdf}

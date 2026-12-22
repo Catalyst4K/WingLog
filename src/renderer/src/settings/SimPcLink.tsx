@@ -15,6 +15,37 @@ import { isRefused } from './host-link-pairing'
 import { SettingsCard } from './ui/SettingsCard'
 
 /**
+ * What is wrong with the link, under its row: a version to update, a refusal, a sim PC that can't be reached, a pairing not saved.
+ *
+ * @param props The link's status, and the address shown (none when nothing is paired or being paired).
+ * @returns The lines, or nothing.
+ */
+function LinkNotes(props: { status: HostLinkStatus; address: string | null | undefined }): React.JSX.Element {
+  const { t } = useTranslation()
+  const { state, sync, notSaved } = props.status
+  const alerts = [
+    props.address && sync.problem ? t(`settingsView.hostLink.versionProblem.${sync.problem}`) : null,
+    props.address && isRefused(state) ? t(`settingsView.hostLink.refused.${state}`) : null,
+    props.address && state === 'unreachable' ? t('settingsView.hostLink.unreachableHelp') : null,
+    notSaved ? t('settingsView.hostLink.notSaved') : null
+  ].filter((line) => line !== null)
+  return (
+    <>
+      {alerts.map((line) => (
+        <p key={line} role="alert" className="m-0 flex items-center text-sm text-destructive">
+          {line}
+        </p>
+      ))}
+      {props.address && state === 'offline' && (
+        <p className="m-0 flex items-center text-[13px] text-muted-foreground">
+          {t('settingsView.hostLink.offlineHelp')}
+        </p>
+      )}
+    </>
+  )
+}
+
+/**
  * The client's list: one row for the sim PC, then its alerts and the line about phones.
  *
  * @param props The link's status, or null before it has been read.
@@ -61,16 +92,7 @@ export function SimPcLink(props: { status: HostLinkStatus | null }): React.JSX.E
             {t('settingsView.devices.nothingPaired')}
           </p>
         )}
-        {address && status?.sync.problem && (
-          <p role="alert" className="m-0 flex items-center text-sm text-destructive">
-            {t(`settingsView.hostLink.versionProblem.${status.sync.problem}`)}
-          </p>
-        )}
-        {address && isRefused(state) && (
-          <p role="alert" className="m-0 flex items-center text-sm text-destructive">
-            {t(`settingsView.hostLink.refused.${state}`)}
-          </p>
-        )}
+        {status && <LinkNotes status={status} address={address} />}
         <p className="m-0 flex items-center text-[13px] text-muted-foreground">
           {t('settingsView.devices.phonesPairWithSimPc')}
         </p>

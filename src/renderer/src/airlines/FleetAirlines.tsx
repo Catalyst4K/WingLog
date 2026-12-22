@@ -16,7 +16,7 @@ import { AirlineFields } from './AirlineFields'
 import { AirlineMark } from './AirlineMark'
 import { FleetEditorSheet } from '../components/FleetEditorSheet'
 import { winglogApi } from '../data/winglog-api'
-import { asyncHandler, runAsync } from '../report-error'
+import { asyncHandler, reportError, runAsync } from '../report-error'
 
 export type FleetPage = 'all' | number | null
 type Props = {
@@ -35,8 +35,11 @@ type Mode = 'new' | 'edit' | 'delete' | 'move'
  */
 export function FleetAirlines(p: Props): React.JSX.Element {
   const { t } = useTranslation()
-  const [mode, setMode] = useState<Mode | null>(null)
+  const [editing, setEditing] = useState<{ mode: Mode; id: number | null } | null>(null)
   const current = p.airlines.find((a) => a.id === p.page)
+  // An editor belongs to the airline it was opened on: should that one go, it must not come back on another.
+  const mode = editing && (editing.mode === 'new' || editing.id === current?.id) ? editing.mode : null
+  const open = (next: Mode): void => setEditing({ mode: next, id: current?.id ?? null })
   const candidates = p.active.filter((a) => a.airlineId !== p.page)
   return (
     <div className="grid w-full min-w-0 gap-3">
@@ -48,7 +51,7 @@ export function FleetAirlines(p: Props): React.JSX.Element {
           count={(id) => p.active.filter((row) => id === 'all' || row.airlineId === id).length}
         />
         {p.editable && (
-          <Button variant="ghost" size="sm" onClick={() => setMode('new')}>
+          <Button variant="ghost" size="sm" onClick={() => open('new')}>
             + {t('ownFleet.new')}
           </Button>
         )}
@@ -64,11 +67,11 @@ export function FleetAirlines(p: Props): React.JSX.Element {
           </div>
           {p.editable && (
             <>
-              <Button size="sm" variant="outline" onClick={() => setMode('edit')}>
+              <Button size="sm" variant="outline" onClick={() => open('edit')}>
                 {t('ownFleet.edit')}
               </Button>
               {candidates.length > 0 && (
-                <Button size="sm" variant="outline" onClick={() => setMode('move')}>
+                <Button size="sm" variant="outline" onClick={() => open('move')}>
                   {t('ownFleet.move')}
                 </Button>
               )}
@@ -76,13 +79,13 @@ export function FleetAirlines(p: Props): React.JSX.Element {
           )}
         </div>
       )}
-      {mode && (mode === 'new' || current) && (
+      {mode && (
         <Editor
           {...p}
           mode={mode}
           current={mode === 'new' ? undefined : current}
           candidates={candidates}
-          close={() => setMode(null)}
+          close={() => setEditing(null)}
         />
       )}
     </div>
@@ -144,7 +147,7 @@ function Editor(
     try {
       await action()
     } catch (err) {
-      setError(String(err))
+      setError(err instanceof Error ? err.message : String(err))
     } finally {
       setBusy(false)
     }
@@ -156,7 +159,8 @@ function Editor(
       await moveAircraft(ids, a.id)
       next = a.id
     } else next = (await winglogApi().fleetAirlineSave(form, a?.id)).id
-    await p.reload()
+    // The change is saved: a failed re-read must not leave the sheet open, whose Save would make it again.
+    await p.reload().catch((err: unknown) => reportError('Reload fleet after an airline change', err))
     p.select(next)
     p.close()
   }

@@ -21,17 +21,37 @@ export class TwinUpdateNotes {
   }
 
   /**
-   * Notes which computer needs updating when a twin's sync version is not this one's, and forgets it when it is. A version that is not a whole
-   * number, or none, changes nothing.
+   * Notes which computer needs updating when a twin's sync protocol or database is not this one's, and forgets it when both are. A protocol
+   * that is not a whole number, or none, changes nothing; a database version that was not said is not compared.
    *
    * @param deviceId The twin.
-   * @param twinVersion What its hello said.
-   * @param ownVersion This computer's sync version, or undefined where none is compared.
+   * @param said What its hello said.
+   * @param said.syncVersion Its sync protocol version.
+   * @param said.syncSchema The newest migration its database has applied.
+   * @param own This computer's versions, with the protocol undefined where none is compared.
+   * @param own.syncVersion This computer's sync protocol version.
+   * @param own.syncSchema The newest migration this computer's database has applied.
    */
-  noteVersion(deviceId: number, twinVersion: unknown, ownVersion: number | undefined): void {
-    if (ownVersion === undefined || typeof twinVersion !== 'number' || !Number.isSafeInteger(twinVersion))
-      return
-    if (twinVersion === ownVersion) this.notes.delete(deviceId)
-    else this.notes.set(deviceId, twinVersion < ownVersion ? 'device' : 'sim-pc')
+  noteVersion(
+    deviceId: number,
+    said: { syncVersion?: unknown; syncSchema?: unknown },
+    own: { syncVersion?: number; syncSchema?: number }
+  ): void {
+    const { syncVersion, syncSchema } = said
+    if (own.syncVersion === undefined || !isWholeNumber(syncVersion)) return
+    let [theirs, ours] = [syncVersion, own.syncVersion]
+    if (theirs === ours && own.syncSchema !== undefined && isWholeNumber(syncSchema)) {
+      ;[theirs, ours] = [syncSchema, own.syncSchema]
+    }
+    if (theirs === ours) this.notes.delete(deviceId)
+    else this.notes.set(deviceId, theirs < ours ? 'device' : 'sim-pc')
   }
+}
+
+/**
+ * @param value Something a twin said.
+ * @returns True when it is a whole number.
+ */
+function isWholeNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value)
 }

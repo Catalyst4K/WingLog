@@ -8,6 +8,7 @@ import { runLogged } from './logging/run-logged'
 import { onQuit, onQuitRequested } from './logging/on-quit'
 import { backfillAircraftPhotos } from './aircraft-lookup/photo-backfill'
 import { planespottersUserAgent } from './aircraft-lookup/planespotters-client'
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { canHostApp } from './e2e-replay-host'
 import { canShowTray, currentPlatform, quitsWhenAllWindowsClose } from './platform/platform'
@@ -20,27 +21,32 @@ import { startClientServices } from './client-services'
 import { flightMirrorFor } from './host-link/flight-mirror'
 import { FlightRelay } from './host-link/flight-relay'
 import { flightControl as makeFlightControl, type FlightControl } from './lan/twin-flight'
-import { CloseGuard } from './window/CloseGuard'
+import { CloseGuard, flightHoldsClose } from './window/CloseGuard'
+import { tellWindowOfFlights } from './window/data-changed'
 import { keepWindowWhenClosed } from './window/WindowKeeper'
 import { CloseQuestion } from './window/CloseQuestion'
 import { registerWindowHandlers } from './ipc/window-handlers'
 import { TrayController } from './window/TrayController'
 import { createElectronTray } from './window/electron-tray'
 import { appIconPath } from './window/app-icon-path'
+import { setApplicationMenu } from './window/electron-app-menu'
+import { keepWindowLocal } from './window/external-links'
+import { upgradeFailure } from './upgrade-failure'
 import { isSystemDark, keepAppIconsInStep } from './window/electron-app-icons'
 import { E2E_DISPLAY_ENV, E2E_WINDOW_ENV, chooseDisplay, windowShow } from './e2e-window'
-import { app, BrowserWindow, dialog, ipcMain, Menu, screen, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, screen, shell } from 'electron'
 import { IpcChannels } from '@shared/ipc'
 import { initLogger, logger } from './logging/logger'
 import { installProcessGuards } from './logging/process-guards'
 import { DiskSpaceMonitor } from './storage/disk-space'
 import { registerStorageHandlers } from './ipc/storage-handlers'
 import { setMainLanguage, t } from './i18n'
-import { backupDatabaseOnLaunch } from './db/backup'
+import { backupBeforeUpgrade, backupDatabaseOnLaunch } from './db/backup'
 import { createDb, type WingLogDb } from './db/client'
 import { startStorageMaintenance } from './db/storage-maintenance'
 import type { Database as SqliteDatabase } from 'better-sqlite3'
-import { migrateDb } from './db/migrate'
+import { hasPendingMigrations, migrateDb } from './db/migrate'
+import { describeWithCauses, UpgradeFailedError } from './startup-error'
 import { reconcileCounterMark } from './sync/counter-mark'
 import { backfillOperatorIcao } from './db/operator-icao-backfill'
 import { findAirlineForOperator } from './airlines/airline-search'
@@ -99,23 +105,34 @@ function openDatabase(userDataPath: string): {
   backedUp: boolean
 } {
   const dbPath = join(userDataPath, 'winglog.db')
+  // app.getAppPath() is the project root in dev and the asar root when packaged — both
+  // have drizzle/ as a direct sibling of package.json, unlike a cwd-relative path, which
+  // isn't reliable once the app is launched from a shortcut rather than a terminal.
+  const migrationsFolder = join(app.getAppPath(), 'drizzle')
 
   // Safety net against a bad migration or a corrupted database (PLAN.md §M7) — snapshot
   // whatever's there now, before migrateDb below applies this version's migrations to it.
   // A no-op on a fresh install (backupDatabaseOnLaunch checks dbPath exists first).
   let backedUp = false
   try {
-    backupDatabaseOnLaunch(dbPath, join(userDataPath, 'backups'))
+    // The copy from before an update is kept apart, so later launches don't prune it away.
+    const isUpgrade = existsSync(dbPath) && hasPendingMigrations(dbPath, migrationsFolder)
+    const takeBackup = isUpgrade ? backupBeforeUpgrade : backupDatabaseOnLaunch
+    takeBackup(dbPath, join(userDataPath, 'backups'))
     backedUp = true
   } catch (error) {
     // Never block startup over a failed backup — logged for visibility, not fatal.
     logger.error('DB backup-on-launch failed:', error)
   }
 
-  // app.getAppPath() is the project root in dev and the asar root when packaged — both
-  // have drizzle/ as a direct sibling of package.json, unlike a cwd-relative path, which
-  // isn't reliable once the app is launched from a shortcut rather than a terminal.
-  migrateDb(dbPath, join(app.getAppPath(), 'drizzle'))
+  try {
+    migrateDb(dbPath, migrationsFolder)
+  } catch (error) {
+    throw upgradeFailure(
+      { dbPath, backupsDir: join(userDataPath, 'backups'), systemLocale: app.getLocale() },
+      error
+    )
+  }
   const handle = createDb(dbPath)
   // A database put back from a backup has a counter below the mark kept beside it: it gets a new epoch, so the devices it syncs with start again.
   reconcileCounterMark(handle.db, dbPath)
@@ -232,7 +249,7 @@ function registerAppAreas(deps: {
   const updateService = startUpdates(db, window, () => isFlightInProgress(db))
   onQuit(app, 'update service stop', () => updateService.stop())
   const offer = backgroundOfferFor(capabilities)
-  const trayController = startWindowBehaviour(db, window, trackingController, offer)
+  const trayController = startWindowBehaviour(db, window, trackingController, { offer, capabilities })
   registerSettingsHandlers(ipcMain, {
     db,
     trackingController,
@@ -249,6 +266,7 @@ function registerAppAreas(deps: {
     db,
     capabilities,
     flightActive: () => trackingController.getActive() !== undefined,
+    setLoginItem: (openAtLogin) => app.setLoginItemSettings({ openAtLogin }),
     // A normal quit, so every quit step runs, then the new run starts.
     relaunch: () => {
       if (shouldRelaunch(app.isPackaged, process.env[E2E_NO_RELAUNCH_ENV])) app.relaunch()
@@ -367,9 +385,7 @@ function startApp(cloudSession: StoredSession | null): void {
   // freshly thrown error picks up a new language with no restart needed.
   setMainLanguage(getAppLanguage(db), app.getLocale())
 
-  // No native menu bar — in-app navigation (the top tab bar in App.tsx) is the only
-  // way to move around; a bare File/Edit/Window bar above it was clutter, not useful.
-  Menu.setApplicationMenu(null)
+  setApplicationMenu()
   const window = createWindow(startHiddenAtLaunch(db, capabilities))
   startStorageMaintenance(sqlite, backedUp)
   // Live state (sim, tracking, GSX Remote, BeyondATC) goes through one hub, and the window
@@ -497,14 +513,16 @@ function startApp(cloudSession: StoredSession | null): void {
  * @param db The database, which holds the setting.
  * @param window The main window.
  * @param trackingController Says whether a flight is being tracked, for the tray's tooltip.
- * @param offer Whether running in the background is offered, which keeps the tray icon up.
+ * @param run What this run is and offers.
+ * @param run.offer Whether running in the background is offered, which keeps the tray icon up.
+ * @param run.capabilities Whether this is a client, which never asks before closing: its flight is the sim PC's, and goes on without it.
  * @returns The controller, so Settings can apply a change at once.
  */
 function startWindowBehaviour(
   db: WingLogDb,
   window: BrowserWindow,
   trackingController: TrackingController,
-  offer: BackgroundOffer
+  { offer, capabilities }: { offer: BackgroundOffer; capabilities: AppCapabilities }
 ): TrayController {
   const currentIconPath = (): string =>
     appIconPath(app.isPackaged, process.resourcesPath, app.getAppPath(), isSystemDark(), currentPlatform())
@@ -523,6 +541,7 @@ function startWindowBehaviour(
   for (const event of ['started', 'stopped', 'completed'] as const) {
     trackingController.on(event, () => controller.updateToolTip())
   }
+  tellWindowOfFlights(trackingController, window)
   onQuit(app, 'window keeper dispose', () => controller.dispose())
   const closeQuestion = new CloseQuestion({
     send: () => window.webContents.send(IpcChannels.closeConfirmRequested),
@@ -533,7 +552,9 @@ function startWindowBehaviour(
   const closeGuard = new CloseGuard({
     window,
     // A flight loaded with Fly counts before the sim connects and tracking starts. An e2e run closes the app mid-flight, with no one to answer.
-    isFlightInProgress: () => !process.env['WINGLOG_E2E_NO_CLOSE_PROMPT'] && isFlightInProgress(db),
+    isFlightInProgress: () =>
+      !process.env['WINGLOG_E2E_NO_CLOSE_PROMPT'] &&
+      flightHoldsClose(capabilities.runMode, () => isFlightInProgress(db)),
     confirmClose: () => closeQuestion.ask(),
     onError: (error) => logger.warn('close confirmation failed:', error),
     quit: () => app.quit(),
@@ -615,6 +636,8 @@ function createWindow(startHidden: boolean): BrowserWindow {
     }
   })
 
+  keepWindowLocal(window.webContents, (url) => shell.openExternal(url))
+
   // Running in the background: the window stays hidden until the tray icon opens it.
   window.on('ready-to-show', () => {
     if (!startHidden) showWindow(window)
@@ -681,8 +704,8 @@ if (!gotSingleInstanceLock) {
       // until someone goes looking for it. A native dialog is the one thing guaranteed to work
       // even if nothing else in the app initialized. console.error is routed to the log file by
       // initLogger() above, so this failure is captured for a bug report too, not just shown once.
-      const message = error instanceof Error ? (error.stack ?? error.message) : String(error)
-      logger.error('WingLog failed to start:', message)
+      logger.error('WingLog failed to start:', describeWithCauses(error))
+      const message = error instanceof UpgradeFailedError ? error.message : describeWithCauses(error)
       dialog.showErrorBox(t('startupFailed'), message)
       app.exit(1)
     })

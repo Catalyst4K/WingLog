@@ -1,3 +1,4 @@
+import { CUSTOM_PHOTO_MAX_CHARS, CUSTOM_PHOTO_PREFIX } from '@shared/aircraft-photo'
 import { describe, expect, it } from 'vitest'
 import { aircraft, flight, flightInvoice, landing } from '../db/schema'
 import { validateSyncFields } from './sync-row-validation'
@@ -78,6 +79,21 @@ describe('validateSyncFields', () => {
       ok: false,
       error: 'invalid aircraft data: registration must not be null'
     })
+  })
+
+  it("takes the pilot's own picture at the largest size the app saves", () => {
+    const customPhoto = CUSTOM_PHOTO_PREFIX + 'A'.repeat(CUSTOM_PHOTO_MAX_CHARS - CUSTOM_PHOTO_PREFIX.length)
+    expect(validateSyncFields(aircraft, { customPhoto })).toEqual({ ok: true, fields: { customPhoto } })
+  })
+
+  it('leaves out a picture that is not one and keeps the rest of the aircraft', () => {
+    const tooLong = CUSTOM_PHOTO_PREFIX + 'A'.repeat(CUSTOM_PHOTO_MAX_CHARS)
+    for (const customPhoto of ['https://example.test/photo.jpg', 'data:text/html;base64,AAAA', tooLong, 7]) {
+      expect(validateSyncFields(aircraft, { registration: 'G-ABCD', customPhoto })).toEqual({
+        ok: true,
+        fields: { registration: 'G-ABCD' }
+      })
+    }
   })
 
   it('caps ordinary text but allows a whole OFP in its own column', () => {

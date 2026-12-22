@@ -218,6 +218,8 @@ export function ConnectStep(props: {
   onConnect: (address: string, code: string) => void
   refused: string | null
   state?: { light: LightState; words: string }
+  /** What to check, when the sim PC could not be reached. */
+  help?: string | null
 }): React.JSX.Element {
   const { t } = useTranslation()
   const [address, setAddress] = useState('')
@@ -261,6 +263,11 @@ export function ConnectStep(props: {
       {props.refused !== null && (
         <p className="m-0 text-sm text-destructive">
           {t('settingsView.hostLink.badAddress', { address: props.refused })}
+        </p>
+      )}
+      {props.help && (
+        <p role="alert" className="m-0 text-sm text-destructive">
+          {props.help}
         </p>
       )}
       <StepFooter light={props.state?.light} words={props.state?.words}>

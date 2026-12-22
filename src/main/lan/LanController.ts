@@ -7,7 +7,7 @@
 import type { LanDevice, LanDeviceKind, LanPairing, LanProblem, LanSettings, LanStatus } from '@shared/ipc'
 import { isValidLanPort } from '../db/settings-repo'
 import { logger } from '../logging/logger'
-import { chooseAddress, type LanAddress } from './adapters'
+import { chooseAddress, keepsAddress, type LanAddress } from './adapters'
 import { checkedDeviceName } from './pairing'
 
 /** How often the controller checks that the home-network address it listens on is still the PC's. */
@@ -222,14 +222,16 @@ export class LanController {
       if (server.listening) await this.release()
       return
     }
-    const target = chooseAddress(this.deps.addresses(), await this.deps.routeAddress())
+    const addresses = this.deps.addresses()
+    const bound = this.boundTo
+    if (server.listening && bound?.port === settings.port && keepsAddress(addresses, bound.address)) {
+      this.problem = null
+      return
+    }
+    const target = chooseAddress(addresses, await this.deps.routeAddress())
     if (!target) {
       if (server.listening) await this.release()
       this.problem = 'no-adapter'
-      return
-    }
-    if (server.listening && this.boundTo?.address === target.address && this.boundTo.port === settings.port) {
-      this.problem = null
       return
     }
     if (server.listening) await this.release()

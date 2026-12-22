@@ -5,6 +5,7 @@
  */
 
 import type { WingLogDb } from '../db/client'
+import { resolveFlightUuid } from '../db/flight-repo'
 import {
   discardUnfinishedTracks,
   insertTrackPointRows,
@@ -66,15 +67,18 @@ export async function syncTrackPoints(db: WingLogDb, ask: Ask): Promise<number> 
   // A track left half stored by a stop between chunks is removed, and so fetched again whole.
   discardUnfinishedTracks(db)
   const tracked = await flightsWithTrack(ask)
+  // By the uuid each has here: a flight both computers had already goes by a different one on the sim PC, which is the one to ask by.
+  const theirs = tracked && new Map([...tracked].map((uuid) => [resolveFlightUuid(db, uuid), uuid]))
   // A track is thousands of points checked one by one, and stored in chunks: the app gets the thread back between them. Because a flight with
   // any point counts as having its track, the flight is marked while it is stored in pieces.
   const slice = timeSlicer()
   for (const flight of listCompletedFlightsWithoutTrack(db)) {
-    if (tracked && !tracked.has(flight.uuid)) continue
+    const asked = theirs ? theirs.get(flight.uuid) : flight.uuid
+    if (asked === undefined) continue
     const rows: (typeof trackPoint.$inferInsert)[] = []
     let offset: number | null = 0
     for (let page = 0; offset !== null && page < MAX_PAGES; page++) {
-      const answer = pageFrom(await ask('sync.trackPoints', flight.uuid, offset))
+      const answer = pageFrom(await ask('sync.trackPoints', asked, offset))
       for (const point of answer.points) {
         await slice()
         const checked = validateSyncFields(trackPoint, point, ['flightId'])

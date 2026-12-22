@@ -17,12 +17,18 @@ import {
   ownEpoch
 } from '../db/sync-change-repo'
 import { TRACK_PAGE_ROWS, twinSyncDeviceQueries, twinSyncQueries } from '../lan/twin-sync'
-import { getSimbriefUsername, getWeightUnit, setSimbriefUsername, setWeightUnit } from '../db/settings-repo'
+import {
+  getSetting,
+  getSimbriefUsername,
+  getWeightUnit,
+  setSimbriefUsername,
+  setWeightUnit
+} from '../db/settings-repo'
 import { readCounterMark, reconcileCounterMark } from '../sync/counter-mark'
 import { localSyncVersion, SYNC_PROTOCOL_VERSION, type SyncVersion } from '../sync/sync-version'
 import { chunkRows, LanSyncClient, PUSH_CHUNK_ROWS } from './lan-sync-client'
 import { syncTrackPoints } from './track-point-sync'
-import { TwinSync } from './TwinSync'
+import { RETRY_FIRST_MS, TwinSync } from './TwinSync'
 
 vi.mock('../logging/logger', () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }))
 
@@ -72,6 +78,16 @@ describe('LanSyncClient and the host’s lookups, end to end between two databas
     listAircraft(db)
       .map((a) => a.registration)
       .sort()
+
+  it('notes a snapshot on both computers before their first sync, and takes a new one here for a new sim PC', async () => {
+    const sync = link()
+    await sync.run()
+    expect(getSetting(client, 'beforeFirstSync:host')).toBeDefined()
+    expect(getSetting(host, 'beforeFirstSync:twin:1')).toBeDefined()
+
+    sync.forgetCursors()
+    expect(getSetting(client, 'beforeFirstSync:host')).toBeUndefined()
+  })
 
   it('brings a new client level with the host, and the host with what the client made', async () => {
     addAircraft(host, 'G-HOST')
@@ -523,6 +539,23 @@ describe('TwinSync', () => {
     const { twin, cleanup } = sync({ fail: true })
     await expect(twin.run()).resolves.toBe(false)
     expect(twin.status()).toEqual({ state: 'error', lastSyncedAt: null, problem: null })
+    twin.stop()
+    cleanup()
+  })
+
+  it('tries a failed sync again, waiting twice as long after each failure', async () => {
+    vi.useFakeTimers()
+    const { twin, ask, cleanup } = sync({ fail: true })
+    await twin.run()
+    expect(ask).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(RETRY_FIRST_MS)
+    expect(ask).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(RETRY_FIRST_MS)
+    expect(ask).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(RETRY_FIRST_MS)
+    expect(ask).toHaveBeenCalledTimes(3)
+    twin.stop()
+    vi.useRealTimers()
     cleanup()
   })
 

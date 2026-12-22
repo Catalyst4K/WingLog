@@ -430,9 +430,7 @@ describe('sync-engine', () => {
     expect(await server.held('flight')).toEqual([])
   })
 
-  it('reports a real DB failure (unique constraint) applying a pulled row as skipped, not a crash', async () => {
-    // A known aircraft renamed on another device to a registration this device already has on a
-    // different aircraft, so the update collides with the unique constraint.
+  it('keeps its own registration when the new one belongs to another aircraft here, and takes the rest of the row', async () => {
     createAircraft(db, { registration: 'G-DUPE', icaoType: 'A320' })
     const other = createAircraft(db, { registration: 'G-OTHR', icaoType: 'A320' })
     const otherUuid = db.select().from(aircraft).where(eq(aircraft.id, other.id)).get()!.uuid as string
@@ -444,12 +442,11 @@ describe('sync-engine', () => {
 
     const result = await runSync(db, server, SESSION, dbPath)
 
-    expect(result.tables.aircraft.skipped).toEqual([otherUuid])
-    expect(
-      listAircraft(db)
-        .map((a) => a.registration)
-        .sort()
-    ).toEqual(['G-DUPE', 'G-OTHR'])
+    expect(result.tables.aircraft.skipped).toEqual([])
+    expect(listAircraft(db).find((a) => a.id === other.id)).toMatchObject({
+      registration: 'G-OTHR',
+      icaoType: 'B738'
+    })
   })
 
   it('reports a real DB failure applying a pulled landing (missing NOT NULL fields) as skipped', async () => {

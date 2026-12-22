@@ -107,6 +107,11 @@ class TestClient {
     })
   }
 
+  /** Stops reading, so a close from the server is never seen or answered: the socket stays open for sending. */
+  ignoreClose(): void {
+    this.ws.pause()
+  }
+
   send(message: unknown): void {
     this.ws.send(typeof message === 'string' ? message : JSON.stringify(message))
   }
@@ -1098,6 +1103,27 @@ describe('LanServer', () => {
     })
   })
 
+  describe('a socket this end has closed', () => {
+    it('has nothing it still sends acted on: a removed device, or one whose switch was turned off, gets no further command', async () => {
+      for (const drop of [
+        (s: LanServer) => s.disconnectDevice(1),
+        (s: LanServer) => s.disconnectKind('screen')
+      ]) {
+        const { server, pair, ran } = await setup()
+        const { client } = await pair()
+        await client.message('snapshot')
+        // A device that ignores the close: it stops reading, so its end never answers, and goes on sending.
+        client.ignoreClose()
+        drop(server)
+        client.send({ t: 'cmd', name: 'atc.setAction', args: [1] })
+        await new Promise((resolve) => setTimeout(resolve, 100))
+        expect(ran).toEqual([])
+        client.ws.terminate()
+        await server.stop()
+      }
+    })
+  })
+
   describe('two sides of one port (a phone in the clear, a twin over TLS)', () => {
     const warnings = (): string[] => vi.mocked(logger.warn).mock.calls.map((call) => String(call[0]))
 
@@ -1329,6 +1355,23 @@ describe('LanServer', () => {
         same.send({ t: 'hello', token, syncVersion: 3 })
         await same.message('snapshot')
         expect(server.updateNeeded.size).toBe(0)
+      })
+
+      it('says which computer to update when only the database version differs', async () => {
+        const { server, pairTwin, connectTwin } = await setup({ ...withVersion(3), syncSchema: 500 })
+        const { token } = await pairTwin()
+        const say = async (syncSchema: unknown): Promise<string[]> => {
+          const twin = await connectTwin({ authorization: `Bearer ${token}` })
+          twin.send({ t: 'hello', token, syncVersion: 3, syncSchema })
+          await twin.message('snapshot')
+          return [...server.updateNeeded.values()]
+        }
+        expect(await say(400)).toEqual(['device'])
+        expect(await say(600)).toEqual(['sim-pc'])
+        expect(await say(500)).toEqual([])
+        // Not said, or not a number: the protocol alone is compared.
+        expect(await say(undefined)).toEqual([])
+        expect(await say('400')).toEqual([])
       })
 
       it('ignores a version that is not a whole number, and a hello that says none', async () => {

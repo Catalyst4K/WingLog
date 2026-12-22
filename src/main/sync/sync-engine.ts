@@ -24,6 +24,7 @@ import type { WingLogDb } from '../db/client'
 import { hasInvoiceUnderOtherUuid, upsertFlightInvoiceByUuid } from '../db/flight-invoice-repo'
 import { mergeEmptyAircraft } from '../db/aircraft-merge-repo'
 import { findLiveFlightByContent } from '../db/flight-match-repo'
+import { deleteTrackOfDeletedFlight } from '../db/track-point-repo'
 import {
   getFlightIdByUuid,
   getFlightUuidById,
@@ -136,11 +137,28 @@ function omit<T extends Record<string, unknown>>(obj: T, keys: string[]): Record
  * the row could not be applied at all (malformed data, a parent that is not here). `uuid` is the local uuid the row was written under, the
  * one its alias points to when it was merged into a row this computer already had, which is where a sync mark goes. `keptLocal` marks a row
  * that is not the peer's after the merge, so it is left to be sent back. `isAheadOfClock` marks a row refused only because its time is more
- * than a day ahead of this computer's clock.
+ * than a day ahead of this computer's clock, `isMissingParent` one refused because what it belongs to is not here yet: both can pass later.
  */
 export type ApplyResult =
   | { ok: true; applied: boolean; uuid: string; keptLocal?: boolean }
-  | { ok: false; error: string; isAheadOfClock?: boolean }
+  | { ok: false; error: string; isAheadOfClock?: boolean; isMissingParent?: boolean }
+
+/**
+ * @param outcome How applying a row went.
+ * @returns True for a refusal that can pass later, so the row is kept and tried again rather than passed over.
+ */
+export function isRefusedForNow(outcome: ApplyResult): boolean {
+  return !outcome.ok && (outcome.isAheadOfClock === true || outcome.isMissingParent === true)
+}
+
+/**
+ * @param parent What the row belongs to that is not here: "aircraft" or "flight".
+ * @param uuid Its uuid.
+ * @returns The refusal.
+ */
+export function missingParent(parent: 'aircraft' | 'flight', uuid: string): ApplyResult {
+  return { ok: false, error: `unknown ${parent} ${uuid}`, isMissingParent: true }
+}
 
 /**
  * @param table A table with a time per field.
@@ -252,8 +270,10 @@ function applyAircraft(db: WingLogDb, row: SyncRow): ApplyResult {
   // Live again over there, so a deletion it brings later is a real one.
   setSetting(db, `aircraftAliasOfDeleted:${row.uuid}`, '')
   // A row reached through an alias is another device's name for an aircraft this device already has. Its other fields are merged, but not
-  // the registration: the other device's name for it (an old registration) must not rename the aircraft back.
-  const keep = uuid === row.uuid ? [] : ['registration']
+  // the registration: the other device's name for it (an old registration) must not rename the aircraft back. Nor is it when the new
+  // registration belongs to another aircraft here: a registration is unique, and the row's other fields must still arrive.
+  const holder = getAircraftUuidByRegistration(db, data.registration)
+  const keep = uuid === row.uuid && (holder === undefined || holder === uuid) ? [] : ['registration']
   try {
     const outcome = writeAirlineReference(db, 'aircraft', uuid, data, row.updatedAt, (tx, airlineFields) =>
       upsertAircraftByUuid(
@@ -378,7 +398,7 @@ function applyFlight(db: WingLogDb, row: SyncRow): ApplyResult {
   let incomingAircraftId: number | null = null
   if (data.aircraftUuid !== null) {
     const found = getAircraftIdByUuid(db, resolveAircraftUuid(db, data.aircraftUuid))
-    if (found === undefined) return { ok: false, error: `unknown aircraft ${data.aircraftUuid}` }
+    if (found === undefined) return missingParent('aircraft', data.aircraftUuid)
     aircraftId = found
     incomingAircraftId = found
   }
@@ -410,6 +430,8 @@ function applyFlight(db: WingLogDb, row: SyncRow): ApplyResult {
         keep
       )
     )
+    // Deleted by this merge: its track goes, as when it is deleted here.
+    deleteTrackOfDeletedFlight(db, uuid)
     return merged(outcome, uuid)
   } catch (err) {
     /* v8 ignore start -- unlike aircraft (unique registration) or landing/flightInvoice
@@ -440,7 +462,7 @@ function applyLanding(db: WingLogDb, row: SyncRow, pushedByTwin: boolean): Apply
   const data = parseRowData(row.data)
   if (!data || typeof data.flightUuid !== 'string') return { ok: false, error: 'malformed landing data' }
   const flightId = getFlightIdByUuid(db, resolveFlightUuid(db, data.flightUuid))
-  if (flightId === undefined) return { ok: false, error: `unknown flight ${data.flightUuid}` }
+  if (flightId === undefined) return missingParent('flight', data.flightUuid)
   // The flight is one that both devices already had: a landing it already has under another uuid is the same touchdown.
   const seq = typeof data.seq === 'number' ? data.seq : 1
   if (hasLandingUnderOtherUuid(db, flightId, seq, row.uuid)) {
@@ -495,7 +517,7 @@ function applyFlightInvoice(db: WingLogDb, row: SyncRow): ApplyResult {
     return { ok: false, error: 'malformed flightInvoice data' }
   }
   const flightId = getFlightIdByUuid(db, resolveFlightUuid(db, data.flightUuid))
-  if (flightId === undefined) return { ok: false, error: `unknown flight ${data.flightUuid}` }
+  if (flightId === undefined) return missingParent('flight', data.flightUuid)
   if (hasInvoiceUnderOtherUuid(db, flightId, data.receiptId, row.uuid))
     return { ok: true, applied: false, uuid: row.uuid }
   const checked = validateSyncFields(flightInvoice, data, ['flightId'])
@@ -613,31 +635,38 @@ export function applyPulledRow(
 }
 
 /**
- * Keeps a row that was refused only for being ahead of this computer's clock, and logs what was done with it.
+ * Keeps a row that could not be taken yet (isRefusedForNow), and logs what was done with it.
  *
  * @param db The database.
  * @param dbPath The database file's path, which says where sync-conflicts.log goes.
  * @param peer Who the row came from.
  * @param table The table.
  * @param row The row as it came.
- * @param direction Which way it came, for the log: a pull, or a twin's push to the sim PC.
+ * @param refusal Why it was refused, and which way it came for the log: a pull, or a twin's push to the sim PC.
+ * @param refusal.outcome The refusal.
+ * @param refusal.direction Which way it came.
  */
-export function keepRowAhead(
+export function keepRowForLater(
   db: WingLogDb,
   dbPath: string,
   peer: string,
   table: SyncTable,
   row: SyncRow,
-  direction: 'pull' | 'twin-push'
+  refusal: { outcome: ApplyResult; direction: 'pull' | 'twin-push' }
 ): void {
+  const { outcome, direction } = refusal
   const isKept = deferRow(db, peer, table, row)
+  const why =
+    !outcome.ok && outcome.isAheadOfClock
+      ? "its time is more than a day ahead of this computer's clock"
+      : `what it belongs to has not arrived (${outcome.ok ? '' : outcome.error})`
   logSyncEvent(dbPath, {
     direction,
     table,
     uuid: row.uuid,
     reason: isKept
-      ? "its time is more than a day ahead of this computer's clock: kept, and tried again at each sync until the clock catches up"
-      : "its time is more than a day ahead of this computer's clock, and either more than a month ahead or too much is already kept for this peer: passed over"
+      ? `${why}: kept, and tried again at each sync`
+      : `${why}, and its time is more than a month ahead or too much is already kept for this peer: passed over`
   })
 }
 
@@ -706,14 +735,16 @@ export async function applyPushedRows(
     if (outcome.ok) pulled.push({ row, applied: outcome.applied })
     if (outcome.ok && outcome.applied) {
       upserted.push(row.uuid)
-      // Marked on the uuid the row was written under, so a row from this twin is not handed back to it, while one from another peer still goes on.
-      if (origin !== undefined && !outcome.keptLocal) markOrigin(db, table, outcome.uuid, origin)
+      // So a row from this twin is not handed back to it, while one from another peer still goes on. One merged into a row under another
+      // uuid does go back: the twin learns the two are the same (deferred-rows.ts's markFromPeer).
+      if (origin !== undefined && !outcome.keptLocal && outcome.uuid === row.uuid)
+        markOrigin(db, table, outcome.uuid, origin)
       continue
     }
     rejected.push(row.uuid)
-    // A row refused only for a time ahead of this computer's clock is kept and tried again (security-audit-v2, step 23).
-    if (!outcome.ok && outcome.isAheadOfClock && origin !== undefined) {
-      keepRowAhead(db, dbPath, origin, table, row, 'twin-push')
+    // A row that can be taken later is kept and tried again: the sender does not send it twice (security-audit-v2, step 23).
+    if (isRefusedForNow(outcome) && origin !== undefined) {
+      keepRowForLater(db, dbPath, origin, table, row, { outcome, direction: 'twin-push' })
       continue
     }
     logSyncEvent(dbPath, {

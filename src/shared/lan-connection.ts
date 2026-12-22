@@ -170,6 +170,7 @@ export class LanConnection {
    * @param deviceName The label the PC shows for this device when it pairs.
    * @param log Where the link says why it dropped (the sim PC's log on a twin); nothing on the second screen's page.
    * @param syncVersion The sync protocol version a twin speaks, said in its hello so the sim PC can show which computer needs updating; the phone says none.
+   * @param syncSchema The newest migration a twin's database has applied, said beside the sync version; the phone says none.
    */
   constructor(
     private readonly url: string,
@@ -179,7 +180,9 @@ export class LanConnection {
     /** Where the link says why it dropped (the sim PC's log on a twin); nothing on the second screen's page. */
     private readonly log: (line: string) => void = () => undefined,
     /** The sync protocol version a twin speaks, said in its hello so the sim PC can show which computer needs updating; the phone says none. */
-    private readonly syncVersion: number | null = null
+    private readonly syncVersion: number | null = null,
+    /** The newest migration a twin's database has applied, said beside the sync version; the phone says none. */
+    private readonly syncSchema: number | null = null
   ) {}
 
   /** @returns Where the link stands. */
@@ -504,7 +507,8 @@ export class LanConnection {
           JSON.stringify({
             t: 'hello',
             token: this.store.get(),
-            ...(this.syncVersion === null ? {} : { syncVersion: this.syncVersion })
+            ...(this.syncVersion === null ? {} : { syncVersion: this.syncVersion }),
+            ...(this.syncSchema === null ? {} : { syncSchema: this.syncSchema })
           })
         )
       }

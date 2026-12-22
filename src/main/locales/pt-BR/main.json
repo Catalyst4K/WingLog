@@ -67,7 +67,16 @@
       "flight-planned": "Há um voo planejado no PC do simulador. Inicie-o ou cancele-o lá primeiro.",
       "no-aircraft": "O PC do simulador não tem essa aeronave na frota, ou ela está fora de serviço.",
       "sim-not-connected": "O simulador ainda não está conectado ao PC do simulador. Abra o simulador e tente novamente."
-    }
+    },
+    "upgradeFailed": "O WingLog não conseguiu atualizar seu diário de voo para esta versão e, por isso, não foi iniciado. Seu diário de voo não foi alterado. Há cópias em {{folder}}.\n\n{{reason}}",
+    "flightNumberFormat": "Digite um número de voo como 02 ou 123A",
+    "scheduleGone": "Este voo agendado mudou ou não está mais na agenda",
+    "airlineCode": "Um código ICAO tem três letras, e um código IATA, duas letras ou números",
+    "simPcVersion": {
+      "update-this-computer": "O WingLog deste computador é mais antigo que o do PC do simulador. Atualize o WingLog neste computador e tente novamente.",
+      "update-sim-pc": "O WingLog do PC do simulador é mais antigo que o deste computador. Atualize o WingLog no PC do simulador e tente novamente."
+    },
+    "flightInProgressElsewhere": "Este voo não terminou. Conclua ou cancele o voo antes de excluí-lo."
   },
   "labels": {
     "unknownRegistration": "(desconhecida)",

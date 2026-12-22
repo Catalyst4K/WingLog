@@ -10,6 +10,7 @@ import { logger } from '../logging/logger'
 import { runLogged } from '../logging/run-logged'
 import { raiseCounterMark } from '../sync/counter-mark'
 import { resetPeer, runCursorSync, type PagedSyncClient } from '../sync/cursor-sync'
+import { forgetPeerSnapshot, snapshotBeforeFirstPeerSync } from '../sync/first-sync-backup'
 import { compareSyncVersions, localSyncVersion, type SyncVersion } from '../sync/sync-version'
 import {
   simPcSettingsWanted,
@@ -58,6 +59,12 @@ const HOST_PEER = 'host'
 /** How long after a write a client syncs, in milliseconds. */
 export const SYNC_AFTER_WRITE_MS = 2000
 
+/** How long after a sync that failed it is tried again, in milliseconds: this the first time, twice as long after each further failure. */
+export const RETRY_FIRST_MS = 5000
+
+/** The longest wait between two tries. */
+export const RETRY_MAX_MS = 5 * 60_000
+
 /** The sync between this computer and the sim PC. */
 export class TwinSync implements TwinSyncPort {
   private current: TwinSyncStatus = { state: 'idle', lastSyncedAt: null, problem: null }
@@ -69,6 +76,8 @@ export class TwinSync implements TwinSyncPort {
   private tracksRunning = false
   private waiting: { promise: Promise<boolean> } | null = null
   private timer: NodeJS.Timeout | null = null
+  /** Syncs that have failed one after another. */
+  private failures = 0
   private readonly listeners: (() => void)[] = []
 
   /**
@@ -96,7 +105,9 @@ export class TwinSync implements TwinSyncPort {
 
   forgetCursors(): void {
     this.simPcGeneration++
+    this.failures = 0
     resetPeer(this.deps.db, HOST_PEER)
+    forgetPeerSnapshot(this.deps.db, HOST_PEER)
     wantSimPcSettings(this.deps.db)
     // A sync under way with the sim PC before can still save its cursors and origin marks after this, so they are forgotten again when it
     // ends, before any sync with the new one (review of M8).
@@ -138,6 +149,7 @@ export class TwinSync implements TwinSyncPort {
     const waiting = this.startWaiting()
     const lastSyncedAt = this.current.lastSyncedAt
     this.set({ state: 'syncing', lastSyncedAt, problem: null })
+    let failed = false
     try {
       // Two computers that speak different versions of the sync, or keep different databases, do not sync: the live view still works, and
       // Settings says which one to update.
@@ -145,6 +157,7 @@ export class TwinSync implements TwinSyncPort {
       const verdict = compareSyncVersions(localSyncVersion(this.deps.db), await client.version())
       if (verdict === 'same') {
         await this.takeSettingsOnce(client)
+        snapshotBeforeFirstPeerSync(this.deps.db, this.deps.dbPath, HOST_PEER)
         const result = await runCursorSync(
           this.deps.db,
           client,
@@ -161,6 +174,7 @@ export class TwinSync implements TwinSyncPort {
         this.set({ state: 'error', lastSyncedAt, problem: verdict })
       }
     } catch (error) {
+      failed = true
       logger.warn('[twin-sync] sync with the sim PC failed:', error)
       this.set({ state: 'error', lastSyncedAt, problem: null })
     } finally {
@@ -174,14 +188,27 @@ export class TwinSync implements TwinSyncPort {
       }
     }
     const ok = this.current.state === 'idle'
+    if (!failed) this.failures = 0
     // A change made during this sync gets one more, and whoever asked during it hears that one's result.
     let result = ok
     if (this.again) {
       this.again = false
       result = await this.run()
+    } else if (failed) {
+      this.retryLater()
     }
     waiting.settle(result)
     return result
+  }
+
+  /**
+   * Tries a failed sync again after a wait: while the link stays up nothing else asks until the next write, so rows made on either computer
+   * would sit unsent. A sync already waiting is left as it is.
+   */
+  private retryLater(): void {
+    if (this.timer) return
+    this.syncSoon(Math.min(RETRY_MAX_MS, RETRY_FIRST_MS * 2 ** this.failures))
+    this.failures++
   }
 
   /**

@@ -9,6 +9,7 @@
  * in schema.ts already says what every field must be, so this reads it from there rather than
  * keeping a second list that could drift.
  */
+import { CUSTOM_PHOTO_MAX_CHARS, isCustomPhoto } from '@shared/aircraft-photo'
 import { AIRLINE_LOGO_MAX_CHARS, storedAirlineLogo } from '../airlines/stored-logo'
 import { MAX_SCORE_JSON_CHARS } from '../db/kept-landing-score'
 import type { SQLiteTable } from 'drizzle-orm/sqlite-core'
@@ -24,11 +25,12 @@ const LARGE_TEXT_LIMITS: Record<string, number> = {
   estimatedTrackJson: 1024 * 1024,
   receiptJson: 1024 * 1024,
   logo: AIRLINE_LOGO_MAX_CHARS,
+  customPhoto: CUSTOM_PHOTO_MAX_CHARS,
   scoreJson: MAX_SCORE_JSON_CHARS
 }
 
-/** Columns worked out from the row's others: a bad one is left out, rather than refusing the row that holds the real record. */
-const DERIVED_COLUMNS: readonly string[] = ['scoreJson']
+/** Columns worked out from the row's others, or only decoration: a bad one is left out, rather than refusing the row that holds the real record. */
+const OPTIONAL_COLUMNS: readonly string[] = ['scoreJson', 'customPhoto']
 
 /** Columns the sync engine sets itself, so a pulled row's own value for them is ignored. */
 const ENGINE_COLUMNS = ['id', 'uuid', 'updatedAt', 'fieldTimes'] as const
@@ -57,22 +59,32 @@ function fieldProblem(
       return typeof value === 'number' && Number.isFinite(value) ? null : `${key} must be a finite number`
     case 'boolean':
       return typeof value === 'boolean' ? null : `${key} must be true or false`
-    default: {
-      if (typeof value !== 'string') return `${key} must be text`
-      const allowed = column.enumValues as readonly string[] | undefined
-      if (allowed && !allowed.includes(value)) return `${key} is not one of the allowed values`
-      const limit = LARGE_TEXT_LIMITS[key] ?? DEFAULT_MAX_TEXT_LENGTH
-      if (value.length > limit) return `${key} is too long`
-      return key === 'logo' && !storedAirlineLogo(value) ? 'logo must be a small PNG image' : null
-    }
+    default:
+      return textProblem(key, column.enumValues as readonly string[] | undefined, value)
   }
+}
+
+/**
+ * Checks a text column's value.
+ *
+ * @param key The column's property name.
+ * @param allowed The values of an enum column, if it is one.
+ * @param value The pulled value, not null.
+ * @returns The reason it was refused, or null when it is fine.
+ */
+function textProblem(key: string, allowed: readonly string[] | undefined, value: unknown): string | null {
+  if (typeof value !== 'string') return `${key} must be text`
+  if (allowed && !allowed.includes(value)) return `${key} is not one of the allowed values`
+  if (value.length > (LARGE_TEXT_LIMITS[key] ?? DEFAULT_MAX_TEXT_LENGTH)) return `${key} is too long`
+  if (key === 'customPhoto' && !isCustomPhoto(value)) return 'customPhoto must be a JPEG picture'
+  return key === 'logo' && !storedAirlineLogo(value) ? 'logo must be a small PNG image' : null
 }
 
 /**
  * Keeps the fields of a pulled row that belong to the table, refusing the row when one is the
  * wrong kind of value. Keys the table doesn't have are dropped, not refused, so a newer app
  * version's extra field doesn't stop an older one syncing. Integer columns also have to hold
- * whole numbers. A bad derived column (a landing's score) is left out and the row is kept.
+ * whole numbers. A bad optional column (a landing's score, an aircraft's own picture) is left out and the row is kept.
  *
  * @param table The table's Drizzle definition.
  * @param data The pulled row's parsed data.
@@ -95,7 +107,7 @@ export function validateSyncFields(
       (column.columnType === 'SQLiteInteger' && typeof value === 'number' && !Number.isSafeInteger(value)
         ? `${key} must be a whole number`
         : null)
-    if (problem && DERIVED_COLUMNS.includes(key)) continue
+    if (problem && OPTIONAL_COLUMNS.includes(key)) continue
     if (problem) return { ok: false, error: `invalid ${getTableName(table)} data: ${problem}` }
     fields[key] = value
   }

@@ -47,6 +47,8 @@ export interface LanServerDeps {
   now(): number
   /** The sync protocol version this computer speaks. A twin's hello says its own; when they differ the twin is let in all the same, and the device list says which computer to update. Left out in tests that do not compare. */
   syncVersion?: number
+  /** The newest migration this computer's database has applied (`localSyncVersion`): a twin on another one cannot sync either. */
+  syncSchema?: number
   /** How long a socket may stay unauthenticated; `AUTH_TIMEOUT_MS` when left out (tests shorten it). */
   authTimeoutMs?: number
   /** How often sockets are pinged; `HEARTBEAT_MS` when left out (tests shorten it). */

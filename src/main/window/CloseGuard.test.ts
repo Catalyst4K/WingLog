@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { CloseGuard, type CloseEventLike } from './CloseGuard'
+import { CloseGuard, flightHoldsClose, type CloseEventLike } from './CloseGuard'
 
 /** A window whose close and session-end a test can fire. */
 function fakeWindow() {
@@ -165,5 +165,16 @@ describe('CloseGuard', () => {
     guard.tryClose()
     await vi.waitFor(() => expect(guard.close).toHaveBeenCalledTimes(1))
     expect(quit).not.toHaveBeenCalled()
+  })
+})
+
+describe('flightHoldsClose', () => {
+  it('asks on the sim PC while a flight is in progress', () => {
+    expect(flightHoldsClose('host', () => true)).toBe(true)
+    expect(flightHoldsClose('host', () => false)).toBe(false)
+  })
+
+  it('never asks on a client, whose flight goes on at the sim PC', () => {
+    expect(flightHoldsClose('client', () => true)).toBe(false)
   })
 })

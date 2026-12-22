@@ -15,10 +15,10 @@ export function isRefused(state: HostLinkState): state is (typeof REFUSED_STATES
 
 /**
  * @param status The link's status, or null before it has been read.
- * @returns True when a pairing is offered: no sim PC is paired, the code was wrong, or the link cannot go on without pairing again.
+ * @returns True when a pairing is offered: no sim PC is paired, the code was wrong, the sim PC could not be reached, or the link cannot go on without pairing again.
  */
 export function offersPairing(status: HostLinkStatus | null): boolean {
   const state = status?.state ?? 'unpaired'
   const paired = state !== 'unpaired' && status?.address
-  return !paired || state === 'wrong-code' || isRefused(state)
+  return !paired || state === 'wrong-code' || state === 'unreachable' || isRefused(state)
 }

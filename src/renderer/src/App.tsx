@@ -1,8 +1,9 @@
 /** The app shell: the tabs, the settings they share, and the app-wide banners and dialogs. */
 
+import { useAirborne, useTelemetry, type TelemetryStore } from './app/telemetry-store'
 import { FlightTimesContext } from './app/flight-times-context'
 import { Suspense, useEffect } from 'react'
-import type { AppPage as AppPageId, SimTelemetry } from '@shared/ipc'
+import type { AppPage as AppPageId } from '@shared/ipc'
 import { SetupDialog } from './SetupDialog'
 import { UpdateBanner } from './UpdateBanner'
 import { CloseConfirm } from './CloseConfirm'
@@ -168,7 +169,7 @@ function CurrentPage(props: {
   nav: Navigation
   settings: DisplaySettings
   plan: FlightPlan
-  telemetry: SimTelemetry | null
+  telemetry: TelemetryStore
   onRunSetup: () => void
 }): React.JSX.Element {
   const { nav, settings, plan } = props
@@ -232,7 +233,7 @@ function CurrentPage(props: {
           />
         )}
         {page === 'track' && (
-          <TrackView
+          <LiveTrackView
             altitudeUnit={settings.altitudeUnit}
             windSpeedUnit={settings.windSpeedUnit}
             previewOfp={plan.dispatchOfp}
@@ -280,6 +281,21 @@ function CurrentPage(props: {
 }
 
 /**
+ * Track, the one page that shows telemetry: it alone is drawn again with each sample.
+ *
+ * @param props TrackView's props, with the store in place of the sample.
+ * @returns The element.
+ */
+function LiveTrackView({
+  telemetry,
+  ...props
+}: Omit<React.ComponentProps<typeof TrackView>, 'telemetry'> & {
+  telemetry: TelemetryStore
+}): React.JSX.Element {
+  return <TrackView {...props} telemetry={useTelemetry(telemetry)} />
+}
+
+/**
  * The app.
  *
  * @returns The element.
@@ -313,13 +329,19 @@ export default function App(): React.JSX.Element {
   const { setupOpen, setSetupOpen } = useFirstLaunchSetup()
   const gsxMenu = useImportantGsxMenu(nav.effectivePage === 'gsx')
   const { simStatus, telemetry } = useSimConnection()
+  const airborne = useAirborne(telemetry)
 
   return (
     <FlightTimesContext.Provider value={settings.flightTimes}>
       <SkyGround background={settings.background} dark={settings.dark}>
-        <CloseConfirm />
-        <StorageBanner />
-        <UpdateBanner airborne={telemetry !== null && !telemetry.onGround} />
+        {/* Apart from the banners: closing during a flight waits for this one's answer. */}
+        <ErrorBoundary name="close-question" quiet>
+          <CloseConfirm />
+        </ErrorBoundary>
+        <ErrorBoundary name="banners" quiet>
+          <StorageBanner />
+          <UpdateBanner airborne={airborne} />
+        </ErrorBoundary>
         <Tabs
           value={nav.effectivePage}
           onValueChange={(value) => nav.setPage(value as AppPageId)}
@@ -361,26 +383,29 @@ export default function App(): React.JSX.Element {
           </div>
         </Tabs>
         <Toaster />
-        <SetupDialog
-          open={setupOpen}
-          onClose={() => setSetupOpen(false)}
-          onConnect={nav.openConnect}
-          {...displaySettingsProps(settings)}
-        />
+        {/* An error in a dialog must not take the pages with it. */}
+        <ErrorBoundary name="dialogs" quiet>
+          <SetupDialog
+            open={setupOpen}
+            onClose={() => setSetupOpen(false)}
+            onConnect={nav.openConnect}
+            {...displaySettingsProps(settings)}
+          />
 
-        <OrphanedFlightDialog
-          flight={orphaned.orphanedFlight}
-          onClose={orphaned.onClose}
-          onResume={orphaned.onResume}
-          onDiscard={orphaned.onDiscard}
-        />
-        <ImportantGsxMenuDialog menu={gsxMenu.menu} open={gsxMenu.open} onDismiss={gsxMenu.onDismiss} />
-        <AtcClearanceDialog
-          clearance={atcClearance.popupOpen ? atcClearance.pending : null}
-          selection={plan.procedureSelection}
-          onAccept={atcClearance.onAccept}
-          onDismiss={atcClearance.onDismiss}
-        />
+          <OrphanedFlightDialog
+            flight={orphaned.orphanedFlight}
+            onClose={orphaned.onClose}
+            onResume={orphaned.onResume}
+            onDiscard={orphaned.onDiscard}
+          />
+          <ImportantGsxMenuDialog menu={gsxMenu.menu} open={gsxMenu.open} onDismiss={gsxMenu.onDismiss} />
+          <AtcClearanceDialog
+            clearance={atcClearance.popupOpen ? atcClearance.pending : null}
+            selection={plan.procedureSelection}
+            onAccept={atcClearance.onAccept}
+            onDismiss={atcClearance.onDismiss}
+          />
+        </ErrorBoundary>
       </SkyGround>
     </FlightTimesContext.Provider>
   )

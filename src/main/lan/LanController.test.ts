@@ -207,6 +207,19 @@ describe('LanController', () => {
     expect(server.starts).toEqual([['192.168.1.136', 8765]])
   })
 
+  it('stays on the home network when a VPN takes the default route later', async () => {
+    const home = { Ethernet: [ipv4('192.168.1.10')] }
+    const { controller, server, setNetwork, setRoute } = setup({ enabled: true }, home)
+    setRoute('192.168.1.10')
+    await controller.sync()
+    // A VPN whose adapter the name list does not know, now the route out.
+    setNetwork({ Mystery0: [ipv4('10.5.0.2')], ...home })
+    setRoute('10.5.0.2')
+    await controller.sync()
+    expect(server.starts).toEqual([['192.168.1.10', 8765]])
+    expect(server.stops).toBe(0)
+  })
+
   it('says there is no private network when there is none', async () => {
     const { controller } = setup({ enabled: true }, {})
     await controller.sync()

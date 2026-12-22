@@ -2,8 +2,8 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import Database from 'better-sqlite3'
-import { afterEach, describe, expect, it } from 'vitest'
-import { backupBeforeFirstSync, backupDatabaseOnLaunch } from './backup'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { backupBeforeFirstSync, backupBeforeUpgrade, backupDatabaseOnLaunch } from './backup'
 
 describe('backupDatabaseOnLaunch', () => {
   let parent: string
@@ -82,6 +82,65 @@ describe('backupDatabaseOnLaunch', () => {
     expect(backups[0]).toBe('winglog-20260103T000000000Z.db')
     expect(backups).not.toContain('winglog-20260101T000000000Z.db')
     expect(backups).not.toContain('winglog-20260102T000000000Z.db')
+  })
+})
+
+describe('backupBeforeUpgrade', () => {
+  let parent: string
+  afterEach(() => {
+    vi.restoreAllMocks()
+    rmSync(parent, { recursive: true, force: true })
+  })
+
+  function freshDb(): { dbPath: string; backupsDir: string } {
+    parent = mkdtempSync(join(tmpdir(), 'winglog-upgrade-backup-'))
+    const dbPath = join(parent, 'winglog.db')
+    const sqlite = new Database(dbPath)
+    sqlite.exec('create table flight (id integer primary key)')
+    sqlite.close()
+    return { dbPath, backupsDir: join(parent, 'backups') }
+  }
+
+  const later = (): Promise<unknown> => new Promise((resolve) => setTimeout(resolve, 5))
+
+  it('keeps the copy from before an update through any number of later launches', async () => {
+    const { dbPath, backupsDir } = freshDb()
+    backupBeforeUpgrade(dbPath, backupsDir)
+    for (let launch = 0; launch < 8; launch++) {
+      await later()
+      backupDatabaseOnLaunch(dbPath, backupsDir)
+    }
+
+    const names = readdirSync(backupsDir)
+    expect(names.filter((name) => name.startsWith('before-upgrade-'))).toHaveLength(1)
+    expect(names.filter((name) => name.startsWith('winglog-'))).toHaveLength(5)
+  })
+
+  it('keeps only the newest three, so an update that keeps failing cannot fill the disk', async () => {
+    const { dbPath, backupsDir } = freshDb()
+    for (let launch = 0; launch < 5; launch++) {
+      backupBeforeUpgrade(dbPath, backupsDir)
+      await later()
+    }
+
+    expect(readdirSync(backupsDir)).toHaveLength(3)
+  })
+
+  it('leaves nothing behind when the copy cannot be finished, and prunes no good one', () => {
+    const { dbPath, backupsDir } = freshDb()
+    mkdirSync(backupsDir)
+    writeFileSync(join(backupsDir, 'winglog-20260101T000000000Z.db'), 'good')
+    vi.spyOn(Database.prototype, 'prepare').mockReturnValueOnce({
+      run: (target: string) => {
+        writeFileSync(target, 'half')
+        writeFileSync(`${target}-journal`, '')
+        throw new Error('database or disk is full')
+      }
+    } as never)
+
+    expect(() => backupDatabaseOnLaunch(dbPath, backupsDir, 1)).toThrow('disk is full')
+
+    expect(readdirSync(backupsDir)).toEqual(['winglog-20260101T000000000Z.db'])
   })
 })
 

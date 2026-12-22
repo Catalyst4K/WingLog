@@ -310,7 +310,8 @@
         "offline": "Non raggiungibile, riprovo",
         "wrong-code": "Codice errato",
         "certificate-changed": "Certificato cambiato",
-        "unpaired": "Non associato"
+        "unpaired": "Non associato",
+        "unreachable": "Impossibile raggiungere il PC del simulatore"
       },
       "refused": {
         "certificate-changed": "Il certificato di sicurezza del PC del simulatore è cambiato da quando questo computer è stato associato. Se WingLog sul PC del simulatore è stato reinstallato o se i suoi dati sono stati azzerati, associa di nuovo. Altrimenti, qualcosa sulla tua rete potrebbe spacciarsi per il PC del simulatore."
@@ -319,7 +320,10 @@
       "versionProblem": {
         "update-this-computer": "WingLog su questo computer è più vecchio di quello sul PC del simulatore, quindi libretto e flotta non vengono allineati. Aggiorna WingLog su questo computer.",
         "update-sim-pc": "WingLog sul PC del simulatore è più vecchio di quello su questo computer, quindi libretto e flotta non vengono allineati. Aggiorna WingLog sul PC del simulatore."
-      }
+      },
+      "unreachableHelp": "Controlla che l’indirizzo sia quello mostrato dal PC del simulatore, che i due computer siano sulla stessa rete e che il firewall del PC del simulatore consenta WingLog. Su un Mac, consenti WingLog in Impostazioni di Sistema → Privacy e sicurezza → Rete locale.",
+      "offlineHelp": "Controlla che WingLog sia aperto sul PC del simulatore. Se l’indirizzo di quel PC è cambiato (lo mostra Dispositivi su quel PC), dimenticalo qui e aggiungilo di nuovo.",
+      "notSaved": "Non è stato possibile salvare l’associazione su questo computer: dovrai associare di nuovo dopo aver chiuso WingLog."
     },
     "twin": {
       "notReachable": "Non raggiungibile sulla tua rete domestica.",
@@ -434,7 +438,8 @@
         "offline": "non raggiungibile",
         "unpaired": "non associato",
         "wrong-code": "non associato",
-        "certificate-changed": "certificato cambiato"
+        "certificate-changed": "certificato cambiato",
+        "unreachable": "nessuna risposta"
       },
       "simPcUnpaired": "Nessun PC del simulatore associato",
       "simPcNoSim": "Connesso al PC del simulatore; il suo simulatore non è in esecuzione",
@@ -635,7 +640,9 @@
       "hours": "{{hours}} h",
       "flights_one": "{{figure}} volo",
       "flights_other": "{{figure}} voli"
-    }
+    },
+    "scheduledToo_one": "Verrà eliminato anche il suo {{count}} volo programmato.",
+    "scheduledToo_other": "Verranno eliminati anche i suoi {{count}} voli programmati."
   },
   "clientEmpty": {
     "unpaired": "Flotta e libretto arrivano dal PC del simulatore una volta associato questo computer.",

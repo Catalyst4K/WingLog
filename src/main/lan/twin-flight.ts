@@ -37,10 +37,10 @@ export interface FlightControl {
   fly(uuid: string): void
   /** Starts tracking a planned flight now. */
   start(uuid: string): void
-  /** Finishes and saves the flight being tracked. */
-  finish(): void
-  /** Stops tracking the flight in progress without saving it. */
-  stop(): void
+  /** Finishes and saves the flight being tracked; with a uuid, only when that is the flight. */
+  finish(uuid?: string): void
+  /** Stops tracking the flight in progress without saving it; with a uuid, only when that is the flight. */
+  stop(uuid?: string): void
   /** Cancels a planned flight: it is abandoned and auto-start is disarmed. Refuses a flight that is not planned, as fly and start do. */
   cancel(uuid: string): void
   /**
@@ -199,6 +199,17 @@ export function flightControl(deps: FlightControlDeps): FlightControl {
     }
   }
   /**
+   * A Finish or Stop the Mac sent again after a lost answer must not end a flight that has started since.
+   *
+   * @param uuid The flight the twin meant; none from a twin that does not know it.
+   * @throws When another flight is the one being tracked.
+   */
+  function refuseAnother(uuid: string | undefined): void {
+    if (uuid !== undefined && trackingController.getActive() && !isTracked(uuid)) {
+      throw new LookupRefusal('not-tracked', 'The flight is not the one being tracked')
+    }
+  }
+  /**
    * @param uuid A flight's uuid.
    * @returns True when it is the flight being tracked now.
    */
@@ -238,8 +249,14 @@ export function flightControl(deps: FlightControlDeps): FlightControl {
       deps.releaseReplay()
     },
     startFree: (request) => acceptFreeFlight(deps, request),
-    finish: () => trackingController.finish(),
-    stop: () => trackingController.stop(),
+    finish(uuid) {
+      refuseAnother(uuid)
+      trackingController.finish()
+    },
+    stop(uuid) {
+      refuseAnother(uuid)
+      trackingController.stop()
+    },
     setDestination(uuid, icao) {
       requireTracked(uuid)
       trackingController.setDestination(icao)
@@ -252,6 +269,8 @@ export function flightControl(deps: FlightControlDeps): FlightControl {
       // A Cancel the Mac sent again because the first answer was lost: the flight is already deleted here, which is what was asked.
       const id = getFlightIdByUuid(db, uuid)
       if (id !== undefined && getLiveFlight(db, id) === undefined) return
+      // Never the flight being tracked, whatever its status says: a wrong clock elsewhere must not get it deleted from under the tracking.
+      if (isTracked(uuid)) throw new LookupRefusal('not-planned', 'The flight is being tracked')
       // Only a planned flight: abandoning deletes a flight's track points for good and the deletion syncs to every computer (audit M9).
       abandonFlight(db, plannedFlight(uuid).id)
       deps.scheduleBackgroundSync?.()
@@ -294,8 +313,10 @@ export function twinFlightQueries(
   return {
     'flight.fly': (uuid) => then(() => control.fly(uuidArg(uuid))),
     'flight.start': (uuid) => then(() => control.start(uuidArg(uuid))),
-    'flight.finish': () => then(() => control.finish()),
-    'flight.stop': () => then(() => control.stop()),
+    'flight.finish': (uuid) =>
+      then(() => control.finish(uuid === undefined || uuid === null ? undefined : uuidArg(uuid))),
+    'flight.stop': (uuid) =>
+      then(() => control.stop(uuid === undefined || uuid === null ? undefined : uuidArg(uuid))),
     'flight.cancel': (uuid) => then(() => control.cancel(uuidArg(uuid))),
     'flight.startFree': (request) => {
       const uuid = control.startFree(freeFlightRequestArg(request))

@@ -314,7 +314,8 @@
         "offline": "Inacessível, tentando novamente",
         "wrong-code": "Código incorreto",
         "certificate-changed": "Certificado alterado",
-        "unpaired": "Não pareado"
+        "unpaired": "Não pareado",
+        "unreachable": "Não foi possível acessar o PC do simulador"
       },
       "refused": {
         "certificate-changed": "O certificado de segurança do PC do simulador mudou desde o pareamento. Se o WingLog foi reinstalado nesse PC ou os dados foram redefinidos, faça o pareamento novamente. Caso contrário, outro dispositivo na rede pode estar se passando pelo PC do simulador."
@@ -323,7 +324,10 @@
       "versionProblem": {
         "update-this-computer": "A versão do WingLog neste computador é anterior à do PC do simulador. O diário de bordo e a frota não estão sendo sincronizados. Atualize o WingLog neste computador.",
         "update-sim-pc": "A versão do WingLog no PC do simulador é anterior à deste computador. O diário de bordo e a frota não estão sendo sincronizados. Atualize o WingLog no PC do simulador."
-      }
+      },
+      "unreachableHelp": "Verifique se o endereço é o que o PC do simulador mostra, se os dois computadores estão na mesma rede e se o firewall do PC do simulador permite o WingLog. No Mac, permita o WingLog em Ajustes do Sistema → Privacidade e Segurança → Rede Local.",
+      "offlineHelp": "Verifique se o WingLog está aberto no PC do simulador. Se o endereço do PC do simulador mudou (ele aparece em Dispositivos nesse PC), esqueça-o aqui e adicione-o novamente.",
+      "notSaved": "Não foi possível salvar o pareamento neste computador; será preciso parear novamente depois de fechar o WingLog."
     },
     "twin": {
       "notReachable": "Inacessível na rede doméstica.",
@@ -438,7 +442,8 @@
         "offline": "inacessível",
         "unpaired": "não pareado",
         "wrong-code": "não pareado",
-        "certificate-changed": "certificado alterado"
+        "certificate-changed": "certificado alterado",
+        "unreachable": "sem resposta"
       },
       "simPcUnpaired": "Nenhum PC do simulador pareado",
       "simPcNoSim": "Conectado ao PC do simulador. O simulador não está em execução.",
@@ -641,7 +646,10 @@
       "flights_one": "{{figure}} voo",
       "flights_many": "{{figure}} voos",
       "flights_other": "{{figure}} voos"
-    }
+    },
+    "scheduledToo_one": "O {{count}} voo agendado dela também será excluído.",
+    "scheduledToo_other": "Os {{count}} voos agendados dela também serão excluídos.",
+    "scheduledToo_many": "Os {{count}} voos agendados dela também serão excluídos."
   },
   "clientEmpty": {
     "unpaired": "Sua frota e seu diário de bordo serão transferidos do PC do simulador após o pareamento.",

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import type { Aircraft, DispatchOfp, FleetStats, Flight, ProcedureSelection } from '@shared/ipc'
@@ -630,24 +630,28 @@ describe('DispatchView', () => {
   describe('generating a plan', () => {
     it('prefills a scheduled departure and attaches its UUID when Fly saves the generated OFP', async () => {
       const departure = '2031-04-05T07:30:00.000Z'
-      const api = createWinglog({ aircraftList: vi.fn().mockResolvedValue([makeAircraft()]) })
+      const held = {
+        id: 123,
+        uuid: 'scheduled-uuid',
+        aircraftId: 1,
+        depIcao: 'EGLL',
+        arrIcao: 'EDDF',
+        flightNumber: '02',
+        scheduledOutUtc: departure,
+        flightUuid: null,
+        state: 'fly-now' as const
+      }
+      const api = createWinglog({
+        aircraftList: vi.fn().mockResolvedValue([makeAircraft()]),
+        scheduleList: vi.fn().mockResolvedValue([held])
+      })
       window.winglog = api
       const user = userEvent.setup()
       render(
         <Harness
           scheduled={{
             operatorIcao: 'TAX',
-            flight: {
-              id: 123,
-              uuid: 'scheduled-uuid',
-              aircraftId: 1,
-              depIcao: 'EGLL',
-              arrIcao: 'EDDF',
-              flightNumber: '02',
-              scheduledOutUtc: departure,
-              flightUuid: null,
-              state: 'fly-now'
-            }
+            flight: held
           }}
         />
       )
@@ -668,6 +672,54 @@ describe('DispatchView', () => {
           expect.objectContaining({ scheduledFlightUuid: 'scheduled-uuid', aircraftId: 1 })
         )
       )
+    })
+
+    it('plans without the schedule link when its row was changed or deleted after Fly now', async () => {
+      const departure = '2031-04-05T07:30:00.000Z'
+      const held = {
+        id: 123,
+        uuid: 'scheduled-uuid',
+        aircraftId: 1,
+        depIcao: 'EGLL',
+        arrIcao: 'EDDF',
+        flightNumber: '02',
+        scheduledOutUtc: departure,
+        flightUuid: null,
+        state: 'fly-now' as const
+      }
+      const api = createWinglog({
+        aircraftList: vi.fn().mockResolvedValue([makeAircraft()]),
+        // The destination was changed on the Schedule while Dispatch still held the old row.
+        scheduleList: vi.fn().mockResolvedValue([{ ...held, arrIcao: 'EGPH' }])
+      })
+      window.winglog = api
+      const user = userEvent.setup()
+      render(
+        <Harness
+          scheduled={{
+            operatorIcao: 'TAX',
+            flight: held
+          }}
+        />
+      )
+      const generate = await screen.findByRole('button', { name: 'Generate…' })
+      await waitFor(() => expect(generate).toBeEnabled())
+      await user.click(generate)
+      expect(api.dispatchGenerateOfp).toHaveBeenCalledWith(
+        expect.objectContaining({
+          origIcao: 'EGLL',
+          destIcao: 'EDDF',
+          flightNumber: '02',
+          airlineIcao: 'TAX'
+        })
+      )
+      await user.click(await screen.findByRole('button', { name: 'Fly' }))
+      await waitFor(() =>
+        expect(api.flightCreate).toHaveBeenCalledWith(
+          expect.objectContaining({ aircraftId: 1, arrIcao: 'EDDF' })
+        )
+      )
+      expect(vi.mocked(api.flightCreate).mock.calls[0][0].scheduledFlightUuid).toBeUndefined()
     })
 
     it('generates a plan, shows a success toast, and toggles the loading label', async () => {
@@ -1041,6 +1093,87 @@ describe('DispatchView', () => {
 
       expect(await screen.findByText('Flying')).toBeInTheDocument()
       expect(heading()).toBeInTheDocument()
+    })
+  })
+
+  describe('data from another computer', () => {
+    it('reads the last-parked stands again with the other lists', async () => {
+      let change: () => void = () => {}
+      const fleetListLastParked = vi.fn().mockResolvedValue([])
+      window.winglog = createWinglog({
+        fleetListLastParked,
+        onDataChanged: vi.fn((listener: () => void) => {
+          change = listener
+          return () => undefined
+        })
+      })
+      render(<Harness />)
+      await waitFor(() => expect(fleetListLastParked).toHaveBeenCalled())
+      const before = fleetListLastParked.mock.calls.length
+      act(change)
+      await waitFor(() => expect(fleetListLastParked.mock.calls.length).toBeGreaterThan(before))
+    })
+  })
+
+  describe('the aircraft of a plan', () => {
+    const second = () => makeAircraft({ id: 2, registration: 'G-EFGH' })
+
+    it('keeps the aircraft picked in the plan form when Dispatch is left and opened again', async () => {
+      const flightCreate = vi.fn().mockResolvedValue(makeFlight())
+      window.winglog = createWinglog({
+        aircraftList: vi.fn().mockResolvedValue([makeAircraft(), second()]),
+        dispatchFetchOfp: vi.fn().mockResolvedValue(makeOfp({ matchedAircraftId: 1 })),
+        flightCreate,
+        trackingGetActive: vi.fn().mockResolvedValue(null),
+        flightList: vi.fn().mockResolvedValue([])
+      })
+      const user = userEvent.setup()
+      function Tabbed(): React.JSX.Element {
+        const [ofp, setOfp] = useState<DispatchOfp | null>(null)
+        const [shown, setShown] = useState(true)
+        return (
+          <>
+            <button onClick={() => setShown((was) => !was)}>switch tab</button>
+            {shown && <Harness initialOfp={ofp} onOfpChangeSpy={setOfp} />}
+          </>
+        )
+      }
+      render(<Tabbed />)
+      await user.click(selectTriggerNear('Aircraft'))
+      await user.click(await screen.findByRole('option', { name: /G-EFGH/ }))
+      await user.click(screen.getByRole('button', { name: 'Fetch latest OFP' }))
+      await screen.findByRole('button', { name: 'Fly' })
+      await user.click(screen.getByRole('button', { name: 'switch tab' }))
+      await user.click(screen.getByRole('button', { name: 'switch tab' }))
+      await user.click(await screen.findByRole('button', { name: 'Fly' }))
+      await waitFor(() =>
+        expect(flightCreate).toHaveBeenCalledWith(expect.objectContaining({ aircraftId: 2 }))
+      )
+    })
+
+    it('follows the next plan’s match rather than keeping the last one', async () => {
+      const dispatchFetchOfp = vi
+        .fn()
+        .mockResolvedValueOnce(makeOfp({ matchedAircraftId: 1 }))
+        .mockResolvedValueOnce(makeOfp({ ofpId: 'next', matchedAircraftId: 2 }))
+      const flightCreate = vi.fn().mockResolvedValue(makeFlight())
+      window.winglog = createWinglog({
+        aircraftList: vi.fn().mockResolvedValue([makeAircraft(), second()]),
+        dispatchFetchOfp,
+        flightCreate,
+        trackingGetActive: vi.fn().mockResolvedValue(null),
+        flightList: vi.fn().mockResolvedValue([])
+      })
+      const user = userEvent.setup()
+      render(<Harness />)
+      await user.click(screen.getByRole('button', { name: 'Fetch latest OFP' }))
+      await screen.findByRole('button', { name: 'Fly' })
+      await user.click(screen.getByRole('button', { name: 'Fetch latest OFP' }))
+      await waitFor(() => expect(dispatchFetchOfp).toHaveBeenCalledTimes(2))
+      await user.click(screen.getByRole('button', { name: 'Fly' }))
+      await waitFor(() =>
+        expect(flightCreate).toHaveBeenCalledWith(expect.objectContaining({ aircraftId: 2 }))
+      )
     })
   })
 

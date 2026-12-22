@@ -13,6 +13,8 @@ interface Props {
   name: string
   /** When this changes the guarded part is drawn again: moving to another page clears the failure of the one left. */
   resetKey?: string
+  /** Shows nothing in place of the part that failed: for a dialog or a banner, which has no place of its own to say it in. */
+  quiet?: boolean
   children: ReactNode
 }
 
@@ -64,6 +66,7 @@ export class ErrorBoundary extends Component<Props, State> {
   }
 
   render(): ReactNode {
-    return this.state.failed ? <Failed /> : this.props.children
+    if (!this.state.failed) return this.props.children
+    return this.props.quiet ? null : <Failed />
   }
 }

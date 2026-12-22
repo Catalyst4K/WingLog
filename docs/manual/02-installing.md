@@ -38,18 +38,23 @@ installer over the old one. Nothing installs unless you press the button.
 
 ## Where your data lives
 
-Everything is in one database file in your Windows user folder:
-`%APPDATA%\WingLog\winglog.db`. Paste `%APPDATA%\WingLog` into File Explorer's address bar to
-open the folder.
+Everything is in one database file, `winglog.db`, in a folder of your own:
+
+- **Windows:** `%APPDATA%\WingLog`. Paste that into File Explorer's address bar to open it.
+- **Mac:** `~/Library/Application Support/winglog`. In Finder, choose **Go → Go to Folder** and
+  paste that.
 
 - **Automatic backups.** Each time WingLog starts, it saves a copy of the database in the
-  `backups` folder next to it, keeping the five most recent.
-- **Logs.** If something goes wrong, `logs\main.log` in the same folder is what to attach to a bug
-  report.
+  `backups` folder next to it, keeping the five most recent. A copy made just before an update
+  changes the database is named `before-upgrade-…` and is kept apart (the last three), as is one
+  made before the first sync with another computer or a cloud account.
+- **Logs.** If something goes wrong, attach `main.log` to a bug report. On Windows it is in the
+  `logs` folder next to the database; on a Mac it is in `~/Library/Logs/winglog`.
 - **Exports.** To keep a copy of your fleet and logbook in a portable form, use
   **Settings → Import and export → Export** (see [Settings](12-settings.md)).
 
 ## Uninstalling
 
-Use **Settings → Apps** in Windows. Your database is left in place in case you reinstall; delete
-the `%APPDATA%\WingLog` folder as well if you want it gone.
+Use **Settings → Apps** in Windows, or drag WingLog from Applications to the Bin on a Mac. Your
+database is left in place in case you reinstall; delete its folder (above) as well if you want it
+gone.

@@ -55,6 +55,7 @@ export function useDispatchLists(): DispatchLists {
         .aircraftList()
         .then((list) => setAircraft(list.filter((a) => !isRetired(a))))
     )
+    runAsync('DispatchView fleetListLastParked', winglogApi().fleetListLastParked().then(setLastParked))
     runAsync('DispatchView logbookFleetStats', winglogApi().logbookFleetStats().then(setFleetStats))
     runAsync('DispatchView flightList', winglogApi().flightList().then(setPastFlights))
   }
@@ -196,6 +197,28 @@ export function planRequest(form: PlanForm, selected: Aircraft): DispatchOpenSim
     departure: form.departureUtc ? toSimBriefDeparture(form.departureUtc) : null,
     extra: dispatchOptionsToUrlParams(form.dispatchOptions)
   }
+}
+
+/**
+ * The scheduled flight a new flight is linked to. The row is read again, since it may have been edited or deleted on the Schedule after
+ * Fly now: a row that no longer says this aircraft and route is left alone, and the flight is planned without it.
+ *
+ * @param uuid The row Fly now filled Dispatch from, if any.
+ * @param input The flight about to be planned.
+ * @returns The row's uuid, when it still matches.
+ */
+export async function scheduledUuidFor(
+  uuid: string | undefined,
+  input: NewFlight
+): Promise<string | undefined> {
+  if (!uuid) return undefined
+  const row = (await winglogApi().scheduleList()).find((scheduled) => scheduled.uuid === uuid)
+  const matches =
+    row?.state === 'fly-now' &&
+    row.aircraftId === input.aircraftId &&
+    row.depIcao === input.depIcao &&
+    row.arrIcao === input.arrIcao
+  return matches ? uuid : undefined
 }
 
 /**

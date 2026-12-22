@@ -49,7 +49,7 @@ function timesOf(values: RowValues, raw: unknown, units: FieldUnits, updatedAt: 
  * @param b Another.
  * @returns Now, or just after whichever of the two is later than now, so the row beats both copies wherever only the row's time is compared.
  */
-function laterThan(a: string, b: string): string {
+export function laterThan(a: string, b: string): string {
   const after = (time: string): number => Date.parse(time) + 1 || 0
   return new Date(Math.max(Date.now(), after(a), after(b))).toISOString()
 }

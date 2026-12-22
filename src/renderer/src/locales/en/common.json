@@ -307,12 +307,16 @@
         "offline": "Not reachable, trying again",
         "wrong-code": "Wrong code",
         "certificate-changed": "Certificate changed",
-        "unpaired": "Not paired"
+        "unpaired": "Not paired",
+        "unreachable": "Couldn’t reach the sim PC"
       },
       "refused": {
         "certificate-changed": "The sim PC’s security certificate has changed since this computer paired. If WingLog on the sim PC was reinstalled or its data reset, pair again. If not, something on your network may be pretending to be the sim PC."
       },
       "badAddress": "Can’t use “{{address}}”. Enter the sim PC’s home network address, in numbers, with its port, such as 192.168.1.20:5051.",
+      "unreachableHelp": "Check that the address is the one the sim PC shows, that both computers are on the same network, and that the sim PC’s firewall allows WingLog. On a Mac, allow WingLog under System Settings → Privacy & Security → Local Network.",
+      "offlineHelp": "Check that WingLog is running on the sim PC. If the sim PC’s address has changed (Devices on the sim PC shows it), forget it here and add it again.",
+      "notSaved": "The pairing couldn’t be saved on this computer, so you’ll need to pair again after closing WingLog.",
       "versionProblem": {
         "update-this-computer": "This computer’s WingLog is older than the sim PC’s, so the logbook and fleet are not being kept in step. Update WingLog on this computer.",
         "update-sim-pc": "The sim PC’s WingLog is older than this computer’s, so the logbook and fleet are not being kept in step. Update WingLog on the sim PC."
@@ -431,7 +435,8 @@
         "offline": "not reachable",
         "unpaired": "not paired",
         "wrong-code": "not paired",
-        "certificate-changed": "certificate changed"
+        "certificate-changed": "certificate changed",
+        "unreachable": "no answer"
       },
       "simPcUnpaired": "No sim PC paired",
       "simPcNoSim": "Connected to the sim PC; its sim isn't running",
@@ -616,6 +621,8 @@
       "description": "This cannot be undone.",
       "confirmLabel": "Delete aircraft"
     },
+    "scheduledToo_one": "Its {{count}} scheduled flight will be deleted too.",
+    "scheduledToo_other": "Its {{count}} scheduled flights will be deleted too.",
     "confirmRetire": {
       "title": "Retire {{registration}}?",
       "description": "It moves to the Retired list and can’t be picked for new flights. Its history stays, and you can un-retire it later.",

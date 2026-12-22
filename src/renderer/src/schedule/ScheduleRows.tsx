@@ -224,6 +224,15 @@ function Actions(props: {
       </Button>
     )
   }
+  const remove = asyncHandler('Delete scheduled flight', () => actions.onDelete(row, plane))
+  // The flight it names may never arrive: the row can still be got rid of.
+  if (row.state === 'flight-not-synced') {
+    return (
+      <div className={cn('flex items-center gap-2', QUIET_ACTIONS_CLASS)}>
+        <RowMenu onDelete={remove} />
+      </div>
+    )
+  }
   if (row.state !== 'fly-now') return null
   return (
     <div className={cn('flex items-center gap-2', QUIET_ACTIONS_CLASS)}>
@@ -234,15 +243,12 @@ function Actions(props: {
       >
         {t('schedule.fly')}
       </Button>
-      <RowMenu
-        onEdit={() => actions.onEdit(row)}
-        onDelete={asyncHandler('Delete scheduled flight', () => actions.onDelete(row, plane))}
-      />
+      <RowMenu onEdit={() => actions.onEdit(row)} onDelete={remove} />
     </div>
   )
 }
 
-function RowMenu(props: { onEdit: () => void; onDelete: () => void }): React.JSX.Element {
+function RowMenu(props: { onEdit?: () => void; onDelete: () => void }): React.JSX.Element {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const pick = (action: () => void) => () => {
@@ -257,10 +263,14 @@ function RowMenu(props: { onEdit: () => void; onDelete: () => void }): React.JSX
         </Button>
       </PopoverTrigger>
       <PopoverContent align="end" className="flex w-max min-w-40 flex-col p-1">
-        <Button variant="ghost" size="sm" className="justify-start" onClick={pick(props.onEdit)}>
-          {t('schedule.editMenu')}
-        </Button>
-        <div className="my-1 h-px bg-border" />
+        {props.onEdit && (
+          <>
+            <Button variant="ghost" size="sm" className="justify-start" onClick={pick(props.onEdit)}>
+              {t('schedule.editMenu')}
+            </Button>
+            <div className="my-1 h-px bg-border" />
+          </>
+        )}
         <Button
           variant="ghost"
           size="sm"
