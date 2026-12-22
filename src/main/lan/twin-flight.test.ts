@@ -286,6 +286,14 @@ describe('what a twin may make the sim PC do with a flight', () => {
     }
   )
 
+  it('refuses to cancel the flight being tracked even if its row says planned, as a wrong clock elsewhere could once make it', () => {
+    const flight = planned()
+    tracking.getActive.mockReturnValue({ flightId: flight.id } as never)
+    expect(() => control().cancel(flight.uuid)).toThrow('being tracked')
+    expect(getLiveFlight(db, flight.id)).toBeDefined()
+    tracking.getActive.mockReturnValue(undefined)
+  })
+
   describe('a free flight started from a second computer', () => {
     const SIM = {
       simRegistration: 'G-SIMA',

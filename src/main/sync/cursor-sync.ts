@@ -13,7 +13,6 @@ import {
   getPushCursor,
   listChangesAfter,
   localUpdatedAt,
-  markOrigin,
   noteSeenFromPeer,
   setPeerEpoch,
   setPullCursor,
@@ -23,7 +22,8 @@ import type { WingLogDb } from '../db/client'
 import { SYNC_TABLES, type SyncRow, type SyncTable } from '../backend/sync-client'
 import {
   applyPulledRow,
-  keepRowAhead,
+  isRefusedForNow,
+  keepRowForLater,
   linkPulledReplacements,
   logSyncEvent,
   serializeChange,
@@ -34,7 +34,7 @@ import {
   type SyncTableResult
 } from './sync-engine'
 import { timeSlicer } from './time-slice'
-import { retryDeferredRows } from './deferred-rows'
+import { markFromPeer, retryDeferredRows } from './deferred-rows'
 import { clearDeferredRows } from '../db/sync-deferred-repo'
 
 /** What this database knows of a peer's counter, sent with a pull (review of M8): the highest number it has shown, and its epoch. */
@@ -168,14 +168,13 @@ function applyPageRow(
   const outcome = applyPulledRow(db, table, row)
   if (!outcome.ok) {
     result.skipped.push(row.uuid)
-    // A row refused only for a time ahead of this computer's clock is kept and tried again: the cursor moves past it (step 23).
-    if (outcome.isAheadOfClock) keepRowAhead(db, dbPath, peer, table, row, 'pull')
+    // A row that can be taken later is kept and tried again: the cursor moves past it (step 23).
+    if (isRefusedForNow(outcome))
+      keepRowForLater(db, dbPath, peer, table, row, { outcome, direction: 'pull' })
     else logSyncEvent(dbPath, { direction: 'pull', table, uuid: row.uuid, reason: outcome.error })
   } else if (outcome.applied) {
     result.pulled++
-    // Marked on the uuid the row was written under: a flight or aircraft merged into one already here counts under the local uuid.
-    // Unless a go-around only this computer has was kept: that change goes back to the peer too (sync-engine.ts's ApplyResult.keptLocal).
-    if (!outcome.keptLocal) markOrigin(db, table, outcome.uuid, peer)
+    markFromPeer(db, table, row, outcome, peer)
   } else if (!isSameTime(localUpdatedAt(db, table, outcome.uuid), row.updatedAt)) {
     result.rejected.push(row.uuid)
     logSyncEvent(dbPath, {

@@ -9,13 +9,16 @@
  * Opening the live database and vacuuming into the backup path replays the WAL first,
  * producing one consistent file.
  */
-import { existsSync, mkdirSync, readdirSync, unlinkSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import Database from 'better-sqlite3'
 
 const BACKUP_FILENAME_PREFIX = 'winglog-'
 const BACKUP_FILENAME_SUFFIX = '.db'
 const DEFAULT_KEEP = 5
+const UPGRADE_FILENAME_PREFIX = 'before-upgrade-'
+/** Copies kept from before an update changed the database's shape. More than one, so an update that keeps failing cannot use up the room. */
+const UPGRADE_KEEP = 3
 
 /**
  * Writes a timestamped snapshot of `dbPath` into `backupsDir`, then prunes older snapshots
@@ -27,6 +30,27 @@ const DEFAULT_KEEP = 5
  * @param keep How many snapshots to keep.
  */
 export function backupDatabaseOnLaunch(dbPath: string, backupsDir: string, keep = DEFAULT_KEEP): void {
+  snapshot(dbPath, backupsDir, BACKUP_FILENAME_PREFIX, keep)
+}
+
+/**
+ * The launch's snapshot when this version is about to change the database's shape. It is kept apart from the everyday ones, so a few more
+ * launches don't push out the last copy the version before can read.
+ *
+ * @param dbPath The live database.
+ * @param backupsDir Where snapshots go.
+ */
+export function backupBeforeUpgrade(dbPath: string, backupsDir: string): void {
+  snapshot(dbPath, backupsDir, UPGRADE_FILENAME_PREFIX, UPGRADE_KEEP)
+}
+
+/**
+ * @param dbPath The live database; nothing happens when there is none.
+ * @param backupsDir Where snapshots go.
+ * @param prefix What the snapshot's name starts with.
+ * @param keep How many of that name to keep.
+ */
+function snapshot(dbPath: string, backupsDir: string, prefix: string, keep: number): void {
   if (!existsSync(dbPath)) return
 
   mkdirSync(backupsDir, { recursive: true })
@@ -35,31 +59,45 @@ export function backupDatabaseOnLaunch(dbPath: string, backupsDir: string, keep 
   // digits and dashes no longer lexically sorts the same as it chronologically orders
   // ('-' sorts before '0' in ASCII), which is what pruneOldBackups relies on below.
   const timestamp = new Date().toISOString().replace(/[-:.]/g, '')
-  const target = join(backupsDir, `${BACKUP_FILENAME_PREFIX}${timestamp}${BACKUP_FILENAME_SUFFIX}`)
+  vacuumInto(dbPath, join(backupsDir, `${prefix}${timestamp}${BACKUP_FILENAME_SUFFIX}`))
+  pruneOldBackups(backupsDir, prefix, keep)
+}
 
+/**
+ * Writes a copy of the database under another name and renames it when it is whole: a copy cut short (a full disk) must not be left looking
+ * like a backup, where it would push a good one out.
+ *
+ * @param dbPath The live database.
+ * @param target The finished copy's path.
+ */
+function vacuumInto(dbPath: string, target: string): void {
+  const unfinished = `${target}.part`
   // Opened read-write, not readonly, so any content still sitting in the WAL is replayed
   // before the snapshot is taken rather than relying on VACUUM INTO's read-only WAL support.
   const sqlite = new Database(dbPath)
   try {
     // Bound rather than interpolated: userData paths can legitimately contain a quote, and
     // VACUUM INTO takes an expression, so a parameter is valid here.
-    sqlite.prepare('VACUUM INTO ?').run(target)
+    sqlite.prepare('VACUUM INTO ?').run(unfinished)
+    renameSync(unfinished, target)
+  } catch (error) {
+    for (const leftover of [unfinished, `${unfinished}-journal`]) rmSync(leftover, { force: true })
+    throw error
   } finally {
     sqlite.close()
   }
-
-  pruneOldBackups(backupsDir, keep)
 }
 
 /**
- * Deletes all but the newest `keep` snapshots.
+ * Deletes all but the newest `keep` snapshots of one kind.
  *
  * @param backupsDir Where snapshots go.
+ * @param prefix What the kind's names start with.
  * @param keep How many of the newest to keep.
  */
-function pruneOldBackups(backupsDir: string, keep: number): void {
+function pruneOldBackups(backupsDir: string, prefix: string, keep: number): void {
   const backups = readdirSync(backupsDir)
-    .filter((name) => name.startsWith(BACKUP_FILENAME_PREFIX) && name.endsWith(BACKUP_FILENAME_SUFFIX))
+    .filter((name) => name.startsWith(prefix) && name.endsWith(BACKUP_FILENAME_SUFFIX))
     .sort()
   const toDelete = backups.slice(0, Math.max(0, backups.length - keep))
   for (const name of toDelete) {
@@ -79,11 +117,6 @@ export function backupBeforeFirstSync(dbPath: string, backupsDir: string): strin
   if (!existsSync(dbPath)) return null
   mkdirSync(backupsDir, { recursive: true })
   const target = join(backupsDir, `before-first-sync-${new Date().toISOString().replace(/[-:.]/g, '')}.db`)
-  const sqlite = new Database(dbPath)
-  try {
-    sqlite.prepare('VACUUM INTO ?').run(target)
-  } finally {
-    sqlite.close()
-  }
+  vacuumInto(dbPath, target)
   return target
 }

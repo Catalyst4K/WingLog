@@ -6,8 +6,8 @@ import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createAircraft } from '../db/aircraft-repo'
 import { createDb, type WingLogDb } from '../db/client'
-import { createFlight } from '../db/flight-repo'
-import { aircraft, flight, syncChange } from '../db/schema'
+import { createFlight, deleteFlight } from '../db/flight-repo'
+import { aircraft, flight, syncChange, trackPoint } from '../db/schema'
 import { getKnownCounter, getPullCursor, getPushCursor, markOrigin } from '../db/sync-change-repo'
 import { countDeferredRows } from '../db/sync-deferred-repo'
 import type { SyncRow, SyncTable } from '../backend/sync-client'
@@ -16,6 +16,32 @@ import { applyPulledRow, serializeChange } from './sync-engine'
 
 /** Later than any row made while the tests run, yet inside the day a peer's row time may be ahead of the clock (`checkedPeerTime`). */
 const SOON = new Date(Date.now() + 3_600_000).toISOString()
+
+/** One recorded point of a flight's track. */
+function point(flightId: number): typeof trackPoint.$inferInsert {
+  return {
+    flightId,
+    tsUtc: '2026-11-01T10:00:00.000Z',
+    latitude: 51.47,
+    longitude: -0.45,
+    altitudeM: 100,
+    altitudeAglM: 0,
+    indicatedAirspeedMs: 70,
+    groundSpeedMs: 70,
+    verticalSpeedMs: 0,
+    headingTrueDeg: 270,
+    pitchDeg: 0,
+    bankDeg: 0,
+    phase: 'climb',
+    onGround: false,
+    fuelKg: 5000,
+    gForce: 1,
+    windSpeedMs: 0,
+    windDirectionDeg: 0,
+    resumeSegment: 0,
+    simRate: 1
+  }
+}
 
 /** A peer that behaves like the Worker: every write takes the next number, last write wins, and a pull is a page after a cursor. */
 class FakePeer implements PagedSyncClient {
@@ -342,7 +368,7 @@ describe('runCursorSync', () => {
     expect(second.tables.aircraft.pushed).toBe(0)
   })
 
-  it('marks a merged row under the local uuid it was written under, so it is not sent back and the pulled uuid has no entry', async () => {
+  it('sends a row merged into one under another uuid back, so the peer learns they are the same flight and a later delete reaches it', async () => {
     const pc = device('pc')
     const plane = createAircraft(pc.db, { registration: 'G-ABCD', icaoType: 'A320' })
     const mine = createFlight(pc.db, { aircraftId: plane.id, depIcao: 'EGLL', arrIcao: 'EGCC' })
@@ -371,9 +397,76 @@ describe('runCursorSync', () => {
 
     const entries = pc.db.select().from(syncChange).where(eq(syncChange.tableName, 'flight')).all()
     expect(entries.map((e) => e.uuid)).toEqual([localUuid])
-    expect(entries[0].origin).toBe('cloud')
+    expect(entries[0].origin).toBeNull()
     expect(pc.db.select().from(flight).get()?.fuelBurnKg).toBe(1234)
-    expect(result.tables.flight.pushed).toBe(0)
+    expect(result.tables.flight.pushed).toBe(1)
+
+    deleteFlight(pc.db, mine.id)
+    const afterDelete = await sync(pc)
+    expect(afterDelete.tables.flight.pushed).toBe(1)
+  })
+
+  it('takes a delete to the other computer for a flight both had already, each under its own uuid', async () => {
+    const pc = device('pc')
+    const mac = device('mac')
+    const ids = [pc, mac].map((computer) => {
+      const plane = createAircraft(computer.db, { registration: 'G-ABCD', icaoType: 'A320' })
+      const made = createFlight(computer.db, { aircraftId: plane.id, depIcao: 'EGLL', arrIcao: 'EGCC' })
+      computer.db
+        .update(flight)
+        .set({ status: 'completed', actualOutUtc: '2026-04-12T22:52:00.000Z' })
+        .where(eq(flight.id, made.id))
+        .run()
+      return made.id
+    })
+    await sync(pc)
+    await sync(mac)
+    await sync(pc)
+
+    deleteFlight(mac.db, ids[1])
+    await sync(mac)
+    await sync(pc)
+
+    const onPc = pc.db.select().from(flight).all()
+    expect(onPc).toHaveLength(1)
+    expect(onPc[0].deletedAt).not.toBeNull()
+  })
+
+  it('removes the recorded track of a flight the other computer deleted, unless it is being recorded', async () => {
+    const pc = device('pc')
+    const plane = createAircraft(pc.db, { registration: 'G-ABCD', icaoType: 'A320' })
+    const flown = createFlight(pc.db, { aircraftId: plane.id, depIcao: 'EGLL', arrIcao: 'EGCC' })
+    const flying = createFlight(pc.db, {
+      aircraftId: plane.id,
+      depIcao: 'EGCC',
+      arrIcao: 'EGLL',
+      status: 'active'
+    })
+    pc.db.update(flight).set({ status: 'completed' }).where(eq(flight.id, flown.id)).run()
+    for (const id of [flown.id, flying.id]) pc.db.insert(trackPoint).values(point(id)).run()
+    await sync(pc)
+    for (const row of pc.db.select().from(flight).all()) {
+      peer.seed('flight', {
+        uuid: row.uuid as string,
+        updatedAt: SOON,
+        data: JSON.stringify({
+          aircraftUuid: null,
+          depIcao: row.depIcao,
+          arrIcao: row.arrIcao,
+          deletedAt: SOON
+        })
+      })
+    }
+
+    await sync(pc)
+
+    expect(
+      pc.db
+        .select()
+        .from(trackPoint)
+        .all()
+        .map((p) => p.flightId)
+    ).toEqual([flying.id])
   })
 
   it('reports a row the backend refused as skipped, and still sends the rest', async () => {
@@ -505,6 +598,37 @@ describe('runCursorSync', () => {
       clock.mockRestore()
     }
     expect(readFileSync(join(dir, 'sync-conflicts.log'), 'utf8')).toContain('no longer kept')
+  })
+
+  it('keeps a flight whose aircraft has not arrived, and takes it once the aircraft has', async () => {
+    const pc = device('pc')
+    peer.seed('flight', {
+      uuid: 'early-flight',
+      updatedAt: new Date().toISOString(),
+      data: JSON.stringify({ aircraftUuid: 'late-plane', depIcao: 'EGLL', arrIcao: 'EGCC' })
+    })
+
+    expect((await sync(pc)).tables.flight.skipped).toEqual(['early-flight'])
+    expect(countDeferredRows(pc.db, 'cloud')).toBe(1)
+    // Tried again, still without its aircraft: it stays.
+    await sync(pc)
+    expect(countDeferredRows(pc.db, 'cloud')).toBe(1)
+
+    peer.seed('aircraft', {
+      uuid: 'late-plane',
+      updatedAt: new Date().toISOString(),
+      data: JSON.stringify({ registration: 'G-LATE', icaoType: 'A320' })
+    })
+    await sync(pc)
+
+    expect(countDeferredRows(pc.db, 'cloud')).toBe(0)
+    expect(
+      pc.db
+        .select()
+        .from(flight)
+        .all()
+        .map((f) => f.uuid)
+    ).toEqual(['early-flight'])
   })
 
   it('still passes over for good a row whose time is not a real time', async () => {

@@ -247,3 +247,20 @@ export function applyTrackCleanup(db: WingLogDb, result: TrackCleanupResult): vo
     }
   })
 }
+
+/**
+ * Removes the recorded track of a flight that another computer's row has just deleted: tracks are not synced, so nothing else would. Never
+ * a flight that is being recorded.
+ *
+ * @param db The database.
+ * @param uuid The flight.
+ */
+export function deleteTrackOfDeletedFlight(db: WingLogDb, uuid: string): void {
+  const row = db
+    .select({ id: flight.id, status: flight.status, deletedAt: flight.deletedAt })
+    .from(flight)
+    .where(eq(flight.uuid, uuid))
+    .get()
+  if (!row || row.deletedAt === null || row.status === 'active') return
+  db.delete(trackPoint).where(eq(trackPoint.flightId, row.id)).run()
+}

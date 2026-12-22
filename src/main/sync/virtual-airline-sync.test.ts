@@ -11,7 +11,7 @@ import { createAirline, deleteAirline, getAirlineById, listAirlines, updateAirli
 import { createDb } from '../db/client'
 import { createFlight } from '../db/flight-repo'
 import { getSetting, setSetting } from '../db/settings-repo'
-import { aircraft, flight, scheduledFlight } from '../db/schema'
+import { aircraft, airline, flight, scheduledFlight } from '../db/schema'
 import {
   createScheduledFlight,
   deleteScheduledFlight,
@@ -192,6 +192,13 @@ it('keeps an airline deleted when the other computer renamed it offline, whichev
       applied: true
     })
     expect(listAirlines(mac).map((a) => a.uuid)).not.toContain(original.uuid)
+
+    // Each kept something the other copy did not have, so each row is now later than both and is sent on.
+    for (const db of [pc, mac]) {
+      const kept = db.select().from(airline).where(eq(airline.uuid, original.uuid)).get()
+      expect(kept?.deletedAt).not.toBeNull()
+      expect(kept!.updatedAt! > '2031-04-05T09:00:00.000Z').toBe(true)
+    }
   } finally {
     pcSql.close()
     macSql.close()

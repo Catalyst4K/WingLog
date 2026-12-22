@@ -269,6 +269,8 @@ export function flightControl(deps: FlightControlDeps): FlightControl {
       // A Cancel the Mac sent again because the first answer was lost: the flight is already deleted here, which is what was asked.
       const id = getFlightIdByUuid(db, uuid)
       if (id !== undefined && getLiveFlight(db, id) === undefined) return
+      // Never the flight being tracked, whatever its status says: a wrong clock elsewhere must not get it deleted from under the tracking.
+      if (isTracked(uuid)) throw new LookupRefusal('not-planned', 'The flight is being tracked')
       // Only a planned flight: abandoning deletes a flight's track points for good and the deletion syncs to every computer (audit M9).
       abandonFlight(db, plannedFlight(uuid).id)
       deps.scheduleBackgroundSync?.()

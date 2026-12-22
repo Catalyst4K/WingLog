@@ -1,7 +1,7 @@
 /**
- * Rows from a peer kept to try again (winglog-backend's docs/plans/security-audit-v2.md, step 23): a row refused only because its time is more
- * than a day ahead of this computer's clock. The cursor has already moved past it, so without this a computer whose clock is slow would pass a
- * real edit over for good. The apply that tries them again is `retryDeferredRows` (src/main/sync/deferred-rows.ts).
+ * Rows from a peer kept to try again (winglog-backend's docs/plans/security-audit-v2.md, step 23): a row refused because its time is more
+ * than a day ahead of this computer's clock, or because what it belongs to has not arrived. The cursor has already moved past it, so without
+ * this a real edit would be passed over for good. The apply that tries them again is `retryDeferredRows` (src/main/sync/deferred-rows.ts).
  */
 
 import { and, asc, count, eq, sql } from 'drizzle-orm'

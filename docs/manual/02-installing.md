@@ -43,7 +43,9 @@ Everything is in one database file in your Windows user folder:
 open the folder.
 
 - **Automatic backups.** Each time WingLog starts, it saves a copy of the database in the
-  `backups` folder next to it, keeping the five most recent.
+  `backups` folder next to it, keeping the five most recent. A copy made just before an update
+  changes the database is named `before-upgrade-…` and is kept apart (the last three), as is one
+  made before the first sync with another computer or a cloud account.
 - **Logs.** If something goes wrong, `logs\main.log` in the same folder is what to attach to a bug
   report.
 - **Exports.** To keep a copy of your fleet and logbook in a portable form, use

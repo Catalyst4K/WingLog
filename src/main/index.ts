@@ -8,6 +8,7 @@ import { runLogged } from './logging/run-logged'
 import { onQuit, onQuitRequested } from './logging/on-quit'
 import { backfillAircraftPhotos } from './aircraft-lookup/photo-backfill'
 import { planespottersUserAgent } from './aircraft-lookup/planespotters-client'
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { canHostApp } from './e2e-replay-host'
 import { canShowTray, currentPlatform, quitsWhenAllWindowsClose } from './platform/platform'
@@ -36,11 +37,12 @@ import { installProcessGuards } from './logging/process-guards'
 import { DiskSpaceMonitor } from './storage/disk-space'
 import { registerStorageHandlers } from './ipc/storage-handlers'
 import { setMainLanguage, t } from './i18n'
-import { backupDatabaseOnLaunch } from './db/backup'
+import { backupBeforeUpgrade, backupDatabaseOnLaunch } from './db/backup'
 import { createDb, type WingLogDb } from './db/client'
 import { startStorageMaintenance } from './db/storage-maintenance'
 import type { Database as SqliteDatabase } from 'better-sqlite3'
-import { migrateDb } from './db/migrate'
+import { hasPendingMigrations, migrateDb } from './db/migrate'
+import { describeWithCauses, rootReason, UpgradeFailedError } from './startup-error'
 import { reconcileCounterMark } from './sync/counter-mark'
 import { backfillOperatorIcao } from './db/operator-icao-backfill'
 import { findAirlineForOperator } from './airlines/airline-search'
@@ -86,6 +88,27 @@ import { loadSession, type StoredSession } from './backend/session-store'
 import { CloudSyncController } from './sync/cloud-sync-controller'
 
 /**
+ * The error for a database update that could not be applied. The migrator undoes the whole update, so the logbook is as it was; the person is
+ * told that, where the copies are and why it failed, in their own language (read from the database, which still opens).
+ *
+ * @param dbPath The database file.
+ * @param backupsDir Where the copies are.
+ * @param cause What the migrator threw.
+ * @returns The error to stop the launch with.
+ */
+function upgradeFailure(dbPath: string, backupsDir: string, cause: unknown): UpgradeFailedError {
+  try {
+    const { db, sqlite } = createDb(dbPath)
+    setMainLanguage(getAppLanguage(db), app.getLocale())
+    sqlite.close()
+  } catch (error) {
+    logger.warn('Could not read the language for the error message:', error)
+  }
+  const message = t('errors.upgradeFailed', { folder: backupsDir, reason: rootReason(cause) })
+  return new UpgradeFailedError(message, { cause })
+}
+
+/**
  * Opens the database, first backing up what's there, then migrating it to this version's
  * schema.
  *
@@ -99,23 +122,31 @@ function openDatabase(userDataPath: string): {
   backedUp: boolean
 } {
   const dbPath = join(userDataPath, 'winglog.db')
+  // app.getAppPath() is the project root in dev and the asar root when packaged — both
+  // have drizzle/ as a direct sibling of package.json, unlike a cwd-relative path, which
+  // isn't reliable once the app is launched from a shortcut rather than a terminal.
+  const migrationsFolder = join(app.getAppPath(), 'drizzle')
 
   // Safety net against a bad migration or a corrupted database (PLAN.md §M7) — snapshot
   // whatever's there now, before migrateDb below applies this version's migrations to it.
   // A no-op on a fresh install (backupDatabaseOnLaunch checks dbPath exists first).
   let backedUp = false
   try {
-    backupDatabaseOnLaunch(dbPath, join(userDataPath, 'backups'))
+    // The copy from before an update is kept apart, so later launches don't prune it away.
+    const isUpgrade = existsSync(dbPath) && hasPendingMigrations(dbPath, migrationsFolder)
+    const takeBackup = isUpgrade ? backupBeforeUpgrade : backupDatabaseOnLaunch
+    takeBackup(dbPath, join(userDataPath, 'backups'))
     backedUp = true
   } catch (error) {
     // Never block startup over a failed backup — logged for visibility, not fatal.
     logger.error('DB backup-on-launch failed:', error)
   }
 
-  // app.getAppPath() is the project root in dev and the asar root when packaged — both
-  // have drizzle/ as a direct sibling of package.json, unlike a cwd-relative path, which
-  // isn't reliable once the app is launched from a shortcut rather than a terminal.
-  migrateDb(dbPath, join(app.getAppPath(), 'drizzle'))
+  try {
+    migrateDb(dbPath, migrationsFolder)
+  } catch (error) {
+    throw upgradeFailure(dbPath, join(userDataPath, 'backups'), error)
+  }
   const handle = createDb(dbPath)
   // A database put back from a backup has a counter below the mark kept beside it: it gets a new epoch, so the devices it syncs with start again.
   reconcileCounterMark(handle.db, dbPath)
@@ -681,8 +712,8 @@ if (!gotSingleInstanceLock) {
       // until someone goes looking for it. A native dialog is the one thing guaranteed to work
       // even if nothing else in the app initialized. console.error is routed to the log file by
       // initLogger() above, so this failure is captured for a bug report too, not just shown once.
-      const message = error instanceof Error ? (error.stack ?? error.message) : String(error)
-      logger.error('WingLog failed to start:', message)
+      logger.error('WingLog failed to start:', describeWithCauses(error))
+      const message = error instanceof UpgradeFailedError ? error.message : describeWithCauses(error)
       dialog.showErrorBox(t('startupFailed'), message)
       app.exit(1)
     })

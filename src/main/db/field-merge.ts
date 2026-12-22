@@ -140,12 +140,38 @@ function mergeUnit(unit: string, properties: string[], local: CopyOfRow, incomin
   const theirs = properties.map((property) => incoming.values[property])
   if (JSON.stringify(mine) === JSON.stringify(theirs))
     return { ...kept, time: later(localTime, incomingTime) }
+  if (unit === 'status' && isPastPlanning(mine[0]) !== isPastPlanning(theirs[0])) {
+    const planned = mine[0] === 'planned' || theirs[0] === 'planned'
+    if (planned) return pastPlanning(theirs[0], later(localTime, incomingTime))
+  }
   // Two local ids can't be compared to settle a tie (each computer numbers its own), so each keeps its parent and neither sends it on.
   const isReference = properties.some((property) => LOCAL_REFERENCES.includes(property))
   if (isReference && localTime === incomingTime && mine[0] !== null && theirs[0] !== null) return kept
   if (!takesIncoming(mine, theirs, localTime, incomingTime)) return { ...kept, differsFromIncoming: true }
   const taken = Object.fromEntries(properties.map((property) => [property, incoming.values[property]]))
   return { time: incomingTime, changes: taken, differsFromIncoming: false }
+}
+
+/**
+ * @param status A flight's status.
+ * @returns True once it has been started: flying, or flown.
+ */
+function isPastPlanning(status: unknown): boolean {
+  return status === 'active' || status === 'completed'
+}
+
+/**
+ * A flight never goes back to planned, whatever the times say: a computer whose clock is wrong must not turn a flight that is flying, or
+ * flown, back into a plan. Both computers take the same side of this, so neither keeps sending the other its own.
+ *
+ * @param theirs The incoming status, when the other of the two is 'planned'.
+ * @param time The later of the two times.
+ * @returns The status that has been started, kept or taken.
+ */
+function pastPlanning(theirs: unknown, time: string | undefined): MergedUnit {
+  return isPastPlanning(theirs)
+    ? { time, changes: { status: theirs }, differsFromIncoming: false }
+    : { time, changes: {}, differsFromIncoming: true }
 }
 
 /**

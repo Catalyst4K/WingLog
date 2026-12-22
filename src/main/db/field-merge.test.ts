@@ -9,6 +9,34 @@ const copy = (values: CopyOfRow['values'], times: CopyOfRow['times'] = {}): Copy
 const empty = { operator: null, airframeId: null, airframeType: null }
 
 describe('mergeRow', () => {
+  it.each(['active', 'completed'])(
+    'never turns a flight that is %s back into a plan, however much later the plan says it is, on either computer',
+    (started) => {
+      const units = { status: ['status'] }
+      const flying = copy({ status: started }, { status: T1 })
+      const plan = copy({ status: 'planned' }, { status: T2 })
+
+      expect(mergeRow(flying, plan, units)).toEqual({
+        changes: {},
+        times: { status: T2 },
+        differsFromIncoming: true
+      })
+      expect(mergeRow(plan, flying, units)).toEqual({
+        changes: { status: started },
+        times: { status: T2 },
+        differsFromIncoming: false
+      })
+    }
+  )
+
+  it('lets the later time decide between a plan and an abandoned flight', () => {
+    const units = { status: ['status'] }
+    const abandoned = copy({ status: 'abandoned' }, { status: T1 })
+    const plan = copy({ status: 'planned' }, { status: T2 })
+
+    expect(mergeRow(abandoned, plan, units).changes).toEqual({ status: 'planned' })
+  })
+
   it('takes each unit from the copy that changed it later', () => {
     const mine = copy({ ...empty, operator: 'Old', airframeId: 'a1' }, { operator: T1, airframe: T2 })
     const theirs = copy({ ...empty, operator: 'New', airframeId: 'a0' }, { operator: T2, airframe: T1 })
