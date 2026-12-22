@@ -9,7 +9,7 @@ import { createFlight } from '../db/flight-repo'
 import { aircraft, flight } from '../db/schema'
 import { applyPulledRow, serializeChange } from './sync-engine'
 
-/** Inside the day a peer's row time may be ahead of the clock, and later than any row made while the test runs. */
+/** Later than any row made while the test runs. */
 const SOON = new Date(Date.now() + 3_600_000).toISOString()
 
 describe('airline_id and sync, across different databases', () => {

@@ -14,6 +14,7 @@ import { keptScoreVersion, parseKeptScore, serialiseKeptScore } from './kept-lan
 import { runwayForLanding } from './landing-runway'
 import { resolveLandingScore } from './landing-score-resolver'
 import { aircraft, flight, landing } from './schema'
+import { nextStamp } from './stamp'
 
 /** What a landing's score needs from its flight. */
 export interface ScoringFlight {
@@ -115,10 +116,12 @@ export function rescoreLandings(db: WingLogDb): number {
       : [{ id: row.landing.id, scoreJson }]
   })
   if (changed.length === 0) return 0
-  const updatedAt = new Date().toISOString()
   db.transaction((tx) => {
     for (const { id, scoreJson } of changed) {
-      tx.update(landing).set({ scoreJson, updatedAt }).where(eq(landing.id, id)).run()
+      tx.update(landing)
+        .set({ scoreJson, updatedAt: nextStamp(landing.updatedAt) })
+        .where(eq(landing.id, id))
+        .run()
     }
   })
   return changed.length

@@ -1,13 +1,12 @@
 /**
- * Keeping and trying again a peer's rows that could not be taken yet: its time is more than a day ahead of this computer's clock
- * (winglog-backend's docs/plans/security-audit-v2.md, step 23), or what it belongs to has not arrived. The time check itself stays (audit M2:
- * a far-future time would win every conflict), but the cursor moves past every row of a page, so a row refused here would never come again. It
- * is kept instead, and applied the same way at a later sync with that peer.
+ * Keeping and trying again a peer's rows that could not be taken yet: what they belong to has not arrived (winglog-backend's
+ * docs/plans/security-audit-v2.md, step 23). The cursor moves past every row of a page, so a row refused here would never come again. It is
+ * kept instead, and applied the same way at a later sync with that peer.
  */
 
 import { logSyncEvent } from './conflict-log'
 import type { WingLogDb } from '../db/client'
-import { dropDeferredRow, isTooFarAhead, listDeferredRows } from '../db/sync-deferred-repo'
+import { dropDeferredRow, listDeferredRows } from '../db/sync-deferred-repo'
 import { markOrigin } from '../db/sync-change-repo'
 import type { SyncRow, SyncTable } from '../backend/sync-client'
 import { applyPulledRow, isRefusedForNow, linkPulledReplacements, type ApplyResult } from './sync-engine'
@@ -40,8 +39,7 @@ export function markFromPeer(
 
 /**
  * Applies the rows kept for a peer and table that can now be taken, as any pulled row is, and
- * forgets each one tried. A row still refused for now stays kept, unless its time is now more than a month ahead (the clock was set back, or the row's
- * time was never near it): that one is dropped.
+ * forgets each one tried. A row still refused for now stays kept.
  *
  * @param db The database.
  * @param dbPath The database file's path, which says where sync-conflicts.log goes.
@@ -52,18 +50,7 @@ export function markFromPeer(
 export function retryDeferredRows(db: WingLogDb, dbPath: string, peer: string, table: SyncTable): number {
   let applied = 0
   const tried: { row: SyncRow; applied: boolean }[] = []
-  const now = Date.now()
   for (const row of listDeferredRows(db, peer, table)) {
-    if (isTooFarAhead(row.updatedAt, now)) {
-      dropDeferredRow(db, peer, table, row.uuid)
-      logSyncEvent(dbPath, {
-        direction: 'pull',
-        table,
-        uuid: row.uuid,
-        reason: "its time is more than a month ahead of this computer's clock: no longer kept"
-      })
-      continue
-    }
     const pushedByTwin = peer.startsWith(TWIN_PEER_PREFIX)
     const outcome: ApplyResult = applyPulledRow(db, table, row, { pushedByTwin })
     if (isRefusedForNow(outcome)) continue

@@ -1,6 +1,7 @@
 /**
  * The whole-row rule of sync (winglog-backend/docs/plans/cloud-sync.md): whether a pulled row replaces the local one. It holds for the rows
- * that are one document (flight invoices, GSX routines); aircraft, flights and landings are merged field by field (merge-upsert.ts). Also
+ * that are one document (flight invoices, GSX routines, airlines); aircraft, flights, landings and scheduled flights are merged field by field
+ * (merge-upsert.ts). Also
  * the checks on a time that came from outside. Which rows a push sends is not decided here: the change counter does (sync_change,
  * winglog-backend docs/plans/sync-cursors.md).
  */
@@ -27,35 +28,65 @@ export function shouldApplyPulledRow(existing: SyncedRow | undefined, incomingUp
   return isoSendTime(existing.updatedAt) < incomingUpdatedAt
 }
 
-/** The most a peer's row time may be ahead of this computer's clock: a clock running fast, no more. A far-future time would win every conflict. */
-export const MAX_PEER_TIME_AHEAD_MS = 24 * 60 * 60 * 1000
+/** A row taken whole, as far as choosing between two copies of it goes. */
+export interface WholeRow {
+  updatedAt: string | null
+  deletedAt?: string | null
+  /** Its fields as one text, written the same way by every version: what settles two copies changed at the same time. */
+  content: string
+}
+
+/**
+ * What to do with an incoming whole row: keep what is here, take theirs as it is, or, for two different copies with the same time, take theirs
+ * or keep this one and stamp it later than both.
+ */
+export type WholeRowChoice = 'keep' | 'take' | 'stampTheirs' | 'stampMine'
+
+/**
+ * The later copy wins. At the same time (two computers whose clocks are behind a row give it the same next millisecond, stamp.ts) a deleted
+ * copy beats one that isn't, and otherwise the content that sorts later wins. Whichever computer compares the two then stamps the winner later
+ * than both, even when it is the other's: without that, a computer between two others can't pass the winner on, as the third holds the loser at
+ * the same time and refuses it (sync-stamps.md, "Equal times").
+ *
+ * @param existing The row here, if there is one.
+ * @param incoming The pulled row, its time checked.
+ * @returns The choice.
+ */
+export function chooseWholeRow(
+  existing: WholeRow | undefined,
+  incoming: WholeRow & { updatedAt: string }
+): WholeRowChoice {
+  if (!existing || existing.updatedAt === null) return 'take'
+  const mine = isoSendTime(existing.updatedAt)
+  if (mine !== incoming.updatedAt) return mine < incoming.updatedAt ? 'take' : 'keep'
+  const isMineDeleted = existing.deletedAt != null
+  const isTheirsDeleted = incoming.deletedAt != null
+  if (isMineDeleted !== isTheirsDeleted) return isTheirsDeleted ? 'stampTheirs' : 'stampMine'
+  if (isMineDeleted || existing.content === incoming.content) return 'keep'
+  return incoming.content > existing.content ? 'stampTheirs' : 'stampMine'
+}
 
 /** A UTC time as `toISOString` writes it, with 0 to 3 fractional digits (the shape the cloud accepts). */
 const PEER_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/
 
 /**
- * Checks the `updatedAt` of a row from another computer or the cloud, which is only text until it is checked (winglog-backend's
- * docs/plans/security-audit-v2.md, M2). Last write wins compares these as text, so a value that is not a real time in `toISOString`'s shape
- * can sort after every real one and make the row refuse every later edit; so can a far-future one.
- *
- * @param value The row's `updatedAt`.
- * @param now This computer's clock, in milliseconds.
- * @returns The time written as `toISOString` writes it, or null when it is not a real UTC time or is more than a day ahead of `now`.
+ * A row's time must be before this, the same limit as winglog-backend's. It keeps clear of year 9999, past which SQLite cannot add the
+ * millisecond the next edit needs (stamp.ts).
  */
-export function checkedPeerTime(value: unknown, now: number): string | null {
-  const time = realPeerTime(value)
-  return time === null || time > now + MAX_PEER_TIME_AHEAD_MS ? null : new Date(time).toISOString()
-}
+const MAX_ROW_TIME_MS = Date.UTC(9000, 0, 1)
 
 /**
- * @param value A row's `updatedAt` from another computer or the cloud.
- * @param now This computer's clock, in milliseconds.
- * @returns True when it is a real UTC time that is refused only for being more than a day ahead of `now`: either the peer's clock is fast or
- *   this one's is slow, which only time tells apart, so the row is kept to try again rather than passed over (security-audit-v2, step 23).
+ * Checks the `updatedAt` of a row from another computer or the cloud, which is only text until it is checked (winglog-backend's
+ * docs/plans/security-audit-v2.md, M2). Last write wins compares these as text, so a value that is not a real time in `toISOString`'s shape
+ * can sort after every real one and make the row refuse every later edit. It is not compared with this computer's clock: an edit is stamped
+ * later than the copy it replaces, so a row may rightly be well ahead (DevVault `Projects/WingLog/plans/sync-stamps.md`, D2).
+ *
+ * @param value The row's `updatedAt`.
+ * @returns The time written as `toISOString` writes it, or null when it is not a real UTC time or is in year 9000 or later.
  */
-export function isPeerTimeAhead(value: unknown, now: number): boolean {
+export function checkedPeerTime(value: unknown): string | null {
   const time = realPeerTime(value)
-  return time !== null && time > now + MAX_PEER_TIME_AHEAD_MS
+  return time === null || time >= MAX_ROW_TIME_MS ? null : new Date(time).toISOString()
 }
 
 /**

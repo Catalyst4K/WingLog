@@ -27,7 +27,7 @@ import {
   isSyncUuid
 } from './sync-engine'
 
-/** Later than any row made while the tests run, yet inside the day a peer's row time may be ahead of the clock (`checkedPeerTime`). */
+/** Later than any row made while the tests run. */
 const SOON = new Date(Date.now() + 3_600_000).toISOString()
 const SOON_AFTER = new Date(Date.now() + 7_200_000).toISOString()
 
@@ -642,13 +642,23 @@ describe('sync-engine', () => {
 
     it.each([
       ['text that is not a time', 'zzzz'],
-      ['a time two days ahead of this computer’s clock', new Date(Date.now() + 2 * 86_400_000).toISOString()],
+      ['a time in year 9000', '9000-01-01T00:00:00.000Z'],
       ['the last time there is', '9999-12-31T23:59:59.999Z'],
       ['a date that does not exist', '2026-02-31T10:00:00.000Z']
     ])('refuses a row timed with %s, and writes nothing', (_name, updatedAt) => {
       const outcome = applyPulledRow(db, 'aircraft', aircraftRow('timed-row', updatedAt))
       expect(outcome).toMatchObject({ ok: false })
       expect(db.select().from(aircraft).all()).toHaveLength(0)
+    })
+
+    it('takes a row timed two years ahead of this computer’s clock (sync-stamps.md, D2)', () => {
+      const ahead = new Date(Date.now() + 2 * 365 * 86_400_000).toISOString()
+
+      expect(applyPulledRow(db, 'aircraft', aircraftRow('ahead-row', ahead))).toMatchObject({
+        ok: true,
+        applied: true
+      })
+      expect(db.select().from(aircraft).get()?.updatedAt).toBe(ahead)
     })
 
     it('refuses a row whose uuid the backend would refuse (security audit v2.0, C2)', () => {

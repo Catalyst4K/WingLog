@@ -6,9 +6,16 @@
 
 import { eq } from 'drizzle-orm'
 import type { WingLogDb } from './client'
-import { mergeRow, normaliseFieldTimes, wholeRowTimes, type FieldTimes, type RowValues } from './field-merge'
+import {
+  mergeRow,
+  normaliseFieldTimes,
+  wholeRowTimes,
+  type FieldTimes,
+  type ParentNames,
+  type RowValues
+} from './field-merge'
 import { fieldUnits, type FieldUnits, type MergedTable } from './field-units'
-import { aircraft, flight, scheduledFlight } from './schema'
+import { aircraft, airline, flight, scheduledFlight } from './schema'
 import { isoSendTime } from './sync-rows'
 
 export interface MergeOutcome {
@@ -55,6 +62,32 @@ export function laterThan(a: string, b: string): string {
 }
 
 /**
+ * What every computer calls each of a row's parents, to settle two different ones at equal times: an airline's uuid, and an aircraft's
+ * registration, as two computers that each added an aircraft know it by different uuids.
+ *
+ * @param db The database.
+ * @param values A row, its parents as local ids.
+ * @returns The names of those it has.
+ */
+function parentNames(db: WingLogDb, values: RowValues): ParentNames {
+  const names: ParentNames = {}
+  const { aircraftId, airlineId } = values
+  if (typeof aircraftId === 'number') {
+    const found = db
+      .select({ name: aircraft.registration })
+      .from(aircraft)
+      .where(eq(aircraft.id, aircraftId))
+      .get()
+    if (found) names.aircraftId = found.name.toUpperCase()
+  }
+  if (typeof airlineId === 'number') {
+    const found = db.select({ name: airline.uuid }).from(airline).where(eq(airline.id, airlineId)).get()
+    if (found?.name) names.airlineId = found.name
+  }
+  return names
+}
+
+/**
  * Merges a row into the one with the same uuid, or adds it.
  *
  * The row keeps the incoming time only when it ends up exactly as the incoming row and that time is the later. Otherwise a change here, or
@@ -92,8 +125,8 @@ export function mergeUpsert(
   const localUpdatedAt = existing.updatedAt ? isoSendTime(existing.updatedAt as string) : ''
   const localTimes = timesOf(existing, existing.fieldTimes, units, localUpdatedAt)
   const merged = mergeRow(
-    { values: existing, times: localTimes },
-    { values: theirs, times: incomingTimes },
+    { values: existing, times: localTimes, parents: parentNames(db, existing) },
+    { values: theirs, times: incomingTimes, parents: parentNames(db, theirs) },
     units
   )
   const changed = Object.keys(merged.changes).length > 0

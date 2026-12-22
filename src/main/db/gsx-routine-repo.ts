@@ -12,7 +12,9 @@ import {
 } from '@shared/gsx-routines'
 import { gsxRoutine } from './schema'
 import type { WingLogDb } from './client'
-import { shouldApplyPulledRow } from './sync-rows'
+import { laterThan } from './merge-upsert'
+import { chooseWholeRow, type WholeRowChoice } from './sync-rows'
+import { nextStamp } from './stamp'
 
 /**
  * @param builtInId A built-in routine's id.
@@ -68,7 +70,10 @@ function write(
   const updatedAt = new Date().toISOString()
   db.insert(gsxRoutine)
     .values({ uuid, ...fields, updatedAt })
-    .onConflictDoUpdate({ target: gsxRoutine.uuid, set: { ...fields, updatedAt } })
+    .onConflictDoUpdate({
+      target: gsxRoutine.uuid,
+      set: { ...fields, updatedAt: nextStamp(gsxRoutine.updatedAt) }
+    })
     .run()
 }
 
@@ -108,19 +113,40 @@ export function getGsxRoutineByUuid(db: WingLogDb, uuid: string): typeof gsxRout
 }
 
 /**
- * Applies a routine row that came from another computer, last write wins.
+ * @param row A routine row, here or incoming.
+ * @returns It as `chooseWholeRow` compares it. The order of the fields must never change, or two versions would disagree.
+ */
+function wholeRoutine<T extends Omit<typeof gsxRoutine.$inferInsert, 'id'>>(
+  row: T
+): { updatedAt: T['updatedAt']; deletedAt: T['deletedAt']; content: string } {
+  return { updatedAt: row.updatedAt, deletedAt: row.deletedAt, content: JSON.stringify([row.kind, row.data]) }
+}
+
+/**
+ * Applies a routine row that came from another computer: the later copy wins, and two copies with the same time are settled the same way on
+ * every computer (`chooseWholeRow`).
  *
  * @param db The database.
  * @param input The row, already checked.
- * @returns False when the row here is as new or newer, so nothing changed.
+ * @returns What was done with it.
  */
 export function upsertGsxRoutineByUuid(
   db: WingLogDb,
-  input: Omit<typeof gsxRoutine.$inferInsert, 'id'>
-): boolean {
+  input: Omit<typeof gsxRoutine.$inferInsert, 'id'> & { updatedAt: string }
+): WholeRowChoice {
   const existing = getGsxRoutineByUuid(db, input.uuid)
-  if (!shouldApplyPulledRow(existing, input.updatedAt)) return false
-  if (existing) db.update(gsxRoutine).set(input).where(eq(gsxRoutine.uuid, input.uuid)).run()
-  else db.insert(gsxRoutine).values(input).run()
-  return true
+  const choice = chooseWholeRow(existing && wholeRoutine(existing), wholeRoutine(input))
+  if (choice === 'keep') return choice
+  if (!existing) {
+    db.insert(gsxRoutine).values(input).run()
+    return choice
+  }
+  const stamp = choice === 'take' ? input.updatedAt : laterThan(existing.updatedAt, input.updatedAt)
+  const values = choice === 'stampMine' ? {} : input
+  db.update(gsxRoutine)
+    // eslint-disable-next-line no-restricted-syntax -- the sender's time, or one later than both copies (chooseWholeRow)
+    .set({ ...values, updatedAt: stamp })
+    .where(eq(gsxRoutine.uuid, input.uuid))
+    .run()
+  return choice
 }

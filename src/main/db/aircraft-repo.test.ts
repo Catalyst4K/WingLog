@@ -246,7 +246,8 @@ describe('aircraft repo', () => {
       const after = db.select().from(aircraftTable).where(eq(aircraftTable.id, a.id)).get()
       expect(after?.retiredAt).toBe(result.retiredAt)
       expect((after?.updatedAt as string) >= (before?.updatedAt as string)).toBe(true)
-      expect(after?.updatedAt).toBe(result.retiredAt)
+      // The stamp can be a millisecond later: it is later than the row it replaces (stamp.ts).
+      expect((after?.updatedAt as string) >= (result.retiredAt as string)).toBe(true)
       expect(listAircraft(db).find((x) => x.id === a.id)?.retiredAt).toBe(result.retiredAt)
     })
 

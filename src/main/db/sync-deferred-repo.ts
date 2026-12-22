@@ -1,14 +1,13 @@
 /**
- * Rows from a peer kept to try again (winglog-backend's docs/plans/security-audit-v2.md, step 23): a row refused because its time is more
- * than a day ahead of this computer's clock, or because what it belongs to has not arrived. The cursor has already moved past it, so without
- * this a real edit would be passed over for good. The apply that tries them again is `retryDeferredRows` (src/main/sync/deferred-rows.ts).
+ * Rows from a peer kept to try again (winglog-backend's docs/plans/security-audit-v2.md, step 23): a row refused because what it belongs to
+ * has not arrived. The cursor has already moved past it, so without this a real edit would be passed over for good. The apply that tries them again is `retryDeferredRows` (src/main/sync/deferred-rows.ts).
  */
 
 import { and, asc, count, eq, sql } from 'drizzle-orm'
 import type { WingLogDb } from './client'
 import { syncDeferredRow } from './schema'
 
-/** The most rows kept for one peer: a peer whose rows are far ahead for good (a clock set years out) cannot fill the database. */
+/** The most rows kept for one peer: a peer whose rows never find what they belong to cannot fill the database. */
 export const MAX_DEFERRED_ROWS_PER_PEER = 500
 
 /**
@@ -17,25 +16,6 @@ export const MAX_DEFERRED_ROWS_PER_PEER = 500
  * kilobytes), so for ordinary rows the row limit is reached first, and one sync's retry stays a small read.
  */
 export const MAX_DEFERRED_BYTES_PER_PEER = 20 * 1024 * 1024
-
-/**
- * How far ahead of this computer's clock a kept row's time may be, in milliseconds. A clock a day or two slow is the case being kept for
- * (a row more than a day ahead is refused, MAX_PEER_TIME_AHEAD_MS); a row a month ahead is a peer with the wrong date, and would sit here until
- * the clock reached it. The limit also bounds how long a row is kept: it is tried again at each sync and applied once within a day of the
- * clock, so on a clock that is running none stays longer than 29 days.
- */
-export const MAX_DEFERRED_TIME_AHEAD_MS = 30 * 24 * 60 * 60 * 1000
-
-/**
- * @param updatedAt A kept row's time.
- * @param now This computer's clock, in milliseconds.
- * @returns True when the time is more than the most a kept row may be ahead of the clock. A time that is not one is not (it was checked before
- *   the row was kept).
- */
-export function isTooFarAhead(updatedAt: string, now: number): boolean {
-  const time = Date.parse(updatedAt)
-  return Number.isFinite(time) && time > now + MAX_DEFERRED_TIME_AHEAD_MS
-}
 
 /** A row's data in bytes, for the one that holds it. */
 const dataBytes = sql<number>`length(cast(${syncDeferredRow.data} as blob))`
@@ -54,18 +34,10 @@ export interface DeferredRow {
  * @param peer Who the row came from.
  * @param table The synced table.
  * @param row The row as it came.
- * @param now This computer's clock, in milliseconds.
- * @returns False when the row was not kept: its time is too far ahead, or the peer already has as many rows or as many bytes kept as it may.
- *   A row kept before is left as it was.
+ * @returns False when the row was not kept: the peer already has as many rows or as many bytes kept as it may. A row kept before is left as
+ *   it was.
  */
-export function deferRow(
-  db: WingLogDb,
-  peer: string,
-  table: string,
-  row: DeferredRow,
-  now: number = Date.now()
-): boolean {
-  if (isTooFarAhead(row.updatedAt, now)) return false
+export function deferRow(db: WingLogDb, peer: string, table: string, row: DeferredRow): boolean {
   const key = and(
     eq(syncDeferredRow.peer, peer),
     eq(syncDeferredRow.tableName, table),

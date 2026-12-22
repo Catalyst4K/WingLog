@@ -12,6 +12,7 @@ import { getLiveAirlineById } from './airline-repo'
 import type { WingLogDb } from './client'
 import { mergeUpsert, type MergeOutcome } from './merge-upsert'
 import { softDeleteScheduledFlightsOfAircraft } from './scheduled-flight-repo'
+import { nextStamp } from './stamp'
 
 /**
  * A database row as an Aircraft.
@@ -215,7 +216,7 @@ export function updateAircraft(db: WingLogDb, input: AircraftUpdate): Aircraft |
   checkAirlineExists(db, values.airlineId)
   const [row] = db
     .update(aircraft)
-    .set({ ...values, updatedAt: new Date().toISOString() })
+    .set({ ...values, updatedAt: nextStamp(aircraft.updatedAt) })
     .where(eq(aircraft.id, id))
     .returning()
     .all()
@@ -264,7 +265,10 @@ export function deleteAircraft(db: WingLogDb, id: number): void {
   const now = new Date().toISOString()
   db.transaction((tx) => {
     softDeleteScheduledFlightsOfAircraft(tx, id, now)
-    tx.update(aircraft).set({ deletedAt: now, updatedAt: now }).where(eq(aircraft.id, id)).run()
+    tx.update(aircraft)
+      .set({ deletedAt: now, updatedAt: nextStamp(aircraft.updatedAt) })
+      .where(eq(aircraft.id, id))
+      .run()
   })
 }
 
@@ -313,20 +317,19 @@ export function replaceAircraft(db: WingLogDb, input: ReplaceAircraftInput): Air
   if (!replacement) throw new Error(`Aircraft ${replacementId} not found`)
 
   // Same uuid/updatedAt discipline as every other write path here (see the uuid comment
-  // above) — uuid never changes after creation, but updatedAt must be bumped on every row
+  // above) — uuid never changes after creation, but updatedAt must be bumped (nextStamp) on every row
   // this touches so cloud sync picks up both the reassigned flights and the retired flag.
-  const now = new Date().toISOString()
   db.transaction((tx) => {
     tx.update(flight)
-      .set({ aircraftId: replacementId, updatedAt: now })
+      .set({ aircraftId: replacementId, updatedAt: nextStamp(flight.updatedAt) })
       .where(eq(flight.aircraftId, retiredId))
       .run()
     tx.update(scheduledFlight)
-      .set({ aircraftId: replacementId, updatedAt: now })
+      .set({ aircraftId: replacementId, updatedAt: nextStamp(scheduledFlight.updatedAt) })
       .where(and(eq(scheduledFlight.aircraftId, retiredId), isNull(scheduledFlight.deletedAt)))
       .run()
     tx.update(aircraft)
-      .set({ replacedByAircraftId: replacementId, updatedAt: now })
+      .set({ replacedByAircraftId: replacementId, updatedAt: nextStamp(aircraft.updatedAt) })
       .where(eq(aircraft.id, retiredId))
       .run()
   })
@@ -358,9 +361,12 @@ export function retireAircraft(db: WingLogDb, id: number): Aircraft {
   const now = new Date().toISOString()
   db.transaction((tx) => {
     softDeleteScheduledFlightsOfAircraft(tx, id, now)
-    tx.update(aircraft).set({ retiredAt: now, updatedAt: now }).where(eq(aircraft.id, id)).run()
+    tx.update(aircraft)
+      .set({ retiredAt: now, updatedAt: nextStamp(aircraft.updatedAt) })
+      .where(eq(aircraft.id, id))
+      .run()
   })
-  return toAircraft({ ...row, retiredAt: now, updatedAt: now })
+  return toAircraft({ ...row, retiredAt: now })
 }
 
 /** Reverses retireAircraft. A *replaced* aircraft can't come back this way — its flights
@@ -383,9 +389,11 @@ export function unretireAircraft(db: WingLogDb, id: number): Aircraft {
   }
   if (row.retiredAt === null)
     throw new Error(t('errors.aircraftNotRetired', { registration: row.registration }))
-  const now = new Date().toISOString()
-  db.update(aircraft).set({ retiredAt: null, updatedAt: now }).where(eq(aircraft.id, id)).run()
-  return toAircraft({ ...row, retiredAt: null, updatedAt: now })
+  db.update(aircraft)
+    .set({ retiredAt: null, updatedAt: nextStamp(aircraft.updatedAt) })
+    .where(eq(aircraft.id, id))
+    .run()
+  return toAircraft({ ...row, retiredAt: null })
 }
 
 /**
@@ -416,7 +424,7 @@ export function upsertAircraftByUuid(
  */
 export function reviveAircraft(db: WingLogDb, uuid: string): void {
   db.update(aircraft)
-    .set({ deletedAt: null, updatedAt: new Date().toISOString() })
+    .set({ deletedAt: null, updatedAt: nextStamp(aircraft.updatedAt) })
     .where(and(eq(aircraft.uuid, uuid), isNotNull(aircraft.deletedAt)))
     .run()
 }

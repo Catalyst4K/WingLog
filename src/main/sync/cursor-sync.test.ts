@@ -3,18 +3,18 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { and, eq } from 'drizzle-orm'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { createAircraft } from '../db/aircraft-repo'
 import { createDb, type WingLogDb } from '../db/client'
 import { createFlight, deleteFlight } from '../db/flight-repo'
 import { aircraft, flight, syncChange, trackPoint } from '../db/schema'
 import { getKnownCounter, getPullCursor, getPushCursor, markOrigin } from '../db/sync-change-repo'
-import { countDeferredRows } from '../db/sync-deferred-repo'
+import { countDeferredRows, deferRow } from '../db/sync-deferred-repo'
 import type { SyncRow, SyncTable } from '../backend/sync-client'
 import { runCursorSync, resetPeer, type KnownCounter, type PagedSyncClient } from './cursor-sync'
 import { applyPulledRow, serializeChange } from './sync-engine'
 
-/** Later than any row made while the tests run, yet inside the day a peer's row time may be ahead of the clock (`checkedPeerTime`). */
+/** Later than any row made while the tests run. */
 const SOON = new Date(Date.now() + 3_600_000).toISOString()
 
 /** One recorded point of a flight's track. */
@@ -523,30 +523,44 @@ describe('runCursorSync', () => {
     expect(again.tables.aircraft.rejected).toEqual([])
   })
 
-  it('keeps a real edit refused because this computer’s clock is two days slow, and applies it once the clock is right (step 23)', async () => {
-    const pc = device('pc')
-    peer.seed('aircraft', {
-      uuid: 'edited-elsewhere',
-      updatedAt: new Date().toISOString(),
-      data: JSON.stringify({ registration: 'G-LATE', icaoType: 'A320' })
-    })
-    const realNow = Date.now()
-    const slowClock = vi.spyOn(Date, 'now').mockReturnValue(realNow - 2 * 24 * 3_600_000)
-    try {
-      const slow = await sync(pc)
-      expect(slow.tables.aircraft.pulled).toBe(0)
-      expect(slow.tables.aircraft.skipped).toEqual(['edited-elsewhere'])
-      expect(countDeferredRows(pc.db, 'cloud')).toBe(1)
-      // Still slow at the next sync: kept, not applied, and not lost.
-      await sync(pc)
-      expect(countDeferredRows(pc.db, 'cloud')).toBe(1)
-    } finally {
-      slowClock.mockRestore()
-    }
+  it.each([
+    ['three days', 3 * 24 * 3_600_000],
+    ['two years', 2 * 365 * 24 * 3_600_000]
+  ])(
+    'applies a row stamped %s ahead of this computer’s clock, and keeps nothing back (sync-stamps.md)',
+    async (_name, ahead) => {
+      const pc = device('pc')
+      peer.seed('aircraft', {
+        uuid: 'edited-elsewhere',
+        updatedAt: new Date(Date.now() + ahead).toISOString(),
+        data: JSON.stringify({ registration: 'G-LATE', icaoType: 'A320' })
+      })
 
-    // The clock is put right. The peer has nothing new (the cursor is past the row), yet the row is applied.
-    const right = await sync(pc)
-    expect(right.tables.aircraft.pulled).toBe(1)
+      const result = await sync(pc)
+
+      expect(result.tables.aircraft.pulled).toBe(1)
+      expect(countDeferredRows(pc.db, 'cloud')).toBe(0)
+      expect(
+        pc.db
+          .select()
+          .from(aircraft)
+          .all()
+          .map((a) => a.registration)
+      ).toEqual(['G-LATE'])
+    }
+  )
+
+  it('applies a row an older version kept back for its time, at the next sync', async () => {
+    const pc = device('pc')
+    // What the day-ahead check left behind: the cursor is past the row, and only this table holds it.
+    deferRow(pc.db, 'cloud', 'aircraft', {
+      uuid: 'kept-for-its-time',
+      updatedAt: new Date(Date.now() + 3 * 24 * 3_600_000).toISOString(),
+      data: JSON.stringify({ registration: 'G-KEPT', icaoType: 'A320' })
+    })
+
+    await sync(pc)
+
     expect(countDeferredRows(pc.db, 'cloud')).toBe(0)
     expect(
       pc.db
@@ -554,50 +568,22 @@ describe('runCursorSync', () => {
         .from(aircraft)
         .all()
         .map((a) => a.registration)
-    ).toEqual(['G-LATE'])
+    ).toEqual(['G-KEPT'])
   })
 
-  it('does not keep a row whose time is more than a month ahead, which is a peer with the wrong date (review of 2026-11-17, finding 4)', async () => {
+  it('passes over a row timed in year 9000, says so in the log, and does not keep it', async () => {
     const pc = device('pc')
     peer.seed('aircraft', {
-      uuid: 'far-ahead',
-      updatedAt: new Date(Date.now() + 31 * 24 * 3_600_000).toISOString(),
-      data: JSON.stringify({ registration: 'G-FARR', icaoType: 'A320' })
-    })
-    peer.seed('aircraft', {
-      uuid: 'a-few-days-ahead',
-      updatedAt: new Date(Date.now() + 3 * 24 * 3_600_000).toISOString(),
-      data: JSON.stringify({ registration: 'G-NEAR', icaoType: 'A320' })
+      uuid: 'impossible-time',
+      updatedAt: '9000-01-01T00:00:00.000Z',
+      data: JSON.stringify({ registration: 'G-NEVR', icaoType: 'A320' })
     })
 
     const result = await sync(pc)
 
-    expect(result.tables.aircraft.skipped).toEqual(['far-ahead', 'a-few-days-ahead'])
-    expect(countDeferredRows(pc.db, 'cloud')).toBe(1)
-    expect(readFileSync(join(dir, 'sync-conflicts.log'), 'utf8')).toContain('far-ahead')
-  })
-
-  it('drops a kept row when the clock is set so far back that its time is more than a month ahead, instead of keeping it for ever (finding 4)', async () => {
-    const pc = device('pc')
-    peer.seed('aircraft', {
-      uuid: 'edited-elsewhere',
-      updatedAt: new Date().toISOString(),
-      data: JSON.stringify({ registration: 'G-LATE', icaoType: 'A320' })
-    })
-    const realNow = Date.now()
-    const clock = vi.spyOn(Date, 'now')
-    try {
-      clock.mockReturnValue(realNow - 2 * 24 * 3_600_000)
-      await sync(pc)
-      expect(countDeferredRows(pc.db, 'cloud')).toBe(1)
-      // A dead battery puts the clock a year back: the row is no longer kept, and the log says so.
-      clock.mockReturnValue(realNow - 365 * 24 * 3_600_000)
-      await sync(pc)
-      expect(countDeferredRows(pc.db, 'cloud')).toBe(0)
-    } finally {
-      clock.mockRestore()
-    }
-    expect(readFileSync(join(dir, 'sync-conflicts.log'), 'utf8')).toContain('no longer kept')
+    expect(result.tables.aircraft.skipped).toEqual(['impossible-time'])
+    expect(countDeferredRows(pc.db, 'cloud')).toBe(0)
+    expect(readFileSync(join(dir, 'sync-conflicts.log'), 'utf8')).toContain('before year 9000')
   })
 
   it('keeps a flight whose aircraft has not arrived, and takes it once the aircraft has', async () => {

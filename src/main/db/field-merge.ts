@@ -1,8 +1,9 @@
 /**
  * The merge of two copies of one synced row (winglog-backend docs/plans/flight-458-notes.md, step 5a): each unit (field-units.ts) comes
  * from the copy that changed it later; a unit with no time loses to one with a time; at equal times a filled value beats an empty one, and
- * two different filled values go to the one whose text sorts later. That last rule has no "keep mine", so both computers reach the same row
- * from either side and stop sending it to each other. Pure: the database is merge-upsert.ts.
+ * two different filled values go to the one whose text sorts later (a parent's by its uuid, as each computer numbers its own). That last rule
+ * has no "keep mine", so both computers reach the same row from either side and stop sending it to each other. Pure: the database is
+ * merge-upsert.ts.
  */
 
 import { mergeGoAroundsJson } from '@shared/go-arounds'
@@ -14,9 +15,17 @@ export type FieldTimes = Record<string, string>
 /** A row as its properties. */
 export type RowValues = Record<string, unknown>
 
+/**
+ * What every computer calls each row a copy belongs to, by the property that holds its local id (`aircraftId`, `airlineId`): an airline's
+ * uuid, an aircraft's registration (uuids differ between two computers that each added it).
+ */
+export type ParentNames = Record<string, string>
+
 export interface CopyOfRow {
   values: RowValues
   times: FieldTimes
+  /** Given where known: a parent's local id means nothing on the other computer. */
+  parents?: ParentNames
 }
 
 export interface MergeResult {
@@ -144,12 +153,34 @@ function mergeUnit(unit: string, properties: string[], local: CopyOfRow, incomin
     const planned = mine[0] === 'planned' || theirs[0] === 'planned'
     if (planned) return pastPlanning(theirs[0], later(localTime, incomingTime))
   }
-  // Two local ids can't be compared to settle a tie (each computer numbers its own), so each keeps its parent and neither sends it on.
-  const isReference = properties.some((property) => LOCAL_REFERENCES.includes(property))
-  if (isReference && localTime === incomingTime && mine[0] !== null && theirs[0] !== null) return kept
-  if (!takesIncoming(mine, theirs, localTime, incomingTime)) return { ...kept, differsFromIncoming: true }
+  const reference = properties.find((property) => LOCAL_REFERENCES.includes(property))
+  const isParentTie =
+    reference !== undefined && localTime === incomingTime && mine[0] !== null && theirs[0] !== null
+  const incomingWins = isParentTie
+    ? compareParents(local.parents?.[reference], incoming.parents?.[reference], localTime)
+    : takesIncoming(mine, theirs, localTime, incomingTime)
+  // Two parents that can't be compared: each computer keeps its own and neither sends it on.
+  if (incomingWins === null) return kept
+  if (!incomingWins) return { ...kept, differsFromIncoming: true }
   const taken = Object.fromEntries(properties.map((property) => [property, incoming.values[property]]))
   return { time: incomingTime, changes: taken, differsFromIncoming: false }
+}
+
+/**
+ * Settles two different parents at equal times by what every computer calls them, so all pick the same one (sync-stamps.md).
+ *
+ * @param mine The name of this computer's parent, if it has one.
+ * @param theirs The name of the other copy's, if it has one.
+ * @param time The unit's time, the same on both sides.
+ * @returns True when the other copy's parent wins, false when this one does, or null when they can't be compared.
+ */
+function compareParents(
+  mine: string | undefined,
+  theirs: string | undefined,
+  time: string | undefined
+): boolean | null {
+  if (time === undefined || mine === undefined || theirs === undefined || mine === theirs) return null
+  return theirs > mine
 }
 
 /**

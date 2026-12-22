@@ -11,7 +11,7 @@ import type { GsxRoutine } from '@shared/gsx-routines'
 import { runCursorSync } from './cursor-sync'
 import { applyPulledRow } from './sync-engine'
 
-/** Later than any row made while the tests run, yet inside the day a peer's row time may be ahead of the clock (`checkedPeerTime`). */
+/** Later than any row made while the tests run. */
 const SOON = new Date(Date.now() + 3_600_000).toISOString()
 
 vi.mock('../logging/logger', () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }))

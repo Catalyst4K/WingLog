@@ -304,7 +304,7 @@ export function twinSyncDeviceQueries(
       const page = pullChanges(db, checkedTable, checkedCursor, deviceId, checkedKnown, mayRotate)
       // The twin now knows this counter: a later restore of this database to before it must show (review of 2026-11-17).
       raiseCounterMark(db, dbPath)
-      // A twin with nothing to push in a table still pulls it: at its last page, its rows kept for a time ahead of this computer's clock are tried too.
+      // A twin with nothing to push in a table still pulls it: at its last page, its rows kept because what they belong to had not arrived are tried too.
       if (!page.more) {
         if (retryDeferredRows(db, dbPath, twinOrigin(deviceId), checkedTable) > 0) onApplied()
       }
@@ -316,7 +316,7 @@ export function twinSyncDeviceQueries(
       const checkedRows = rowsArg(rows)
       snapshotBeforeFirstPeerSync(db, dbPath, twinOrigin(deviceId))
       noteTwinSelfEpoch(db, deviceId, epochArg(selfEpoch) as string)
-      // Rows this twin sent earlier that were kept for a time ahead of this computer's clock, which may have caught up now (step 23).
+      // Rows this twin sent earlier that were kept because what they belong to had not arrived, which may be here now (step 23).
       if (retryDeferredRows(db, dbPath, twinOrigin(deviceId), checkedTable) > 0) onApplied()
       return applyPushedRows(db, checkedTable, checkedRows, dbPath, twinOrigin(deviceId)).then((result) => {
         if (result.upserted.length > 0) onApplied()

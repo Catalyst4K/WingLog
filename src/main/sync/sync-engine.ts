@@ -14,14 +14,13 @@ import { eq } from 'drizzle-orm'
 import {
   getAircraftIdByUuid,
   getAircraftUuidByRegistration,
-  reviveAircraft,
   getAircraftUuidById,
   linkReplacedAircraftByUuid,
   upsertAircraftByUuid
 } from '../db/aircraft-repo'
 import type { WingLogDb } from '../db/client'
 import { hasInvoiceUnderOtherUuid, upsertFlightInvoiceByUuid } from '../db/flight-invoice-repo'
-import { mergeEmptyAircraft } from '../db/aircraft-merge-repo'
+import { mergeEmptyAircraft, registrationTime, rememberAircraftName } from '../db/aircraft-merge-repo'
 import { findLiveFlightByContent } from '../db/flight-match-repo'
 import { deleteTrackOfDeletedFlight } from '../db/track-point-repo'
 import {
@@ -35,9 +34,9 @@ import { fieldUnits, type MergedTable } from '../db/field-units'
 import { adoptLandingScore, hasLandingUnderOtherUuid, upsertLandingByUuid } from '../db/landing-repo'
 import { markOrigin } from '../db/sync-change-repo'
 import { deferRow } from '../db/sync-deferred-repo'
-import { checkedPeerTime, isoSendTime, isPeerTimeAhead } from '../db/sync-rows'
+import { checkedPeerTime, isoSendTime } from '../db/sync-rows'
 import type { MergeOutcome } from '../db/merge-upsert'
-import { getSetting, setSetting } from '../db/settings-repo'
+import { setSetting } from '../db/settings-repo'
 import type { SyncRow, SyncTable } from '../backend/sync-client'
 import { aircraft, flight, flightInvoice, landing } from '../db/schema'
 import { getGsxRoutineByUuid } from '../db/gsx-routine-repo'
@@ -51,6 +50,12 @@ import {
   serializeScheduledFlight
 } from './virtual-airline-sync'
 import { airlineReference, writeAirlineReference } from './sync-airline-reference'
+import {
+  aircraftNameRule,
+  isRemovedDuplicate,
+  meetByRegistration,
+  resolveAircraftUuid
+} from './aircraft-matching'
 import { validateSyncFields } from './sync-row-validation'
 
 export interface SyncSession {
@@ -118,19 +123,19 @@ function omit<T extends Record<string, unknown>>(obj: T, keys: string[]): Record
  * How applying one row went. `applied: false` means nothing was taken from it (what is here is as new or newer), which is not `ok: false`:
  * the row could not be applied at all (malformed data, a parent that is not here). `uuid` is the local uuid the row was written under, the
  * one its alias points to when it was merged into a row this computer already had, which is where a sync mark goes. `keptLocal` marks a row
- * that is not the peer's after the merge, so it is left to be sent back. `isAheadOfClock` marks a row refused only because its time is more
- * than a day ahead of this computer's clock, `isMissingParent` one refused because what it belongs to is not here yet: both can pass later.
+ * that is not the peer's after the merge, so it is left to be sent back. `isMissingParent` marks a row refused because what it belongs to
+ * is not here yet, which can pass later.
  */
 export type ApplyResult =
   | { ok: true; applied: boolean; uuid: string; keptLocal?: boolean }
-  | { ok: false; error: string; isAheadOfClock?: boolean; isMissingParent?: boolean }
+  | { ok: false; error: string; isMissingParent?: boolean }
 
 /**
  * @param outcome How applying a row went.
  * @returns True for a refusal that can pass later, so the row is kept and tried again rather than passed over.
  */
 export function isRefusedForNow(outcome: ApplyResult): boolean {
-  return !outcome.ok && (outcome.isAheadOfClock === true || outcome.isMissingParent === true)
+  return !outcome.ok && outcome.isMissingParent === true
 }
 
 /**
@@ -191,45 +196,29 @@ function serializeAircraft(db: WingLogDb, row: typeof aircraft.$inferSelect): Sy
 }
 
 /**
- * The local uuid of an aircraft that another device created under a different uuid but the same
- * registration. Registrations are unique, so two devices that each add the same aircraft offline would
- * otherwise never merge: the second one to arrive could not be applied.
+ * The order to apply a pulled page's or a twin's push's rows in. For aircraft: those already here first, and of those the ones whose
+ * registration is free before the ones taking a registration another aircraft still holds. So a rename is applied before a new aircraft with
+ * the old registration is matched by it, and a registration handed from one aircraft to another is free when it gets there.
  *
  * @param db The database.
- * @param uuid The uuid on the incoming row, or on a flight's reference to it.
- * @returns The local uuid it stands for, or the same uuid when it has no alias.
+ * @param table The rows' table.
+ * @param rows The rows, as they came.
+ * @returns The same rows, those of any other table as they were.
  */
-function resolveAircraftUuid(db: WingLogDb, uuid: string): string {
-  return getSetting(db, `aircraftAlias:${uuid}`) ?? uuid
-}
-
-/**
- * The first time another computer's aircraft is matched to one here by registration. If one of the two is deleted, it is a removed duplicate and
- * the aircraft is the live one: a deleted row arriving is remembered so nothing is taken from it, and a live one brings ours back.
- *
- * @param db The database.
- * @param theirUuid The uuid the other computer knows it by.
- * @param ourUuid The aircraft here with that registration.
- * @param isTheirsDeleted Whether the arriving row is deleted.
- */
-function meetByRegistration(
-  db: WingLogDb,
-  theirUuid: string,
-  ourUuid: string,
-  isTheirsDeleted: boolean
-): void {
-  if (isTheirsDeleted) setSetting(db, `aircraftAliasOfDeleted:${theirUuid}`, '1')
-  else reviveAircraft(db, ourUuid)
-}
-
-/**
- * @param db The database.
- * @param theirUuid The uuid on an arriving row.
- * @param data The row's fields.
- * @returns True for a deleted duplicate that was matched to an aircraft here: it says nothing about that aircraft.
- */
-function isRemovedDuplicate(db: WingLogDb, theirUuid: string, data: Record<string, unknown>): boolean {
-  return (data.deletedAt ?? null) !== null && !!getSetting(db, `aircraftAliasOfDeleted:${theirUuid}`)
+export function inApplyOrder(db: WingLogDb, table: SyncTable, rows: SyncRow[]): SyncRow[] {
+  if (table !== 'aircraft') return rows
+  const rank = (row: SyncRow): number => {
+    const uuid = resolveAircraftUuid(db, row.uuid)
+    if (getAircraftIdByUuid(db, uuid) === undefined) return 2
+    const registration = parseRowData(row.data)?.registration
+    const holder =
+      typeof registration === 'string' ? getAircraftUuidByRegistration(db, registration) : undefined
+    return holder === undefined || holder === uuid ? 0 : 1
+  }
+  return rows
+    .map((row) => ({ row, rank: rank(row) }))
+    .sort((a, b) => a.rank - b.rank)
+    .map((ranked) => ranked.row)
 }
 
 function applyAircraft(db: WingLogDb, row: SyncRow): ApplyResult {
@@ -251,11 +240,8 @@ function applyAircraft(db: WingLogDb, row: SyncRow): ApplyResult {
   if (isRemovedDuplicate(db, row.uuid, data)) return { ok: true, applied: false, uuid }
   // Live again over there, so a deletion it brings later is a real one.
   setSetting(db, `aircraftAliasOfDeleted:${row.uuid}`, '')
-  // A row reached through an alias is another device's name for an aircraft this device already has. Its other fields are merged, but not
-  // the registration: the other device's name for it (an old registration) must not rename the aircraft back. Nor is it when the new
-  // registration belongs to another aircraft here: a registration is unique, and the row's other fields must still arrive.
-  const holder = getAircraftUuidByRegistration(db, data.registration)
-  const keep = uuid === row.uuid && (holder === undefined || holder === uuid) ? [] : ['registration']
+  const theirName = { registration: data.registration, at: registrationTime(data.fieldTimes, row.updatedAt) }
+  const { keep, noted } = aircraftNameRule(db, row.uuid, uuid, theirName)
   try {
     const outcome = writeAirlineReference(db, 'aircraft', uuid, data, row.updatedAt, (tx, airlineFields) =>
       upsertAircraftByUuid(
@@ -269,6 +255,7 @@ function applyAircraft(db: WingLogDb, row: SyncRow): ApplyResult {
         keep
       )
     )
+    if (noted !== undefined) rememberAircraftName(db, row.uuid, noted)
     return merged(outcome, uuid)
   } catch (err) {
     /* v8 ignore start -- better-sqlite3 always throws real Error instances; the String(err)
@@ -572,7 +559,7 @@ function serializeStoredRow(db: WingLogDb, table: SyncTable, uuid: string): Sync
 }
 
 /**
- * Applies one row that came from another device, by uuid: an aircraft, flight or landing merged field by field, an invoice or routine taken whole if newer. Its time is checked first (`checkedPeerTime`): a time that is not real, or is more than a day ahead, refuses the row, and a valid one is stored in `toISOString`'s form.
+ * Applies one row that came from another device, by uuid: an aircraft, flight or landing merged field by field, an invoice or routine taken whole if newer. Its time is checked first (`checkedPeerTime`): a time that is not real, or is in year 9000 or later, refuses the row, and a valid one is stored in `toISOString`'s form.
  *
  * @param db The database.
  * @param table The table the row is for.
@@ -590,13 +577,11 @@ export function applyPulledRow(
   // The backend refuses a whole push for one bad uuid, so such a row is never stored.
   if (!isSyncUuid(pulled.uuid)) return { ok: false, error: 'invalid uuid' }
   // Every row from outside goes through here (the cloud pull, a twin's pull, a twin's push), so this is the one place its time is checked.
-  const now = Date.now()
-  const updatedAt = checkedPeerTime(pulled.updatedAt, now)
+  const updatedAt = checkedPeerTime(pulled.updatedAt)
   if (updatedAt === null) {
     return {
       ok: false,
-      error: `updatedAt is not a real time within a day of this computer's clock: ${JSON.stringify(pulled.updatedAt).slice(0, 80)}`,
-      ...(isPeerTimeAhead(pulled.updatedAt, now) ? { isAheadOfClock: true } : {})
+      error: `updatedAt is not a real time before year 9000: ${String(JSON.stringify(pulled.updatedAt)).slice(0, 80)}`
     }
   }
   const row = { ...pulled, updatedAt }
@@ -640,17 +625,14 @@ export function keepRowForLater(
 ): void {
   const { outcome, direction } = refusal
   const isKept = deferRow(db, peer, table, row)
-  const why =
-    !outcome.ok && outcome.isAheadOfClock
-      ? "its time is more than a day ahead of this computer's clock"
-      : `what it belongs to has not arrived (${outcome.ok ? '' : outcome.error})`
+  const why = `what it belongs to has not arrived (${outcome.ok ? '' : outcome.error})`
   logSyncEvent(dbPath, {
     direction,
     table,
     uuid: row.uuid,
     reason: isKept
       ? `${why}: kept, and tried again at each sync`
-      : `${why}, and its time is more than a month ahead or too much is already kept for this peer: passed over`
+      : `${why}, and too much is already kept for this peer: passed over`
   })
 }
 
@@ -721,7 +703,7 @@ export async function applyPushedRows(
   const pulled: { row: SyncRow; applied: boolean }[] = []
   // A push can be hundreds of rows: the window gets the thread back between rows.
   const slice = timeSlicer()
-  for (const row of rows) {
+  for (const row of inApplyOrder(db, table, rows)) {
     await slice()
     const outcome = applyPulledRow(db, table, row, { pushedByTwin: true })
     if (outcome.ok) pulled.push({ row, applied: outcome.applied })

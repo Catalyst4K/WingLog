@@ -156,3 +156,37 @@ describe('wholeRowTimes', () => {
     expect(wholeRowTimes({ ...empty, airframeType: 'A35K' }, UNITS, T1)).toEqual({ airframe: T1 })
   })
 })
+
+describe('mergeRow, two different parents with the same time (sync-stamps.md)', () => {
+  const units = { aircraftId: ['aircraftId'] }
+  /** A copy naming local aircraft `id`, which every computer calls `name`. */
+  const parented = (id: number | null, uuid?: string, time: string | undefined = T1): CopyOfRow => ({
+    values: { aircraftId: id },
+    times: time === undefined ? {} : { aircraftId: time },
+    parents: uuid === undefined ? {} : { aircraftId: uuid }
+  })
+
+  it('takes the parent whose name sorts later, from either side, whatever the local ids are', () => {
+    expect(mergeRow(parented(9, 'aaa'), parented(2, 'bbb'), units)).toMatchObject({
+      changes: { aircraftId: 2 },
+      differsFromIncoming: false
+    })
+    expect(mergeRow(parented(2, 'bbb'), parented(9, 'aaa'), units)).toMatchObject({
+      changes: {},
+      differsFromIncoming: true
+    })
+  })
+
+  it.each([
+    ['this computer’s name for it is unknown', parented(9), parented(2, 'bbb')],
+    ['the sender named none', parented(9, 'aaa'), parented(2)],
+    ['both name the same aircraft', parented(9, 'aaa'), parented(2, 'aaa')],
+    ['neither field has a time', parented(9, 'aaa', undefined), parented(2, 'bbb', undefined)]
+  ])('keeps each its own, and sends nothing, when %s', (_name, mine, theirs) => {
+    expect(mergeRow(mine, theirs, units)).toMatchObject({ changes: {}, differsFromIncoming: false })
+  })
+
+  it('lets a filled parent beat an empty one, as any field does', () => {
+    expect(mergeRow(parented(null), parented(2, 'bbb'), units).changes).toEqual({ aircraftId: 2 })
+  })
+})

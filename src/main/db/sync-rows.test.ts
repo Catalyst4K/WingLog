@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  checkedPeerTime,
-  isoSendTime,
-  isPeerTimeAhead,
-  MAX_PEER_TIME_AHEAD_MS,
-  shouldApplyPulledRow
-} from './sync-rows'
+import { checkedPeerTime, chooseWholeRow, isoSendTime, shouldApplyPulledRow } from './sync-rows'
 
 const row = (
   uuid: string | null,
@@ -32,13 +26,43 @@ describe('shouldApplyPulledRow', () => {
   })
 })
 
-describe('checkedPeerTime (audit M2)', () => {
-  const NOW = Date.parse('2026-11-11T12:00:00.000Z')
+describe('chooseWholeRow', () => {
+  const AT = '2026-11-11T12:00:00.000Z'
+  const whole = (content: string, extra: { deletedAt?: string } = {}) => ({
+    updatedAt: AT,
+    content,
+    ...extra
+  })
+  const DELETED = { deletedAt: AT }
 
+  it('takes a row that is new here, one with no time here, or a later one, and keeps a later one of its own', () => {
+    expect(chooseWholeRow(undefined, whole('a'))).toBe('take')
+    expect(chooseWholeRow({ ...whole('z'), updatedAt: null }, whole('a'))).toBe('take')
+    expect(chooseWholeRow({ ...whole('z'), updatedAt: '2026-11-11T11:00:00.000Z' }, whole('a'))).toBe('take')
+    expect(chooseWholeRow({ ...whole('a'), updatedAt: '2026-11-11T13:00:00.000Z' }, whole('z'))).toBe('keep')
+  })
+
+  it('reads a time in SQLite’s form as the ISO time it means', () => {
+    expect(chooseWholeRow({ ...whole('a'), updatedAt: '2026-11-11 13:00:00' }, whole('z'))).toBe('keep')
+  })
+
+  it.each([
+    ['their content sorts later', whole('a'), whole('b'), 'stampTheirs'],
+    ['this one’s content sorts later', whole('b'), whole('a'), 'stampMine'],
+    ['they deleted it, whatever the content', whole('z'), whole('a', DELETED), 'stampTheirs'],
+    ['it is deleted here, whatever the content', whole('a', DELETED), whole('z'), 'stampMine'],
+    ['both are the same', whole('a'), whole('a'), 'keep'],
+    ['both are deleted', whole('a', DELETED), whole('b', DELETED), 'keep']
+  ])('at the same time, when %s', (_name, mine, theirs, expected) => {
+    expect(chooseWholeRow(mine, theirs)).toBe(expected)
+  })
+})
+
+describe('checkedPeerTime (audit M2)', () => {
   it('returns a real UTC time in toISOString’s form, adding the milliseconds a shorter time leaves out', () => {
-    expect(checkedPeerTime('2026-11-11T10:00:00Z', NOW)).toBe('2026-11-11T10:00:00.000Z')
-    expect(checkedPeerTime('2026-11-11T10:00:00.5Z', NOW)).toBe('2026-11-11T10:00:00.500Z')
-    expect(checkedPeerTime('2026-11-11T10:00:00.123Z', NOW)).toBe('2026-11-11T10:00:00.123Z')
+    expect(checkedPeerTime('2026-11-11T10:00:00Z')).toBe('2026-11-11T10:00:00.000Z')
+    expect(checkedPeerTime('2026-11-11T10:00:00.5Z')).toBe('2026-11-11T10:00:00.500Z')
+    expect(checkedPeerTime('2026-11-11T10:00:00.123Z')).toBe('2026-11-11T10:00:00.123Z')
   })
 
   it.each([
@@ -53,48 +77,28 @@ describe('checkedPeerTime (audit M2)', () => {
     ['a 31st of February', '2026-02-31T00:00:00Z'],
     ['a text with a time hidden in it', 'x2026-11-11T10:00:00Zx']
   ])('refuses %s', (_name, value) => {
-    expect(checkedPeerTime(value, NOW)).toBeNull()
+    expect(checkedPeerTime(value)).toBeNull()
   })
 
   it.each([[null], [undefined], [12345], [{}], [['2026-11-11T10:00:00Z']]])(
     'refuses %j, which is not text',
     (value) => {
-      expect(checkedPeerTime(value, NOW)).toBeNull()
+      expect(checkedPeerTime(value)).toBeNull()
     }
   )
 
-  it('accepts a time up to a day ahead of the clock and refuses one further ahead', () => {
-    expect(checkedPeerTime(new Date(NOW + MAX_PEER_TIME_AHEAD_MS).toISOString(), NOW)).not.toBeNull()
-    expect(checkedPeerTime(new Date(NOW + MAX_PEER_TIME_AHEAD_MS + 1).toISOString(), NOW)).toBeNull()
-    expect(checkedPeerTime('9999-12-31T23:59:59.999Z', NOW)).toBeNull()
+  it('accepts any time before year 9000, however far ahead of this computer’s clock (sync-stamps.md, D2)', () => {
+    expect(checkedPeerTime('2028-11-11T12:00:00.000Z')).toBe('2028-11-11T12:00:00.000Z')
+    expect(checkedPeerTime('8999-12-31T23:59:59.999Z')).toBe('8999-12-31T23:59:59.999Z')
+  })
+
+  it('refuses year 9000 and later, past which the next edit could not be stamped', () => {
+    expect(checkedPeerTime('9000-01-01T00:00:00.000Z')).toBeNull()
+    expect(checkedPeerTime('9999-12-31T23:59:59.999Z')).toBeNull()
   })
 
   it('accepts any time in the past', () => {
-    expect(checkedPeerTime('1999-01-01T00:00:00.000Z', NOW)).toBe('1999-01-01T00:00:00.000Z')
-  })
-})
-
-describe('isPeerTimeAhead (security-audit-v2, step 23)', () => {
-  const NOW = Date.parse('2026-11-11T12:00:00.000Z')
-
-  it('is true only for a real time refused for being more than a day ahead', () => {
-    expect(isPeerTimeAhead(new Date(NOW + MAX_PEER_TIME_AHEAD_MS + 1).toISOString(), NOW)).toBe(true)
-    expect(isPeerTimeAhead('9999-12-31T23:59:59.999Z', NOW)).toBe(true)
-    expect(isPeerTimeAhead(new Date(NOW + MAX_PEER_TIME_AHEAD_MS).toISOString(), NOW)).toBe(false)
-    expect(isPeerTimeAhead('2026-11-11T10:00:00Z', NOW)).toBe(false)
-  })
-
-  it('is false for what is not a real time, which is refused for good', () => {
-    for (const value of [
-      'zzzz',
-      '2027-02-31T00:00:00.000Z',
-      '2027-01-01T00:00:00+01:00',
-      5,
-      null,
-      undefined
-    ]) {
-      expect(isPeerTimeAhead(value, NOW), String(value)).toBe(false)
-    }
+    expect(checkedPeerTime('1999-01-01T00:00:00.000Z')).toBe('1999-01-01T00:00:00.000Z')
   })
 })
 

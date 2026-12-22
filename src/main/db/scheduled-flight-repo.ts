@@ -15,6 +15,7 @@ import type {
 import type { WingLogDb } from './client'
 import { resolveFlightUuid } from './flight-repo'
 import { aircraft, flight, scheduledFlight } from './schema'
+import { nextStamp } from './stamp'
 
 /**
  * Where a row is, from the flight it names.
@@ -140,7 +141,7 @@ export function updateScheduledFlight(
   const { id, ...values } = input
   const [row] = db
     .update(scheduledFlight)
-    .set({ ...values, updatedAt: new Date().toISOString() })
+    .set({ ...values, updatedAt: nextStamp(scheduledFlight.updatedAt) })
     .where(and(eq(scheduledFlight.id, id), isNull(scheduledFlight.deletedAt)))
     .returning()
     .all()
@@ -156,7 +157,7 @@ export function updateScheduledFlight(
 export function deleteScheduledFlight(db: WingLogDb, id: number): void {
   const now = new Date().toISOString()
   db.update(scheduledFlight)
-    .set({ deletedAt: now, updatedAt: now })
+    .set({ deletedAt: now, updatedAt: nextStamp(scheduledFlight.updatedAt) })
     .where(and(eq(scheduledFlight.id, id), isNull(scheduledFlight.deletedAt)))
     .run()
 }
@@ -171,7 +172,7 @@ export function deleteScheduledFlight(db: WingLogDb, id: number): void {
  */
 export function softDeleteScheduledFlightsOfAircraft(db: WingLogDb, aircraftId: number, now: string): void {
   db.update(scheduledFlight)
-    .set({ deletedAt: now, updatedAt: now })
+    .set({ deletedAt: now, updatedAt: nextStamp(scheduledFlight.updatedAt) })
     .where(and(eq(scheduledFlight.aircraftId, aircraftId), isNull(scheduledFlight.deletedAt)))
     .run()
 }
@@ -204,7 +205,7 @@ export function linkScheduledFlightToFlight(
   if (!saved) return false
   const result = db
     .update(scheduledFlight)
-    .set({ flightUuid, updatedAt: new Date().toISOString() })
+    .set({ flightUuid, updatedAt: nextStamp(scheduledFlight.updatedAt) })
     .where(eq(scheduledFlight.id, row.id))
     .run()
   return result.changes > 0

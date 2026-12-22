@@ -25,6 +25,30 @@ const HOST_SIDE = [
 ]
 const APP_SIDE_IMPORTS = ['**/simbrief/**', '**/navdata/**', '**/sync/**', '**/backend/**', '**/db/**']
 
+/** The syntax no source file may use. A later block replaces a rule's whole list, so the sync one below repeats these. */
+const RESTRICTED_SYNTAX = [
+  {
+    selector:
+      'Program > VariableDeclaration[kind=/^(let|var)$/], Program > ExportNamedDeclaration > VariableDeclaration[kind=/^(let|var)$/]',
+    message: 'No mutable module-level state: use lazy() or the renderer store (coding-standards.md §4).'
+  },
+  {
+    selector:
+      'Program > VariableDeclaration > VariableDeclarator > NewExpression[callee.name=/^(Map|Set|WeakMap|WeakSet)$/][arguments.length=0]',
+    message: 'No mutable module-level collections: use lazy() or the renderer store (coding-standards.md §4).'
+  },
+  {
+    selector: "TSAsExpression > TSAsExpression.expression[typeAnnotation.type='TSUnknownKeyword']",
+    message: 'No `as unknown as` outside tests: narrow with a type guard (coding-standards.md §7).'
+  },
+  {
+    selector:
+      'CallExpression[callee.property.name=/^(on|once|addListener|prependListener|prependOnceListener)$/][arguments.0.value=/^(before|will)-quit$/]',
+    message:
+      "Register quit steps with onQuit() (logging/on-quit.ts): a bare 'before-quit' or 'will-quit' listener that throws skips the steps after it (quit-guards.md, cancelled-quit.md)."
+  }
+]
+
 export default tseslint.config(
   { ignores: ['dist', 'out', 'out-manual', 'release', 'node_modules', 'drizzle'] },
   js.configs.recommended,
@@ -82,30 +106,7 @@ export default tseslint.config(
       'jsdoc/require-param': ['error', { checkDestructured: false }],
       'jsdoc/require-returns': ['error', { checkGetters: false }],
       // §4 no mutable module-level state (src/shared/lazy.ts and the renderer store are exempt below)
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector:
-            'Program > VariableDeclaration[kind=/^(let|var)$/], Program > ExportNamedDeclaration > VariableDeclaration[kind=/^(let|var)$/]',
-          message: 'No mutable module-level state: use lazy() or the renderer store (coding-standards.md §4).'
-        },
-        {
-          selector:
-            'Program > VariableDeclaration > VariableDeclarator > NewExpression[callee.name=/^(Map|Set|WeakMap|WeakSet)$/][arguments.length=0]',
-          message:
-            'No mutable module-level collections: use lazy() or the renderer store (coding-standards.md §4).'
-        },
-        {
-          selector: "TSAsExpression > TSAsExpression.expression[typeAnnotation.type='TSUnknownKeyword']",
-          message: 'No `as unknown as` outside tests: narrow with a type guard (coding-standards.md §7).'
-        },
-        {
-          selector:
-            'CallExpression[callee.property.name=/^(on|once|addListener|prependListener|prependOnceListener)$/][arguments.0.value=/^(before|will)-quit$/]',
-          message:
-            "Register quit steps with onQuit() (logging/on-quit.ts): a bare 'before-quit' or 'will-quit' listener that throws skips the steps after it (quit-guards.md, cancelled-quit.md)."
-        }
-      ],
+      'no-restricted-syntax': ['error', ...RESTRICTED_SYNTAX],
       // §5 size and shape
       'max-lines-per-function': ['error', { max: 100, skipBlankLines: true, skipComments: true }],
       complexity: ['error', 15],
@@ -140,6 +141,28 @@ export default tseslint.config(
           property: 'winglog',
           message:
             'Use winglogApi() (data/winglog-api.ts), or LiveClient for live state (coding-standards.md §9).'
+        }
+      ]
+    }
+  },
+  {
+    // A synced row's change time goes through nextStamp (db/stamp.ts), or an edit can lose to the copy it replaces
+    // (sync-stamps.md). A new row (`.values`) takes the clock. virtual-airline-sync.ts stores the other computer's time on purpose.
+    files: ['src/main/**/*.ts'],
+    ignores: [...NOT_APP_CODE, 'src/main/sync/virtual-airline-sync.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...RESTRICTED_SYNTAX,
+        {
+          selector:
+            "CallExpression[callee.property.name='set'] > ObjectExpression > Property[key.name='updatedAt']:not([value.callee.name='nextStamp'])",
+          message: 'A change to a row that exists is stamped with nextStamp(table.updatedAt) (db/stamp.ts).'
+        },
+        {
+          selector:
+            "Property[key.name='set'] > ObjectExpression > Property[key.name='updatedAt']:not([value.callee.name='nextStamp'])",
+          message: 'A change to a row that exists is stamped with nextStamp(table.updatedAt) (db/stamp.ts).'
         }
       ]
     }

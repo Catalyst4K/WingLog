@@ -11,6 +11,7 @@ import {
 } from '@shared/go-arounds'
 import type { WingLogDb } from './client'
 import { flight } from './schema'
+import { nextStamp } from './stamp'
 
 /**
  * Adds a go-around to the flight (once: the same time and kind is not added twice) and marks the row changed so it syncs.
@@ -24,7 +25,10 @@ export function addGoAround(db: WingLogDb, id: number, goAround: SavedGoAround):
   if (!row) return
   const goAroundsJson = mergeGoAroundsJson(row.json, serializeGoArounds([goAround]))
   if (goAroundsJson === row.json) return
-  db.update(flight).set({ goAroundsJson, updatedAt: new Date().toISOString() }).where(eq(flight.id, id)).run()
+  db.update(flight)
+    .set({ goAroundsJson, updatedAt: nextStamp(flight.updatedAt) })
+    .where(eq(flight.id, id))
+    .run()
 }
 
 /**
