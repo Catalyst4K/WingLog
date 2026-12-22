@@ -10,7 +10,12 @@ const link = vi.hoisted(() => ({
   onFlight: undefined as ((flight: LanFlightSnapshot | null, track: () => []) => void) | undefined
 }))
 
-vi.mock('electron', () => ({ app: { getPath: () => '.' }, ipcMain: {}, shell: {} }))
+vi.mock('electron', () => ({
+  app: { getPath: () => '.' },
+  ipcMain: {},
+  powerMonitor: { on: vi.fn() },
+  shell: {}
+}))
 vi.mock('./logging/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn() } }))
 vi.mock('./logging/on-quit', () => ({ onQuit: vi.fn() }))
 vi.mock('./host-link/client-ipc', () => ({ registerHostLinkHandlers: vi.fn() }))
