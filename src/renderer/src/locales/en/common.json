@@ -621,8 +621,8 @@
       "description": "This cannot be undone.",
       "confirmLabel": "Delete aircraft"
     },
-    "scheduledToo_one": "Its {{count}} scheduled flight will be deleted too.",
-    "scheduledToo_other": "Its {{count}} scheduled flights will be deleted too.",
+    "scheduledToo_one": "{{count}} scheduled flight for this aircraft will be deleted too.",
+    "scheduledToo_other": "{{count}} scheduled flights for this aircraft will be deleted too.",
     "confirmRetire": {
       "title": "Retire {{registration}}?",
       "description": "It moves to the Retired list and can’t be picked for new flights. Its history stays, and you can un-retire it later.",

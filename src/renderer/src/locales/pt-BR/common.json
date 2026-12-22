@@ -647,9 +647,9 @@
       "flights_many": "{{figure}} voos",
       "flights_other": "{{figure}} voos"
     },
-    "scheduledToo_one": "O {{count}} voo agendado dela também será excluído.",
-    "scheduledToo_other": "Os {{count}} voos agendados dela também serão excluídos.",
-    "scheduledToo_many": "Os {{count}} voos agendados dela também serão excluídos."
+    "scheduledToo_one": "{{count}} voo agendado desta aeronave também será excluído.",
+    "scheduledToo_other": "{{count}} voos agendados desta aeronave também serão excluídos.",
+    "scheduledToo_many": "{{count}} voos agendados desta aeronave também serão excluídos."
   },
   "clientEmpty": {
     "unpaired": "Sua frota e seu diário de bordo serão transferidos do PC do simulador após o pareamento.",

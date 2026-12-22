@@ -318,8 +318,8 @@
         "update-this-computer": "WingLog op deze computer is ouder dan op de sim-pc. Daardoor worden het logboek en de vloot niet gesynchroniseerd. Werk WingLog op deze computer bij.",
         "update-sim-pc": "WingLog op de sim-pc is ouder dan op deze computer. Daardoor worden het logboek en de vloot niet gesynchroniseerd. Werk WingLog op de sim-pc bij."
       },
-      "unreachableHelp": "Controleer of het adres het adres is dat de sim-pc toont, of beide computers in hetzelfde netwerk zitten en of de firewall van de sim-pc WingLog toestaat. Sta op een Mac WingLog toe onder Systeeminstellingen → Privacy en beveiliging → Lokaal netwerk.",
-      "offlineHelp": "Controleer of WingLog op de sim-pc draait. Is het adres van de sim-pc veranderd (het staat daar onder Apparaten), vergeet de sim-pc dan hier en voeg hem opnieuw toe.",
+      "unreachableHelp": "Controleer of het adres overeenkomt met het adres dat de sim-pc toont, of beide computers in hetzelfde netwerk zitten en of de firewall van de sim-pc WingLog toestaat. Sta op een Mac WingLog toe onder Systeeminstellingen → Privacy en beveiliging → Lokaal netwerk.",
+      "offlineHelp": "Controleer of WingLog op de sim-pc draait. Is het adres van de sim-pc veranderd (het staat daar onder Toestellen), vergeet de sim-pc dan hier en voeg hem opnieuw toe.",
       "notSaved": "De koppeling kon niet op deze computer worden opgeslagen. Na het sluiten van WingLog moet je opnieuw koppelen."
     },
     "twin": {
@@ -638,8 +638,8 @@
       "flights_one": "{{figure}} vlucht",
       "flights_other": "{{figure}} vluchten"
     },
-    "scheduledToo_one": "De {{count}} geplande vlucht ervan wordt ook verwijderd.",
-    "scheduledToo_other": "De {{count}} geplande vluchten ervan worden ook verwijderd."
+    "scheduledToo_one": "Ook {{count}} geplande vlucht van dit toestel wordt verwijderd.",
+    "scheduledToo_other": "Ook {{count}} geplande vluchten van dit toestel worden verwijderd."
   },
   "clientEmpty": {
     "unpaired": "Je vloot en logboek worden van de sim-pc opgehaald zodra deze computer eraan is gekoppeld.",

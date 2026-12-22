@@ -321,7 +321,7 @@
         "update-this-computer": "WingLog en este equipo es más antiguo que el del PC del simulador, así que la bitácora y la flota no se mantienen al día. Actualiza WingLog en este equipo.",
         "update-sim-pc": "WingLog en el PC del simulador es más antiguo que el de este equipo, así que la bitácora y la flota no se mantienen al día. Actualiza WingLog en el PC del simulador."
       },
-      "unreachableHelp": "Comprueba que la dirección sea la que muestra el PC del simulador, que los dos equipos estén en la misma red y que el cortafuegos del PC del simulador permita WingLog. En un Mac, permite WingLog en Ajustes del Sistema → Privacidad y seguridad → Red local.",
+      "unreachableHelp": "Comprueba que la dirección sea la que muestra el PC del simulador, que los dos equipos estén en la misma red y que el firewall del PC del simulador permita WingLog. En un Mac, permite WingLog en Ajustes del Sistema → Privacidad y seguridad → Red local.",
       "offlineHelp": "Comprueba que WingLog esté abierto en el PC del simulador. Si la dirección del PC del simulador ha cambiado (aparece en Dispositivos en ese PC), olvídalo aquí y vuelve a añadirlo.",
       "notSaved": "No se ha podido guardar la vinculación en este ordenador, así que tendrás que volver a vincularlo tras cerrar WingLog."
     },
@@ -641,8 +641,8 @@
       "flights_one": "{{figure}} vuelo",
       "flights_other": "{{figure}} vuelos"
     },
-    "scheduledToo_one": "Su {{count}} vuelo programado también se eliminará.",
-    "scheduledToo_other": "Sus {{count}} vuelos programados también se eliminarán."
+    "scheduledToo_one": "También se eliminará {{count}} vuelo programado de esta aeronave.",
+    "scheduledToo_other": "También se eliminarán {{count}} vuelos programados de esta aeronave."
   },
   "clientEmpty": {
     "unpaired": "Tu flota y tu bitácora llegarán desde el PC del simulador cuando este ordenador esté vinculado con él.",

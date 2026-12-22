@@ -641,8 +641,8 @@
       "flights_one": "{{figure}} volo",
       "flights_other": "{{figure}} voli"
     },
-    "scheduledToo_one": "Verrà eliminato anche il suo {{count}} volo programmato.",
-    "scheduledToo_other": "Verranno eliminati anche i suoi {{count}} voli programmati."
+    "scheduledToo_one": "Verrà eliminato anche {{count}} volo programmato di questo aeromobile.",
+    "scheduledToo_other": "Verranno eliminati anche {{count}} voli programmati di questo aeromobile."
   },
   "clientEmpty": {
     "unpaired": "Flotta e libretto arrivano dal PC del simulatore una volta associato questo computer.",

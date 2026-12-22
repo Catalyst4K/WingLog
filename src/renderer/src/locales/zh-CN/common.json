@@ -313,8 +313,8 @@
         "update-sim-pc": "模拟器电脑上的 WingLog 比此电脑上的旧，因此飞行日志和机队无法保持同步。请更新模拟器电脑上的 WingLog。"
       },
       "unreachableHelp": "请确认地址与模拟器电脑显示的一致、两台电脑在同一网络中，并且模拟器电脑的防火墙允许 WingLog。在 Mac 上，请在“系统设置”→“隐私与安全性”→“本地网络”中允许 WingLog。",
-      "offlineHelp": "请确认模拟器电脑上的 WingLog 正在运行。如果模拟器电脑的地址已更改（可在该电脑的“设备”中查看），请在此移除后重新添加。",
-      "notSaved": "无法在本机保存配对，关闭 WingLog 后需要重新配对。"
+      "offlineHelp": "请确认模拟器电脑上的 WingLog 正在运行。如果模拟器电脑的地址已更改（可在该电脑的“设备”中查看），请在此忘记该电脑，然后重新添加。",
+      "notSaved": "无法在此电脑上保存配对，关闭 WingLog 后需要重新配对。"
     },
     "twin": {
       "notReachable": "在你的家庭网络中无法访问。",
@@ -630,7 +630,7 @@
       "hours": "{{hours}} 小时",
       "flights_other": "{{figure}} 个航班"
     },
-    "scheduledToo_other": "它的 {{count}} 个计划航班也将被删除。"
+    "scheduledToo_other": "该飞机的 {{count}} 个计划航班也将被删除。"
   },
   "clientEmpty": {
     "unpaired": "这台电脑与模拟器电脑配对后，机队和飞行日志会从那台电脑同步过来。",
