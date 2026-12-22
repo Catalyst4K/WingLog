@@ -479,6 +479,7 @@ const api: WingLogApi = {
   hostLinkGetStatus: () => ipcRenderer.invoke(IpcChannels.hostLinkGetStatus),
   hostLinkPair: (address: string, code: string) =>
     ipcRenderer.invoke(IpcChannels.hostLinkPair, address, code),
+  hostLinkChangeAddress: (address: string) => ipcRenderer.invoke(IpcChannels.hostLinkChangeAddress, address),
   hostLinkForget: () => ipcRenderer.invoke(IpcChannels.hostLinkForget),
   onDataChanged: (listener: () => void) => {
     const handler = (): void => listener()

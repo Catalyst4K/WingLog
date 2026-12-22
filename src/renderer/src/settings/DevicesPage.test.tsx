@@ -78,6 +78,7 @@ function setup(options: { capabilities?: AppCapabilities; lan?: LanStatus; link?
     }),
     hostLinkGetStatus: vi.fn(() => Promise.resolve(options.link ?? CONNECTED)),
     hostLinkForget: vi.fn(() => Promise.resolve()),
+    hostLinkChangeAddress: vi.fn(() => Promise.resolve(options.link ?? CONNECTED)),
     onHostLinkStatus: vi.fn((listener: (status: HostLinkStatus) => void) => {
       pushLink = listener
       return () => {}
@@ -432,6 +433,45 @@ describe('DevicesPage on a client', () => {
     expect(screen.queryByRole('heading', { name: 'On your home network' })).not.toBeInTheDocument()
     // A Mac cannot run the sim, so it has no choice of where the sim runs.
     expect(screen.queryByRole('heading', { name: 'This computer' })).not.toBeInTheDocument()
+  })
+
+  it('changes the sim PC’s address without forgetting it, and keeps a wrong one in the field', async () => {
+    const user = userEvent.setup()
+    const { api } = setup({ capabilities: MAC })
+    renderPage()
+    const list = await section('Sim PC')
+    await user.click(await within(list).findByRole('button', { name: 'Change address' }))
+    const field = within(list).getByRole('textbox', { name: 'Address' })
+    expect(field).toHaveValue('192.168.1.20:5051')
+    await user.clear(field)
+    await user.type(field, 'example.com:5051{Enter}')
+    expect(within(list).getByRole('alert')).toHaveTextContent('Can’t use “example.com:5051”')
+    expect(api.hostLinkChangeAddress).not.toHaveBeenCalled()
+    await user.clear(field)
+    await user.type(field, ' 192.168.1.44:5051 {Enter}')
+    expect(api.hostLinkChangeAddress).toHaveBeenCalledWith('192.168.1.44:5051')
+    expect(api.hostLinkForget).not.toHaveBeenCalled()
+    expect(within(list).queryByRole('textbox')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['Escape', '{Escape}'],
+    ['Enter on the same address', '{Enter}']
+  ])('leaves the address alone on %s', async (_, keys) => {
+    const user = userEvent.setup()
+    const { api } = setup({ capabilities: MAC })
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Change address' }))
+    await user.type(screen.getByRole('textbox', { name: 'Address' }), keys)
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
+    expect(api.hostLinkChangeAddress).not.toHaveBeenCalled()
+  })
+
+  it('offers no Change address while a pairing is still unanswered', async () => {
+    setup({ capabilities: MAC, link: { ...CONNECTED, state: 'unreachable', paired: false, hostSim: null } })
+    renderPage()
+    expect(await screen.findByRole('button', { name: 'Forget' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Change address' })).not.toBeInTheDocument()
   })
 
   it.each([

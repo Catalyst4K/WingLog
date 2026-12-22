@@ -282,6 +282,10 @@ export function registerHostLinkHandlers(
     link.pair(shortText(address), shortText(code))
     return link.getStatus()
   })
+  ipcMain.handle(IpcChannels.hostLinkChangeAddress, (_event, address: unknown): HostLinkStatus => {
+    link.changeAddress(shortText(address))
+    return link.getStatus()
+  })
   ipcMain.handle(IpcChannels.hostLinkForget, () => link.forget())
   const taken: string[] = []
   const answer = (channel: string, reply: (...args: unknown[]) => unknown): void => {

@@ -254,6 +254,7 @@ export const IpcChannels = {
   lanGetStatus: 'lan:get-status',
   hostLinkGetStatus: 'host-link:get-status',
   hostLinkPair: 'host-link:pair',
+  hostLinkChangeAddress: 'host-link:change-address',
   hostLinkForget: 'host-link:forget',
   hostLinkStatus: 'host-link:status',
   dataChanged: 'data:changed',

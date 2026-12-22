@@ -25,7 +25,7 @@ import { SYNC_PROTOCOL_VERSION } from '../sync/sync-version'
 import { LAN_TOPICS } from '../lan/LanServer'
 import type { LiveHub } from '../live/LiveHub'
 import { HELD_BACK } from './flight-mirror'
-import type { HostLinkStore } from './host-link-store'
+import type { HostLinkStore, StoredHostLink } from './host-link-store'
 import type { TwinSyncPort } from './TwinSync'
 import type { SocketPin, SocketRefusal } from './ws-socket'
 
@@ -168,6 +168,29 @@ export class HostLink {
     this.emit()
   }
 
+  /**
+   * Looks for the sim PC at another address, keeping the pairing: the token and the pinned certificate. Only the computer with that
+   * certificate is sent the token (ws-socket.ts), so a wrong address gets nothing.
+   *
+   * @param rawAddress The sim PC's address as typed.
+   * @throws When the address is not a home-network `host:port`, or no sim PC is paired.
+   */
+  changeAddress(rawAddress: string): void {
+    const address = parseHostAddress(rawAddress)
+    if (!address) throw new Error('Enter the sim PC’s address with its port, such as 192.168.1.20:5051')
+    const { token, pin } = this
+    if (token === null || pin === null) throw new Error(t('errors.simPcNotPaired'))
+    this.close()
+    this.address = address
+    this.refusal = null
+    this.notSaved = false
+    this.clearHostScreens()
+    this.hostSim = null
+    this.keep({ address, token, pin })
+    this.open()?.start()
+    this.emit()
+  }
+
   /** Forgets the sim PC: closes the link and deletes the stored token. */
   forget(): void {
     this.close()
@@ -297,11 +320,7 @@ export class HostLink {
           logger.warn('[host-link] paired without a certificate pin, so nothing was stored')
           return
         }
-        this.deps.store.save({ address, token, pin: this.pin }).catch((error: unknown) => {
-          logger.warn('[host-link] could not store the token:', error)
-          this.notSaved = true
-          this.emit()
-        })
+        this.keep({ address, token, pin: this.pin })
       },
       clear: () => {
         this.token = null
@@ -346,6 +365,19 @@ export class HostLink {
       )
     ]
     return connection
+  }
+
+  /**
+   * Stores the pairing, and says so on screen when it could not be.
+   *
+   * @param link What to store.
+   */
+  private keep(link: StoredHostLink): void {
+    this.deps.store.save(link).catch((error: unknown) => {
+      logger.warn('[host-link] could not store the token:', error)
+      this.notSaved = true
+      this.emit()
+    })
   }
 
   /**
