@@ -51,6 +51,8 @@ export const IpcChannels = {
   settingsSetWindSpeedUnit: 'settings:set-wind-speed-unit',
   settingsGetLandingDistanceUnit: 'settings:get-landing-distance-unit',
   settingsSetLandingDistanceUnit: 'settings:set-landing-distance-unit',
+  settingsGetFlightTimes: 'settings:get-flight-times',
+  settingsSetFlightTimes: 'settings:set-flight-times',
   settingsGetTheme: 'settings:get-theme',
   settingsSetTheme: 'settings:set-theme',
   settingsGetBackground: 'settings:get-background',

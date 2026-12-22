@@ -39,6 +39,7 @@
     "../src/shared/gsx-routines.ts",
     "../src/shared/gsx-routine-progress.ts",
     "../src/shared/units.ts",
-    "../src/main/platform/*.ts"
+    "../src/main/platform/*.ts",
+    "../src/renderer/src/home/test-home-data.ts"
   ]
 }

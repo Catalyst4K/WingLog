@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import {
   formatAltitude,
   formatCentrelineOffset,
-  formatMinutes,
   formatPitchDeg,
   formatRunwayDistance,
   formatWeight,
@@ -57,24 +56,6 @@ describe('formatWeight', () => {
 
   it('formats lb, converted and rounded', () => {
     expect(formatWeight(1000, 'lb')).toBe(`${Math.round(kgToLb(1000)).toLocaleString()}\u00a0lb`)
-  })
-})
-
-describe('formatMinutes', () => {
-  it('renders an em dash for a null value', () => {
-    expect(formatMinutes(null)).toBe('—')
-  })
-
-  it('formats whole hours and minutes', () => {
-    expect(formatMinutes(125)).toBe('2h\u00a05m')
-  })
-
-  it('rounds a fractional minute remainder', () => {
-    expect(formatMinutes(90.6)).toBe('1h\u00a031m')
-  })
-
-  it('formats zero minutes', () => {
-    expect(formatMinutes(0)).toBe('0h\u00a00m')
   })
 })
 

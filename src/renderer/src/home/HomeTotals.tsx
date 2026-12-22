@@ -1,10 +1,12 @@
 /** Home's totals box (docs home-page.md, D1 and D4): flights, block hours and distance large, then airports, aircraft and one fact. */
 
 import { useTranslation } from 'react-i18next'
+import { formatNumber } from '../app-locale'
 import { METRES_PER_NM } from '@shared/geo'
 import type { HomeStats } from '@shared/ipc'
 import { WingLogMark } from '../components/WingLogMark'
 import { cn } from '@/lib/utils'
+import { useFlightTimes } from '../app/flight-times-context'
 import { recordWords, type RecordKey } from './home-facts'
 
 const MINUTES_PER_HOUR = 60
@@ -23,15 +25,17 @@ export function HomeTotals(props: {
   className?: string
 }): React.JSX.Element {
   const { t, i18n } = useTranslation()
-  const number = new Intl.NumberFormat(i18n.language)
+  const times = useFlightTimes()
   const { totals } = props.stats
-  const fact = props.fact ? recordWords(props.stats.records, props.fact, t, i18n.language, 'home') : null
+  const fact = props.fact
+    ? recordWords(props.stats.records, props.fact, t, i18n.language, 'home', times)
+    : null
   const hours = Math.floor(totals.blockMinutes / MINUTES_PER_HOUR)
   const nm = Math.round(totals.distanceM / METRES_PER_NM)
   const big: [string, string][] = [
-    [number.format(totals.flights), t('home.totals.flights', { count: totals.flights })],
-    [number.format(hours), t('home.totals.blockHours', { count: hours })],
-    [number.format(nm), t('home.totals.nm', { count: nm })]
+    [formatNumber(totals.flights), t('home.totals.flights', { count: totals.flights })],
+    [formatNumber(hours), t('home.totals.blockHours', { count: hours })],
+    [formatNumber(nm), t('home.totals.nm', { count: nm })]
   ]
   return (
     <button
@@ -61,9 +65,9 @@ export function HomeTotals(props: {
         ))}
       </span>
       <span className="mt-1.5 block text-sm text-muted-foreground">
-        <span className="text-foreground tabular-nums">{number.format(totals.airports)}</span>{' '}
+        <span className="text-foreground tabular-nums">{formatNumber(totals.airports)}</span>{' '}
         {t('home.totals.airports', { count: totals.airports })} ·{' '}
-        <span className="text-foreground tabular-nums">{number.format(totals.aircraft)}</span>{' '}
+        <span className="text-foreground tabular-nums">{formatNumber(totals.aircraft)}</span>{' '}
         {t('home.totals.aircraft', { count: totals.aircraft })}
         {totals.flights === 0 ? (
           <> · {t('home.totals.noRecords')}</>

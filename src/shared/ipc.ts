@@ -99,6 +99,7 @@ import type {
   AppLanguage,
   Background,
   LandingDistanceUnit,
+  FlightTimes,
   MapLanguage,
   SetupContext,
   SetupState,
@@ -297,6 +298,8 @@ export interface WingLogApi {
   settingsSetWindSpeedUnit: (unit: WindSpeedUnit) => Promise<void>
   settingsGetLandingDistanceUnit: () => Promise<LandingDistanceUnit>
   settingsSetLandingDistanceUnit: (unit: LandingDistanceUnit) => Promise<void>
+  settingsGetFlightTimes: () => Promise<FlightTimes>
+  settingsSetFlightTimes: (times: FlightTimes) => Promise<void>
   settingsGetTheme: () => Promise<Theme>
   settingsSetTheme: (theme: Theme) => Promise<void>
   settingsGetBackground: () => Promise<Background>

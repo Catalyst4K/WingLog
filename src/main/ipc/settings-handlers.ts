@@ -13,6 +13,7 @@ import {
   type AppLanguage,
   type WindSpeedUnit,
   type LandingDistanceUnit,
+  type FlightTimes,
   type Theme,
   type Background,
   type TrackingSettings,
@@ -39,6 +40,8 @@ import {
   setWindSpeedUnit,
   getLandingDistanceUnit,
   setLandingDistanceUnit,
+  getFlightTimes,
+  setFlightTimes,
   getTheme,
   setTheme,
   getBackground,
@@ -152,6 +155,14 @@ export function registerSettingsHandlers(
   ipcMain.handle(IpcChannels.settingsSetLandingDistanceUnit, (_event, unit: LandingDistanceUnit) =>
     setLandingDistanceUnit(db, unit)
   )
+
+  ipcMain.handle(IpcChannels.settingsGetFlightTimes, () => getFlightTimes(db))
+
+  // The renderer is not a security boundary: anything but the two choices is refused, not stored.
+  ipcMain.handle(IpcChannels.settingsSetFlightTimes, (_event, times: FlightTimes) => {
+    if (times !== 'utc' && times !== 'local') throw new Error('Flight times are UTC or local')
+    setFlightTimes(db, times)
+  })
 
   ipcMain.handle(IpcChannels.settingsGetTheme, () => getTheme(db))
 

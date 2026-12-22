@@ -28,13 +28,13 @@ export function SortableHead<TKey extends string>(props: {
       onClick={() => props.onSort(props.sortKey)}
       className={cn('cursor-pointer select-none whitespace-nowrap', props.className)}
     >
-      <span className="inline-flex items-center gap-1">
+      <span className="inline-flex items-center gap-0.5">
         {props.label}
         {active &&
           (props.dir === 'asc' ? (
-            <ArrowUp className="size-3.5 text-muted-foreground" />
+            <ArrowUp className="size-3 text-muted-foreground" />
           ) : (
-            <ArrowDown className="size-3.5 text-muted-foreground" />
+            <ArrowDown className="size-3 text-muted-foreground" />
           ))}
       </span>
     </TableHead>

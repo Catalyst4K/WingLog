@@ -76,6 +76,7 @@ export function LandingScoreBreakdownDialog(props: {
                   </PopoverTrigger>
                   <PopoverContent>
                     {describeCategoryTolerance(
+                      t,
                       category.key,
                       category.ideal,
                       category.tolerance,

@@ -7,6 +7,7 @@
 
 import type { Airline } from '@shared/ipc'
 import { useTranslation } from 'react-i18next'
+import { formatNumber } from '../app-locale'
 import type { Aircraft, AircraftLastParked, FleetStats } from '@shared/ipc'
 import { CountCard } from '../components/CountCard'
 import { FolderTabs, FolderTabsContent, FolderTabsList, FolderTabsTrigger } from '../components/FolderTabs'
@@ -69,7 +70,7 @@ export function FleetList({
   expanded: boolean
   onExpandedChange: (expanded: boolean) => void
 }): React.JSX.Element {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const narrow = useNarrowWindow(LIST_STACK_WIDTH)
   const { previewRows, rowLimit } = useListPreview(narrow, props.expanded)
   const { onTabChange } = props
@@ -88,7 +89,6 @@ export function FleetList({
     pinned?.registration
   )
 
-  const number = new Intl.NumberFormat(i18n.language)
   const airportCount = airportCodes.length
   const activeIds = new Set(props.active.map((plane) => plane.id))
   const hours = props.stats.reduce(
@@ -99,12 +99,12 @@ export function FleetList({
     <CountCard
       items={[
         {
-          value: number.format(props.active.length),
+          value: formatNumber(props.active.length),
           label: t('home.totals.aircraft', { count: props.active.length })
         },
-        { value: number.format(airportCount), label: t('home.totals.airports', { count: airportCount }) },
+        { value: formatNumber(airportCount), label: t('home.totals.airports', { count: airportCount }) },
         {
-          value: number.format(Math.floor(hours)),
+          value: formatNumber(Math.floor(hours)),
           label: t('home.totals.blockHours', { count: Math.floor(hours) })
         }
       ]}

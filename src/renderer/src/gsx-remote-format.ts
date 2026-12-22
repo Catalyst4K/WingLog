@@ -2,6 +2,7 @@
 
 import type { GsxRemoteGateInfo, GsxRemoteServiceStatus } from '@shared/ipc'
 import type { LightState } from '@/components/StatusLight'
+import { appLocale, formatNumber } from './app-locale'
 
 /**
  * Services shown only while active, otherwise folded under "show more" — Callum's call
@@ -78,15 +79,11 @@ export function hiddenServices(services: GsxRemoteServiceStatus[]): GsxRemoteSer
  * @returns The bill, e.g. "$24,272".
  */
 export function formatGsxBill(amountUsd: number): string {
-  return new Intl.NumberFormat(undefined, {
+  return new Intl.NumberFormat(appLocale(), {
     style: 'currency',
     currency: 'USD',
     maximumFractionDigits: 0
   }).format(amountUsd)
-}
-
-function formatNumber(value: number): string {
-  return Math.round(value).toLocaleString()
 }
 
 /**

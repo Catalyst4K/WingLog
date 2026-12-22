@@ -1,19 +1,17 @@
 /** Formatting shared by the Logbook list and a flight's detail page. */
 
-import type { Flight, LogbookFlight } from '@shared/ipc'
+import type { Flight, FlightTimes, LogbookFlight } from '@shared/ipc'
+import { formatClock, formatDay } from '../format-day'
 
 /**
- * A date and time in the user's locale.
+ * A finished flight's date and time.
  *
  * @param iso An ISO timestamp, or null.
- * @returns The formatted text, or a dash when there is none.
+ * @param times UTC or this computer's time.
+ * @returns "17 Dec 2026 · 08:14 UTC", or a dash when there is none.
  */
-export function formatFlightDate(iso: string | null): string {
-  if (!iso) return '—'
-  const date = new Date(iso)
-  const day = date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
-  const time = date.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
-  return `${day} · ${time}`
+export function formatFlightDate(iso: string | null, times: FlightTimes): string {
+  return iso ? `${formatDay(iso, times)} · ${formatClock(iso, times)}` : '—'
 }
 
 /**

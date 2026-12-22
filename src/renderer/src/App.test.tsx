@@ -302,6 +302,7 @@ function createWinglog(overrides: Partial<WingLogApi> = {}): WingLogApi {
     settingsSetAppLanguage: vi.fn().mockResolvedValue(undefined),
     settingsGetSystemLocale: vi.fn().mockResolvedValue('en-US'),
     settingsGetLandingDistanceUnit: vi.fn().mockResolvedValue('ft'),
+    settingsGetFlightTimes: vi.fn().mockResolvedValue('utc'),
     settingsGetTheme: vi.fn().mockResolvedValue('system'),
     settingsSetTheme: vi.fn().mockResolvedValue(undefined),
     settingsGetBackground: vi.fn().mockResolvedValue('timeOfDay'),

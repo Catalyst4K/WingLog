@@ -2,16 +2,19 @@
 
 import { useTranslation } from 'react-i18next'
 import type { AircraftLastParked } from '@shared/ipc'
+import { appLocale } from '../app-locale'
 import { displayIcao } from '../display-icao'
 
 /**
- * A date and time in the user's locale.
+ * A date and time, this computer's own, in the app's language.
  *
  * @param iso An ISO timestamp, or null.
  * @returns The formatted text, or a dash when there is none.
  */
 export function formatDate(iso: string | null): string {
-  return iso ? new Date(iso).toLocaleString() : '—'
+  return iso
+    ? new Date(iso).toLocaleString(appLocale(), { dateStyle: 'medium', timeStyle: 'short', hourCycle: 'h23' })
+    : '—'
 }
 
 /**

@@ -78,7 +78,7 @@ const HIGHLIGHT_WIDTH_PX = 2.6
 /** An airport's dot, a labelled one's, and the ring round the current location, in pixels. */
 const AIRPORT_DOT_PX = 2.2
 const LABELLED_DOT_PX = 3.6
-const CURRENT_RING_PX = 7
+export const CURRENT_RING_PX = 7
 const LABEL_FONT = "700 12.5px 'Fira Mono', monospace"
 const LABEL_HALO_PX = 3.5
 const LABEL_GAP = 8
@@ -92,17 +92,18 @@ const LABEL_LINE_PX = 13
  * @param size The canvas's size in CSS pixels.
  * @param scene What to draw.
  * @param palette The theme's colours.
+ * @returns Where the current airport's code was written, or null when it wasn't.
  */
 export function drawGlobe(
   ctx: CanvasRenderingContext2D,
   size: { width: number; height: number },
   scene: GlobeScene,
   palette: GlobePalette
-): void {
+): GlobeBounds | null {
   ctx.clearRect(0, 0, size.width, size.height)
   drawSphere(ctx, scene, palette)
   drawRoutes(ctx, scene, palette)
-  drawAirports(
+  return drawAirports(
     ctx,
     scene,
     palette,
@@ -121,7 +122,8 @@ function drawSphere(ctx: CanvasRenderingContext2D, scene: GlobeScene, palette: G
   const { cx, cy, r, rotation } = scene.frame
   const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * HALO_REACH)
   halo.addColorStop(HALO_START, palette.halo)
-  halo.addColorStop(1, 'rgba(0, 0, 0, 0)')
+  // Fades to the glow's own colour: fading to clear black greys it on the way, which shows as a ring in light mode.
+  halo.addColorStop(1, palette.halo.replace(/[\d.]+\)$/, '0)'))
   ctx.fillStyle = halo
   circle(ctx, cx, cy, r * HALO_REACH)
   ctx.fill()
@@ -216,13 +218,14 @@ function drawRoutes(ctx: CanvasRenderingContext2D, scene: GlobeScene, palette: G
  * @param scene The frame and airports.
  * @param palette The colours.
  * @param bounds The clear area for text.
+ * @returns Where the current airport's code was written, or null when it wasn't.
  */
 function drawAirports(
   ctx: CanvasRenderingContext2D,
   scene: GlobeScene,
   palette: GlobePalette,
   bounds: GlobeBounds
-): void {
+): GlobeBounds | null {
   ctx.font = LABEL_FONT
   ctx.textBaseline = 'alphabetic'
   const visible = scene.airports.flatMap((airport) => {
@@ -248,6 +251,7 @@ function drawAirports(
   }
 
   const occupied = [...(scene.labelObstacles ?? [])]
+  let currentLabel: GlobeBounds | null = null
   const destination = scene.destinationOnly ? scene.highlight?.points.at(-1) : undefined
   const byPriority = visible
     .filter(({ airport }) => !destination || samePosition(destination, airport.position))
@@ -259,6 +263,7 @@ function drawAirports(
     const place = placeLabel(point, width, lines.length, bounds, occupied)
     if (!place) continue
     occupied.push(place)
+    if (airport.isCurrent) currentLabel = place
     lines.forEach((line, index) => {
       const lx = place.left + 2
       const ly = place.top + 12 + index * LABEL_LINE_PX
@@ -269,6 +274,7 @@ function drawAirports(
       ctx.fillText(line, lx, ly)
     })
   }
+  return currentLabel
 }
 
 /**

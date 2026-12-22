@@ -5,6 +5,7 @@
 import { useState } from 'react'
 import { Ellipsis } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { formatNumber } from '../app-locale'
 import type { Airline, Aircraft, ScheduledFlight } from '@shared/ipc'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -56,7 +57,10 @@ export function ScheduleRows(
   const language = dateLanguage(i18n.language)
   return (
     <div className="border-t-[3px] border-foreground @3xl:grid @3xl:grid-cols-[auto_auto_auto_minmax(0,1fr)_auto_auto] @3xl:gap-x-3">
-      <div className={cn(LINE_CLASS, 'hidden px-2 pt-2 pb-1.5 text-[13px] text-muted-foreground')}>
+      <div
+        data-testid="schedule-headings"
+        className={cn(LINE_CLASS, 'hidden px-2 pt-2 pb-1.5 text-[13px] text-muted-foreground')}
+      >
         <span>
           {t('schedule.out')} <span aria-hidden="true">↑</span>
         </span>
@@ -108,7 +112,7 @@ function ScheduleRow(props: {
   focus: RowFocusHandlers | undefined
   actions: RowActions
 }): React.JSX.Element {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const { row, plane, airline } = props
   const { onShowOnGlobe, ...rowFocus } = props.focus ?? {}
   const elsewhere = props.expected && props.expected !== row.depIcao ? props.expected : null
@@ -129,8 +133,9 @@ function ScheduleRow(props: {
         <AirlineMark airline={airline} />
         {flightCode(airline?.icao ?? plane.operatorIcao, row.flightNumber) ?? '—'}
       </span>
-      {/* In a wide window the globe button shows only on focus: its room is kept, so the columns don't move under the keyboard. */}
-      <span className="flex items-center font-mono text-[15px] whitespace-nowrap min-[1081px]:not-any-pointer-coarse:pr-9 min-[1081px]:not-any-pointer-coarse:[&_button]:absolute!">
+      {/* In a wide window (1080 and up) the globe button shows only on focus, in a slot after the route that is always kept: the
+          route stays readable and the columns don't move under the keyboard. */}
+      <span className="relative flex items-center font-mono text-[15px] whitespace-nowrap min-[1080px]:not-any-pointer-coarse:pr-9 min-[1080px]:not-any-pointer-coarse:[&_button]:absolute! min-[1080px]:not-any-pointer-coarse:[&_button]:right-0">
         {row.depIcao} → {row.arrIcao}
         <ShowOnGlobeButton onShow={onShowOnGlobe} />
       </span>
@@ -143,9 +148,7 @@ function ScheduleRow(props: {
           {plane.icaoType && <span className="whitespace-nowrap"> · {plane.icaoType}</span>}
         </span>
         <span className="font-mono whitespace-nowrap text-muted-foreground @3xl:text-right @3xl:text-[15px] @3xl:text-foreground">
-          {props.distanceNm === null
-            ? '—'
-            : new Intl.NumberFormat(i18n.language).format(Math.round(props.distanceNm))}
+          {props.distanceNm === null ? '—' : formatNumber(Math.round(props.distanceNm))}
           <span className="@3xl:hidden"> {t('home.totals.nm', { count: 0 })}</span>
         </span>
         <div className="flex flex-wrap gap-x-3.5 gap-y-1 empty:hidden @3xl:col-start-2 @3xl:-col-end-1 @3xl:row-start-2 @3xl:-mt-0.5 @3xl:pb-1.5">

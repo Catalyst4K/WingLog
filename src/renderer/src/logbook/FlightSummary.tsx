@@ -11,7 +11,10 @@ import { StatCell, StatStrip } from '@/components/StatStrip'
 import { AirlineLogo } from '../AirlineLogo'
 import { displayIcao } from '../display-icao'
 import { useAirportName } from '../use-airport-name'
-import { formatMinutes, formatWeight } from '../units'
+import { useFlightTimes } from '../app/flight-times-context'
+import { formatClock } from '../format-day'
+import { formatFlightLength } from '../track-times'
+import { formatWeight } from '../units'
 import { formatFlightDate, isFreeFlight } from './logbook-format'
 import { NETWORK_NAMES } from '../flight-map/network-names'
 
@@ -34,12 +37,13 @@ export function FlightHeadline(props: {
   onElement?: (element: HTMLElement | null) => void
 }): React.JSX.Element {
   const { t } = useTranslation()
+  const times = useFlightTimes()
   const { flight, aircraft, onElement } = props
   const depName = useAirportName(flight.depIcao)
   const arrName = useAirportName(flight.arrIcao)
   const subtitle = [
     depName && arrName ? t('logbookView.airportsTo', { dep: depName, arr: arrName }) : null,
-    formatFlightDate(flight.actualOutUtc),
+    formatFlightDate(flight.actualOutUtc, times),
     aircraft?.registration ?? flight.simRegistration,
     aircraft?.icaoType ?? flight.simIcaoType
   ]
@@ -106,8 +110,8 @@ export function FlightSummary(props: { flight: Flight; weightUnit: WeightUnit })
   const goArounds = parseGoArounds(flight.goAroundsJson)
   return (
     <StatStrip>
-      <StatCell label={t('logbookView.fields.blockTime')}>{formatMinutes(flight.blockMinutes)}</StatCell>
-      <StatCell label={t('logbookView.fields.airTime')}>{formatMinutes(flight.airMinutes)}</StatCell>
+      <StatCell label={t('logbookView.fields.blockTime')}>{formatFlightLength(flight.blockMinutes)}</StatCell>
+      <StatCell label={t('logbookView.fields.airTime')}>{formatFlightLength(flight.airMinutes)}</StatCell>
       <StatCell
         label={t('logbookView.fields.fuelBurn')}
         plan={
@@ -137,6 +141,7 @@ export function FlightSummary(props: { flight: Flight; weightUnit: WeightUnit })
  */
 function GoAroundsCell(props: { goArounds: SavedGoAround[] }): React.JSX.Element | null {
   const { t } = useTranslation()
+  const times = useFlightTimes()
   if (props.goArounds.length === 0) return null
   return (
     <StatCell
@@ -146,10 +151,7 @@ function GoAroundsCell(props: { goArounds: SavedGoAround[] }): React.JSX.Element
           {props.goArounds.map((goAround) => (
             <li key={`${goAround.atUtc}|${goAround.kind}`}>
               {[
-                new Date(goAround.atUtc).toLocaleTimeString(undefined, {
-                  hour: '2-digit',
-                  minute: '2-digit'
-                }),
+                formatClock(goAround.atUtc, times),
                 t(
                   goAround.kind === 'approach'
                     ? 'logbookView.fields.goAroundApproach'

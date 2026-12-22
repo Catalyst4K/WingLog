@@ -5,7 +5,17 @@
     "outOfTen": " / 10",
     "dangerousBanner_one": "Sicherer Grenzwert überschritten: {{list}} — ein Abzug von {{penalty}} Punkt ist oben bereits enthalten.",
     "dangerousBanner_other": "Sicherer Grenzwert überschritten: {{list}} — ein Abzug von {{penalty}} Punkten ist oben bereits enthalten.",
-    "dangerousBadge": "Gefährlich (-{{penalty}})"
+    "dangerousBadge": "Gefährlich (-{{penalty}})",
+    "tolerance": {
+      "noRunway": "Für diese Landung nicht verfügbar — keine Piste zugeordnet.",
+      "verticalSpeed": "Idealwert: {{ideal}} fpm für die Wirbelschleppenkategorie dieses Flugzeugs. Ein weicheres Aufsetzen wird kaum abgewertet — 0 Punkte gibt es erst bei zu hartem Aufsetzen mit {{zero}} fpm.",
+      "gForce": "Ideal: {{ideal}} g. 0 Punkte bei {{low}} g oder {{high}} g.",
+      "pitch": "Ideal: {{ideal}}° Nase hoch. 0 Punkte bei {{low}}° oder {{high}}°.",
+      "bank": "Ideal: {{ideal}}° (Flügel waagerecht). 0 Punkte bei ±{{tolerance}}°.",
+      "crab": "Ideal: {{ideal}}°. 0 Punkte bei ±{{tolerance}}°.",
+      "aimingPoint": "Ideal: Aufsetzen auf dem Zielpunkt. 0 Punkte an der Schwelle ({{short}} vor dem Zielpunkt) oder {{long}} dahinter — so weit reicht die Aufsetzzonenmarkierung dieser Piste.",
+      "centreline": "Ideal: auf der Mittellinie. 0 Punkte bei {{distance}} Abweichung — die halbe Breite dieser Piste."
+    }
   },
   "landingBadge": {
     "hard": "Hart",
@@ -61,7 +71,10 @@
       "metarWindSpeedHint": "Nur die formatierte Windzeile ändert sich; das rohe METAR im Dispatch bleibt wie gemeldet.",
       "landingDistances": "Landedistanzen",
       "landingDistancesHint": "Wird auf der Landekarte und im Aufsetzdiagramm eines Fluges verwendet.",
-      "moreInfoFor": "Mehr Infos zu {{label}}"
+      "moreInfoFor": "Mehr Infos zu {{label}}",
+      "flightTimes": "Uhrzeiten der Flüge",
+      "localTime": "Lokal",
+      "flightTimesHint": "Gilt für abgeschlossene Flüge: Logbuch, Flugzeugseiten, Start und Statistik. Flugprogramm, Flugplanung und Flugverfolgung bleiben in UTC. „Lokal“ ist die Zeit dieses Computers."
     },
     "tracking": {
       "cardTitle": "Tracking",
@@ -1063,8 +1076,8 @@
       "route": "Strecke",
       "aircraft": "Flugzeug",
       "block": "Block",
-      "fuelBurn": "Treibstoffverbrauch",
-      "landingScore": "Landungsbewertung"
+      "fuelBurn": "Treibstoff",
+      "landingScore": "Wertung"
     },
     "landingSortColumns": {
       "date": "Datum",
@@ -1633,5 +1646,10 @@
     "empty": "Rekorde und Diagramme beginnen mit deinem ersten Flug.",
     "landingsRecorded_one": "Bei {{count}} Flug ist eine Landung erfasst",
     "landingsRecorded_other": "Bei {{count}} Flügen ist eine Landung erfasst"
+  },
+  "simPcAway": {
+    "unreachable": "Der Sim-PC ist nicht erreichbar. Diese Seite ist wieder da, sobald die Verbindung steht.",
+    "unpaired": "Kein Sim-PC gekoppelt. Verbinde dich mit einem unter Einstellungen → Geräte.",
+    "track": "Der Sim-PC ist nicht erreichbar. Das sind die zuletzt gesendeten Werte."
   }
 }

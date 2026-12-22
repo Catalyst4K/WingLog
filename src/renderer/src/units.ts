@@ -5,6 +5,7 @@
 
 import type { AltitudeUnit, LandingDistanceUnit, WeightUnit } from '@shared/ipc'
 import { KG_PER_LB, METRES_PER_FOOT, MS_PER_KT, mToFt } from '@shared/units'
+import { formatNumber } from './app-locale'
 
 export { mToFt, msToFpm } from '@shared/units'
 
@@ -65,20 +66,7 @@ const NBSP = '\u00a0'
  * @returns e.g. "12,345 lb", or a dash.
  */
 export function formatWeight(kg: number | null, unit: WeightUnit): string {
-  return kg == null ? '—' : `${Math.round(kgToUnit(kg, unit)).toLocaleString()}${NBSP}${unit}`
-}
-
-/**
- * Shared by Logbook and Fleet's per-aircraft flight list.
- *
- * @param min Minutes, or null.
- * @returns e.g. "2h 5m", or a dash.
- */
-export function formatMinutes(min: number | null): string {
-  if (min == null) return '—'
-  const hours = Math.floor(min / 60)
-  const minutes = Math.round(min % 60)
-  return `${hours}h${NBSP}${minutes}m`
+  return kg == null ? '—' : `${formatNumber(Math.round(kgToUnit(kg, unit)))}${NBSP}${unit}`
 }
 
 /**
@@ -92,7 +80,7 @@ export function formatMinutes(min: number | null): string {
  */
 export function formatRunwayDistance(meters: number, unit: LandingDistanceUnit): string {
   const value = unit === 'ft' ? mToFt(meters) : meters
-  return `${Math.round(value).toLocaleString()}${NBSP}${unit}`
+  return `${formatNumber(Math.round(value))}${NBSP}${unit}`
 }
 
 /**
@@ -108,7 +96,7 @@ export function formatRunwayDistance(meters: number, unit: LandingDistanceUnit):
 export function formatCentrelineOffset(meters: number, unit: LandingDistanceUnit): string {
   const magnitude = unit === 'ft' ? mToFt(Math.abs(meters)) : Math.abs(meters)
   const side = meters > 0 ? `${NBSP}R` : meters < 0 ? `${NBSP}L` : ''
-  return `${Math.round(magnitude).toLocaleString()}${NBSP}${unit}${side}`
+  return `${formatNumber(Math.round(magnitude))}${NBSP}${unit}${side}`
 }
 
 /**
@@ -121,7 +109,7 @@ export function formatCentrelineOffset(meters: number, unit: LandingDistanceUnit
  * @returns The pitch text.
  */
 export function formatPitchDeg(pitchDeg: number): string {
-  return `${(-pitchDeg).toFixed(1)}°`
+  return `${formatNumber(-pitchDeg, 1)}°`
 }
 
 /**
@@ -151,12 +139,12 @@ export function formatAltitude(
 ): string {
   switch (unit) {
     case 'ft':
-      return `${(Math.round(altitudeFt / 100) * 100).toLocaleString()}${NBSP}ft`
+      return `${formatNumber(Math.round(altitudeFt / 100) * 100)}${NBSP}ft`
     case 'm':
-      return `${Math.round(altitudeFt * METRES_PER_FOOT).toLocaleString()}${NBSP}m`
+      return `${formatNumber(Math.round(altitudeFt * METRES_PER_FOOT))}${NBSP}m`
     case 'hybrid':
       return native
-        ? `${Math.round(native.value).toLocaleString()}${NBSP}${native.unit}`
-        : `${Math.round(altitudeFt).toLocaleString()}${NBSP}ft`
+        ? `${formatNumber(Math.round(native.value))}${NBSP}${native.unit}`
+        : `${formatNumber(Math.round(altitudeFt))}${NBSP}ft`
   }
 }

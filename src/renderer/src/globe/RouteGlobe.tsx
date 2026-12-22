@@ -11,6 +11,7 @@ import { drawGlobe, type DrawnAirport, type DrawnRoute } from './draw-globe'
 import {
   dragRotation,
   prepareArc,
+  projectPoint,
   rotationFor,
   weightBand,
   wheelZoom,
@@ -20,6 +21,8 @@ import {
 import { globePalette } from './globe-palette'
 import {
   clearGlobeBounds,
+  type GlobeBounds,
+  clearingRotation,
   fittingGlobeBounds,
   fitGlobe,
   homeGlobeObstacles,
@@ -138,6 +141,8 @@ export function RouteGlobe(props: {
     airports,
     dark,
     layout: props.layout,
+    openingLon,
+    openingLat,
     quietRoutes: props.quietRoutes,
     highlightScheduled: props.highlightScheduled
   })
@@ -149,10 +154,15 @@ export function RouteGlobe(props: {
       airports,
       dark,
       layout: props.layout,
+      openingLon,
+      openingLat,
       quietRoutes: props.quietRoutes,
       highlightScheduled: props.highlightScheduled
     }
   })
+
+  // True once the pilot (or a list's row) has turned or zoomed the globe: the opening view is theirs from then on.
+  const moved = useRef(false)
 
   // One frame at a time: a request while one is waiting changes nothing, since the frame reads everything when it is drawn.
   const frame = useRef<{ waiting: boolean; id: number }>({ waiting: false, id: 0 })
@@ -165,6 +175,7 @@ export function RouteGlobe(props: {
       waiting.waiting = true
       waiting.id = requestAnimationFrame(() => {
         waiting.waiting = false
+        if (!moved.current) view.current = clearOfPanels(boxRef.current, view.current, latest.current)
         paint(canvasRef.current, boxRef.current, view.current, latest.current)
       })
     }
@@ -177,7 +188,6 @@ export function RouteGlobe(props: {
 
   // A new opening view (the data arriving) starts from it, unless the user has already turned or zoomed the globe: a sync that moves
   // the logbook's middle mustn't take the view from them. Anything else that changes is just drawn again.
-  const moved = useRef(false)
   // The zoom the pilot chose: a long route may be fitted smaller, and the next row starts from this again.
   const chosenZoom = useRef(1)
   useEffect(() => {
@@ -376,6 +386,43 @@ function prefersReducedMotion(): boolean {
 }
 
 /**
+ * The opening view, adjusted so no glass panel covers the current airport (Home only: the list pages have no such panels). Worked out from
+ * the opening view each time, so a wider window goes back to it.
+ *
+ * @param box The globe's box, if mounted.
+ * @param view The view so far.
+ * @param latest The airports, the layout and the opening view.
+ * @param latest.airports The airports.
+ * @param latest.layout Where the globe sits.
+ * @param latest.openingLon The opening view's longitude.
+ * @param latest.openingLat Its latitude.
+ * @returns The view to draw.
+ */
+function clearOfPanels(
+  box: HTMLDivElement | null,
+  view: GlobeView,
+  latest: {
+    airports: readonly DrawnAirport[]
+    layout: (width: number, height: number) => GlobeLayout
+    openingLon: number
+    openingLat: number
+  }
+): GlobeView {
+  const current = latest.airports.find((airport) => airport.isCurrent)
+  if (!box || !current) return view
+  const obstacles = homeGlobeObstacles(box)
+  if (obstacles.length === 0) return view
+  const rotation = clearingRotation(
+    rotationFor([latest.openingLon, latest.openingLat]),
+    current.position,
+    latest.layout(box.clientWidth, box.clientHeight),
+    clearGlobeBounds(box),
+    obstacles
+  )
+  return { ...view, rotation }
+}
+
+/**
  * Draws the globe on the canvas as it is now: sized to its box and the device pixel ratio.
  *
  * @param canvas The canvas, if mounted.
@@ -421,18 +468,20 @@ function paint(
   if (!ctx) return
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
   const { cx, cy, r } = latest.layout(width, height)
+  const frame = {
+    cx: cx + (view.centreOffset?.x ?? 0),
+    cy: cy + (view.centreOffset?.y ?? 0),
+    r: r * view.zoom,
+    rotation: view.rotation
+  }
+  markCurrent(canvas, latest.airports, frame)
   const labelBounds = clearGlobeBounds(box)
   if (view.destinationOnly) box.style.setProperty('--globe-caption-top', `${labelBounds.top}px`)
-  drawGlobe(
+  const currentLabel = drawGlobe(
     ctx,
     { width, height },
     {
-      frame: {
-        cx: cx + (view.centreOffset?.x ?? 0),
-        cy: cy + (view.centreOffset?.y ?? 0),
-        r: r * view.zoom,
-        rotation: view.rotation
-      },
+      frame,
       labelBounds,
       labelObstacles: homeGlobeObstacles(box),
       quietRoutes: latest.quietRoutes,
@@ -446,6 +495,35 @@ function paint(
     },
     globePalette(latest.dark)
   )
+  noteCurrentLabel(canvas, currentLabel)
+}
+
+/**
+ * Notes where the current airport is drawn, for the end-to-end tests.
+ *
+ * @param canvas The canvas.
+ * @param airports The airports.
+ * @param frame The globe's centre, radius and rotation.
+ */
+function markCurrent(
+  canvas: HTMLCanvasElement,
+  airports: readonly DrawnAirport[],
+  frame: Parameters<typeof projectPoint>[1]
+): void {
+  const current = airports.find((airport) => airport.isCurrent)
+  if (!current) return
+  const { point } = projectPoint(current.position, frame)
+  canvas.dataset.current = point.map((n) => n.toFixed(1)).join(' ')
+}
+
+/**
+ * Notes where the current airport's code was written, for the end-to-end tests.
+ *
+ * @param canvas The canvas.
+ * @param label Its box, or null when it wasn't written.
+ */
+function noteCurrentLabel(canvas: HTMLCanvasElement, label: GlobeBounds | null): void {
+  canvas.dataset.currentLabel = label ? [label.left, label.top, label.right, label.bottom].join(' ') : ''
 }
 
 /**
@@ -488,6 +566,11 @@ function useCanvasSize(
     if (typeof ResizeObserver === 'undefined') return undefined
     const observer = new ResizeObserver(() => latest.current())
     observer.observe(box)
+    // Home's panels cover part of the globe, and one can grow after it is drawn (the next flight arriving).
+    box
+      .closest('[data-home-globe-page]')
+      ?.querySelectorAll('[data-home-globe-panel]')
+      .forEach((panel) => observer.observe(panel))
     return () => observer.disconnect()
   }, [boxRef, canvasRef])
 }

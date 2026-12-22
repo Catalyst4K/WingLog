@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { test, expect } from '@playwright/test'
 import { launchApp } from './launch-app'
 import { electronBinary } from './electron-binary'
+import { HOME_STATS, ROUTE_MAP } from '../src/renderer/src/home/test-home-data'
 
 /**
  * Home as the first page (DevVault Projects/WingLog/plans/home-page.md, step 2): a fresh
@@ -188,6 +189,95 @@ test('each suggestion on Home opens Dispatch with its own two airports', async (
         .evaluateAll((nodes) => nodes.map((node) => (node as HTMLInputElement).value))
       expect(values).toEqual(expect.arrayContaining(['EGLL', icao]))
     }
+  } finally {
+    await cleanup()
+  }
+})
+
+/**
+ * The current airport is never behind a panel when Home opens, whichever of the facts the totals box carries (DevVault
+ * Projects/WingLog/plans/glass-round-5-polish.md, step 2).
+ */
+test('the current airport and its ring stay clear of the panels, with every fact', async () => {
+  const { app, window: page, cleanup } = await launchApp()
+  try {
+    const facts = Object.entries(HOME_STATS.records).filter(
+      ([key]) => key !== 'busiestMonth' && key !== 'smoothestLanding'
+    )
+    const show = async (fact: (typeof facts)[number]) => {
+      const stats = {
+        ...HOME_STATS,
+        records: Object.fromEntries(
+          Object.keys(HOME_STATS.records).map((key) => [key, key === fact[0] ? fact[1] : null])
+        )
+      }
+      await app.evaluate(
+        ({ ipcMain }, { stats, routeMap }) => {
+          const answer = (channel: string, value: unknown) => {
+            ipcMain.removeHandler(channel)
+            ipcMain.handle(channel, () => value)
+          }
+          answer('logbook:stats', stats)
+          answer('logbook:route-map', routeMap)
+          answer('logbook:suggestions', {
+            from: 'EGLL',
+            fromPosition: { lat: 51.4706, lon: -0.461941 },
+            suggestions: []
+          })
+        },
+        { stats, routeMap: ROUTE_MAP }
+      )
+      await page.reload()
+      await page.getByRole('tab', { name: /^(Home|Start|Übersicht)$/ }).click()
+    }
+    const clear = () =>
+      page.getByTestId('route-globe').evaluate((canvas) => {
+        const [x, y] = (canvas.getAttribute('data-current') ?? '').split(' ').map(Number)
+        const box = canvas.getBoundingClientRect()
+        const ring = 8
+        if (x! - ring < 0 || y! - ring < 0 || x! + ring > box.width || y! + ring > box.height) return 'off'
+        const covering = [...document.querySelectorAll('[data-home-globe-panel]')].filter((panel) => {
+          const rect = panel.getBoundingClientRect()
+          return (
+            box.left + x! - ring < rect.right &&
+            box.left + x! + ring > rect.left &&
+            box.top + y! - ring < rect.bottom &&
+            box.top + y! + ring > rect.top
+          )
+        })
+        if (covering.length > 0) return 'covered'
+        const label = (canvas.getAttribute('data-current-label') ?? '').split(' ').map(Number)
+        if (label.length !== 4) return 'no code written'
+        const [left, top, right, bottom] = label as [number, number, number, number]
+        const hidden = [...document.querySelectorAll('[data-home-globe-panel]')].some((panel) => {
+          const rect = panel.getBoundingClientRect()
+          return (
+            box.left + left < rect.right &&
+            box.left + right > rect.left &&
+            box.top + top < rect.bottom &&
+            box.top + bottom > rect.top
+          )
+        })
+        return hidden ? 'code covered' : 'clear'
+      })
+    const check = async (width: number, fact: string) => {
+      await app.evaluate(
+        ({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0]!.setContentSize(w, 773),
+        width
+      )
+      await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width)
+      await expect.poll(clear, { message: `${fact} at ${width}` }).toBe('clear')
+    }
+    for (const fact of facts) {
+      await show(fact)
+      await expect(page.getByTestId('route-globe')).toHaveAttribute('data-current', /\d/)
+      for (const width of [760, 799, 1280]) await check(width, fact[0])
+    }
+    await page.evaluate(() => window.winglog.settingsSetAppLanguage('de'))
+    await show(facts.find(([key]) => key === 'longestFlight')!)
+    for (const width of [800, 960, 1280]) await check(width, 'German longest flight')
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+    expect(overflow).toBe(0)
   } finally {
     await cleanup()
   }

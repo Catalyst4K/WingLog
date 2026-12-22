@@ -131,13 +131,14 @@ export function computeTrackTimes(input: TrackTimesInput): TrackTimes {
 }
 
 /**
- * "5:07" — hours unpadded, minutes padded; "--:--" for nothing.
+ * "5:07" — hours unpadded, minutes padded; `missing` for nothing.
  *
  * @param ms The duration, or null.
+ * @param missing What to show without one.
  * @returns The text.
  */
-export function formatDuration(ms: number | null): string {
-  if (ms === null) return '--:--'
+export function formatDuration(ms: number | null, missing = '--:--'): string {
+  if (ms === null) return missing
   const totalMin = Math.floor(ms / 60_000)
   return `${Math.floor(totalMin / 60)}:${String(totalMin % 60).padStart(2, '0')}`
 }
@@ -168,4 +169,14 @@ export function formatUtcTime(ms: number | null): string {
   if (ms === null) return '--:--'
   const d = new Date(ms)
   return `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}Z`
+}
+
+/**
+ * A finished flight's length, written the same in every list and page.
+ *
+ * @param minutes Minutes, or null.
+ * @returns "1:31", or a dash.
+ */
+export function formatFlightLength(minutes: number | null): string {
+  return formatDuration(minutes === null ? null : Math.round(minutes) * 60_000, '—')
 }

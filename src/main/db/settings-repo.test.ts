@@ -45,6 +45,8 @@ import {
   setGsxSettings,
   setTrackingSettings,
   setLandingDistanceUnit,
+  getFlightTimes,
+  setFlightTimes,
   setLastSyncCompletedAt,
   setSetting,
   setSimbriefUsername,
@@ -364,5 +366,17 @@ describe('run mode setting', () => {
     expect(getRunMode(db)).toBe('host')
     setSetting(db, 'runMode', 'bridge')
     expect(getRunMode(db)).toBeNull()
+  })
+})
+
+describe('flight times', () => {
+  it('are UTC until this computer chooses its own time', () => {
+    const { db } = createDb(':memory:')
+    migrate(db, { migrationsFolder: 'drizzle' })
+    expect(getFlightTimes(db)).toBe('utc')
+    setFlightTimes(db, 'local')
+    expect(getFlightTimes(db)).toBe('local')
+    setFlightTimes(db, 'utc')
+    expect(getFlightTimes(db)).toBe('utc')
   })
 })

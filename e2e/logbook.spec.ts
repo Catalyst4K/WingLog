@@ -368,3 +368,74 @@ test("browses the Landings sub-tab and switches between a flight's several landi
     await cleanup()
   }
 })
+
+test('a stacked Logbook puts its totals on one line beside the preview actions', async () => {
+  const { app, window: page, cleanup } = await launchApp({ userDataDir })
+  try {
+    await app.evaluate(({ ipcMain }) => {
+      ipcMain.removeHandler('logbook:get-stats')
+      // Long totals: the line has to hold them.
+      ipcMain.handle('logbook:get-stats', () => ({
+        totalFlights: 12_408,
+        totalBlockMinutes: 1_482_000,
+        totalNm: 8_215_330
+      }))
+    })
+    await page.reload()
+    await page.getByRole('tab', { name: 'Logbook' }).click()
+    const card = page.getByTestId('list-count-card')
+    const globe = page.getByRole('button', { name: 'View globe' })
+    const table = page.getByRole('table')
+    for (const width of [760, 960, 1079, 1080, 1280]) {
+      await app.evaluate(
+        ({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0]!.setContentSize(w, 773),
+        width
+      )
+      await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width)
+      await expect(card).toContainText('12,408')
+      await expect(card).toContainText('8,215,330')
+      if (width >= 1080) {
+        await expect(globe).toBeHidden()
+        continue
+      }
+      await expect(globe).toBeVisible()
+      const [totals, button, rows] = await Promise.all([
+        card.boundingBox(),
+        globe.boundingBox(),
+        table.boundingBox()
+      ])
+      if (width === 960) expect(rows!.y).toBeLessThan(240)
+      expect(totals!.x + totals!.width).toBeLessThanOrEqual(width)
+      if (width >= 960) {
+        expect(Math.abs(totals!.y + totals!.height / 2 - (button!.y + button!.height / 2))).toBeLessThan(8)
+        expect(totals!.x).toBeLessThan(button!.x)
+      }
+    }
+    // German's longer words wrap rather than push the page sideways.
+    await page.evaluate(() => window.winglog.settingsSetAppLanguage('de'))
+    await page.reload()
+    await page.getByRole('tab', { name: 'Logbuch' }).click()
+    for (const width of [760, 960]) {
+      await app.evaluate(
+        ({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0]!.setContentSize(w, 773),
+        width
+      )
+      await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width)
+      await expect(card).toBeVisible()
+      const box = (await card.boundingBox())!
+      expect(box.x + box.width).toBeLessThanOrEqual(width)
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
+    }
+    await page.evaluate(() => window.winglog.settingsSetAppLanguage('en'))
+    await page.reload()
+    await page.getByRole('tab', { name: 'Logbook' }).click()
+
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(960, 773))
+    await page.getByRole('tab', { name: 'Stats' }).click()
+    await expect(card).toHaveCount(0)
+    await page.getByRole('tab', { name: 'Landings' }).click()
+    await expect(card).toBeVisible()
+  } finally {
+    await cleanup()
+  }
+})

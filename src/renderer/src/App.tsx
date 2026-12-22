@@ -1,5 +1,6 @@
 /** The app shell: the tabs, the settings they share, and the app-wide banners and dialogs. */
 
+import { FlightTimesContext } from './app/flight-times-context'
 import { Suspense, useEffect } from 'react'
 import type { AppPage as AppPageId, SimTelemetry } from '@shared/ipc'
 import { SetupDialog } from './SetupDialog'
@@ -145,6 +146,8 @@ function displaySettingsProps(
       'App handleLandingDistanceUnitChange',
       settings.onLandingDistanceUnitChange
     ),
+    flightTimes: settings.flightTimes,
+    onFlightTimesChange: asyncHandler('App handleFlightTimesChange', settings.onFlightTimesChange),
     mapLanguage: settings.mapLanguage,
     onMapLanguageChange: asyncHandler('App handleMapLanguageChange', settings.onMapLanguageChange),
     appLanguage: settings.appLanguage,
@@ -312,71 +315,73 @@ export default function App(): React.JSX.Element {
   const { simStatus, telemetry } = useSimConnection()
 
   return (
-    <SkyGround background={settings.background} dark={settings.dark}>
-      <CloseConfirm />
-      <StorageBanner />
-      <UpdateBanner airborne={telemetry !== null && !telemetry.onGround} />
-      <Tabs
-        value={nav.effectivePage}
-        onValueChange={(value) => nav.setPage(value as AppPageId)}
-        className="min-h-0 flex-1 gap-0"
-      >
-        <AppHeader
-          gsxRemoteEnabled={settings.gsxRemoteEnabled}
-          beyondAtcEnabled={settings.beyondAtcEnabled}
-          onTabClick={nav.goToTab}
-          current={nav.effectivePage}
-          simStatus={simStatus}
+    <FlightTimesContext.Provider value={settings.flightTimes}>
+      <SkyGround background={settings.background} dark={settings.dark}>
+        <CloseConfirm />
+        <StorageBanner />
+        <UpdateBanner airborne={telemetry !== null && !telemetry.onGround} />
+        <Tabs
+          value={nav.effectivePage}
+          onValueChange={(value) => nav.setPage(value as AppPageId)}
+          className="min-h-0 flex-1 gap-0"
+        >
+          <AppHeader
+            gsxRemoteEnabled={settings.gsxRemoteEnabled}
+            beyondAtcEnabled={settings.beyondAtcEnabled}
+            onTabClick={nav.goToTab}
+            current={nav.effectivePage}
+            simStatus={simStatus}
+          />
+
+          {/* min-h-0 overrides the flex-item default of min-height:auto — without it, a
+              tall page (e.g. Logbook's full flight list) forces this div past its 100vh
+              budget instead of clipping to it, and the whole document scrolls (dragging
+              the header above away with it) instead of just this div
+              (flight-test-findings-2026-09-06.md #7 — confirmed live: the outer <main> was
+              measurably taller than the viewport, not this div). */}
+          {/* Map views can fill this frame. Settings provides its own padded scroll area so it can reset it on category changes. */}
+          <div
+            className={
+              SELF_FRAMED_PAGES.has(nav.effectivePage)
+                ? 'relative min-h-0 flex-1 overflow-hidden'
+                : `flex-1 ${PADDED_PAGE_CLASS}`
+            }
+          >
+            <ErrorBoundary name={nav.effectivePage} resetKey={nav.effectivePage}>
+              <AtcClearanceBackupContext.Provider value={clearanceBackup}>
+                <CurrentPage
+                  nav={nav}
+                  settings={settings}
+                  plan={plan}
+                  telemetry={telemetry}
+                  onRunSetup={() => setSetupOpen(true)}
+                />
+              </AtcClearanceBackupContext.Provider>
+            </ErrorBoundary>
+          </div>
+        </Tabs>
+        <Toaster />
+        <SetupDialog
+          open={setupOpen}
+          onClose={() => setSetupOpen(false)}
+          onConnect={nav.openConnect}
+          {...displaySettingsProps(settings)}
         />
 
-        {/* min-h-0 overrides the flex-item default of min-height:auto — without it, a
-            tall page (e.g. Logbook's full flight list) forces this div past its 100vh
-            budget instead of clipping to it, and the whole document scrolls (dragging
-            the header above away with it) instead of just this div
-            (flight-test-findings-2026-09-06.md #7 — confirmed live: the outer <main> was
-            measurably taller than the viewport, not this div). */}
-        {/* Map views can fill this frame. Settings provides its own padded scroll area so it can reset it on category changes. */}
-        <div
-          className={
-            SELF_FRAMED_PAGES.has(nav.effectivePage)
-              ? 'relative min-h-0 flex-1 overflow-hidden'
-              : `flex-1 ${PADDED_PAGE_CLASS}`
-          }
-        >
-          <ErrorBoundary name={nav.effectivePage} resetKey={nav.effectivePage}>
-            <AtcClearanceBackupContext.Provider value={clearanceBackup}>
-              <CurrentPage
-                nav={nav}
-                settings={settings}
-                plan={plan}
-                telemetry={telemetry}
-                onRunSetup={() => setSetupOpen(true)}
-              />
-            </AtcClearanceBackupContext.Provider>
-          </ErrorBoundary>
-        </div>
-      </Tabs>
-      <Toaster />
-      <SetupDialog
-        open={setupOpen}
-        onClose={() => setSetupOpen(false)}
-        onConnect={nav.openConnect}
-        {...displaySettingsProps(settings)}
-      />
-
-      <OrphanedFlightDialog
-        flight={orphaned.orphanedFlight}
-        onClose={orphaned.onClose}
-        onResume={orphaned.onResume}
-        onDiscard={orphaned.onDiscard}
-      />
-      <ImportantGsxMenuDialog menu={gsxMenu.menu} open={gsxMenu.open} onDismiss={gsxMenu.onDismiss} />
-      <AtcClearanceDialog
-        clearance={atcClearance.popupOpen ? atcClearance.pending : null}
-        selection={plan.procedureSelection}
-        onAccept={atcClearance.onAccept}
-        onDismiss={atcClearance.onDismiss}
-      />
-    </SkyGround>
+        <OrphanedFlightDialog
+          flight={orphaned.orphanedFlight}
+          onClose={orphaned.onClose}
+          onResume={orphaned.onResume}
+          onDiscard={orphaned.onDiscard}
+        />
+        <ImportantGsxMenuDialog menu={gsxMenu.menu} open={gsxMenu.open} onDismiss={gsxMenu.onDismiss} />
+        <AtcClearanceDialog
+          clearance={atcClearance.popupOpen ? atcClearance.pending : null}
+          selection={plan.procedureSelection}
+          onAccept={atcClearance.onAccept}
+          onDismiss={atcClearance.onDismiss}
+        />
+      </SkyGround>
+    </FlightTimesContext.Provider>
   )
 }

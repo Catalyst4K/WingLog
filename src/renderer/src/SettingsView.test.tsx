@@ -185,6 +185,8 @@ function settingsElement(props: Partial<React.ComponentProps<typeof SettingsView
         onWindSpeedUnitChange={props.onWindSpeedUnitChange ?? vi.fn()}
         landingDistanceUnit={props.landingDistanceUnit ?? 'ft'}
         onLandingDistanceUnitChange={props.onLandingDistanceUnitChange ?? vi.fn()}
+        flightTimes={props.flightTimes ?? 'utc'}
+        onFlightTimesChange={props.onFlightTimesChange ?? vi.fn()}
         mapLanguage={props.mapLanguage ?? 'en'}
         onMapLanguageChange={props.onMapLanguageChange ?? vi.fn()}
         appLanguage={props.appLanguage ?? 'system'}
@@ -603,6 +605,8 @@ describe('SettingsView', () => {
           onWindSpeedUnitChange={vi.fn()}
           landingDistanceUnit="ft"
           onLandingDistanceUnitChange={vi.fn()}
+          flightTimes="utc"
+          onFlightTimesChange={vi.fn()}
           mapLanguage="en"
           onMapLanguageChange={vi.fn()}
           appLanguage="system"
@@ -629,6 +633,8 @@ describe('SettingsView', () => {
           onWindSpeedUnitChange={vi.fn()}
           landingDistanceUnit="ft"
           onLandingDistanceUnitChange={vi.fn()}
+          flightTimes="utc"
+          onFlightTimesChange={vi.fn()}
           mapLanguage="en"
           onMapLanguageChange={vi.fn()}
           appLanguage="system"
@@ -758,6 +764,15 @@ describe('SettingsView', () => {
       renderSettings({ windSpeedUnit: 'kt', onWindSpeedUnitChange })
       await user.click(screen.getByRole('button', { name: 'm/s' }))
       expect(onWindSpeedUnitChange).toHaveBeenCalledWith('mps')
+    })
+
+    it('offers flight times in UTC or local, starting on UTC', async () => {
+      const onFlightTimesChange = vi.fn()
+      renderSettings({ onFlightTimesChange })
+      const group = await screen.findByRole('group', { name: 'Flight times' })
+      expect(within(group).getByRole('button', { name: 'UTC' })).toHaveAttribute('aria-pressed', 'true')
+      await userEvent.click(within(group).getByRole('button', { name: 'Local' }))
+      expect(onFlightTimesChange).toHaveBeenCalledWith('local')
     })
 
     it('calls onLandingDistanceUnitChange with the clicked option', async () => {
