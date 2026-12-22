@@ -94,7 +94,6 @@ describe.each(VIEWS)('an empty $name', ({ element, host, paired }) => {
     renderOn(CLIENT, element(vi.fn()))
     expect(await screen.findByText(UNPAIRED_WORDS)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Connect to a sim PC' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'New aircraft' })).toBeNull()
   })
 
   it.each([
@@ -112,11 +111,12 @@ describe.each(VIEWS)('an empty $name', ({ element, host, paired }) => {
 describe('New aircraft on a client', () => {
   const fleet = <FleetView onOpenFlightInLogbook={vi.fn()} />
 
-  it('is not offered before there is a sim PC: its own aircraft would get a second id', async () => {
+  it('is offered before there is a sim PC: sync matches it by registration once paired', async () => {
     withWinglog(UNPAIRED)
     renderOn(CLIENT, fleet)
     await screen.findByText(UNPAIRED_WORDS)
-    expect(screen.queryByRole('button', { name: 'New aircraft' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'New aircraft' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'New airline' })).toBeNull()
   })
 
   it('is not offered before the link has been read', async () => {
