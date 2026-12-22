@@ -27,7 +27,8 @@ It talks to the sim, records your flights and runs GSX and BeyondATC.
 2. Open it and drag **WingLog** into **Applications**.
 3. Open WingLog. If macOS says it can't open it because it can't check the app, open **System
    Settings → Privacy & Security**, scroll to **Security** and press **Open Anyway**. The button is
-   there for about an hour after you try to open WingLog. You only need to do this once.
+   there for about an hour after you try to open WingLog. You may need to do this again after
+   installing a new version.
 
 On a Mac, closing the window leaves WingLog running and connected; click its Dock icon to bring the
 window back. Press **Cmd+Q** to quit.
@@ -51,10 +52,11 @@ Then pair them:
    computer with WingLog**. It shows an address and a six-digit code. If Windows asks whether to let
    WingLog through its firewall, choose **Allow**; if your home network is set to **Public**, allow
    Public networks too, or set the network to Private.
-2. On the **second computer**, the setup opens **Connect to a sim PC** when you press **Finish**. Any
-   other time, open **Settings → Devices** and press **Add a device**.
+2. On the **second computer**, **Connect to a sim PC** opens by itself when you finish the setup,
+   or after **Restart now**. Any other time, open **Settings → Devices** and press **Add a device**.
 3. Type the address exactly as shown, including the number after the colon (for example
-   `192.168.1.20:8765`), then the code, and press **Connect**.
+   `192.168.1.20:8765`), then the code, and press **Connect**. If a Mac asks whether WingLog may find
+   devices on your local network, choose **Allow**: without it, the two can't connect.
 4. When it says **Connected to the sim PC**, press **Done**.
 
 The code works once and closes after 5 minutes, or after five wrong tries. Press **New code** for
@@ -75,7 +77,10 @@ is only done once. To undo it, press **Forget** on the second computer, or **Rem
 - If you change the same flight or aircraft on both while they're apart, the later change to each
   detail is the one kept.
 
-Don't import or add your fleet on the second computer first: it arrives by itself.
+Don't import or add your fleet on the second computer first: it arrives by itself. If the second
+computer already has aircraft and flights of its own, pairing adds them to the sim PC's too (two
+aircraft with the same registration become one), and from then on deleting something on either
+computer deletes it on both.
 
 Each computer keeps its own language, theme, units, **Flight times** choice and Navigraph login.
 Changing one of these on either computer doesn't change the other.
@@ -149,14 +154,17 @@ Each computer updates itself separately. A Windows PC installs updates as descri
 [Installing and updating](02-installing.md). On a Mac, the update banner's **Download** button opens
 the release page: download the new `.dmg`, quit WingLog and drag it into **Applications** again.
 
-If one computer is updated and the other isn't, they may stop keeping the logbook and fleet in step.
-**Settings → Devices** on both says which one to update. The live view carries on.
+If one computer is updated and the other isn't, they may stop keeping in step. **Settings →
+Devices** on both then says which one to update. Until you do, new flights don't reach the second
+computer, so it can't show them live, and **Fly** and the other flight buttons on it don't work.
 
 ## If they won't connect
 
 - Check both are on the same home network, not a guest network, and that the sim PC's **Settings →
   Devices → Computers** is **On**.
 - Check the sim PC's firewall allows WingLog (see [Troubleshooting](13-troubleshooting.md)).
+- On a Mac, open **System Settings → Privacy & Security → Local Network** and check **WingLog** is
+  switched on.
 - Your router may have given the sim PC a new address. Press **Forget** on the second computer, then
   pair again with the address the sim PC shows now.
 - **Certificate changed** means whatever answered at that address doesn't have the sim PC's security

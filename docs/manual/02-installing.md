@@ -13,7 +13,8 @@ These steps are for Windows. To install on a Mac as a second computer, see
    doesn't recognise it yet. Choose **More info**, then **Run anyway**.
 
 WingLog can start before or after Microsoft Flight Simulator, in either order. It connects to the
-sim by itself and shows the connection in the top-right corner (**SimConnect: connected**).
+sim by itself and shows the connection in the top-right corner: **Sim** with three lights, green
+once it's connected.
 
 ## Updating
 

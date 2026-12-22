@@ -2,8 +2,8 @@
 
 ## The sim isn't connecting
 
-The top-right corner shows **SimConnect: connected** once WingLog can see MSFS. If it stays on
-**connecting** or **disconnected**:
+The top-right corner shows **Sim** with three lights, green once WingLog can see MSFS. If they
+stay amber (connecting) or red (disconnected):
 
 - Make sure MSFS 2024 is running and you've loaded into a flight (the main menu is enough to
   connect, but there's nothing to track there).
