@@ -321,7 +321,7 @@
       "unreachableHelp": "Controleer of het adres overeenkomt met het adres dat de sim-pc toont, of beide computers in hetzelfde netwerk zitten en of de firewall van de sim-pc WingLog toestaat. Sta op een Mac WingLog toe onder Systeeminstellingen → Privacy en beveiliging → Lokaal netwerk.",
       "offlineHelp": "Controleer of WingLog op de sim-pc draait. Is het adres van de sim-pc veranderd (het staat daar onder Apparaten), gebruik dan hier Adres wijzigen.",
       "notSaved": "De koppeling kon niet op deze computer worden opgeslagen. Na het sluiten van WingLog moet je opnieuw koppelen.",
-      "addressNotSaved": "Het nieuwe adres kon niet op deze computer worden opgeslagen. Na het afsluiten van WingLog zoekt hij weer op het oude. Wijzig het dan opnieuw."
+      "addressNotSaved": "Het nieuwe adres kon niet op deze computer worden opgeslagen. De volgende keer dat je WingLog opent, gebruikt het weer het oude. Wijzig het dan opnieuw."
     },
     "twin": {
       "notReachable": "Niet bereikbaar op je thuisnetwerk.",

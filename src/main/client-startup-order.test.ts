@@ -78,7 +78,8 @@ describe('a client registers its handlers in any order', () => {
     const notLocal: string[] = [
       IpcChannels.hostLinkGetStatus,
       IpcChannels.hostLinkPair,
-      IpcChannels.hostLinkForget
+      IpcChannels.hostLinkForget,
+      IpcChannels.hostLinkChangeAddress
     ]
     const everyChannel = Object.values(IpcChannels).filter((channel) => !notLocal.includes(channel))
     for (const localFirst of [true, false]) {

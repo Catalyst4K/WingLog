@@ -328,7 +328,7 @@
       "unreachableHelp": "Verifique se o endereço é o que o PC do simulador mostra, se os dois computadores estão na mesma rede e se o firewall do PC do simulador permite o WingLog. No Mac, permita o WingLog em Ajustes do Sistema → Privacidade e Segurança → Rede Local.",
       "offlineHelp": "Verifique se o WingLog está aberto no PC do simulador. Se o endereço do PC do simulador mudou (ele aparece em Dispositivos nesse PC), use Alterar endereço aqui.",
       "notSaved": "Não foi possível salvar o pareamento neste computador; será preciso parear novamente depois de fechar o WingLog.",
-      "addressNotSaved": "Não foi possível salvar o novo endereço neste computador; depois de fechar o WingLog, ele vai procurar no antigo. Altere-o novamente então."
+      "addressNotSaved": "Não foi possível salvar o novo endereço neste computador; na próxima vez que você abrir o WingLog, ele usará o antigo. Altere-o novamente nesse momento."
     },
     "twin": {
       "notReachable": "Inacessível na rede doméstica.",

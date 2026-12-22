@@ -324,7 +324,7 @@
       "unreachableHelp": "Comprueba que la dirección sea la que muestra el PC del simulador, que los dos equipos estén en la misma red y que el firewall del PC del simulador permita WingLog. En un Mac, permite WingLog en Ajustes del Sistema → Privacidad y seguridad → Red local.",
       "offlineHelp": "Comprueba que WingLog esté abierto en el PC del simulador. Si la dirección del PC del simulador ha cambiado (aparece en Dispositivos en ese PC), usa aquí Cambiar dirección.",
       "notSaved": "No se ha podido guardar la vinculación en este ordenador, así que tendrás que volver a vincularlo tras cerrar WingLog.",
-      "addressNotSaved": "No se ha podido guardar la nueva dirección en este ordenador, así que al cerrar WingLog volverá a buscar en la antigua. Cámbiala entonces de nuevo."
+      "addressNotSaved": "No se ha podido guardar la nueva dirección en este ordenador, así que la próxima vez que abras WingLog usará la antigua. Vuelve a cambiarla entonces."
     },
     "twin": {
       "notReachable": "No accesible en tu red doméstica.",

@@ -315,7 +315,7 @@
       "unreachableHelp": "請確認位址與模擬器電腦顯示的相同、兩台電腦位於同一網路，且模擬器電腦的防火牆允許 WingLog。在 Mac 上，請在「系統設定」→「隱私權與安全性」→「區域網路」中允許 WingLog。",
       "offlineHelp": "請確認模擬器電腦上的 WingLog 正在執行。如果模擬器電腦的位址已變更（可在該電腦的「裝置」中查看），請在此使用「變更位址」。",
       "notSaved": "無法在此電腦儲存配對，關閉 WingLog 後需要重新配對。",
-      "addressNotSaved": "無法將新位址儲存到此電腦，因此關閉 WingLog 後會改回尋找舊位址。屆時請再次變更。"
+      "addressNotSaved": "無法將新位址儲存到此電腦，下次開啟 WingLog 時仍會使用舊位址。屆時請再次變更。"
     },
     "twin": {
       "notReachable": "在你的家用網路中無法連線。",

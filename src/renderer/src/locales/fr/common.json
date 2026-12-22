@@ -324,7 +324,7 @@
       "unreachableHelp": "Vérifiez que l’adresse est bien celle qu’affiche le PC du simulateur, que les deux ordinateurs sont sur le même réseau et que le pare-feu du PC du simulateur autorise WingLog. Sur un Mac, autorisez WingLog dans Réglages Système → Confidentialité et sécurité → Réseau local.",
       "offlineHelp": "Vérifiez que WingLog est ouvert sur le PC du simulateur. Si l’adresse de ce PC a changé (elle est affichée dans Appareils sur ce PC), utilisez ici Modifier l’adresse.",
       "notSaved": "L’appairage n’a pas pu être enregistré sur cet ordinateur : il faudra appairer de nouveau après avoir fermé WingLog.",
-      "addressNotSaved": "La nouvelle adresse n’a pas pu être enregistrée sur cet ordinateur. Après la fermeture de WingLog, il cherchera à l’ancienne. Modifiez-la alors de nouveau."
+      "addressNotSaved": "La nouvelle adresse n’a pas pu être enregistrée sur cet ordinateur. Au prochain démarrage, WingLog utilisera l’ancienne : modifiez-la alors de nouveau."
     },
     "twin": {
       "notReachable": "Injoignable sur votre réseau domestique.",
