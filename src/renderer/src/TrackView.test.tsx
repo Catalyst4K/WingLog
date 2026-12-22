@@ -1090,6 +1090,34 @@ describe('TrackView', () => {
     expect(await screen.findByText(/Navigraph AIRAC 2610, but 2611 is the current cycle/)).toBeInTheDocument()
   })
 
+  it('shows the flight’s own choice, not that of a plan fetched for the next leg', async () => {
+    setWinglog({
+      aircraftList: vi.fn().mockResolvedValue([AIRCRAFT]),
+      flightList: vi.fn().mockResolvedValue([makeFlight()])
+    })
+    const selection = { ...emptyProcedureSelection(), sidIdent: 'DET2G' }
+    const draft = {
+      selection: { ...emptyProcedureSelection(), sidIdent: 'NEXT1A' },
+      onSelectionChange: vi.fn()
+    }
+    renderTrack({ selection, draft, previewOfp: makeDispatchOfp({ arrIcao: 'WMKK' }) })
+    await screen.findByText('Start tracking')
+    expect(screen.getByText('DET2G')).toBeInTheDocument()
+    expect(screen.queryByText('NEXT1A')).not.toBeInTheDocument()
+  })
+
+  it('shows the fetched plan’s choice while there is no saved flight', async () => {
+    setWinglog({ flightList: vi.fn().mockResolvedValue([]) })
+    const selection = { ...emptyProcedureSelection(), sidIdent: 'DET2G' }
+    const draft = {
+      selection: { ...emptyProcedureSelection(), sidIdent: 'NEXT1A' },
+      onSelectionChange: vi.fn()
+    }
+    renderTrack({ selection, draft, previewOfp: makeDispatchOfp({ arrIcao: 'WMKK' }) })
+    expect(await screen.findByText('NEXT1A')).toBeInTheDocument()
+    expect(screen.queryByText('DET2G')).not.toBeInTheDocument()
+  })
+
   it('shows the joined selection summary instead of "Nothing selected yet" once something is chosen', async () => {
     setWinglog({
       aircraftList: vi.fn().mockResolvedValue([AIRCRAFT]),

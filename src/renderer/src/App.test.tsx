@@ -1066,6 +1066,32 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { name: 'TA100 · EGLL → EDDF' })).toBeInTheDocument()
   })
 
+  it('keeps Track on the flying flight’s procedures when the next leg’s plan is fetched', async () => {
+    const flying = makeFlight({ status: 'active', ofpId: 'ofp-1', selectedSidIdent: 'CPT3F' })
+    const next = makeOfp({
+      ofpId: 'ofp-2',
+      flightNumber: 'TA101',
+      ofpJson: JSON.stringify({ general: { sid_ident: 'NEXT1A' } })
+    })
+    setWinglog({
+      dispatchGetInProgressFlight: vi.fn().mockResolvedValue({ flight: flying, ofp: makeOfp() }),
+      flightList: vi.fn().mockResolvedValue([flying]),
+      trackingGetActive: vi.fn().mockResolvedValue({ flightId: flying.id }),
+      dispatchFetchOfp: vi.fn().mockResolvedValue(next)
+    })
+    const user = userEvent.setup()
+    render(<App />)
+    await clickTab(user, 'Dispatch')
+    await screen.findByRole('heading', { name: 'TA100 · EGLL → EDDF' })
+    await user.click(screen.getByRole('button', { name: 'Fetch latest OFP' }))
+    await screen.findByRole('heading', { name: 'TA101 · EGLL → EDDF' })
+
+    await clickTab(user, 'Track')
+
+    expect(await screen.findByText('CPT3F')).toBeInTheDocument()
+    expect(screen.queryByText('NEXT1A')).not.toBeInTheDocument()
+  })
+
   it('shows a success toast when GSX is auto-enabled on first launch, and an info toast when it is not', async () => {
     setWinglog({
       settingsCheckGsxFirstLaunch: vi.fn().mockResolvedValue({ found: true } satisfies GsxFirstLaunchResult)

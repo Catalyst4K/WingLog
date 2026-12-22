@@ -239,8 +239,13 @@ function CurrentPage(props: {
             previewOfp={plan.dispatchOfp}
             telemetry={props.telemetry}
             mapLanguage={settings.mapLanguage}
-            selection={plan.procedureSelection}
-            onSelectionChange={plan.setProcedureSelection}
+            selection={plan.flightSelection}
+            onSelectionChange={plan.setFlightSelection}
+            draft={
+              plan.unflownOfp
+                ? { selection: plan.procedureSelection, onSelectionChange: plan.setProcedureSelection }
+                : undefined
+            }
             onFlightEnded={plan.onFlightEnded}
             onOpenDispatch={() => nav.setPage('dispatch')}
           />
@@ -311,8 +316,8 @@ export default function App(): React.JSX.Element {
   )
   // Accepting a clearance changes the choice like any other change: sent to the main process, which tells every screen.
   const atcClearance = useAtcClearancePrompt(
-    plan.procedureSelection,
-    plan.setProcedureSelection,
+    plan.liveSelection,
+    plan.setLiveSelection,
     ATC_CLEARANCE_POPUP_MS,
     plan.selectionRead
   )
@@ -320,7 +325,7 @@ export default function App(): React.JSX.Element {
     atcClearance.pending && !atcClearance.popupOpen
       ? {
           clearance: atcClearance.pending,
-          selection: plan.procedureSelection,
+          selection: plan.liveSelection,
           onAccept: atcClearance.onAccept,
           onDismiss: atcClearance.onDismiss
         }
@@ -401,7 +406,7 @@ export default function App(): React.JSX.Element {
           <ImportantGsxMenuDialog menu={gsxMenu.menu} open={gsxMenu.open} onDismiss={gsxMenu.onDismiss} />
           <AtcClearanceDialog
             clearance={atcClearance.popupOpen ? atcClearance.pending : null}
-            selection={plan.procedureSelection}
+            selection={plan.liveSelection}
             onAccept={atcClearance.onAccept}
             onDismiss={atcClearance.onDismiss}
           />

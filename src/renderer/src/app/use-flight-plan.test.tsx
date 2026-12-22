@@ -469,6 +469,70 @@ describe('useFlightPlan: a plan for the next leg when the flight in progress end
   })
 })
 
+describe('useFlightPlan: a plan for the next leg has a choice of its own', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  const DRAFT = { ofpId: 'OFP-NEXT', ofpJson: SEEDED_OFP_JSON } as DispatchOfp
+
+  /**
+   * A flight in progress, with a plan for the next leg fetched over it.
+   *
+   * @returns The hook's result, and what the window sent and is told.
+   */
+  async function flyingWithADraft() {
+    const pc = withWinglog(CHOSEN)
+    window.winglog.dispatchGetInProgressFlight = vi.fn().mockResolvedValue({
+      flight: { id: 7, ofpId: 'OFP-PC', status: 'active', ofpJson: '{}' },
+      ofp: { ofpId: 'OFP-PC', ofpJson: '{}' }
+    })
+    const { result } = renderHook(() => useFlightPlan())
+    await act(async () => undefined)
+    act(() => result.current.onDispatchOfpChange(DRAFT))
+    return { result, pc }
+  }
+
+  it('shows the plan its own, and keeps the flight’s choice for Track', async () => {
+    const { result } = await flyingWithADraft()
+    expect(result.current.procedureSelection).toEqual(seedProcedureSelectionFromOfp(SEEDED_OFP_JSON))
+    expect(result.current.flightSelection).toEqual(CHOSEN)
+    expect(result.current.liveSelection).toEqual(CHOSEN)
+  })
+
+  it('sends a change made on Track, or by an ATC clearance, for the flight, and leaves the plan’s alone', async () => {
+    const { result, pc } = await flyingWithADraft()
+    act(() => result.current.setFlightSelection((prev) => ({ ...prev, approachIdent: 'ILS 09' })))
+    act(() => result.current.setLiveSelection((prev) => ({ ...prev, starIdent: 'ATC1A' })))
+    expect(pc.set).toHaveBeenLastCalledWith({ ...CHOSEN, approachIdent: 'ILS 09', starIdent: 'ATC1A' })
+    expect(result.current.procedureSelection).toEqual(seedProcedureSelectionFromOfp(SEEDED_OFP_JSON))
+  })
+
+  it('follows a phone for the flight while the plan is drafted', async () => {
+    const { result, pc } = await flyingWithADraft()
+    act(() => pc.announce({ ...CHOSEN, sidIdent: 'PHONE1A' }))
+    expect(result.current.flightSelection.sidIdent).toBe('PHONE1A')
+    expect(result.current.procedureSelection.sidIdent).not.toBe('PHONE1A')
+  })
+
+  it('gives the flight the plan’s choice once Fly saves it', async () => {
+    const { result } = await flyingWithADraft()
+    act(() => result.current.setProcedureSelection((prev) => ({ ...prev, sidIdent: 'NEXT1A' })))
+    act(() => result.current.setDispatchedOfpId(DRAFT.ofpId))
+    expect(result.current.flightSelection.sidIdent).toBe('NEXT1A')
+    expect(result.current.procedureSelection.sidIdent).toBe('NEXT1A')
+  })
+
+  it('takes an ATC clearance for the plan while nothing has been flown', async () => {
+    const pc = withWinglog()
+    const { result } = renderHook(() => useFlightPlan())
+    await act(async () => undefined)
+    act(() => result.current.onDispatchOfpChange(DRAFT))
+    act(() => result.current.setLiveSelection((prev) => ({ ...prev, sidIdent: 'ATC1A' })))
+    expect(result.current.liveSelection.sidIdent).toBe('ATC1A')
+    expect(result.current.procedureSelection.sidIdent).toBe('ATC1A')
+    expect(pc.set).not.toHaveBeenCalled()
+  })
+})
+
 describe('useFlightPlan: starting a draft', () => {
   const route = { depIcao: 'EGLL', arrIcao: 'EGCC' }
 
