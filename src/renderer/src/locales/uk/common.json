@@ -338,6 +338,7 @@
         "screen": "Телефон або планшет"
       },
       "connected": "Підключено",
+      "asleep": "У режимі сну",
       "remove": "Вилучити",
       "removeNamed": "Вилучити {{name}}",
       "removeTitle": "Вилучити {{name}}?",
@@ -963,6 +964,7 @@
       "zoom": "Масштаб",
       "wholeRoute": "Увесь маршрут",
       "stepClimb": "Ступінчастий набір висоти до {{altitude}}",
+      "stepClimbAt": "Ступінчастий набір висоти від {{fix}} до {{altitude}}",
       "show": "Профіль"
     },
     "flightInProgress": "Триває політ",

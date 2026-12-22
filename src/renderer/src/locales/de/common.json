@@ -324,6 +324,7 @@
         "screen": "Handy oder Tablet"
       },
       "connected": "Verbunden",
+      "asleep": "Im Ruhezustand",
       "remove": "Entfernen",
       "removeNamed": "{{name}} entfernen",
       "removeTitle": "{{name}} entfernen?",
@@ -943,6 +944,7 @@
       "zoom": "Zoom",
       "wholeRoute": "Ganze Strecke",
       "stepClimb": "Stufensteigflug auf {{altitude}}",
+      "stepClimbAt": "Stufensteigflug bei {{fix}} auf {{altitude}}",
       "show": "Profil"
     },
     "flightInProgress": "Laufender Flug",

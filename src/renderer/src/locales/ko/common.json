@@ -317,6 +317,7 @@
         "screen": "휴대폰 또는 태블릿"
       },
       "connected": "연결됨",
+      "asleep": "잠자기 중",
       "remove": "해제",
       "removeNamed": "{{name}} 페어링 해제",
       "removeTitle": "{{name}} 페어링을 해제할까요?",
@@ -933,6 +934,7 @@
       "zoom": "확대/축소",
       "wholeRoute": "전체 경로",
       "stepClimb": "{{altitude}}까지 단계 상승",
+      "stepClimbAt": "{{fix}}에서 {{altitude}}까지 단계 상승",
       "show": "고도 프로필"
     },
     "flightInProgress": "비행 중",

@@ -331,6 +331,7 @@
         "screen": "Celular ou tablet"
       },
       "connected": "Conectado",
+      "asleep": "Em repouso",
       "remove": "Remover",
       "removeNamed": "Remover {{name}}",
       "removeTitle": "Remover {{name}}?",
@@ -953,6 +954,7 @@
       "zoom": "Zoom",
       "wholeRoute": "Rota completa",
       "stepClimb": "Subida em etapas até {{altitude}}",
+      "stepClimbAt": "Subida em etapas em {{fix}} até {{altitude}}",
       "show": "Perfil"
     },
     "flightInProgress": "Voo em andamento",

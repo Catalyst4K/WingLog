@@ -317,6 +317,7 @@
         "screen": "スマートフォンまたはタブレット"
       },
       "connected": "接続済み",
+      "asleep": "スリープ中",
       "remove": "解除",
       "removeNamed": "{{name}} を解除",
       "removeTitle": "{{name}} を解除しますか？",
@@ -933,6 +934,7 @@
       "zoom": "拡大率",
       "wholeRoute": "経路全体",
       "stepClimb": "{{altitude}} まで段階上昇",
+      "stepClimbAt": "{{fix}} から {{altitude}} まで段階上昇",
       "show": "高度断面"
     },
     "flightInProgress": "飛行中",

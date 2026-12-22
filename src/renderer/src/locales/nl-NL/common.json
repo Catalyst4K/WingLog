@@ -324,6 +324,7 @@
         "screen": "Telefoon of tablet"
       },
       "connected": "Verbonden",
+      "asleep": "In sluimerstand",
       "remove": "Verwijderen",
       "removeNamed": "{{name}} verwijderen",
       "removeTitle": "{{name}} verwijderen?",
@@ -943,6 +944,7 @@
       "zoom": "Zoom",
       "wholeRoute": "Hele route",
       "stepClimb": "Stapsgewijze klim naar {{altitude}}",
+      "stepClimbAt": "Stapsgewijze klim bij {{fix}} naar {{altitude}}",
       "show": "Profiel"
     },
     "flightInProgress": "Vlucht bezig",

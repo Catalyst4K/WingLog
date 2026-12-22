@@ -344,6 +344,7 @@
         "screen": "Телефон или планшет"
       },
       "connected": "Подключено",
+      "asleep": "В режиме сна",
       "remove": "Удалить",
       "removeNamed": "Удалить {{name}}",
       "removeTitle": "Удалить «{{name}}»?",
@@ -972,6 +973,7 @@
       "zoom": "Масштаб",
       "wholeRoute": "Весь маршрут",
       "stepClimb": "Ступенчатый набор до {{altitude}}",
+      "stepClimbAt": "Ступенчатый набор от {{fix}} до {{altitude}}",
       "show": "Профиль"
     },
     "flightInProgress": "Текущий рейс",

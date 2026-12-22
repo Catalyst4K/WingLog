@@ -318,6 +318,7 @@
         "screen": "手机或平板"
       },
       "connected": "已连接",
+      "asleep": "睡眠中",
       "remove": "移除",
       "removeNamed": "移除 {{name}}",
       "removeTitle": "移除 {{name}}？",
@@ -934,6 +935,7 @@
       "zoom": "缩放",
       "wholeRoute": "整条航路",
       "stepClimb": "阶梯爬升至 {{altitude}}",
+      "stepClimbAt": "在 {{fix}} 阶梯爬升至 {{altitude}}",
       "show": "剖面"
     },
     "flightInProgress": "进行中的航班",
