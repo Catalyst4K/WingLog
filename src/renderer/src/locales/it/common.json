@@ -327,7 +327,7 @@
         "screen": "Telefono o tablet"
       },
       "connected": "Connesso",
-      "asleep": "In stop",
+      "asleep": "In standby",
       "remove": "Rimuovi",
       "removeNamed": "Rimuovi {{name}}",
       "removeTitle": "Rimuovere {{name}}?",

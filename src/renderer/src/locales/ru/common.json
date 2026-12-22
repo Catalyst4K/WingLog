@@ -973,7 +973,7 @@
       "zoom": "Масштаб",
       "wholeRoute": "Весь маршрут",
       "stepClimb": "Ступенчатый набор до {{altitude}}",
-      "stepClimbAt": "Ступенчатый набор от {{fix}} до {{altitude}}",
+      "stepClimbAt": "Ступенчатый набор у {{fix}} до {{altitude}}",
       "show": "Профиль"
     },
     "flightInProgress": "Текущий рейс",

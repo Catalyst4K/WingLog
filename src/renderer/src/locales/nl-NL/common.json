@@ -324,7 +324,7 @@
         "screen": "Telefoon of tablet"
       },
       "connected": "Verbonden",
-      "asleep": "In sluimerstand",
+      "asleep": "In slaapstand",
       "remove": "Verwijderen",
       "removeNamed": "{{name}} verwijderen",
       "removeTitle": "{{name}} verwijderen?",

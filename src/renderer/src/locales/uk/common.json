@@ -964,7 +964,7 @@
       "zoom": "Масштаб",
       "wholeRoute": "Увесь маршрут",
       "stepClimb": "Ступінчастий набір висоти до {{altitude}}",
-      "stepClimbAt": "Ступінчастий набір висоти від {{fix}} до {{altitude}}",
+      "stepClimbAt": "Ступінчастий набір висоти в точці {{fix}} до {{altitude}}",
       "show": "Профіль"
     },
     "flightInProgress": "Триває політ",
