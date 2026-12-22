@@ -130,6 +130,24 @@ describe('renaming an aircraft that both computers added (v2-merge.md R10)', () 
     expect(registrations(second)).toEqual(['G-TEST'])
   })
 
+  it.each(['the second computer', 'the sim PC'])(
+    'renamed on %s and renamed back on the other, before the answer is heard, ends renamed back',
+    async (where) => {
+      const [first, other] = where === 'the sim PC' ? [simPc, second] : [second, simPc]
+      at('2026-12-03T10:00:00Z')
+      rename(first, 'G-TEST', 'G-OOPS')
+      // One sync takes the rename across, whichever side made it; what the other answers has not been heard yet.
+      await syncOverLink(second, simPc)
+      at('2026-12-03T11:00:00Z')
+      rename(other, 'G-OOPS', 'G-TEST')
+
+      await settle(second, simPc, '2026-12-04')
+
+      expect(registrations(simPc)).toEqual(['G-TEST'])
+      expect(registrations(second)).toEqual(['G-TEST'])
+    }
+  )
+
   it('on both computers ends with the later name on both', async () => {
     at('2026-12-03T10:00:00Z')
     rename(simPc, 'G-TEST', 'G-FIRS')
@@ -232,6 +250,20 @@ describe('renaming a shared aircraft through the cloud, and undoing it (v2-merge
     rename(simPc, 'G-OOPS', 'G-TEST')
 
     await level('2026-12-04', simPc, second, laptop)
+
+    for (const computer of computers) expect(fleet(computer)).toEqual(['G-TEST/A35K'])
+  })
+
+  it('takes an undo made on another computer than the rename', async () => {
+    at('2026-12-03T10:00:00Z')
+    rename(simPc, 'G-TEST', 'G-OOPS')
+    await syncCloud(simPc)
+    at('2026-12-03T10:01:00Z')
+    await syncCloud(second)
+    at('2026-12-03T10:05:00Z')
+    rename(second, 'G-OOPS', 'G-TEST')
+
+    await level('2026-12-04', second, simPc, laptop)
 
     for (const computer of computers) expect(fleet(computer)).toEqual(['G-TEST/A35K'])
   })

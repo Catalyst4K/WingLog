@@ -10,7 +10,7 @@ import { t } from '../i18n'
 import { aircraft, flight, scheduledFlight } from './schema'
 import { getLiveAirlineById } from './airline-repo'
 import type { WingLogDb } from './client'
-import { mergeUpsert, type MergeOutcome, type SenderParents } from './merge-upsert'
+import { mergeUpsert, type MergeOutcome } from './merge-upsert'
 import { softDeleteScheduledFlightsOfAircraft } from './scheduled-flight-repo'
 import { nextStamp } from './stamp'
 
@@ -405,16 +405,14 @@ export function unretireAircraft(db: WingLogDb, id: number): Aircraft {
  * @param db The database.
  * @param input The pulled row, with `fieldTimes` when the sender keeps them.
  * @param keep Properties this computer keeps whatever the pulled row says (the registration of an aircraft known by another name there).
- * @param parents The uuids the sender names its parents by.
  * @returns What was taken, and whether the row is to be sent on.
  */
 export function upsertAircraftByUuid(
   db: WingLogDb,
   input: Omit<typeof aircraft.$inferInsert, 'id'> & { uuid: string },
-  keep: readonly string[] = [],
-  parents: SenderParents = {}
+  keep: readonly string[] = []
 ): MergeOutcome {
-  return mergeUpsert(db, aircraft, input, keep, parents)
+  return mergeUpsert(db, aircraft, input, keep)
 }
 
 /**

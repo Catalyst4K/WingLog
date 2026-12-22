@@ -79,7 +79,7 @@ const MAX_ROW_TIME_MS = Date.UTC(9000, 0, 1)
  * Checks the `updatedAt` of a row from another computer or the cloud, which is only text until it is checked (winglog-backend's
  * docs/plans/security-audit-v2.md, M2). Last write wins compares these as text, so a value that is not a real time in `toISOString`'s shape
  * can sort after every real one and make the row refuse every later edit. It is not compared with this computer's clock: an edit is stamped
- * later than the copy it replaces, so a row may rightly be well ahead (docs/plans/sync-stamps.md, D2).
+ * later than the copy it replaces, so a row may rightly be well ahead (DevVault `Projects/WingLog/plans/sync-stamps.md`, D2).
  *
  * @param value The row's `updatedAt`.
  * @returns The time written as `toISOString` writes it, or null when it is not a real UTC time or is in year 9000 or later.

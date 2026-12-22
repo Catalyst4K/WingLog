@@ -216,12 +216,12 @@ export function applyScheduledFlight(
   const aircraftUuid = data.aircraftUuid as string
   const aircraftId = getAircraftIdByUuid(db, resolveAircraft(db, aircraftUuid))
   if (aircraftId === undefined) return missingParent('aircraft', aircraftUuid)
-  const result = mergeUpsert(
-    db,
-    scheduledFlight,
-    { ...checked.fields, fieldTimes: data.fieldTimes, aircraftId, uuid: row.uuid, updatedAt: row.updatedAt },
-    [],
-    { aircraftId: aircraftUuid }
-  )
+  const result = mergeUpsert(db, scheduledFlight, {
+    ...checked.fields,
+    fieldTimes: data.fieldTimes,
+    aircraftId,
+    uuid: row.uuid,
+    updatedAt: row.updatedAt
+  })
   return { ok: true, applied: result.applied, keptLocal: result.restamped, uuid: row.uuid }
 }

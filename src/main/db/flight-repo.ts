@@ -15,7 +15,7 @@ import { aircraft, flight, flightInvoice, landing, scheduledFlight, trackPoint }
 // Live in src/shared so the host-side tracking code can use them without importing the database.
 export type { NewFreeFlightInput, PausedInterval } from '@shared/ipc'
 import type { WingLogDb } from './client'
-import { mergeUpsert, type MergeOutcome, type SenderParents } from './merge-upsert'
+import { mergeUpsert, type MergeOutcome } from './merge-upsert'
 import { nextStamp } from './stamp'
 
 /**
@@ -816,16 +816,14 @@ export function listCompletedFlights(db: WingLogDb, airlineId?: number | null): 
  * @param db The database.
  * @param input The pulled row, with `fieldTimes` when the sender keeps them.
  * @param keep Properties this computer keeps whatever the pulled row says (the aircraft of a flight matched to one already here).
- * @param parents The uuids the sender names its parents by.
  * @returns What was taken, and whether the row is to be sent on.
  */
 export function upsertFlightByUuid(
   db: WingLogDb,
   input: Omit<typeof flight.$inferInsert, 'id'> & { uuid: string },
-  keep: readonly string[] = [],
-  parents: SenderParents = {}
+  keep: readonly string[] = []
 ): MergeOutcome {
-  return mergeUpsert(db, flight, input, keep, parents)
+  return mergeUpsert(db, flight, input, keep)
 }
 
 /** Local integer id for a flight referenced by its sync uuid — sync-engine.ts resolves a

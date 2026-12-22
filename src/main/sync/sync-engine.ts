@@ -20,7 +20,7 @@ import {
 } from '../db/aircraft-repo'
 import type { WingLogDb } from '../db/client'
 import { hasInvoiceUnderOtherUuid, upsertFlightInvoiceByUuid } from '../db/flight-invoice-repo'
-import { mergeEmptyAircraft, rememberAircraftName } from '../db/aircraft-merge-repo'
+import { mergeEmptyAircraft, registrationTime, rememberAircraftName } from '../db/aircraft-merge-repo'
 import { findLiveFlightByContent } from '../db/flight-match-repo'
 import { deleteTrackOfDeletedFlight } from '../db/track-point-repo'
 import {
@@ -240,7 +240,8 @@ function applyAircraft(db: WingLogDb, row: SyncRow): ApplyResult {
   if (isRemovedDuplicate(db, row.uuid, data)) return { ok: true, applied: false, uuid }
   // Live again over there, so a deletion it brings later is a real one.
   setSetting(db, `aircraftAliasOfDeleted:${row.uuid}`, '')
-  const { keep, noted } = aircraftNameRule(db, row.uuid, uuid, data.registration)
+  const theirName = { registration: data.registration, at: registrationTime(data.fieldTimes, row.updatedAt) }
+  const { keep, noted } = aircraftNameRule(db, row.uuid, uuid, theirName)
   try {
     const outcome = writeAirlineReference(db, 'aircraft', uuid, data, row.updatedAt, (tx, airlineFields) =>
       upsertAircraftByUuid(
@@ -251,8 +252,7 @@ function applyAircraft(db: WingLogDb, row: SyncRow): ApplyResult {
           uuid,
           updatedAt: row.updatedAt
         } as Parameters<typeof upsertAircraftByUuid>[1],
-        keep,
-        { airlineId: data.airlineUuid }
+        keep
       )
     )
     if (noted !== undefined) rememberAircraftName(db, row.uuid, noted)
@@ -396,8 +396,7 @@ function applyFlight(db: WingLogDb, row: SyncRow): ApplyResult {
           uuid,
           updatedAt: row.updatedAt
         } as Parameters<typeof upsertFlightByUuid>[1],
-        keep,
-        { aircraftId: data.aircraftUuid, airlineId: data.airlineUuid }
+        keep
       )
     )
     // Deleted by this merge: its track goes, as when it is deleted here.

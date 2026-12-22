@@ -453,3 +453,57 @@ describe('a laptop on the cloud that made no edit of its own gets the winner', (
       (c) => listAirlines(c.db)[0].name
     ))
 })
+
+describe('a flight’s aircraft that the sim PC and the Mac know by different uuids, changed on both ends', () => {
+  const uuidOf = (digit: string): string => `${digit.repeat(8)}-0000-4000-8000-000000000000`
+
+  /** An aircraft whose uuid starts as given, so the order the uuids sort in is the test's choice. */
+  function addAircraft(computer: Computer, registration: string, digit: string): void {
+    const { id } = createAircraft(computer.db, { registration, icaoType: 'A320' })
+    computer.db
+      .update(aircraft)
+      .set({ uuid: uuidOf(digit), updatedAt: nextStamp(aircraft.updatedAt) })
+      .where(eq(aircraft.id, id))
+      .run()
+  }
+
+  const aircraftNamed = (computer: Computer, registration: string): number =>
+    listAircraft(computer.db).find((a) => a.registration === registration)!.id
+
+  function moveFlight(computer: Computer, registration: string): void {
+    on(computer)
+    computer.db
+      .update(flight)
+      .set({ aircraftId: aircraftNamed(computer, registration), updatedAt: nextStamp(flight.updatedAt) })
+      .run()
+  }
+
+  const flownBy = (computer: Computer): string => {
+    const id = computer.db.select().from(flight).get()!.aircraftId
+    return listAircraft(computer.db).find((a) => a.id === id)!.registration
+  }
+
+  it.each([
+    ['f', '1', '8'],
+    ['8', 'f', '1'],
+    ['f', '8', '1']
+  ])('settles, with uuids starting %s on the sim PC, %s on the Mac and %s for the other', async (p, m, r) => {
+    const layout = LAYOUTS['a Mac on both, between the sim PC and a laptop']()
+    const [pc, mac, laptop] = layout.computers
+    on(pc)
+    addAircraft(pc, 'G-ONE', p)
+    addAircraft(pc, 'G-TWO', r)
+    addAircraft(pc, 'G-NIL', '0')
+    createFlight(pc.db, { aircraftId: aircraftNamed(pc, 'G-NIL'), depIcao: 'EGLL', arrIcao: 'EGCC' })
+    on(mac)
+    addAircraft(mac, 'G-ONE', m)
+    expect(await settle(layout)).toBe(true)
+    pc.skewMs = 0
+    trueTime += MINUTE
+
+    moveFlight(pc, 'G-ONE')
+    moveFlight(laptop, 'G-TWO')
+
+    expect(await theSameEverywhere(layout, flownBy)).toBe('G-TWO')
+  })
+})

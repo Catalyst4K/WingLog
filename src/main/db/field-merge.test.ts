@@ -159,14 +159,14 @@ describe('wholeRowTimes', () => {
 
 describe('mergeRow, two different parents with the same time (sync-stamps.md)', () => {
   const units = { aircraftId: ['aircraftId'] }
-  /** A copy naming local aircraft `id`, which both computers know as `uuid`. */
+  /** A copy naming local aircraft `id`, which every computer calls `name`. */
   const parented = (id: number | null, uuid?: string, time: string | undefined = T1): CopyOfRow => ({
     values: { aircraftId: id },
     times: time === undefined ? {} : { aircraftId: time },
     parents: uuid === undefined ? {} : { aircraftId: uuid }
   })
 
-  it('takes the parent whose uuid sorts later, from either side, whatever the local ids are', () => {
+  it('takes the parent whose name sorts later, from either side, whatever the local ids are', () => {
     expect(mergeRow(parented(9, 'aaa'), parented(2, 'bbb'), units)).toMatchObject({
       changes: { aircraftId: 2 },
       differsFromIncoming: false
@@ -178,7 +178,7 @@ describe('mergeRow, two different parents with the same time (sync-stamps.md)', 
   })
 
   it.each([
-    ['this computer’s uuid is unknown', parented(9), parented(2, 'bbb')],
+    ['this computer’s name for it is unknown', parented(9), parented(2, 'bbb')],
     ['the sender named none', parented(9, 'aaa'), parented(2)],
     ['both name the same aircraft', parented(9, 'aaa'), parented(2, 'aaa')],
     ['neither field has a time', parented(9, 'aaa', undefined), parented(2, 'bbb', undefined)]

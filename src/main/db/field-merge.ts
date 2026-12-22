@@ -15,14 +15,17 @@ export type FieldTimes = Record<string, string>
 /** A row as its properties. */
 export type RowValues = Record<string, unknown>
 
-/** The uuids of the rows a copy belongs to, by the property that holds each one's local id (`aircraftId`, `airlineId`). */
-export type ParentUuids = Record<string, string>
+/**
+ * What every computer calls each row a copy belongs to, by the property that holds its local id (`aircraftId`, `airlineId`): an airline's
+ * uuid, an aircraft's registration (uuids differ between two computers that each added it).
+ */
+export type ParentNames = Record<string, string>
 
 export interface CopyOfRow {
   values: RowValues
   times: FieldTimes
   /** Given where known: a parent's local id means nothing on the other computer. */
-  parents?: ParentUuids
+  parents?: ParentNames
 }
 
 export interface MergeResult {
@@ -164,10 +167,10 @@ function mergeUnit(unit: string, properties: string[], local: CopyOfRow, incomin
 }
 
 /**
- * Settles two different parents at equal times by their uuids, which both computers know, so both pick the same one (sync-stamps.md).
+ * Settles two different parents at equal times by what every computer calls them, so all pick the same one (sync-stamps.md).
  *
- * @param mine The uuid of this computer's parent, if it has one.
- * @param theirs The uuid the other copy names, if it named one.
+ * @param mine The name of this computer's parent, if it has one.
+ * @param theirs The name of the other copy's, if it has one.
  * @param time The unit's time, the same on both sides.
  * @returns True when the other copy's parent wins, false when this one does, or null when they can't be compared.
  */

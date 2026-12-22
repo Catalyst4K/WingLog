@@ -11,7 +11,7 @@ import {
   normaliseFieldTimes,
   wholeRowTimes,
   type FieldTimes,
-  type ParentUuids,
+  type ParentNames,
   type RowValues
 } from './field-merge'
 import { fieldUnits, type FieldUnits, type MergedTable } from './field-units'
@@ -23,12 +23,6 @@ export interface MergeOutcome {
   applied: boolean
   /** True when the row got a time of this computer's own: it is not the incoming row, so it is left to be sent on. */
   restamped: boolean
-}
-
-/** The uuids an incoming row names its parents by, as they came: external data, so anything but text is ignored. */
-export interface SenderParents {
-  aircraftId?: unknown
-  airlineId?: unknown
 }
 
 /** A row as it came: its identity, its time, its fields, and `fieldTimes` when the sender keeps them. */
@@ -68,28 +62,29 @@ export function laterThan(a: string, b: string): string {
 }
 
 /**
+ * What every computer calls each of a row's parents, to settle two different ones at equal times: an airline's uuid, and an aircraft's
+ * registration, as two computers that each added an aircraft know it by different uuids.
+ *
  * @param db The database.
- * @param values A row here.
- * @returns The uuids of the aircraft and airline it belongs to.
+ * @param values A row, its parents as local ids.
+ * @returns The names of those it has.
  */
-function ownParents(db: WingLogDb, values: RowValues): ParentUuids {
-  const parents: ParentUuids = {}
-  const tables = { aircraftId: aircraft, airlineId: airline }
-  for (const [property, table] of Object.entries(tables)) {
-    const id = values[property]
-    if (typeof id !== 'number') continue
-    const uuid = db.select({ uuid: table.uuid }).from(table).where(eq(table.id, id)).get()?.uuid
-    if (uuid) parents[property] = uuid
+function parentNames(db: WingLogDb, values: RowValues): ParentNames {
+  const names: ParentNames = {}
+  const { aircraftId, airlineId } = values
+  if (typeof aircraftId === 'number') {
+    const found = db
+      .select({ name: aircraft.registration })
+      .from(aircraft)
+      .where(eq(aircraft.id, aircraftId))
+      .get()
+    if (found) names.aircraftId = found.name.toUpperCase()
   }
-  return parents
-}
-
-/**
- * @param sender The parents an incoming row names.
- * @returns Those that are text.
- */
-function sentParents(sender: SenderParents): ParentUuids {
-  return Object.fromEntries(Object.entries(sender).filter((entry) => typeof entry[1] === 'string'))
+  if (typeof airlineId === 'number') {
+    const found = db.select({ name: airline.uuid }).from(airline).where(eq(airline.id, airlineId)).get()
+    if (found?.name) names.airlineId = found.name
+  }
+  return names
 }
 
 /**
@@ -102,15 +97,13 @@ function sentParents(sender: SenderParents): ParentUuids {
  * @param table The table.
  * @param input The incoming row, its parent references already local ids.
  * @param keep Properties this computer keeps by rule whatever the other copy says: they are neither merged nor compared.
- * @param parents The uuids the sender names the row's parents by, before any alias, to settle two different parents at equal times.
  * @returns What was taken, and whether the row was stamped to be sent on.
  */
 export function mergeUpsert(
   db: WingLogDb,
   table: MergedTable,
   input: IncomingRow,
-  keep: readonly string[] = [],
-  parents: SenderParents = {}
+  keep: readonly string[] = []
 ): MergeOutcome {
   // Drizzle cannot type one query over a union of tables; the columns used here are on all of them.
   const target = table as typeof aircraft
@@ -132,8 +125,8 @@ export function mergeUpsert(
   const localUpdatedAt = existing.updatedAt ? isoSendTime(existing.updatedAt as string) : ''
   const localTimes = timesOf(existing, existing.fieldTimes, units, localUpdatedAt)
   const merged = mergeRow(
-    { values: existing, times: localTimes, parents: ownParents(db, existing) },
-    { values: theirs, times: incomingTimes, parents: sentParents(parents) },
+    { values: existing, times: localTimes, parents: parentNames(db, existing) },
+    { values: theirs, times: incomingTimes, parents: parentNames(db, theirs) },
     units
   )
   const changed = Object.keys(merged.changes).length > 0

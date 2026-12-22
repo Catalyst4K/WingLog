@@ -2,7 +2,7 @@
  * Which aircraft here another computer's aircraft row is about, when the two call it by different uuids: the alias between them, what a
  * first match by registration does about deleted copies, and when the other computer's registration for it counts.
  */
-import { seenAircraftName } from '../db/aircraft-merge-repo'
+import { seenAircraftName, type SeenName } from '../db/aircraft-merge-repo'
 import { getAircraftUuidByRegistration, reviveAircraft } from '../db/aircraft-repo'
 import type { WingLogDb } from '../db/client'
 import { getSetting, setSetting } from '../db/settings-repo'
@@ -52,13 +52,13 @@ export function isRemovedDuplicate(db: WingLogDb, theirUuid: string, data: Recor
 /**
  * Whether an arriving aircraft row's registration is left out of the merge. A row reached through an alias is another computer's name for an
  * aircraft this one already has: the name it had when the two were matched must not rename this one, so it is merged only once that computer
- * has changed it (sync-stamps.md, R10). Nor is a registration another aircraft here holds taken: it is unique, and the row's other fields
+ * has set it since, to another name or back to the same one (sync-stamps.md, R10). Nor is a registration another aircraft here holds taken: it is unique, and the row's other fields
  * must still arrive.
  *
  * @param db The database.
  * @param theirUuid The uuid on the arriving row.
  * @param uuid The aircraft here it is applied to.
- * @param registration The registration on the arriving row.
+ * @param theirs The registration on the arriving row, and when its computer set it.
  * @returns What to keep, and the name to note once the row is applied: none for a row under this computer's own uuid, or one whose
  *   registration is held, which is then looked at again when the row next arrives.
  */
@@ -66,15 +66,16 @@ export function aircraftNameRule(
   db: WingLogDb,
   theirUuid: string,
   uuid: string,
-  registration: string
-): { keep: string[]; noted: string | undefined } {
-  const holder = getAircraftUuidByRegistration(db, registration)
+  theirs: SeenName
+): { keep: string[]; noted: SeenName | undefined } {
+  const holder = getAircraftUuidByRegistration(db, theirs.registration)
   const isHeld = holder !== undefined && holder !== uuid
   const isAlias = theirUuid !== uuid
   const seen = isAlias ? seenAircraftName(db, theirUuid) : undefined
-  const isNameFromMatching = isAlias && (seen === undefined || seen === registration)
+  const isNameFromMatching =
+    isAlias && (seen === undefined || (seen.registration === theirs.registration && theirs.at <= seen.at))
   return {
     keep: isHeld || isNameFromMatching ? ['registration'] : [],
-    noted: isAlias && !isHeld ? registration : undefined
+    noted: isAlias && !isHeld ? theirs : undefined
   }
 }
