@@ -984,12 +984,40 @@ describe('LanConnection', () => {
     })
 
     it('replaces a link on an unlock when nothing has been heard for a while', () => {
-      const { link, sockets } = connectedLink()
+      const { link, sockets, states } = connectedLink()
       vi.setSystemTime(Date.now() + 20_000)
 
       link.wake()
+      expect(states).toEqual(['connected', 'offline'])
+      sockets[1].open()
+      sockets[1].say({ t: 'snapshot', topics: {}, flight: null })
 
       expect(sockets).toHaveLength(2)
+      // Connected again is a change of state, which is what makes a twin sync.
+      expect(states).toEqual(['connected', 'offline', 'connected'])
+    })
+
+    it('ignores a snapshot that arrives on the socket it closed to sleep', () => {
+      const { link, sockets, states } = setup('tok')
+      link.start()
+      sockets[0].open()
+
+      link.sleep()
+      sockets[0].say({ t: 'snapshot', topics: {}, flight: null })
+
+      expect(states).toEqual(['offline'])
+      expect(link.state).toBe('offline')
+    })
+
+    it('publishes nothing that arrives on the socket it closed to sleep', () => {
+      const { link, sockets } = connectedLink()
+      const heard = vi.fn()
+      link.subscribe('simConnectionStatus', heard)
+
+      link.sleep()
+      sockets[0].say({ t: 'topic', topic: 'simConnectionStatus', payload: 'connected' })
+
+      expect(heard).not.toHaveBeenCalled()
     })
 
     it('does nothing on sleep or wake with no token, or once stopped', () => {

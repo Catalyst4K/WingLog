@@ -1755,6 +1755,21 @@ describe('LanServer', () => {
         expect(server!.asleepDeviceIds.size).toBe(0)
       })
 
+      it('ignores that word from a socket the twin has since replaced', async () => {
+        const { connectTwin, pairTwin } = await setup()
+        const { client, token } = await pairTwin()
+        const newer = await connectTwin({ Authorization: `Bearer ${token}` })
+        newer.send({ t: 'hello', token })
+        await newer.message('snapshot')
+
+        client.send({ t: 'asleep' })
+        client.send({ t: 'query', id: 1, name: 'echo', args: [] })
+        await client.message('result')
+
+        expect(server!.asleepDeviceIds.size).toBe(0)
+        expect(newer.closed).toBe(false)
+      })
+
       it('takes no such word from a phone', async () => {
         const { pair } = await setup()
         const { client } = await pair()

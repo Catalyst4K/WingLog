@@ -382,7 +382,11 @@ export class LanConnection {
 
   /** This computer has woken, or been unlocked: connects at once, unless the link is up and the PC has just been heard from. */
   wake(): void {
-    if (!this.held && this.current === 'connected' && Date.now() - this.lastHeard < HEARD_RECENTLY_MS) return
+    if (!this.held && this.current === 'connected') {
+      if (Date.now() - this.lastHeard < HEARD_RECENTLY_MS) return
+      // As for a link that went silent: being offline is what makes the new link sync, and refuses commands meanwhile.
+      this.setState('offline')
+    }
     this.resume()
   }
 
@@ -505,8 +509,10 @@ export class LanConnection {
         )
       }
     }
-    socket.onmessage = (event: { data: unknown }) =>
-      this.handle(typeof event.data === 'string' ? event.data : '')
+    socket.onmessage = (event: { data: unknown }) => {
+      // A closing socket still delivers what was on its way: a forgotten one must not say the link is up.
+      if (this.socket === socket) this.handle(typeof event.data === 'string' ? event.data : '')
+    }
     socket.onclose = (event: { code?: number; reason?: string }) => {
       if (this.socket !== socket) return
       this.logClose(event)

@@ -17,7 +17,8 @@ export class SleepingTwins {
 
   /**
    * A twin says it is going to sleep. Its sockets are dropped now: the close it sends may never arrive once it sleeps, and it would
-   * otherwise show as connected until a ping went unanswered. A phone has no such message, and is ignored.
+   * otherwise show as connected until a ping went unanswered. A phone has no such message, and is ignored. So is word from a socket the
+   * twin has since replaced: it arrived late, and the twin is awake.
    *
    * @param client The socket that said so.
    * @param clients Every open socket; the device's own are taken out.
@@ -25,9 +26,12 @@ export class SleepingTwins {
   fellAsleep(client: Client, clients: Set<Client>): void {
     const { deviceId } = client
     if (client.kind !== 'twin' || deviceId === null) return
+    // The set holds sockets in the order they connected.
+    const own = [...clients].filter((other) => other.deviceId === deviceId)
+    if (own.at(-1) !== client) return
     this.ids.add(deviceId)
     logger.info(`[lan] device ${deviceId} says it is going to sleep`)
-    for (const open of [...clients].filter((other) => other.deviceId === deviceId)) {
+    for (const open of own) {
       clients.delete(open)
       open.socket.terminate()
     }

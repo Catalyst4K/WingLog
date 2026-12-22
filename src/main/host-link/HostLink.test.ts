@@ -90,6 +90,16 @@ describe('HostLink', () => {
 
   afterEach(() => vi.useRealTimers())
 
+  /** Drops the link and lets it open again, on a new socket as a real one does: what was held stays until the host says otherwise. */
+  function dropAndReconnect(): FakeSocket | undefined {
+    vi.useFakeTimers()
+    sockets[0]?.drop()
+    vi.advanceTimersByTime(1000)
+    vi.useRealTimers()
+    sockets[1]?.open()
+    return sockets[1]
+  }
+
   function make(store: HostLinkStore): HostLink {
     return new HostLink({
       hub,
@@ -219,9 +229,9 @@ describe('HostLink', () => {
     sockets[0]?.hear({ t: 'snapshot', topics: {}, flight: null })
     sockets[0]?.hear({ t: 'topic', name: 'taxiRoute', payload: { points: [] } })
     sockets[0]?.hear({ t: 'topic', name: 'gsxRemotePrompt', payload: { title: 'x' } })
-    sockets[0]?.drop()
+    const next = dropAndReconnect()
     // While it was down the host cleared both.
-    sockets[0]?.hear({ t: 'snapshot', topics: { taxiRoute: null, gsxRemotePrompt: null }, flight: null })
+    next?.hear({ t: 'snapshot', topics: { taxiRoute: null, gsxRemotePrompt: null }, flight: null })
     expect(hub.snapshot().taxiRoute).toBeNull()
     expect(hub.snapshot().gsxRemotePrompt).toBeNull()
   })
@@ -761,9 +771,9 @@ describe('HostLink', () => {
       topics: { gsxRoutine: { state: 'stopped' }, taxiRoute: { kind: 'exact' } },
       flight: null
     })
-    sockets[0]?.drop()
+    const next = dropAndReconnect()
     // The PC restarted: it sends the clearable topics it has not published as null.
-    sockets[0]?.hear({
+    next?.hear({
       t: 'snapshot',
       topics: { gsxRoutine: null, taxiRoute: null, plannedRoute: null },
       flight: null
@@ -841,10 +851,10 @@ describe('HostLink', () => {
       followingLink()
       sockets[0]?.hear({ t: 'snapshot', topics: {}, flight: null })
       sockets[0]?.hear({ t: 'topic', name: 'procedureSelection', payload: OLD })
-      sockets[0]?.drop()
+      const next = dropAndReconnect()
       // The sim PC cleared its choice while the link was down: the snapshot says so explicitly.
-      sockets[0]?.hear({ t: 'snapshot', topics: { procedureSelection: null }, flight: null })
-      sockets[0]?.hear({ t: 'flight', flight: FLYING })
+      next?.hear({ t: 'snapshot', topics: { procedureSelection: null }, flight: null })
+      next?.hear({ t: 'flight', flight: FLYING })
       expect(hub.snapshot().procedureSelection).toBeNull()
     })
   })
