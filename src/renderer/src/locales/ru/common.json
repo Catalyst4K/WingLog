@@ -1092,16 +1092,16 @@
       "date": "Дата",
       "flight": "Рейс",
       "route": "Маршрут",
-      "aircraft": "Воздушное судно",
+      "aircraft": "Самолёт",
       "block": "Блок",
-      "fuelBurn": "Расход топлива",
+      "fuelBurn": "Топливо",
       "landingScore": "Оценка посадки"
     },
     "landingSortColumns": {
       "date": "Дата",
       "flight": "Рейс",
       "airport": "Аэропорт / ВПП",
-      "aircraft": "Воздушное судно",
+      "aircraft": "Самолёт",
       "touchdownRate": "Скорость касания",
       "gForce": "Перегрузка",
       "score": "Оценка"

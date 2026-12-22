@@ -1063,7 +1063,7 @@
       "route": "Route",
       "aircraft": "Toestel",
       "block": "Bloktijd",
-      "fuelBurn": "Brandstofverbruik",
+      "fuelBurn": "Brandstof",
       "landingScore": "Landingsscore"
     },
     "landingSortColumns": {

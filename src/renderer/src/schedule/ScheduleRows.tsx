@@ -56,7 +56,10 @@ export function ScheduleRows(
   const language = dateLanguage(i18n.language)
   return (
     <div className="border-t-[3px] border-foreground @3xl:grid @3xl:grid-cols-[auto_auto_auto_minmax(0,1fr)_auto_auto] @3xl:gap-x-3">
-      <div className={cn(LINE_CLASS, 'hidden px-2 pt-2 pb-1.5 text-[13px] text-muted-foreground')}>
+      <div
+        data-testid="schedule-headings"
+        className={cn(LINE_CLASS, 'hidden px-2 pt-2 pb-1.5 text-[13px] text-muted-foreground')}
+      >
         <span>
           {t('schedule.out')} <span aria-hidden="true">↑</span>
         </span>

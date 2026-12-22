@@ -1074,7 +1074,7 @@
       "route": "Rota",
       "aircraft": "Aeronave",
       "block": "Calço a calço",
-      "fuelBurn": "Consumo de combustível",
+      "fuelBurn": "Combustível",
       "landingScore": "Nota do pouso"
     },
     "landingSortColumns": {

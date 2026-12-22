@@ -1066,7 +1066,7 @@
       "route": "Ruta",
       "aircraft": "Aeronave",
       "block": "Bloque",
-      "fuelBurn": "Combustible consumido",
+      "fuelBurn": "Combustible",
       "landingScore": "Puntuación de aterrizaje"
     },
     "landingSortColumns": {

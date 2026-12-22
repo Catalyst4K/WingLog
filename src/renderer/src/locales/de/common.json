@@ -1063,7 +1063,7 @@
       "route": "Strecke",
       "aircraft": "Flugzeug",
       "block": "Block",
-      "fuelBurn": "Treibstoffverbrauch",
+      "fuelBurn": "Treibstoff",
       "landingScore": "Landungsbewertung"
     },
     "landingSortColumns": {

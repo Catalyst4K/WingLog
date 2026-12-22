@@ -1,0 +1,118 @@
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { expect, test, type Page } from '@playwright/test'
+import { launchApp } from './launch-app'
+import { electronBinary } from './electron-binary'
+
+/**
+ * No two column headings of a list print over each other, in any language (DevVault Projects/WingLog/plans/glass-round-5-polish.md,
+ * step 5). The tables are fixed layouts, so a long word runs into the next column rather than pushing it along.
+ */
+const LOCALES = [
+  'en',
+  'de',
+  'es',
+  'fr',
+  'it',
+  'ja',
+  'ko',
+  'nl-BE',
+  'nl-NL',
+  'pt-BR',
+  'ru',
+  'uk',
+  'zh-CN',
+  'zh-HK',
+  'zh-TW'
+] as const
+const WIDTHS = [960, 1080, 1280, 1600]
+
+/** The headings' own text, wherever it runs, as rectangles; returns the pairs that share space. */
+async function overlaps(page: Page, selector: string): Promise<string[]> {
+  return page.locator(selector).evaluateAll((cells) => {
+    const headings = cells.flatMap((cell) => {
+      const range = document.createRange()
+      range.selectNodeContents(cell)
+      const rect = range.getBoundingClientRect()
+      return rect.width > 1 ? [{ text: cell.textContent ?? '', rect }] : []
+    })
+    return headings.flatMap((a, i) =>
+      headings.slice(i + 1).flatMap((b) => {
+        const across = Math.min(a.rect.right, b.rect.right) - Math.max(a.rect.left, b.rect.left)
+        const down = Math.min(a.rect.bottom, b.rect.bottom) - Math.max(a.rect.top, b.rect.top)
+        return across > 0.5 && down > 0.5 ? [`${a.text} / ${b.text} by ${Math.round(across)}`] : []
+      })
+    )
+  })
+}
+
+test('no list heading overlaps another, in any language or width', async () => {
+  test.setTimeout(240_000)
+  const userDataDir = mkdtempSync(join(tmpdir(), 'winglog-e2e-headings-'))
+  try {
+    execFileSync(
+      electronBinary(),
+      [
+        './node_modules/vitest/vitest.mjs',
+        'run',
+        '--config',
+        'config/vitest.config.ts',
+        'src/main/tracking/seed-e2e-completed-flight.test.ts'
+      ],
+      {
+        env: {
+          ...process.env,
+          ELECTRON_RUN_AS_NODE: '1',
+          WINGLOG_E2E_SEED_DB_PATH: join(userDataDir, 'winglog.db')
+        },
+        stdio: 'inherit'
+      }
+    )
+    const { app, window: page, cleanup } = await launchApp({ userDataDir })
+    try {
+      await page.evaluate(async () => {
+        const [aircraft] = await window.winglog.aircraftList()
+        await window.winglog.scheduleSave({
+          aircraftId: aircraft!.id,
+          depIcao: 'EGLL',
+          arrIcao: 'EGCC',
+          flightNumber: '1234',
+          scheduledOutUtc: '2031-04-05T07:30:00.000Z'
+        })
+      })
+      const found: string[] = []
+      for (const locale of LOCALES) {
+        await page.evaluate((language) => window.winglog.settingsSetAppLanguage(language), locale)
+        await page.reload()
+        for (const width of WIDTHS) {
+          await app.evaluate(
+            ({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0]!.setContentSize(w, 773),
+            width
+          )
+          await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width)
+          const at = async (list: string, selector: string) => {
+            await expect(page.locator(selector).first()).toBeAttached()
+            for (const pair of await overlaps(page, selector)) found.push(`${locale} ${width} ${list}: ${pair}`)
+          }
+          const open = async (tab: string) => page.locator(`[id$="-trigger-${tab}"]`).click()
+          await open('fleet')
+          await at('Fleet', 'thead th')
+          await open('schedule')
+          await at('Schedule', '[data-testid="schedule-headings"] > span')
+          await open('logbook')
+          await open('flights')
+          await at('Flights', 'thead th')
+          await open('landings')
+          await at('Landings', 'thead th')
+        }
+      }
+      expect(found).toEqual([])
+    } finally {
+      await cleanup()
+    }
+  } finally {
+    rmSync(userDataDir, { recursive: true, force: true })
+  }
+})

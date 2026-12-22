@@ -1066,7 +1066,7 @@
       "route": "Rotta",
       "aircraft": "Aeromobile",
       "block": "Blocco",
-      "fuelBurn": "Carburante consumato",
+      "fuelBurn": "Carburante",
       "landingScore": "Punteggio di atterraggio"
     },
     "landingSortColumns": {
