@@ -7,14 +7,14 @@
 export const NO_STANDS_RETRY_MS = 3 * 60_000
 
 /**
- * @param navdata The PC's stands, and whether it already has an airport.
+ * @param navdata The PC's stands, and whether it already has an airport's.
  * @param navdata.getStands Reads an airport's stands, fetching them when there are none.
- * @param navdata.hasTaxiNetwork Whether the airport is already stored.
+ * @param navdata.hasStands Whether the airport's stands are already stored, so reading them asks nothing of the sim.
  * @param now The time, in milliseconds.
  * @returns The lookup to give devices.
  */
 export function standsForDevices<T>(
-  navdata: { getStands(icao: string): Promise<T[]>; hasTaxiNetwork(icao: string): boolean },
+  navdata: { getStands(icao: string): Promise<T[]>; hasStands(icao: string): boolean },
   now: () => number
 ): (icao: string) => Promise<T[]> {
   const asking = new Map<string, Promise<T[]>>()
@@ -23,7 +23,7 @@ export function standsForDevices<T>(
 
   return (icao) => {
     // Stored since (the shown flight's fetch, say): read it, whatever was remembered.
-    if (navdata.hasTaxiNetwork(icao)) return navdata.getStands(icao)
+    if (navdata.hasStands(icao)) return navdata.getStands(icao)
     if ((emptyUntil.get(icao) ?? 0) > now()) return Promise.resolve([])
     const already = asking.get(icao)
     if (already) return already

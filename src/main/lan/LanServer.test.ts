@@ -1754,6 +1754,17 @@ describe('LanServer', () => {
         expect(lines).not.toContain('secret-value')
       })
 
+      it('writes one line a minute for lookups refused or failed, however many a device sends (security audit v2.0, A6)', async () => {
+        vi.mocked(logger.warn).mockClear()
+        const { pair } = await setup({ now: () => 1_000_000 })
+        const { client } = await pair()
+        for (let id = 1; id <= 3; id++) client.send({ t: 'query', id, name: `made.up.${id}` })
+        for (let id = 4; id <= 6; id++) client.send({ t: 'query', id, name: 'broken' })
+        await client.waitFor(() => client.received.filter((m) => m.t === 'result').length === 6)
+        expect(logged('warn').filter((l) => l.includes('lookup refused'))).toHaveLength(1)
+        expect(logged('warn').filter((l) => l.includes('lookup "broken" failed'))).toHaveLength(1)
+      })
+
       it('writes the name and the reason when a lookup fails, and how long a slow one took', async () => {
         vi.mocked(logger.warn).mockClear()
         vi.mocked(logger.info).mockClear()

@@ -71,6 +71,7 @@ export interface CreateLanDeps {
   navdata: Pick<
     SimFacilitiesProvider,
     | 'hasTaxiNetwork'
+    | 'hasStands'
     | 'getTaxiNetwork'
     | 'getStands'
     | 'listRunways'

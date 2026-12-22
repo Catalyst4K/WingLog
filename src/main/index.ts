@@ -637,7 +637,8 @@ function createWindow(startHidden: boolean): BrowserWindow {
   })
 
   keepWindowLocal(window.webContents, (url) => shell.openExternal(url))
-  loadOwnFilesOnly(window.webContents.session.webRequest, app.getAppPath())
+  // From `__dirname`, as the page itself is: `getAppPath()` can spell an install behind a junction differently.
+  loadOwnFilesOnly(window.webContents.session.webRequest, join(__dirname, '../..'))
 
   // Running in the background: the window stays hidden until the tray icon opens it.
   window.on('ready-to-show', () => {

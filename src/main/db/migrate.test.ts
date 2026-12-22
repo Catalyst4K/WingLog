@@ -9,7 +9,8 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import Database from 'better-sqlite3'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator'
 import { createDb } from './client'
 import { migrateDb } from './migrate'
@@ -70,6 +71,13 @@ describe('migrateDb', () => {
 
   it('applies migrations using an explicit absolute migrationsFolder, as the packaged app does', () => {
     migrateDb(':memory:', join(process.cwd(), 'drizzle'))
+  })
+
+  it('closes the database when a migration fails, so a failed upgrade does not hold the file', () => {
+    const close = vi.spyOn(Database.prototype, 'close')
+    expect(() => migrateDb(':memory:', join(tmpdir(), 'winglog-no-such-migrations'))).toThrow()
+    expect(close).toHaveBeenCalled()
+    close.mockRestore()
   })
 
   it('leaves a usable, persisted database behind with the explicit-path call shape', () => {

@@ -96,8 +96,12 @@ function vacuumInto(dbPath: string, target: string): void {
  */
 function removeUnfinished(backupsDir: string): void {
   for (const name of readdirSync(backupsDir)) {
-    if (name.endsWith('.part') || name.endsWith('.part-journal'))
+    if (!name.endsWith('.part') && !name.endsWith('.part-journal')) continue
+    try {
       rmSync(join(backupsDir, name), { force: true })
+    } catch {
+      // Left for another time: the copy about to be made matters more.
+    }
   }
 }
 

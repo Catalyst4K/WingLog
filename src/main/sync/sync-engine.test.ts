@@ -1,4 +1,5 @@
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { logSyncEvent, MAX_CONFLICT_LOG_BYTES } from './conflict-log'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { eq } from 'drizzle-orm'
@@ -18,8 +19,6 @@ import { setPullCursor } from '../db/sync-change-repo'
 import { runCursorSync, type PagedSyncClient } from './cursor-sync'
 import { setSetting } from '../db/settings-repo'
 import {
-  logSyncEvent,
-  MAX_CONFLICT_LOG_BYTES,
   applyPulledRow,
   MAX_PUSH_ROWS,
   MAX_ROW_DATA_BYTES,
@@ -186,6 +185,22 @@ describe('sync-engine', () => {
     const log = readFileSync(join(tempDir, 'sync-conflicts.log'), 'utf-8')
     expect(log).toContain(localRow.uuid as string)
     expect(log).toContain('last-write-wins')
+  })
+
+  it('leaves a stored row with a bad uuid out of a push, and sends the rest (security audit v2.0, C2)', async () => {
+    const bad = { registration: 'G-BADD', icaoType: 'A320', uuid: 'x'.repeat(65) }
+    db.insert(aircraft)
+      .values({ ...bad, updatedAt: new Date().toISOString() })
+      .run()
+    createAircraft(db, { registration: 'G-GOOD', icaoType: 'A320' })
+
+    const result = await runSync(db, server, SESSION, dbPath)
+
+    expect(result.tables.aircraft.skipped).toEqual(['x'.repeat(65)])
+    expect((await server.held('aircraft')).map((row) => JSON.parse(row.data).registration)).toEqual([
+      'G-GOOD'
+    ])
+    expect(readFileSync(join(tempDir, 'sync-conflicts.log'), 'utf-8')).toContain('invalid uuid')
   })
 
   it("translates a flight-invoice's flightId to the parent flight's uuid on push, and back to a local id on pull", async () => {

@@ -282,6 +282,14 @@ export class SimFacilitiesProvider implements NavdataProvider {
     return hasCachedTaxiNetwork(this.db, icao)
   }
 
+  /**
+   * @param icao The airport.
+   * @returns True when its stands are stored, so reading them asks nothing of the sim.
+   */
+  hasStands(icao: string): boolean {
+    return listCachedStands(this.db, icao).length > 0
+  }
+
   getTaxiNetwork(icao: string): NavdataTaxiSegment[] {
     this.refreshIfStale(icao)
     return listCachedTaxiSegments(this.db, icao)

@@ -165,6 +165,16 @@ describe('GsxInvoicesCard', () => {
     expect(screen.queryByRole('list')).not.toBeInTheDocument()
   })
 
+  it('takes a stored receipt that is just `null` as having no detail', async () => {
+    withWinglog({ logbookListInvoices: vi.fn().mockResolvedValue([invoice({ receiptJson: 'null' })]) })
+    const user = userEvent.setup()
+    render(<GsxInvoicesCard flightId={42} />)
+
+    await user.click(await screen.findByText('Fuel'))
+
+    expect(screen.getByText('Fuel')).toBeInTheDocument()
+  })
+
   it('degrades to an empty detail rather than throwing on malformed receipt JSON', async () => {
     withWinglog({ logbookListInvoices: vi.fn().mockResolvedValue([invoice({ receiptJson: 'not json' })]) })
     render(<GsxInvoicesCard flightId={42} />)

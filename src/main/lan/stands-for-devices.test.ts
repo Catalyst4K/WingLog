@@ -6,7 +6,7 @@ function provider() {
   const asked: { icao: string; answer: (stands: string[]) => void }[] = []
   const stored = new Set<string>()
   const getStands = vi.fn((icao: string) => new Promise<string[]>((answer) => asked.push({ icao, answer })))
-  return { asked, stored, getStands, hasTaxiNetwork: (icao: string) => stored.has(icao) }
+  return { asked, stored, getStands, hasStands: (icao: string) => stored.has(icao) }
 }
 
 describe('standsForDevices (security audit v2.0, A4)', () => {
@@ -49,7 +49,7 @@ describe('standsForDevices (security audit v2.0, A4)', () => {
 
   it('carries on after a fetch that failed', async () => {
     const getStands = vi.fn().mockRejectedValueOnce(new Error('no sim')).mockResolvedValue(['A1'])
-    const stands = standsForDevices({ getStands, hasTaxiNetwork: () => false }, () => 0)
+    const stands = standsForDevices({ getStands, hasStands: () => false }, () => 0)
     await expect(stands('EGLL')).rejects.toThrow('no sim')
     expect(await stands('EGKK')).toEqual(['A1'])
   })

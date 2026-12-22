@@ -157,16 +157,8 @@ describe('CloudSyncController', () => {
     it('signs this computer out when the account it was signed in to has a new password (the service signs every device out)', async () => {
       loaded = SESSION
       const controller = new CloudSyncController(db, '/fake/db/path', '/fake/userdata', loaded)
-      const status = await controller.resetPassword(
-        ' Pilot@Example.com ',
-        'ABCD2345',
-        'a brand new password'
-      )
-      expect(resetPassword).toHaveBeenCalledWith(
-        ' Pilot@Example.com ',
-        'ABCD2345',
-        'a brand new password'
-      )
+      const status = await controller.resetPassword(' Pilot@Example.com ', 'ABCD2345', 'a brand new password')
+      expect(resetPassword).toHaveBeenCalledWith(' Pilot@Example.com ', 'ABCD2345', 'a brand new password')
       expect(clearSession).toHaveBeenCalledWith('/fake/userdata')
       expect(status.loggedIn).toBe(false)
     })

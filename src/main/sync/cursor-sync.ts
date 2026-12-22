@@ -5,6 +5,7 @@
  * decides which rows to look at, which is what let a row slip past a cursor taken from another clock.
  */
 
+import { logSyncEvent } from './conflict-log'
 import {
   clearPeerCursors,
   clearPeerOrigin,
@@ -25,7 +26,6 @@ import {
   isRefusedForNow,
   keepRowForLater,
   linkPulledReplacements,
-  logSyncEvent,
   serializeChange,
   splitPushBatches,
   isSyncUuid,

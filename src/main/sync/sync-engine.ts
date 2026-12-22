@@ -9,8 +9,7 @@
  * reference inside `data` is the parent's *uuid*, translated to/from the local integer id
  * at the sync boundary only (aircraftUuid on a flight, flightUuid on a landing/invoice).
  */
-import { appendFileSync, existsSync, renameSync, statSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { logSyncEvent } from './conflict-log'
 import { eq } from 'drizzle-orm'
 import {
   getAircraftIdByUuid,
@@ -76,28 +75,6 @@ export interface SyncTableResult {
 export interface SyncResult {
   syncedAt: string
   tables: Record<SyncTable, SyncTableResult>
-}
-
-export const MAX_CONFLICT_LOG_BYTES = 1024 * 1024
-const MAX_LOGGED_VALUE_CHARS = 300
-
-function conflictLogPath(dbPath: string): string {
-  return join(dirname(dbPath), 'sync-conflicts.log')
-}
-
-/**
- * Appends one line to sync-conflicts.log, next to the database: a row that lost, was refused, or could not be applied or sent.
- *
- * @param dbPath The database file's path.
- * @param event What happened, as fields.
- */
-export function logSyncEvent(dbPath: string, event: Record<string, unknown>): void {
-  const path = conflictLogPath(dbPath)
-  // A peer can cause these lines, so the file has a size at which it starts again, keeping one older file, and a value in it a length.
-  if (existsSync(path) && statSync(path).size > MAX_CONFLICT_LOG_BYTES) renameSync(path, `${path}.1`)
-  const short = (_key: string, value: unknown): unknown =>
-    typeof value === 'string' ? value.slice(0, MAX_LOGGED_VALUE_CHARS) : value
-  appendFileSync(path, JSON.stringify({ loggedAt: new Date().toISOString(), ...event }, short) + '\n')
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
