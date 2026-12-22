@@ -92,17 +92,18 @@ const LABEL_LINE_PX = 13
  * @param size The canvas's size in CSS pixels.
  * @param scene What to draw.
  * @param palette The theme's colours.
+ * @returns Where the current airport's code was written, or null when it wasn't.
  */
 export function drawGlobe(
   ctx: CanvasRenderingContext2D,
   size: { width: number; height: number },
   scene: GlobeScene,
   palette: GlobePalette
-): void {
+): GlobeBounds | null {
   ctx.clearRect(0, 0, size.width, size.height)
   drawSphere(ctx, scene, palette)
   drawRoutes(ctx, scene, palette)
-  drawAirports(
+  return drawAirports(
     ctx,
     scene,
     palette,
@@ -217,13 +218,14 @@ function drawRoutes(ctx: CanvasRenderingContext2D, scene: GlobeScene, palette: G
  * @param scene The frame and airports.
  * @param palette The colours.
  * @param bounds The clear area for text.
+ * @returns Where the current airport's code was written, or null when it wasn't.
  */
 function drawAirports(
   ctx: CanvasRenderingContext2D,
   scene: GlobeScene,
   palette: GlobePalette,
   bounds: GlobeBounds
-): void {
+): GlobeBounds | null {
   ctx.font = LABEL_FONT
   ctx.textBaseline = 'alphabetic'
   const visible = scene.airports.flatMap((airport) => {
@@ -249,6 +251,7 @@ function drawAirports(
   }
 
   const occupied = [...(scene.labelObstacles ?? [])]
+  let currentLabel: GlobeBounds | null = null
   const destination = scene.destinationOnly ? scene.highlight?.points.at(-1) : undefined
   const byPriority = visible
     .filter(({ airport }) => !destination || samePosition(destination, airport.position))
@@ -260,6 +263,7 @@ function drawAirports(
     const place = placeLabel(point, width, lines.length, bounds, occupied)
     if (!place) continue
     occupied.push(place)
+    if (airport.isCurrent) currentLabel = place
     lines.forEach((line, index) => {
       const lx = place.left + 2
       const ly = place.top + 12 + index * LABEL_LINE_PX
@@ -270,6 +274,7 @@ function drawAirports(
       ctx.fillText(line, lx, ly)
     })
   }
+  return currentLabel
 }
 
 /**

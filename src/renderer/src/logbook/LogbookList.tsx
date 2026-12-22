@@ -7,6 +7,7 @@
  */
 
 import { useTranslation } from 'react-i18next'
+import { formatNumber } from '../app-locale'
 import type { LandingListRow, LogbookFlight, LogbookStats, RouteMap } from '@shared/ipc'
 import { Button } from '@/components/ui/button'
 import { CountCard } from '../components/CountCard'
@@ -306,8 +307,7 @@ function pinnedFocus(flight: LogbookFlight | null, landing: LandingListRow | nul
  * @returns The element.
  */
 function LogbookCountCard(props: { stats: LogbookStats; stacked: boolean }): React.JSX.Element {
-  const { t, i18n } = useTranslation()
-  const number = new Intl.NumberFormat(i18n.language)
+  const { t } = useTranslation()
   const hours = Math.floor(props.stats.totalBlockMinutes / MINUTES_PER_HOUR)
   const nm = Math.round(props.stats.totalNm)
   return (
@@ -315,11 +315,11 @@ function LogbookCountCard(props: { stats: LogbookStats; stacked: boolean }): Rea
       stacked={props.stacked}
       items={[
         {
-          value: number.format(props.stats.totalFlights),
+          value: formatNumber(props.stats.totalFlights),
           label: t('home.totals.flights', { count: props.stats.totalFlights })
         },
-        { value: number.format(hours), label: t('home.totals.blockHours', { count: hours }) },
-        { value: number.format(nm), label: t('home.totals.nm', { count: nm }) }
+        { value: formatNumber(hours), label: t('home.totals.blockHours', { count: hours }) },
+        { value: formatNumber(nm), label: t('home.totals.nm', { count: nm }) }
       ]}
     />
   )

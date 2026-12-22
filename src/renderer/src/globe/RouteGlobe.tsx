@@ -21,6 +21,7 @@ import {
 import { globePalette } from './globe-palette'
 import {
   clearGlobeBounds,
+  type GlobeBounds,
   clearingRotation,
   fittingGlobeBounds,
   fitGlobe,
@@ -476,7 +477,7 @@ function paint(
   markCurrent(canvas, latest.airports, frame)
   const labelBounds = clearGlobeBounds(box)
   if (view.destinationOnly) box.style.setProperty('--globe-caption-top', `${labelBounds.top}px`)
-  drawGlobe(
+  const currentLabel = drawGlobe(
     ctx,
     { width, height },
     {
@@ -494,6 +495,7 @@ function paint(
     },
     globePalette(latest.dark)
   )
+  noteCurrentLabel(canvas, currentLabel)
 }
 
 /**
@@ -512,6 +514,16 @@ function markCurrent(
   if (!current) return
   const { point } = projectPoint(current.position, frame)
   canvas.dataset.current = point.map((n) => n.toFixed(1)).join(' ')
+}
+
+/**
+ * Notes where the current airport's code was written, for the end-to-end tests.
+ *
+ * @param canvas The canvas.
+ * @param label Its box, or null when it wasn't written.
+ */
+function noteCurrentLabel(canvas: HTMLCanvasElement, label: GlobeBounds | null): void {
+  canvas.dataset.currentLabel = label ? [label.left, label.top, label.right, label.bottom].join(' ') : ''
 }
 
 /**
@@ -554,6 +566,11 @@ function useCanvasSize(
     if (typeof ResizeObserver === 'undefined') return undefined
     const observer = new ResizeObserver(() => latest.current())
     observer.observe(box)
+    // Home's panels cover part of the globe, and one can grow after it is drawn (the next flight arriving).
+    box
+      .closest('[data-home-globe-page]')
+      ?.querySelectorAll('[data-home-globe-panel]')
+      .forEach((panel) => observer.observe(panel))
     return () => observer.disconnect()
   }, [boxRef, canvasRef])
 }

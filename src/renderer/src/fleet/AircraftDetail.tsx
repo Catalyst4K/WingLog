@@ -9,7 +9,7 @@ import { photoSourcesOf } from '@shared/aircraft-photo'
 import { AircraftPhoto } from '../AircraftPhoto'
 import { AircraftFlightsCard, LandingHistoryCard, SimBriefProfileCard } from './DetailCards'
 import { AirlineLogo } from '../AirlineLogo'
-import { formatDate, useLocationLabel } from './fleet-format'
+import { useLocationLabel } from './fleet-format'
 import { formatNumber } from '../app-locale'
 import { useFlightTimes } from '../app/flight-times-context'
 import { formatDay } from '../format-day'
@@ -88,7 +88,7 @@ function RetirementNote(props: {
     return (
       <p className="glass-panel m-0 px-3 py-2 text-sm text-muted-foreground">
         {t('fleetView.detail.retiredNote', {
-          date: a.retiredAt ? t('fleetView.detail.retiredOn', { date: formatDate(a.retiredAt) }) : ''
+          date: a.retiredAt ? t('fleetView.detail.retiredOn', { date: formatDay(a.retiredAt, 'local') }) : ''
         })}
       </p>
     )

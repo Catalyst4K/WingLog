@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { formatNumber } from '../app-locale'
 import { METRES_PER_NM } from '@shared/geo'
 import type { HomeStats } from '@shared/ipc'
 import { SectionHeading } from '@/components/SectionHeading'
@@ -106,8 +107,7 @@ function Stats(props: { stats: HomeStats; onOpenFlight: (flightId: number) => vo
  * @returns The element.
  */
 function Totals(props: { stats: HomeStats }): React.JSX.Element {
-  const { t, i18n } = useTranslation()
-  const number = new Intl.NumberFormat(i18n.language)
+  const { t } = useTranslation()
   const { totals } = props.stats
   const hours = Math.floor(totals.blockMinutes / MINUTES_PER_HOUR)
   const nm = Math.round(totals.distanceM / METRES_PER_NM)
@@ -125,7 +125,7 @@ function Totals(props: { stats: HomeStats }): React.JSX.Element {
         <div key={label} className="flex flex-col-reverse">
           <dt className="text-[13px] text-muted-foreground">{label}</dt>
           <dd className="m-0 font-display text-[28px] leading-tight font-bold tracking-[-0.01em] tabular-nums">
-            {number.format(value)}
+            {formatNumber(value)}
           </dd>
         </div>
       ))}

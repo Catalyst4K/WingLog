@@ -55,12 +55,13 @@ export function useClientPairing(): ClientPairing {
 export type SimPcAway = 'unpaired' | 'unreachable' | null
 
 /**
- * A setting that lives on the sim PC, for the page it switches: read when the page opens, and again when the link comes back. While the
- * link is down a client reads it as off, so the page must not say the feature is off then.
+ * A setting that lives on the sim PC, for the page it switches: read when the page opens, and again each time the link comes back. A
+ * client asks only while connected, since the main process answers "off" for a sim PC it can't ask: what is held here is always
+ * something the sim PC said.
  *
  * @param where Where it is read, for a report.
  * @param read The read.
- * @returns The setting (null until read), and why it can't be trusted.
+ * @returns The setting (null until read), and why the sim PC can't be asked now.
  */
 export function useSimPcSetting<T>(
   where: string,
@@ -68,23 +69,30 @@ export function useSimPcSetting<T>(
 ): { setting: T | null; away: SimPcAway } {
   const isClient = useCapabilities().runMode === 'client'
   const link = useHostLinkStatus(isClient)
-  const connected = link?.state === 'connected'
   const [setting, setSetting] = useState<T | null>(null)
   const latest = useRef(read)
   useEffect(() => {
     latest.current = read
   })
+  const ask = !isClient || link?.state === 'connected'
   useEffect(() => {
-    runAsync(where, latest.current().then(setSetting))
-  }, [where])
-  useEffect(() => {
-    if (connected) runAsync(where, latest.current().then(setSetting))
-  }, [where, connected])
+    if (!ask) return undefined
+    let current = true
+    runAsync(
+      where,
+      latest.current().then((next) => {
+        if (current) setSetting(next)
+      })
+    )
+    return () => {
+      current = false
+    }
+  }, [where, ask])
 
   let away: SimPcAway = null
   // Until the link has been read, a client says nothing either way.
-  if (isClient && link && !connected) away = link.paired ? 'unreachable' : 'unpaired'
-  return { setting: isClient && !link ? null : setting, away }
+  if (isClient && link && link.state !== 'connected') away = link.paired ? 'unreachable' : 'unpaired'
+  return { setting, away }
 }
 
 /**

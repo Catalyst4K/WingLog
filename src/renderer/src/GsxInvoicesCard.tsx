@@ -12,7 +12,8 @@ import { useCapabilities } from './app/capabilities-context'
 import { asyncHandler, runAsync } from './report-error'
 import { SectionHeading } from '@/components/SectionHeading'
 import { appLocale } from './app-locale'
-import { formatDate } from './fleet/fleet-format'
+import { useFlightTimes } from './app/flight-times-context'
+import { formatFlightDate } from './logbook/logbook-format'
 
 function serviceGroupLabel(group: FlightInvoice['serviceGroup'], t: TFunction): string {
   return t(`gsxInvoicesCard.serviceGroup.${group}`)
@@ -166,6 +167,7 @@ function InvoiceRow(props: {
  */
 export function GsxInvoicesCard(props: { flightId: number }): React.JSX.Element {
   const { t } = useTranslation()
+  const times = useFlightTimes()
   const isClient = useCapabilities().runMode === 'client'
   const [invoices, setInvoices] = useState<FlightInvoice[]>([])
   const [notailCandidates, setNotailCandidates] = useState<GsxNotailCandidate[]>([])
@@ -319,7 +321,7 @@ export function GsxInvoicesCard(props: { flightId: number }): React.JSX.Element 
             {notailCandidates.map((c) => (
               <div key={c.jsonPath} className="flex items-center justify-between gap-3 text-sm">
                 <span className="text-foreground">
-                  {serviceGroupLabel(c.serviceGroup, t)} · {c.icao} · {formatDate(c.issuedUtc)}
+                  {serviceGroupLabel(c.serviceGroup, t)} · {c.icao} · {formatFlightDate(c.issuedUtc, times)}
                 </span>
                 <Button
                   type="button"

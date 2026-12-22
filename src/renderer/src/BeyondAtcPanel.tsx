@@ -17,6 +17,7 @@ import { EMPTY_BEYONDATC_STATE } from '@shared/beyondatc-state'
 import { AirlineLogo } from './AirlineLogo'
 import { useFlightAirlineIata } from './use-flight-airline'
 import { useSimPcSetting } from './app/use-host-link'
+import { SimPcNotice, WhileSimPcReachable } from './components/SimPcAway'
 import { BeyondAtcAtisButton } from './BeyondAtcAtis'
 import { BeyondAtcActions, BeyondAtcRadios } from './BeyondAtcControls'
 import { FrequencyList } from './BeyondAtcFrequencies'
@@ -466,12 +467,9 @@ export function BeyondAtcPanel(props: { compact?: boolean } = {}): React.JSX.Ele
     }
   }, [live])
 
-  if (settings === null) return <p className="text-xs text-muted-foreground">{t('beyondAtcPanel.loading')}</p>
+  if (settings === null) return <SimPcNotice away={away} otherwise={t('beyondAtcPanel.loading')} />
 
-  if (!settings.enabled) {
-    if (away) return <p className="text-xs text-muted-foreground">{t(`simPcAway.${away}`)}</p>
-    return <p className="text-xs text-muted-foreground">{t('beyondAtcPanel.notConfigured')}</p>
-  }
+  if (!settings.enabled) return <SimPcNotice away={away} otherwise={t('beyondAtcPanel.notConfigured')} />
 
   const statusLine = (
     <span className="inline-flex items-center gap-2 text-sm text-muted-foreground">
@@ -516,48 +514,52 @@ export function BeyondAtcPanel(props: { compact?: boolean } = {}): React.JSX.Ele
 
   if (props.compact) {
     return (
-      <CompactLayout
-        statusLine={statusLine}
-        state={state}
-        instruction={latestInstruction}
-        arrival={arrival}
-        actions={actionsProps}
-        radios={radiosProps}
-        transcript={transcript}
-      />
+      <WhileSimPcReachable away={away}>
+        <CompactLayout
+          statusLine={statusLine}
+          state={state}
+          instruction={latestInstruction}
+          arrival={arrival}
+          actions={actionsProps}
+          radios={radiosProps}
+          transcript={transcript}
+        />
+      </WhileSimPcReachable>
     )
   }
 
   const contact = contactInstruction(latestInstruction)
   return (
-    <div className="@container min-h-0 flex-1">
-      <div
-        className={
-          hidden
-            ? 'grid gap-4 @4xl:grid-cols-2'
-            : 'grid gap-4 @4xl:grid-cols-[minmax(0,1.45fr)_minmax(16rem,1fr)_minmax(0,1.15fr)]'
-        }
-      >
-        <div className="flex min-w-0 flex-col gap-3">
-          <div className="glass-panel p-4">
-            <InfoCard state={state} statusLine={statusLine} />
+    <WhileSimPcReachable away={away}>
+      <div className="@container min-h-0 flex-1">
+        <div
+          className={
+            hidden
+              ? 'grid gap-4 @4xl:grid-cols-2'
+              : 'grid gap-4 @4xl:grid-cols-[minmax(0,1.45fr)_minmax(16rem,1fr)_minmax(0,1.15fr)]'
+          }
+        >
+          <div className="flex min-w-0 flex-col gap-3">
+            <div className="glass-panel p-4">
+              <InfoCard state={state} statusLine={statusLine} />
+            </div>
+            <LatestInstructionCard instruction={latestInstruction} arrival={arrival} />
+            <Card role="group" aria-label={t('beyondAtcPanel.radios')} className={PANEL}>
+              <CardHeader>
+                <CardTitle className={PANEL_TITLE}>{t('beyondAtcPanel.radios')}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <BeyondAtcRadios {...radiosProps} strip compact={narrow || short} />
+              </CardContent>
+            </Card>
+            <ActionsCard {...actionsProps} />
           </div>
-          <LatestInstructionCard instruction={latestInstruction} arrival={arrival} />
-          <Card role="group" aria-label={t('beyondAtcPanel.radios')} className={PANEL}>
-            <CardHeader>
-              <CardTitle className={PANEL_TITLE}>{t('beyondAtcPanel.radios')}</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <BeyondAtcRadios {...radiosProps} strip compact={narrow || short} />
-            </CardContent>
-          </Card>
-          <ActionsCard {...actionsProps} />
-        </div>
-        {!hidden && <FrequencyList {...radiosProps} contact={contact} />}
-        <div className="flex h-96 min-w-0 flex-col @4xl:sticky @4xl:top-0 @4xl:h-[calc(100dvh-9rem)]">
-          <TranscriptCard entries={transcript} />
+          {!hidden && <FrequencyList {...radiosProps} contact={contact} />}
+          <div className="flex h-96 min-w-0 flex-col @4xl:sticky @4xl:top-0 @4xl:h-[calc(100dvh-9rem)]">
+            <TranscriptCard entries={transcript} />
+          </div>
         </div>
       </div>
-    </div>
+    </WhileSimPcReachable>
   )
 }

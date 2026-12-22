@@ -3,6 +3,7 @@
 import { ChevronDown, ChevronUp } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { formatNumber } from '../app-locale'
 import type { ActiveTracking, Aircraft, LogbookFlight } from '@shared/ipc'
 import {
   AlertDialog,
@@ -115,7 +116,7 @@ function EtaReadout(props: { times: TrackTimes; withPlan: boolean }): React.JSX.
  * @returns The element.
  */
 function FlightFacts(props: { aircraft: string | null; times: TrackTimes }): React.JSX.Element {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const { times } = props
   const remainingNm = times.remainingNm === null ? null : Math.round(times.remainingNm)
   return (
@@ -131,8 +132,7 @@ function FlightFacts(props: { aircraft: string | null; times: TrackTimes }): Rea
       </span>
       {remainingNm !== null && (
         <span className="font-mono text-foreground">
-          {new Intl.NumberFormat(i18n.language).format(remainingNm)}{' '}
-          {t('home.totals.nm', { count: remainingNm })}
+          {formatNumber(remainingNm)} {t('home.totals.nm', { count: remainingNm })}
         </span>
       )}
     </div>

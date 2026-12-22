@@ -964,10 +964,7 @@ describe('GsxRemotePanel when the sim PC is away', () => {
 
   it('reads the setting again once the link is back', async () => {
     const link = clientLink('offline')
-    const read = vi
-      .fn()
-      .mockResolvedValueOnce(makeSettings({ enabled: false }))
-      .mockResolvedValue(makeSettings())
+    const read = vi.fn().mockResolvedValue(makeSettings())
     withWinglog({ settingsGetGsxRemote: read, ...link.api } as Partial<WingLogApi>)
     render(
       <CapabilitiesContext.Provider value={CLIENT}>
@@ -978,5 +975,34 @@ describe('GsxRemotePanel when the sim PC is away', () => {
     act(() => link.push('connected'))
     await waitFor(() => expect(screen.queryByText(/Can’t reach the sim PC/)).not.toBeInTheDocument())
     expect(screen.queryByText(/GSX Remote Control is off/)).not.toBeInTheDocument()
+  })
+
+  it('says so when the link drops with the page open, hiding what was live', async () => {
+    const link = clientLink('connected')
+    show(link, makeSettings())
+    expect(await screen.findByRole('button', { name: 'New routine' })).toBeInTheDocument()
+    act(() => link.push('offline'))
+    expect(screen.getByText(/Can’t reach the sim PC/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'New routine' })).not.toBeInTheDocument()
+    act(() => link.push('connected'))
+    expect(screen.getByRole('button', { name: 'New routine' })).toBeInTheDocument()
+  })
+
+  it('never says off between the link returning and the sim PC answering', async () => {
+    const link = clientLink('offline')
+    // The read is left unanswered.
+    const read = vi.fn().mockReturnValue(new Promise(() => {}))
+    withWinglog({ settingsGetGsxRemote: read, ...link.api } as Partial<WingLogApi>)
+    render(
+      <CapabilitiesContext.Provider value={CLIENT}>
+        <GsxRemotePanel />
+      </CapabilitiesContext.Provider>
+    )
+    expect(await screen.findByText(/Can’t reach the sim PC/)).toBeInTheDocument()
+    expect(read).not.toHaveBeenCalled()
+    act(() => link.push('connected'))
+    expect(read).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText(/GSX Remote Control is off/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Can’t reach the sim PC/)).not.toBeInTheDocument()
   })
 })

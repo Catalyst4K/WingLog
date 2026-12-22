@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useListFocus } from './globe/use-list-focus'
 import { useDataChanged } from './app/use-data-changed'
 import { useTranslation } from 'react-i18next'
+import { formatDay } from './format-day'
 import type {
   Aircraft,
   LogbookFlight,
@@ -36,7 +37,6 @@ import { FlightsTable } from './logbook/FlightsTable'
 import { LogbookList } from './logbook/LogbookList'
 import { PaddedPage } from './components/PaddedPage'
 import type { LogbookTab } from './logbook/logbook-tabs'
-import { appLocale } from './app-locale'
 
 type View = { kind: 'list' } | { kind: 'detail'; id: number }
 
@@ -288,11 +288,7 @@ function LogbookAirlineFilters({
   const { t } = useTranslation()
   if (useClientPairing() === 'unpaired') return null
   const current = airline.current
-  const date =
-    current &&
-    new Intl.DateTimeFormat(appLocale(), { dateStyle: 'medium', timeZone: 'UTC' }).format(
-      new Date(current.createdAt)
-    )
+  const date = current && formatDay(current.createdAt, 'utc')
   return (
     <>
       <AirlineChips

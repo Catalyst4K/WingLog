@@ -213,8 +213,11 @@ test('a client says the sim PC can’t be reached once it closes, not that its a
         ] as const)
         await expect(page.getByText(/^Connected to the sim PC/)).toBeAttached({ timeout: 15_000 })
         await expect(page.getByRole('tab', { name: 'Ground services' })).toBeVisible()
+        // Open while the sim PC is still there: the page has to notice the link dropping.
+        await page.getByRole('tab', { name: 'Ground services' }).click()
         await host.cleanup()
         hostOpen = false
+        await expect(page.getByText(/Can’t reach the sim PC/)).toBeVisible({ timeout: 30_000 })
         for (const tab of ['Ground services', 'BeyondATC']) {
           await page.getByRole('tab', { name: tab }).click()
           await expect(page.getByText(/Can’t reach the sim PC/)).toBeVisible({ timeout: 30_000 })

@@ -245,7 +245,20 @@ test('the current airport and its ring stay clear of the panels, with every fact
             box.top + y! + ring > rect.top
           )
         })
-        return covering.length === 0 ? 'clear' : 'covered'
+        if (covering.length > 0) return 'covered'
+        const label = (canvas.getAttribute('data-current-label') ?? '').split(' ').map(Number)
+        if (label.length !== 4) return 'no code written'
+        const [left, top, right, bottom] = label as [number, number, number, number]
+        const hidden = [...document.querySelectorAll('[data-home-globe-panel]')].some((panel) => {
+          const rect = panel.getBoundingClientRect()
+          return (
+            box.left + left < rect.right &&
+            box.left + right > rect.left &&
+            box.top + top < rect.bottom &&
+            box.top + bottom > rect.top
+          )
+        })
+        return hidden ? 'code covered' : 'clear'
       })
     const check = async (width: number, fact: string) => {
       await app.evaluate(

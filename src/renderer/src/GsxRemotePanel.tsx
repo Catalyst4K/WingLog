@@ -17,6 +17,7 @@ import type {
 } from '@shared/ipc'
 import { Button } from '@/components/ui/button'
 import { useSimPcSetting } from './app/use-host-link'
+import { SimPcNotice, WhileSimPcReachable } from './components/SimPcAway'
 import { useAtcAssignedStand } from './use-atc-assigned-stand'
 import { useLiveClient, useLiveTopic } from './live/LiveClient'
 import { StatusLight } from '@/components/StatusLight'
@@ -422,21 +423,6 @@ const DISCONNECTED: GsxRemoteConnectionStatus = { state: 'disconnected', lastErr
 const NO_SERVICES: GsxRemoteServiceStatus[] = []
 
 /**
- * What the page says when GSX isn't set up to be read: a sim PC that can't be reached is said first, since its settings are unknown.
- *
- * @param props Why the sim PC is away, or null when it isn't.
- * @returns The line.
- */
-function NotReady(props: { away: 'unpaired' | 'unreachable' | null }): React.JSX.Element {
-  const { t } = useTranslation()
-  return (
-    <p className="p-4 text-xs text-muted-foreground">
-      {props.away ? t(`simPcAway.${props.away}`) : t('gsxRemotePanel.notConfigured')}
-    </p>
-  )
-}
-
-/**
  * The GSX Remote panel, live from GSX's state.
  *
  * @param props `canEditRoutines`: whether the routine editor is offered; a computer running WingLog does (its routines are rows that sync
@@ -464,86 +450,91 @@ export function GsxRemotePanel(props: { canEditRoutines?: boolean; fullPage?: bo
   const atcStand = useAtcAssignedStand()
 
   if (settings === null)
-    return <p className="p-4 text-xs text-muted-foreground">{t('gsxRemotePanel.loading')}</p>
+    return <SimPcNotice away={away} otherwise={t('gsxRemotePanel.loading')} className="p-4" />
 
-  if (!settings.enabled || !settings.port) return <NotReady away={away} />
+  if (!settings.enabled || !settings.port)
+    return <SimPcNotice away={away} otherwise={t('gsxRemotePanel.notConfigured')} className="p-4" />
 
   return (
-    <div className="@container flex h-full flex-col">
-      {status.state !== 'connected' && (
-        <p className="px-4 pt-4 text-sm text-muted-foreground">
-          {status.state === 'connecting' ? t('gsxRemotePanel.connecting') : t('gsxRemotePanel.disconnected')}
-        </p>
-      )}
-      {prompt && (
-        <PromptModal
-          prompt={prompt}
-          onSubmit={asyncHandler('GsxRemotePanel gsx.submitPrompt', (text) =>
-            live.command('gsx.submitPrompt', prompt.gen, text)
-          )}
-          onCancel={asyncHandler('GsxRemotePanel gsx.cancelPrompt', () =>
-            live.command('gsx.cancelPrompt', prompt.gen)
-          )}
-        />
-      )}
-      {/* On desktop only the controls scroll. The apron stays anchored to the available page. */}
-      <div
-        className={`group/apron relative isolate grid grid-cols-1 items-start gap-3 @3xl:grid-cols-2 @3xl:has-[[data-slot=gsx-stand]]:grid-cols-[clamp(16rem,33%,27rem)_1fr_clamp(16rem,33%,27rem)] ${props.fullPage ? 'p-4 @3xl:min-h-0 @3xl:flex-1 @3xl:grid-rows-[minmax(0,1fr)]' : ''}`}
-      >
-        <div className="contents @3xl:flex @3xl:flex-col @3xl:gap-3 @3xl:max-h-full @3xl:overflow-y-auto @3xl:[&>*]:shrink-0 @3xl:-mx-3 @3xl:px-3 @3xl:pb-3">
-          {(gate || status.state === 'connected') && (
-            <div className="glass-panel relative z-10 p-4 order-1">
-              <GateHeader gate={gate} connected={status.state === 'connected'} />
-            </div>
-          )}
-          <ServicesList
-            services={services}
-            menu={
-              <div className="flex flex-col gap-5">
-                <MenuHeader
-                  menu={menu}
-                  onToggle={asyncHandler('GsxRemotePanel gsx.toggleMenu', () =>
-                    live.command('gsx.toggleMenu')
-                  )}
-                />
-                <MenuEntries
-                  menu={menu}
-                  onPick={asyncHandler('GsxRemotePanel gsx.pickMenu', (index) =>
-                    live.command('gsx.pickMenu', index)
-                  )}
-                  onSearch={asyncHandler('GsxRemotePanel gsx.search', (text) =>
-                    live.command('gsx.search', text)
-                  )}
-                  atcStand={atcStand}
-                />
-              </div>
-            }
+    <WhileSimPcReachable away={away} className="p-4">
+      <div className="@container flex h-full flex-col">
+        {status.state !== 'connected' && (
+          <p className="px-4 pt-4 text-sm text-muted-foreground">
+            {status.state === 'connecting'
+              ? t('gsxRemotePanel.connecting')
+              : t('gsxRemotePanel.disconnected')}
+          </p>
+        )}
+        {prompt && (
+          <PromptModal
+            prompt={prompt}
+            onSubmit={asyncHandler('GsxRemotePanel gsx.submitPrompt', (text) =>
+              live.command('gsx.submitPrompt', prompt.gen, text)
+            )}
+            onCancel={asyncHandler('GsxRemotePanel gsx.cancelPrompt', () =>
+              live.command('gsx.cancelPrompt', prompt.gen)
+            )}
           />
-        </div>
-        {gate?.airportIcao &&
-          status.state === 'connected' &&
-          typeof winglogApi().navdataGetStands === 'function' && (
-            <LiveStand
-              area={parseGsxParking(gate.parking).area}
-              key={gate.airportIcao}
-              icao={gate.airportIcao}
+        )}
+        {/* On desktop only the controls scroll. The apron stays anchored to the available page. */}
+        <div
+          className={`group/apron relative isolate grid grid-cols-1 items-start gap-3 @3xl:grid-cols-2 @3xl:has-[[data-slot=gsx-stand]]:grid-cols-[clamp(16rem,33%,27rem)_1fr_clamp(16rem,33%,27rem)] ${props.fullPage ? 'p-4 @3xl:min-h-0 @3xl:flex-1 @3xl:grid-rows-[minmax(0,1fr)]' : ''}`}
+        >
+          <div className="contents @3xl:flex @3xl:flex-col @3xl:gap-3 @3xl:max-h-full @3xl:overflow-y-auto @3xl:[&>*]:shrink-0 @3xl:-mx-3 @3xl:px-3 @3xl:pb-3">
+            {(gate || status.state === 'connected') && (
+              <div className="glass-panel relative z-10 p-4 order-1">
+                <GateHeader gate={gate} connected={status.state === 'connected'} />
+              </div>
+            )}
+            <ServicesList
               services={services}
+              menu={
+                <div className="flex flex-col gap-5">
+                  <MenuHeader
+                    menu={menu}
+                    onToggle={asyncHandler('GsxRemotePanel gsx.toggleMenu', () =>
+                      live.command('gsx.toggleMenu')
+                    )}
+                  />
+                  <MenuEntries
+                    menu={menu}
+                    onPick={asyncHandler('GsxRemotePanel gsx.pickMenu', (index) =>
+                      live.command('gsx.pickMenu', index)
+                    )}
+                    onSearch={asyncHandler('GsxRemotePanel gsx.search', (text) =>
+                      live.command('gsx.search', text)
+                    )}
+                    atcStand={atcStand}
+                  />
+                </div>
+              }
             />
-          )}
-        <div className="contents @3xl:group-has-[[data-slot=gsx-stand]]/apron:col-start-3 @3xl:flex @3xl:flex-col @3xl:gap-3 @3xl:max-h-full @3xl:overflow-y-auto @3xl:[&>*]:shrink-0 @3xl:-mx-3 @3xl:px-3 @3xl:pb-3">
-          <div className="relative z-10 min-w-0 order-3 flex flex-col gap-3">
-            <GsxRoutines canEdit={props.canEditRoutines ?? true} />
           </div>
-          <div className="relative z-10 min-w-0 order-5">
-            <CommandBar
-              commandBar={commandBar}
-              onRun={asyncHandler('GsxRemotePanel gsx.runCommand', (id) =>
-                live.command('gsx.runCommand', id)
-              )}
-            />
+          {gate?.airportIcao &&
+            status.state === 'connected' &&
+            typeof winglogApi().navdataGetStands === 'function' && (
+              <LiveStand
+                area={parseGsxParking(gate.parking).area}
+                key={gate.airportIcao}
+                icao={gate.airportIcao}
+                services={services}
+              />
+            )}
+          <div className="contents @3xl:group-has-[[data-slot=gsx-stand]]/apron:col-start-3 @3xl:flex @3xl:flex-col @3xl:gap-3 @3xl:max-h-full @3xl:overflow-y-auto @3xl:[&>*]:shrink-0 @3xl:-mx-3 @3xl:px-3 @3xl:pb-3">
+            <div className="relative z-10 min-w-0 order-3 flex flex-col gap-3">
+              <GsxRoutines canEdit={props.canEditRoutines ?? true} />
+            </div>
+            <div className="relative z-10 min-w-0 order-5">
+              <CommandBar
+                commandBar={commandBar}
+                onRun={asyncHandler('GsxRemotePanel gsx.runCommand', (id) =>
+                  live.command('gsx.runCommand', id)
+                )}
+              />
+            </div>
           </div>
         </div>
       </div>
-    </div>
+    </WhileSimPcReachable>
   )
 }
