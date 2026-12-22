@@ -55,6 +55,7 @@ export function useDispatchLists(): DispatchLists {
         .aircraftList()
         .then((list) => setAircraft(list.filter((a) => !isRetired(a))))
     )
+    runAsync('DispatchView fleetListLastParked', winglogApi().fleetListLastParked().then(setLastParked))
     runAsync('DispatchView logbookFleetStats', winglogApi().logbookFleetStats().then(setFleetStats))
     runAsync('DispatchView flightList', winglogApi().flightList().then(setPastFlights))
   }

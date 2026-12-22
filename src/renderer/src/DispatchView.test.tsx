@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { toast } from 'sonner'
 import type { Aircraft, DispatchOfp, FleetStats, Flight, ProcedureSelection } from '@shared/ipc'
@@ -1093,6 +1093,25 @@ describe('DispatchView', () => {
 
       expect(await screen.findByText('Flying')).toBeInTheDocument()
       expect(heading()).toBeInTheDocument()
+    })
+  })
+
+  describe('data from another computer', () => {
+    it('reads the last-parked stands again with the other lists', async () => {
+      let change: () => void = () => {}
+      const fleetListLastParked = vi.fn().mockResolvedValue([])
+      window.winglog = createWinglog({
+        fleetListLastParked,
+        onDataChanged: vi.fn((listener: () => void) => {
+          change = listener
+          return () => undefined
+        })
+      })
+      render(<Harness />)
+      await waitFor(() => expect(fleetListLastParked).toHaveBeenCalled())
+      const before = fleetListLastParked.mock.calls.length
+      act(change)
+      await waitFor(() => expect(fleetListLastParked.mock.calls.length).toBeGreaterThan(before))
     })
   })
 
