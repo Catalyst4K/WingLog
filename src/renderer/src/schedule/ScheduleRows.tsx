@@ -129,8 +129,9 @@ function ScheduleRow(props: {
         <AirlineMark airline={airline} />
         {flightCode(airline?.icao ?? plane.operatorIcao, row.flightNumber) ?? '—'}
       </span>
-      {/* In a wide window the globe button shows only on focus: its room is kept, so the columns don't move under the keyboard. */}
-      <span className="flex items-center font-mono text-[15px] whitespace-nowrap min-[1081px]:not-any-pointer-coarse:pr-9 min-[1081px]:not-any-pointer-coarse:[&_button]:absolute!">
+      {/* In a wide window (1080 and up) the globe button shows only on focus, in a slot after the route that is always kept: the
+          route stays readable and the columns don't move under the keyboard. */}
+      <span className="relative flex items-center font-mono text-[15px] whitespace-nowrap min-[1080px]:not-any-pointer-coarse:pr-9 min-[1080px]:not-any-pointer-coarse:[&_button]:absolute! min-[1080px]:not-any-pointer-coarse:[&_button]:right-0">
         {row.depIcao} → {row.arrIcao}
         <ShowOnGlobeButton onShow={onShowOnGlobe} />
       </span>
