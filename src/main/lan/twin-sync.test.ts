@@ -460,23 +460,14 @@ describe('a twin’s sync lookups on the host', () => {
     })
   })
 
-  it('keeps a twin’s real edit refused because this computer’s clock is slow, and applies it at that twin’s next sync (step 23)', async () => {
+  it('takes a twin’s edit stamped two years ahead of this computer’s clock, and gives it to the other twin (sync-stamps.md)', async () => {
     const fresh = {
       uuid: '11111111-2222-3333-4444-555555555555',
-      updatedAt: new Date().toISOString(),
+      updatedAt: new Date(Date.now() + 2 * 365 * 24 * 3_600_000).toISOString(),
       data: JSON.stringify({ registration: 'G-LATE', icaoType: 'A320' })
     }
-    const realNow = Date.now()
-    const slowClock = vi.spyOn(Date, 'now').mockReturnValue(realNow - 2 * 24 * 3_600_000)
-    try {
-      expect(await push('aircraft', [fresh])).toMatchObject({ upserted: [], rejected: [fresh.uuid] })
-      expect(countDeferredRows(db, twinOrigin(TWIN))).toBe(1)
-    } finally {
-      slowClock.mockRestore()
-    }
-    expect(pull('aircraft', null, OTHER_TWIN).rows).toEqual([])
-    // The clock is right again; the twin pulls (it has nothing new to push) and the kept row is applied, then given to the other twin.
-    pull('aircraft', null, TWIN)
+
+    expect(await push('aircraft', [fresh])).toMatchObject({ upserted: [fresh.uuid], rejected: [] })
     expect(countDeferredRows(db, twinOrigin(TWIN))).toBe(0)
     expect(pull('aircraft', null, OTHER_TWIN).rows.map((r) => JSON.parse(r.data).registration)).toEqual([
       'G-LATE'

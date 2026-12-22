@@ -27,35 +27,27 @@ export function shouldApplyPulledRow(existing: SyncedRow | undefined, incomingUp
   return isoSendTime(existing.updatedAt) < incomingUpdatedAt
 }
 
-/** The most a peer's row time may be ahead of this computer's clock: a clock running fast, no more. A far-future time would win every conflict. */
-export const MAX_PEER_TIME_AHEAD_MS = 24 * 60 * 60 * 1000
-
 /** A UTC time as `toISOString` writes it, with 0 to 3 fractional digits (the shape the cloud accepts). */
 const PEER_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/
 
 /**
- * Checks the `updatedAt` of a row from another computer or the cloud, which is only text until it is checked (winglog-backend's
- * docs/plans/security-audit-v2.md, M2). Last write wins compares these as text, so a value that is not a real time in `toISOString`'s shape
- * can sort after every real one and make the row refuse every later edit; so can a far-future one.
- *
- * @param value The row's `updatedAt`.
- * @param now This computer's clock, in milliseconds.
- * @returns The time written as `toISOString` writes it, or null when it is not a real UTC time or is more than a day ahead of `now`.
+ * A row's time must be before this, the same limit as winglog-backend's. It keeps clear of year 9999, past which SQLite cannot add the
+ * millisecond the next edit needs (stamp.ts).
  */
-export function checkedPeerTime(value: unknown, now: number): string | null {
-  const time = realPeerTime(value)
-  return time === null || time > now + MAX_PEER_TIME_AHEAD_MS ? null : new Date(time).toISOString()
-}
+const MAX_ROW_TIME_MS = Date.UTC(9000, 0, 1)
 
 /**
- * @param value A row's `updatedAt` from another computer or the cloud.
- * @param now This computer's clock, in milliseconds.
- * @returns True when it is a real UTC time that is refused only for being more than a day ahead of `now`: either the peer's clock is fast or
- *   this one's is slow, which only time tells apart, so the row is kept to try again rather than passed over (security-audit-v2, step 23).
+ * Checks the `updatedAt` of a row from another computer or the cloud, which is only text until it is checked (winglog-backend's
+ * docs/plans/security-audit-v2.md, M2). Last write wins compares these as text, so a value that is not a real time in `toISOString`'s shape
+ * can sort after every real one and make the row refuse every later edit. It is not compared with this computer's clock: an edit is stamped
+ * later than the copy it replaces, so a row may rightly be well ahead (docs/plans/sync-stamps.md, D2).
+ *
+ * @param value The row's `updatedAt`.
+ * @returns The time written as `toISOString` writes it, or null when it is not a real UTC time or is in year 9000 or later.
  */
-export function isPeerTimeAhead(value: unknown, now: number): boolean {
+export function checkedPeerTime(value: unknown): string | null {
   const time = realPeerTime(value)
-  return time !== null && time > now + MAX_PEER_TIME_AHEAD_MS
+  return time === null || time >= MAX_ROW_TIME_MS ? null : new Date(time).toISOString()
 }
 
 /**

@@ -9,8 +9,7 @@ import {
   listDeferredRows,
   countDeferredBytes,
   MAX_DEFERRED_BYTES_PER_PEER,
-  MAX_DEFERRED_ROWS_PER_PEER,
-  MAX_DEFERRED_TIME_AHEAD_MS
+  MAX_DEFERRED_ROWS_PER_PEER
 } from './sync-deferred-repo'
 
 const row = (uuid: string, updatedAt = '2026-11-14T10:00:00.000Z', data = '{}') => ({ uuid, updatedAt, data })
@@ -63,18 +62,6 @@ describe('sync-deferred-repo (security-audit-v2, step 23)', () => {
     // A small row still fits in the room that is left, and another peer has room of its own.
     expect(deferRow(db, 'host', 'flight', row('small'))).toBe(true)
     expect(deferRow(db, 'cloud', 'flight', big('other-peer'))).toBe(true)
-  })
-
-  it('keeps a row up to 30 days ahead of the clock and no further, so a peer with the wrong date does not fill the store (finding 4)', () => {
-    const now = Date.parse('2026-11-17T12:00:00.000Z')
-    const at = (ms: number) => new Date(now + ms).toISOString()
-
-    expect(deferRow(db, 'cloud', 'flight', row('exactly', at(MAX_DEFERRED_TIME_AHEAD_MS)), now)).toBe(true)
-    expect(
-      deferRow(db, 'cloud', 'flight', row('a-moment-more', at(MAX_DEFERRED_TIME_AHEAD_MS + 1)), now)
-    ).toBe(false)
-    expect(deferRow(db, 'cloud', 'flight', row('two-days', at(2 * 24 * 3_600_000)), now)).toBe(true)
-    expect(listDeferredRows(db, 'cloud', 'flight').map((r) => r.uuid)).toEqual(['two-days', 'exactly'])
   })
 
   it('drops one row, or every row of one peer and no other', () => {

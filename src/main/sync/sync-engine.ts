@@ -35,7 +35,7 @@ import { fieldUnits, type MergedTable } from '../db/field-units'
 import { adoptLandingScore, hasLandingUnderOtherUuid, upsertLandingByUuid } from '../db/landing-repo'
 import { markOrigin } from '../db/sync-change-repo'
 import { deferRow } from '../db/sync-deferred-repo'
-import { checkedPeerTime, isoSendTime, isPeerTimeAhead } from '../db/sync-rows'
+import { checkedPeerTime, isoSendTime } from '../db/sync-rows'
 import type { MergeOutcome } from '../db/merge-upsert'
 import { getSetting, setSetting } from '../db/settings-repo'
 import type { SyncRow, SyncTable } from '../backend/sync-client'
@@ -118,19 +118,19 @@ function omit<T extends Record<string, unknown>>(obj: T, keys: string[]): Record
  * How applying one row went. `applied: false` means nothing was taken from it (what is here is as new or newer), which is not `ok: false`:
  * the row could not be applied at all (malformed data, a parent that is not here). `uuid` is the local uuid the row was written under, the
  * one its alias points to when it was merged into a row this computer already had, which is where a sync mark goes. `keptLocal` marks a row
- * that is not the peer's after the merge, so it is left to be sent back. `isAheadOfClock` marks a row refused only because its time is more
- * than a day ahead of this computer's clock, `isMissingParent` one refused because what it belongs to is not here yet: both can pass later.
+ * that is not the peer's after the merge, so it is left to be sent back. `isMissingParent` marks a row refused because what it belongs to
+ * is not here yet, which can pass later.
  */
 export type ApplyResult =
   | { ok: true; applied: boolean; uuid: string; keptLocal?: boolean }
-  | { ok: false; error: string; isAheadOfClock?: boolean; isMissingParent?: boolean }
+  | { ok: false; error: string; isMissingParent?: boolean }
 
 /**
  * @param outcome How applying a row went.
  * @returns True for a refusal that can pass later, so the row is kept and tried again rather than passed over.
  */
 export function isRefusedForNow(outcome: ApplyResult): boolean {
-  return !outcome.ok && (outcome.isAheadOfClock === true || outcome.isMissingParent === true)
+  return !outcome.ok && outcome.isMissingParent === true
 }
 
 /**
@@ -572,7 +572,7 @@ function serializeStoredRow(db: WingLogDb, table: SyncTable, uuid: string): Sync
 }
 
 /**
- * Applies one row that came from another device, by uuid: an aircraft, flight or landing merged field by field, an invoice or routine taken whole if newer. Its time is checked first (`checkedPeerTime`): a time that is not real, or is more than a day ahead, refuses the row, and a valid one is stored in `toISOString`'s form.
+ * Applies one row that came from another device, by uuid: an aircraft, flight or landing merged field by field, an invoice or routine taken whole if newer. Its time is checked first (`checkedPeerTime`): a time that is not real, or is in year 9000 or later, refuses the row, and a valid one is stored in `toISOString`'s form.
  *
  * @param db The database.
  * @param table The table the row is for.
@@ -590,13 +590,11 @@ export function applyPulledRow(
   // The backend refuses a whole push for one bad uuid, so such a row is never stored.
   if (!isSyncUuid(pulled.uuid)) return { ok: false, error: 'invalid uuid' }
   // Every row from outside goes through here (the cloud pull, a twin's pull, a twin's push), so this is the one place its time is checked.
-  const now = Date.now()
-  const updatedAt = checkedPeerTime(pulled.updatedAt, now)
+  const updatedAt = checkedPeerTime(pulled.updatedAt)
   if (updatedAt === null) {
     return {
       ok: false,
-      error: `updatedAt is not a real time within a day of this computer's clock: ${JSON.stringify(pulled.updatedAt).slice(0, 80)}`,
-      ...(isPeerTimeAhead(pulled.updatedAt, now) ? { isAheadOfClock: true } : {})
+      error: `updatedAt is not a real time before year 9000: ${String(JSON.stringify(pulled.updatedAt)).slice(0, 80)}`
     }
   }
   const row = { ...pulled, updatedAt }
@@ -640,17 +638,14 @@ export function keepRowForLater(
 ): void {
   const { outcome, direction } = refusal
   const isKept = deferRow(db, peer, table, row)
-  const why =
-    !outcome.ok && outcome.isAheadOfClock
-      ? "its time is more than a day ahead of this computer's clock"
-      : `what it belongs to has not arrived (${outcome.ok ? '' : outcome.error})`
+  const why = `what it belongs to has not arrived (${outcome.ok ? '' : outcome.error})`
   logSyncEvent(dbPath, {
     direction,
     table,
     uuid: row.uuid,
     reason: isKept
       ? `${why}: kept, and tried again at each sync`
-      : `${why}, and its time is more than a month ahead or too much is already kept for this peer: passed over`
+      : `${why}, and too much is already kept for this peer: passed over`
   })
 }
 

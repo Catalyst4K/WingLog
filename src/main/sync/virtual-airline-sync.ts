@@ -69,7 +69,7 @@ function matches(value: unknown, regex: RegExp): boolean {
 }
 
 function validDate(value: unknown): value is string {
-  return checkedPeerTime(value, Number.POSITIVE_INFINITY) !== null
+  return checkedPeerTime(value) !== null
 }
 
 function validAirline(data: Record<string, unknown>): boolean {

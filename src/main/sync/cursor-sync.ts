@@ -239,7 +239,7 @@ async function pullTable(
     if (!page.more) break
   }
   if (table === 'aircraft') linkPulledReplacements(db, pulledRows)
-  // Rows kept from earlier pulls for a time that was ahead of this computer's clock, which may have caught up now.
+  // Rows kept from earlier pulls because what they belong to had not arrived, which may be here now.
   result.pulled += retryDeferredRows(db, dbPath, peer, table)
 }
 

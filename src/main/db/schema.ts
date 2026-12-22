@@ -280,8 +280,8 @@ export const syncChange = sqliteTable(
   (table) => [uniqueIndex('sync_change_table_uuid_idx').on(table.tableName, table.uuid)]
 )
 
-// A row from a peer refused only because its time is more than a day ahead of this computer's clock, kept to apply once the clock catches up,
-// so a computer whose clock is slow does not pass a real edit over for good (winglog-backend's docs/plans/security-audit-v2.md, step 23).
+// A row from a peer refused only because what it belongs to has not arrived, kept to apply once it has, so a real edit is not passed over
+// for good (winglog-backend's docs/plans/security-audit-v2.md, step 23).
 // One per peer, table and row (the newest kept), and only so many per peer (sync-deferred-repo.ts).
 export const syncDeferredRow = sqliteTable(
   'sync_deferred_row',
