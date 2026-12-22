@@ -214,6 +214,21 @@ describe('stepClimbs', () => {
     expect(stepClimbs(profile?.points ?? []).map((s) => s.ident)).toEqual(['DAGGA'])
   })
 
+  it('follows a climb that passes a fix on the way up, to the level it reaches', () => {
+    // SimBrief puts a part-way altitude on a fix reached during the climb: the first leg alone is too small to count.
+    const small = [
+      named('AAAAA', 0, 35000),
+      named('STEPA', 100, 35000),
+      named('MIDWY', 130, 35600),
+      named('BBBBB', 160, 37000),
+      named('CCCCC', 300, 37000)
+    ]
+    expect(stepClimbs(small)).toEqual([{ ident: 'STEPA', atNm: 100, fromFt: 35000, toFt: 37000 }])
+    // Here the first leg alone is big enough, but its altitude is not the planned level.
+    const large = small.map((p) => (p.ident === 'MIDWY' ? { ...p, altitudeFt: 36200 } : p))
+    expect(stepClimbs(large).map((s) => s.toFt)).toEqual([37000])
+  })
+
   it('finds each of several steps', () => {
     const points = [
       point(0, 0),
