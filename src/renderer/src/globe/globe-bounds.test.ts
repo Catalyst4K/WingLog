@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { fitGlobe, insideGlobeBounds } from './globe-bounds'
-import { prepareArc, projectArc, projectPoint, type LonLat } from './globe-geometry'
+import { airportClear, clearingRotation, fitGlobe, insideGlobeBounds } from './globe-bounds'
+import { prepareArc, projectArc, projectPoint, rotationFor, type LonLat } from './globe-geometry'
 import { placeLabel } from './draw-globe'
 
 const EGLL: LonLat = [-0.46, 51.47]
@@ -50,5 +50,55 @@ describe('label placement', () => {
     expect(first.left).toBeGreaterThan(103)
     expect(second.top).toBeGreaterThan(first.bottom)
     expect(placeLabel([84, 3], 200, 1, clear, [first, second])).toBeNull()
+  })
+})
+
+describe('airportClear', () => {
+  const page = { left: 0, top: 0, right: 760, bottom: 600 }
+  const card = { left: 10, top: 10, right: 400, bottom: 210 }
+
+  it('is true with the ring and a code clear of everything', () => {
+    expect(airportClear([500, 300], page, [card])).toBe(true)
+  })
+
+  it('is false under a panel, even by the edge of the ring', () => {
+    expect(airportClear([200, 100], page, [card])).toBe(false)
+    expect(airportClear([200, 214], page, [card])).toBe(false)
+  })
+
+  it('is false off the edge of the box', () => {
+    expect(airportClear([3, 300], page, [])).toBe(false)
+  })
+
+  it('is false where the code has nowhere to go', () => {
+    const around = [
+      { left: 0, top: 0, right: 760, bottom: 290 },
+      { left: 0, top: 310, right: 760, bottom: 600 }
+    ]
+    expect(airportClear([300, 300], page, around)).toBe(false)
+  })
+})
+
+describe('clearingRotation', () => {
+  // Home at 760 px: the globe centred under a tall totals card, and a logbook that leans east so London sits high on it.
+  const frame = { cx: 380, cy: 294, r: 270 }
+  const page = { left: 8, top: 8, right: 752, bottom: 556 }
+  const card = { left: 10, top: 10, right: 400, bottom: 212 }
+  const opening = rotationFor([40, 35])
+
+  it('keeps the opening view while the airport is clear', () => {
+    expect(clearingRotation(opening, EGLL, frame, page, [])).toEqual(opening)
+  })
+
+  it('turns towards a covered airport until it is clear', () => {
+    const behind = projectPoint(EGLL, { ...frame, rotation: opening }).point
+    expect(airportClear(behind, page, [card])).toBe(false)
+    const turned = clearingRotation(opening, EGLL, frame, page, [card])
+    expect(airportClear(projectPoint(EGLL, { ...frame, rotation: turned }).point, page, [card])).toBe(true)
+  })
+
+  it('leaves the view alone when nothing would clear it', () => {
+    const everything = { left: 0, top: 0, right: 760, bottom: 600 }
+    expect(clearingRotation(opening, EGLL, frame, page, [everything])).toEqual(opening)
   })
 })

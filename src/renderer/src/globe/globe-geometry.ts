@@ -153,6 +153,18 @@ export function rotationFor(centre: LonLat): GlobeRotation {
 }
 
 /**
+ * A rotation part of the way from one view to another, the longitude going the short way round.
+ *
+ * @param from The rotation at 0.
+ * @param to The rotation at 1.
+ * @param share How far along, 0 to 1.
+ * @returns The rotation in between.
+ */
+export function blendRotation(from: GlobeRotation, to: GlobeRotation, share: number): GlobeRotation {
+  return [wrapDegrees(from[0] + wrapDegrees(to[0] - from[0]) * share), from[1] + (to[1] - from[1]) * share]
+}
+
+/**
  * Turns the globe by a drag, the latitude held so the view never goes over a pole.
  *
  * @param rotation The rotation when the drag moved.

@@ -78,7 +78,7 @@ const HIGHLIGHT_WIDTH_PX = 2.6
 /** An airport's dot, a labelled one's, and the ring round the current location, in pixels. */
 const AIRPORT_DOT_PX = 2.2
 const LABELLED_DOT_PX = 3.6
-const CURRENT_RING_PX = 7
+export const CURRENT_RING_PX = 7
 const LABEL_FONT = "700 12.5px 'Fira Mono', monospace"
 const LABEL_HALO_PX = 3.5
 const LABEL_GAP = 8
