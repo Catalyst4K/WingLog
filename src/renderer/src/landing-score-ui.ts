@@ -4,8 +4,10 @@
  * LandingBadge.tsx doesn't export its own threshold constants).
  */
 
+import type { TFunction } from 'i18next'
 import type { LandingDistanceUnit, LandingScoreCategoryKey } from '@shared/ipc'
 import { formatRunwayDistance } from './units'
+import { formatNumber } from './app-locale'
 
 /** A category below this (0-100) reads as a real drag on the score, not just short of
  *  perfect — same boundary LandingScoreBadge uses for its own "fair" band, so the warning
@@ -52,6 +54,7 @@ export function formatCategoryScore(score: number | null): string {
  * touchdown-zone marking extent (touchdownZonePairCountForLengthM pairs of TOUCHDOWN_ZONE_PAIR_SPACING_M). Both need a runway
  * match; `ideal`/`tolerance` are null exactly when the category has no runway match to compute them from.
  *
+ * @param t The translator.
  * @param key The category.
  * @param ideal Its ideal value, or null.
  * @param tolerance Its tolerance, or null.
@@ -61,6 +64,7 @@ export function formatCategoryScore(score: number | null): string {
  * @returns The description.
  */
 export function describeCategoryTolerance(
+  t: TFunction,
   key: LandingScoreCategoryKey,
   ideal: number | null,
   tolerance: number | null,
@@ -68,33 +72,47 @@ export function describeCategoryTolerance(
   toleranceShort: number | null = null,
   toleranceLong: number | null = null
 ): string {
-  if (ideal === null || tolerance === null) return 'Not available for this landing — no matched runway.'
+  if (ideal === null || tolerance === null) return t('landingScoreBreakdown.tolerance.noRunway')
   switch (key) {
     case 'verticalSpeed':
       // Symmetric around the sweet spot (landing-score.ts), but the tolerance is wide enough that the "below" zero point falls at
       // or under 0 fpm, which is unreachable since fpm can't go negative. Deliberate: touching down softer than the sweet spot is
       // barely penalized, only firmer-than-ideal actually fails.
-      return `Sweet spot: ${Math.round(ideal)} fpm for this aircraft's wake category. A softer touchdown is barely penalized — score only reaches 0 if too firm, at ${Math.round(ideal + tolerance)} fpm.`
+      return t('landingScoreBreakdown.tolerance.verticalSpeed', {
+        ideal: formatNumber(Math.round(ideal)),
+        zero: formatNumber(Math.round(ideal + tolerance))
+      })
     case 'gForce':
-      return `Ideal: ${ideal.toFixed(1)} g. Score reaches 0 at ${(ideal - tolerance).toFixed(1)} g or ${(ideal + tolerance).toFixed(1)} g.`
+      return t('landingScoreBreakdown.tolerance.gForce', {
+        ideal: formatNumber(ideal, 1),
+        low: formatNumber(ideal - tolerance, 1),
+        high: formatNumber(ideal + tolerance, 1)
+      })
     case 'pitch': {
       // `ideal` here is landing-score.ts's PITCH_IDEAL_DEG in the SimVar's own sign convention (negative = nose-up; see
       // formatPitchDeg in units.ts). Negating it for display reads as a pilot would say it (a positive "4° nose-up"). The ±
       // tolerance band is symmetric around ideal, so the flip doesn't affect it.
       const displayIdeal = -ideal
-      return `Ideal: ${displayIdeal}° nose-up. Score reaches 0 at ${displayIdeal - tolerance}° or ${displayIdeal + tolerance}°.`
+      return t('landingScoreBreakdown.tolerance.pitch', {
+        ideal: displayIdeal,
+        low: displayIdeal - tolerance,
+        high: displayIdeal + tolerance
+      })
     }
     case 'bank':
-      return `Ideal: ${ideal}° (wings level). Score reaches 0 at ±${tolerance}°.`
+      return t('landingScoreBreakdown.tolerance.bank', { ideal, tolerance })
     case 'crab':
-      return `Ideal: ${ideal}°. Score reaches 0 at ±${tolerance}°.`
+      return t('landingScoreBreakdown.tolerance.crab', { ideal, tolerance })
     case 'distanceFromAimingPoint':
       // A stepped scale (piano-key bands) made some scores impossible to land on, so this uses the same tapered logic as every
       // other category, with asymmetric tolerances: the aiming point isn't symmetric between the runway's two hard limits, so a
       // single ± tolerance read as too lenient toward the threshold or too harsh toward the far marker. toleranceShort and
       // toleranceLong are null together with `tolerance` above, so this case is only reached with both real.
-      return `Ideal: touchdown on the aiming point. Score reaches 0 at the threshold (${formatRunwayDistance(toleranceShort ?? 0, unit)} short of the aiming point) or at ${formatRunwayDistance(toleranceLong ?? 0, unit)} past it — this runway's own real touchdown-zone marking extent.`
+      return t('landingScoreBreakdown.tolerance.aimingPoint', {
+        short: formatRunwayDistance(toleranceShort ?? 0, unit),
+        long: formatRunwayDistance(toleranceLong ?? 0, unit)
+      })
     case 'centrelineOffset':
-      return `Ideal: on the centreline. Score reaches 0 at ${formatRunwayDistance(tolerance, unit)} off it — half this runway's real width.`
+      return t('landingScoreBreakdown.tolerance.centreline', { distance: formatRunwayDistance(tolerance, unit) })
   }
 }
