@@ -16,6 +16,7 @@ import type {
   GsxRemoteSettings
 } from '@shared/ipc'
 import { Button } from '@/components/ui/button'
+import { useSimPcSetting } from './app/use-host-link'
 import { useAtcAssignedStand } from './use-atc-assigned-stand'
 import { useLiveClient, useLiveTopic } from './live/LiveClient'
 import { StatusLight } from '@/components/StatusLight'
@@ -23,7 +24,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { gateSubtitle, parseGsxParking } from './gsx-remote-format'
 import { ServicesList } from './GsxServices'
-import { asyncHandler, runAsync } from './report-error'
+import { asyncHandler } from './report-error'
 import { GsxRoutines } from './GsxRoutines'
 
 const EMPTY_MENU: GsxRemoteMenuState = {
@@ -429,7 +430,10 @@ const NO_SERVICES: GsxRemoteServiceStatus[] = []
  */
 export function GsxRemotePanel(props: { canEditRoutines?: boolean; fullPage?: boolean }): React.JSX.Element {
   const { t } = useTranslation()
-  const [settings, setSettings] = useState<GsxRemoteSettings | null>(null)
+  const { setting: settings, away } = useSimPcSetting<GsxRemoteSettings>(
+    'GsxRemotePanel settingsGetGsxRemote',
+    () => winglogApi().settingsGetGsxRemote()
+  )
   // Live state through the LiveClient (live-data-seam.md, part C), each fetched on mount as
   // well as followed — GSX only pushes services/menu/prompt on a *change*, so a panel
   // mounting (or remounting, e.g. switching tabs and back) after GSX already sent its
@@ -445,13 +449,13 @@ export function GsxRemotePanel(props: { canEditRoutines?: boolean; fullPage?: bo
   const atcStand = useAtcAssignedStand()
 
   useEffect(() => {
-    runAsync('GsxRemotePanel settingsGetGsxRemote', winglogApi().settingsGetGsxRemote().then(setSettings))
   }, [])
 
   if (settings === null)
     return <p className="p-4 text-xs text-muted-foreground">{t('gsxRemotePanel.loading')}</p>
 
   if (!settings.enabled || !settings.port) {
+    if (away) return <p className="p-4 text-xs text-muted-foreground">{t(`simPcAway.${away}`)}</p>
     return <p className="p-4 text-xs text-muted-foreground">{t('gsxRemotePanel.notConfigured')}</p>
   }
 

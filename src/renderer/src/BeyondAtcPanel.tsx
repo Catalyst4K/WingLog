@@ -16,6 +16,7 @@ import type {
 import { EMPTY_BEYONDATC_STATE } from '@shared/beyondatc-state'
 import { AirlineLogo } from './AirlineLogo'
 import { useFlightAirlineIata } from './use-flight-airline'
+import { useSimPcSetting } from './app/use-host-link'
 import { BeyondAtcAtisButton } from './BeyondAtcAtis'
 import { BeyondAtcActions, BeyondAtcRadios } from './BeyondAtcControls'
 import { FrequencyList } from './BeyondAtcFrequencies'
@@ -414,7 +415,10 @@ function contactInstruction(instruction: AtcInstruction | null): string | undefi
  */
 export function BeyondAtcPanel(props: { compact?: boolean } = {}): React.JSX.Element {
   const { t } = useTranslation()
-  const [settings, setSettings] = useState<BeyondAtcSettings | null>(null)
+  const { setting: settings, away } = useSimPcSetting<BeyondAtcSettings>(
+    'BeyondAtcPanel settingsGetBeyondAtc',
+    () => winglogApi().settingsGetBeyondAtc()
+  )
   // Live state and commands through the LiveClient (live-data-seam.md, part C).
   const live = useLiveClient()
   const status = useLiveTopic('beyondAtcStatus', DISCONNECTED)
@@ -445,7 +449,6 @@ export function BeyondAtcPanel(props: { compact?: boolean } = {}): React.JSX.Ele
   }
 
   useEffect(() => {
-    runAsync('BeyondAtcPanel settingsGetBeyondAtc', winglogApi().settingsGetBeyondAtc().then(setSettings))
     runAsync(
       'BeyondAtcPanel live.get',
       live.get('beyondAtcState').then((current) => {
@@ -466,6 +469,7 @@ export function BeyondAtcPanel(props: { compact?: boolean } = {}): React.JSX.Ele
   if (settings === null) return <p className="text-xs text-muted-foreground">{t('beyondAtcPanel.loading')}</p>
 
   if (!settings.enabled) {
+    if (away) return <p className="text-xs text-muted-foreground">{t(`simPcAway.${away}`)}</p>
     return <p className="text-xs text-muted-foreground">{t('beyondAtcPanel.notConfigured')}</p>
   }
 

@@ -461,6 +461,7 @@ export function TrackView(props: {
             times={times}
             toolbar={toolbar}
             narrow={narrow}
+            simPcAway={isClient && hostLink?.paired === true && hostLink.state !== 'connected'}
             onCancel={handleCancelActive}
             onFinish={handleFinish}
             onAirportChanged={reload}

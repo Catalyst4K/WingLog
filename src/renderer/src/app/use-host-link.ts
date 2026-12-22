@@ -1,6 +1,6 @@
 /** A client's link to the sim PC's WingLog, as the screens show it. */
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { HostLinkStatus } from '@shared/ipc'
 import { winglogApi } from '../data/winglog-api'
 import { runAsync } from '../report-error'
@@ -49,4 +49,37 @@ export function useClientPairing(): ClientPairing {
   if (!isClient) return 'host'
   if (!status) return 'unknown'
   return status.paired ? 'paired' : 'unpaired'
+}
+
+/** Why a client can't say what a sim PC setting is: no sim PC is paired, or it can't be asked. Null when it can, and on the sim PC. */
+export type SimPcAway = 'unpaired' | 'unreachable' | null
+
+/**
+ * A setting that lives on the sim PC, for the page it switches: read when the page opens, and again when the link comes back. While the
+ * link is down a client reads it as off, so the page must not say the feature is off then.
+ *
+ * @param where Where it is read, for a report.
+ * @param read The read.
+ * @returns The setting (null until read), and why it can't be trusted.
+ */
+export function useSimPcSetting<T>(where: string, read: () => Promise<T>): { setting: T | null; away: SimPcAway } {
+  const isClient = useCapabilities().runMode === 'client'
+  const link = useHostLinkStatus(isClient)
+  const connected = link?.state === 'connected'
+  const [setting, setSetting] = useState<T | null>(null)
+  const latest = useRef(read)
+  useEffect(() => {
+    latest.current = read
+  })
+  useEffect(() => {
+    runAsync(where, latest.current().then(setSetting))
+  }, [where])
+  useEffect(() => {
+    if (connected) runAsync(where, latest.current().then(setSetting))
+  }, [where, connected])
+
+  let away: SimPcAway = null
+  // Until the link has been read, a client says nothing either way.
+  if (isClient && link && !connected) away = link.paired ? 'unreachable' : 'unpaired'
+  return { setting: isClient && !link ? null : setting, away }
 }

@@ -807,6 +807,21 @@ describe('TrackView', () => {
       expect(screen.queryByRole('button', { name: 'Free flight' })).not.toBeInTheDocument()
     })
 
+    it.each([
+      ['unreachable', true],
+      ['connected', false]
+    ] as const)('says on the flight card that readings are old while the sim PC is %s', async (state, stale) => {
+      renderClientTrack(clientLink('connected', state), {
+        aircraftList: vi.fn().mockResolvedValue([]),
+        flightList: vi.fn().mockResolvedValue([makeFlight({ id: 5, status: 'active', ofpJson: '{}' })]),
+        trackingGetActive: vi.fn().mockResolvedValue({ flightId: 5, phase: 'cruise' })
+      })
+      await screen.findByRole('button', { name: 'More' })
+      const line = () => screen.queryByText(/These are the last readings it sent/)
+      if (stale) await waitFor(() => expect(line()).toBeInTheDocument())
+      else expect(line()).not.toBeInTheDocument()
+    })
+
     it('on a client with a planned flight, shows the flight and no free-flight or no-flight card', async () => {
       renderClientTrack(clientLink('disconnected'), {
         flightList: vi.fn().mockResolvedValue([makeFlight({ id: 3, status: 'planned', ofpJson: '{}' })])

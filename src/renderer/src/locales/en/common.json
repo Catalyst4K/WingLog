@@ -1109,6 +1109,11 @@
   "gsxRemoteView": {
     "title": "Ground services"
   },
+  "simPcAway": {
+    "unreachable": "Can’t reach the sim PC. This page returns once it’s connected again.",
+    "unpaired": "No sim PC is paired. Connect to one in Settings → Devices.",
+    "track": "Can’t reach the sim PC. These are the last readings it sent."
+  },
   "gsxRemotePanel": {
     "noStandPicture": "Stand diagram unavailable at this position.",
     "atcStand": "Stand {{stand}} (from ATC)",

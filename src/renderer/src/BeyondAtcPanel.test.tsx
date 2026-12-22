@@ -9,6 +9,7 @@ import type {
   WingLogApi
 } from '@shared/ipc'
 import { BeyondAtcPanel, PENDING_ACTION_TIMEOUT_MS } from './BeyondAtcPanel'
+import { CapabilitiesContext } from './app/capabilities-context'
 
 function makeSettings(overrides: Partial<BeyondAtcSettings> = {}): BeyondAtcSettings {
   return { enabled: true, host: 'localhost', ...overrides }
@@ -68,6 +69,54 @@ function withWinglog(overrides: Partial<WingLogApi> = {}): void {
     ...overrides
   } as unknown as WingLogApi
 }
+
+describe('BeyondAtcPanel when the sim PC is away', () => {
+  /** A client's link to the sim PC in a given state, with a way to change it as the main process would. */
+  function show(state: string, read: () => Promise<BeyondAtcSettings>, paired = true): (next: string) => void {
+    let push: (status: unknown) => void = () => {}
+    withWinglog({
+      settingsGetBeyondAtc: vi.fn(read),
+      hostLinkGetStatus: vi.fn().mockResolvedValue({ state, paired }),
+      onHostLinkStatus: vi.fn((listener: (status: unknown) => void) => {
+        push = listener
+        return () => {}
+      })
+    } as unknown as Partial<WingLogApi>)
+    render(
+      <CapabilitiesContext.Provider value={{ runMode: 'client', canHostSim: false, multiDevice: true }}>
+        <BeyondAtcPanel />
+      </CapabilitiesContext.Provider>
+    )
+    return (next) => push({ state: next, paired })
+  }
+  const off = async (): Promise<BeyondAtcSettings> => makeSettings({ enabled: false })
+
+  it('says it is off only when the connected sim PC says so', async () => {
+    show('connected', off)
+    expect(await screen.findByText(/BeyondATC integration is off/)).toBeInTheDocument()
+  })
+
+  it('says the sim PC can’t be reached, not that it is off', async () => {
+    show('unreachable', off)
+    expect(await screen.findByText(/Can’t reach the sim PC/)).toBeInTheDocument()
+    expect(screen.queryByText(/BeyondATC integration is off/)).not.toBeInTheDocument()
+  })
+
+  it('says none is paired', async () => {
+    show('unpaired', off, false)
+    expect(await screen.findByText(/No sim PC is paired/)).toBeInTheDocument()
+  })
+
+  it('reads the setting again once the link is back', async () => {
+    let on = false
+    const push = show('unreachable', async () => makeSettings({ enabled: on }))
+    expect(await screen.findByText(/Can’t reach the sim PC/)).toBeInTheDocument()
+    on = true
+    act(() => push('connected'))
+    await waitFor(() => expect(screen.queryByText(/Can’t reach the sim PC/)).not.toBeInTheDocument())
+    expect(screen.queryByText(/BeyondATC integration is off/)).not.toBeInTheDocument()
+  })
+})
 
 describe('BeyondAtcPanel on a phone (compact)', () => {
   it('keeps the radios in their panel, with the frequency in a box and the station beside it, as on the PC', async () => {

@@ -172,6 +172,8 @@ export function ActiveFlightCard(props: {
   times: TrackTimes
   toolbar: React.ReactNode
   narrow: boolean
+  /** True on a client that has lost the sim PC: the readings shown are the last it sent. */
+  simPcAway?: boolean
   onCancel: () => Promise<void>
   onFinish: () => Promise<void>
   onAirportChanged: () => Promise<void>
@@ -218,6 +220,11 @@ export function ActiveFlightCard(props: {
             {toggle}
           </span>
         </div>
+      )}
+      {props.simPcAway && (
+        <p role="status" className="m-0 text-sm text-muted-foreground">
+          {t('simPcAway.track')}
+        </p>
       )}
       {detailsOpen && <FlightFacts aircraft={aircraftText(props.aircraft, flight)} times={props.times} />}
       {detailsOpen && isFreeFlight && (

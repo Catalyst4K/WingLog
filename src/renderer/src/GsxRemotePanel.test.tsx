@@ -73,11 +73,32 @@ function progressLine(text: string) {
     element.querySelector(':scope > .font-mono') !== null
 }
 
+/** A client's link to the sim PC in a given state, with a way to change it as the main process would. */
+function clientLink(state: string, paired = true) {
+  let push: (status: unknown) => void = () => {}
+  const status = { state, paired }
+  return {
+    push: (next: string) => push({ ...status, state: next }),
+    api: {
+      hostLinkGetStatus: vi.fn().mockResolvedValue(status),
+      onHostLinkStatus: vi.fn((listener: (status: unknown) => void) => {
+        push = listener
+        return () => {}
+      })
+    }
+  }
+}
+
+const CLIENT = { runMode: 'client', canHostSim: false, multiDevice: true } as const
+
 describe('GsxRemotePanel on a client', () => {
   const routine = { id: 'departure', name: 'Departure', stages: [], builtIn: 'departure' }
 
   it('lists this computer’s own routines (synced with the sim PC) and offers the routine editor, as on the host', async () => {
-    withWinglog({ gsxRoutinesList: vi.fn().mockResolvedValue([routine]) } as Partial<WingLogApi>)
+    withWinglog({
+      gsxRoutinesList: vi.fn().mockResolvedValue([routine]),
+      ...clientLink('connected').api
+    } as Partial<WingLogApi>)
     render(
       <CapabilitiesContext.Provider value={{ runMode: 'client', canHostSim: false, multiDevice: true }}>
         <GsxRemotePanel />
@@ -909,5 +930,47 @@ describe('GsxRemotePanel', () => {
 
     expect(screen.queryByText('Restart Couatl')).not.toBeInTheDocument()
     expect(screen.queryByText('Reload SimBrief')).not.toBeInTheDocument()
+  })
+})
+
+describe('GsxRemotePanel when the sim PC is away', () => {
+  const show = (link: ReturnType<typeof clientLink>, settings: unknown) => {
+    withWinglog({ settingsGetGsxRemote: vi.fn().mockResolvedValue(settings), ...link.api } as Partial<WingLogApi>)
+    render(
+      <CapabilitiesContext.Provider value={CLIENT}>
+        <GsxRemotePanel />
+      </CapabilitiesContext.Provider>
+    )
+  }
+
+  it('says it is off only when the connected sim PC says so', async () => {
+    show(clientLink('connected'), makeSettings({ enabled: false }))
+    expect(await screen.findByText(/GSX Remote Control is off/)).toBeInTheDocument()
+  })
+
+  it('says the sim PC can’t be reached, not that it is off', async () => {
+    show(clientLink('unreachable'), makeSettings({ enabled: false }))
+    expect(await screen.findByText(/Can’t reach the sim PC/)).toBeInTheDocument()
+    expect(screen.queryByText(/GSX Remote Control is off/)).not.toBeInTheDocument()
+  })
+
+  it('says none is paired', async () => {
+    show(clientLink('unpaired', false), makeSettings({ enabled: false }))
+    expect(await screen.findByText(/No sim PC is paired/)).toBeInTheDocument()
+  })
+
+  it('reads the setting again once the link is back', async () => {
+    const link = clientLink('unreachable')
+    const read = vi.fn().mockResolvedValueOnce(makeSettings({ enabled: false })).mockResolvedValue(makeSettings())
+    withWinglog({ settingsGetGsxRemote: read, ...link.api } as Partial<WingLogApi>)
+    render(
+      <CapabilitiesContext.Provider value={CLIENT}>
+        <GsxRemotePanel />
+      </CapabilitiesContext.Provider>
+    )
+    expect(await screen.findByText(/Can’t reach the sim PC/)).toBeInTheDocument()
+    act(() => link.push('connected'))
+    await waitFor(() => expect(screen.queryByText(/Can’t reach the sim PC/)).not.toBeInTheDocument())
+    expect(screen.queryByText(/GSX Remote Control is off/)).not.toBeInTheDocument()
   })
 })

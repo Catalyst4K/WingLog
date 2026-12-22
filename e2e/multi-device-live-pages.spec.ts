@@ -179,3 +179,54 @@ test('a scheduled flight shows its airline on the twin and phone and leaves the 
     rmSync(clientDir, { recursive: true, force: true })
   }
 })
+
+test('a client says the sim PC can’t be reached once it closes, not that its add-ons are off', async () => {
+  test.setTimeout(90_000)
+  const clientDir = mkdtempSync(join(tmpdir(), 'winglog-e2e-away-'))
+  const port = await freePort()
+  try {
+    const setup = await launchApp({ userDataDir: clientDir })
+    try {
+      skipWithoutMultiDevice(
+        (await setup.window.evaluate(() => window.winglog.appGetCapabilities())).multiDevice
+      )
+      await setup.window.evaluate(() => window.winglog.settingsSetRunMode('client'))
+    } finally {
+      await setup.cleanup()
+    }
+    const host = await launchApp({ env: { WINGLOG_E2E_LAN_ADDRESS: '127.0.0.1' } })
+    let hostOpen = true
+    try {
+      const code = await host.window.evaluate(async (lanPort) => {
+        const api = window.winglog
+        await api.lanSetSettings({ twinEnabled: true, port: lanPort })
+        await api.settingsSetGsxRemote({ enabled: true, host: '127.0.0.1', port: 8744 })
+        await api.settingsSetBeyondAtc({ enabled: true, host: '127.0.0.1' })
+        return (await api.lanStartPairing('twin')).twinPairing?.code ?? ''
+      }, port)
+      const client = await launchApp({ userDataDir: clientDir })
+      try {
+        const page = client.window
+        await page.evaluate(([address, pairing]) => window.winglog.hostLinkPair(address, pairing), [
+          `127.0.0.1:${port}`,
+          code
+        ] as const)
+        await expect(page.getByText(/^Connected to the sim PC/)).toBeAttached({ timeout: 15_000 })
+        await expect(page.getByRole('tab', { name: 'Ground services' })).toBeVisible()
+        await host.cleanup()
+        hostOpen = false
+        for (const tab of ['Ground services', 'BeyondATC']) {
+          await page.getByRole('tab', { name: tab }).click()
+          await expect(page.getByText(/Can’t reach the sim PC/)).toBeVisible({ timeout: 30_000 })
+          await expect(page.getByText(/is off/)).toHaveCount(0)
+        }
+      } finally {
+        await client.cleanup()
+      }
+    } finally {
+      if (hostOpen) await host.cleanup()
+    }
+  } finally {
+    rmSync(clientDir, { recursive: true, force: true })
+  }
+})
