@@ -166,7 +166,7 @@ describe('SetupDialog (first-launch-setup.md)', () => {
 
 describe('SetupDialog on two computers (multi-device.md, step 2)', () => {
   it.each([
-    ['a release build', { runMode: 'host', canHostSim: true, multiDevice: false }, 7],
+    ['a build without multi-device', { runMode: 'host', canHostSim: true, multiDevice: false }, 7],
     ['a computer that cannot host the sim', CLIENT, 5],
     ['a PC already set to connect', { runMode: 'client', canHostSim: true, multiDevice: true }, 5]
   ] as const)('does not ask which computer this is in %s', async (_name, capabilities, total) => {

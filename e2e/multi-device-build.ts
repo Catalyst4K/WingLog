@@ -3,7 +3,7 @@ import { launchApp, type LaunchedApp, type LaunchAppOptions } from './launch-app
 import { test } from '@playwright/test'
 
 /**
- * Skips a multi-device test in a release-style build, where the run mode cannot be chosen, and fails it in the multi-device run
+ * Skips a multi-device test in a build made with WINGLOG_MULTI_DEVICE=0, where the run mode cannot be chosen, and fails it in the multi-device run
  * (`npm run test:e2e:multi` sets WINGLOG_E2E_MULTI=1): a run that was meant to launch clients must never go green by skipping every one of
  * them (a client that failed to start on every launch passed a whole e2e run that way, 2026-11-22).
  *

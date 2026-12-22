@@ -199,7 +199,8 @@ async function startClient(session: Session, host: LaunchedApp, port: number): P
     userDataDir: profile,
     // The launch finds the first-run dialog by its English name.
     computerLanguage: Intl.DateTimeFormat().resolvedOptions().locale.startsWith('en'),
-    env: { ...env, WINGLOG_E2E_WINDOW: 'normal' }
+    // Not asking to be the sim PC, so a Mac starts as the second computer it is (src/main/e2e-sim-pc.ts).
+    env: { ...env, WINGLOG_E2E_WINDOW: 'normal', WINGLOG_E2E_SIM_PC: '' }
   })
   session.closing.push(client.cleanup)
   await client.window.evaluate(([address, pairing]) => window.winglog.hostLinkPair(address, pairing), [

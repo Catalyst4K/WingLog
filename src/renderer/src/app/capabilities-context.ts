@@ -3,7 +3,7 @@
 import { createContext, useContext } from 'react'
 import type { AppCapabilities } from '@shared/ipc'
 
-/** Until the answer arrives, and in every release build: the host WingLog has always been. */
+/** Until the answer arrives: a plain sim PC, with no second computer offered. */
 export const HOST_CAPABILITIES: AppCapabilities = { runMode: 'host', canHostSim: true, multiDevice: false }
 
 export const CapabilitiesContext = createContext<AppCapabilities>(HOST_CAPABILITIES)

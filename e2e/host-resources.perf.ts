@@ -3,8 +3,8 @@
  * another WingLog connected, hidden with another WingLog and a phone connected, and with no window at all (winglog-backend's docs/plans/multi-device.md, R1 step 1). It reads Electron's own
  * per-process figures (`app.getAppMetrics()`): CPU as a percentage of one core, memory as working set; and Windows' GPU counters for the app's
  * processes: graphics-card engine use and video memory. `npm run perf:host -- growth` instead replays the flight fast and reads memory every
- * 10 s, shown against hidden, to see what grows over a long flight. Needs a multi-device build
- * (`WINGLOG_MULTI_DEVICE=1 npx electron-vite build && npm run build:lan`) and no MSFS running. Maps are drawn on the real GPU, as in a normal
+ * 10 s, shown against hidden, to see what grows over a long flight. Needs a build
+ * (`npx electron-vite build && npm run build:lan`) and no MSFS running. Maps are drawn on the real GPU, as in a normal
  * launch. Writes release/perf/host-resources.md or host-growth.md (gitignored).
  *
  * "No window" destroys the main window after opening a blank one to stop the app quitting: that blank window is a small renderer of its own, so

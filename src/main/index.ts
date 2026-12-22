@@ -372,8 +372,8 @@ function sendToWindow(window: BrowserWindow, channel: string, payload: unknown):
  */
 function startApp(cloudSession: StoredSession | null): void {
   const { db, sqlite, dbPath, backedUp } = openDatabase(app.getPath('userData'))
-  // A client (multi-device builds only) is not the sim's host: it starts none of the host's services, and the channels they would have
-  // owned are answered with nothing at the end of startup (client-mode.ts). Release builds are always the host they have always been.
+  // A client is not the sim's host: it starts none of the host's services, and the channels they would have owned are answered with nothing
+  // at the end of startup (client-mode.ts). A Windows PC is the host unless told otherwise; a Mac or Linux is always a client.
   const capabilities = appCapabilities(getRunMode(db), __WINGLOG_MULTI_DEVICE__, canHostApp())
   const [isClient, handledChannels] = [capabilities.runMode === 'client', trackHandledChannels(ipcMain)]
 

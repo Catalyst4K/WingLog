@@ -57,7 +57,7 @@ export function registerRunModeHandlers(
   ipcMain.handle(IpcChannels.appGetCapabilities, () => capabilities)
   ipcMain.handle(IpcChannels.settingsGetRunMode, () => getRunMode(db))
   ipcMain.handle(IpcChannels.settingsSetRunMode, (_event, value: unknown) => {
-    // A release build offers no choice, and a computer that cannot host the sim can only be a client: both are refused here, not just
+    // A build without multi-device offers no choice, and a computer that cannot host the sim can only be a client: both are refused here, not just
     // hidden in the Settings page, because the renderer is not a security boundary.
     if (!capabilities.multiDevice) throw new Error('The run mode cannot be changed in this build')
     const mode = parseRunMode(typeof value === 'string' ? value : null)

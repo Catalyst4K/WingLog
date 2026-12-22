@@ -2,7 +2,7 @@
  * `npm run perf:sync`: how long the app stands still while it syncs (winglog-backend's docs/plans/multi-device.md, finding F11). Two real apps
  * on loopback: a host holding a copy of this machine's real logbook and a fresh client that pairs and does its first sync, which is the biggest
  * sync there is. A probe in the client's main process reports how late a 20 ms timer fires; a late timer is a moment nothing else, the window
- * included, could run. Needs a multi-device build (`WINGLOG_MULTI_DEVICE=1 npx electron-vite build && npm run build:lan`), no MSFS running and
+ * included, could run. Needs a build (`npx electron-vite build && npm run build:lan`), no MSFS running and
  * a real logbook at %APPDATA%/WingLog/winglog.db (the copy is deleted afterwards). Writes release/perf/sync-stalls.md (gitignored).
  */
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
