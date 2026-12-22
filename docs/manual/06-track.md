@@ -48,6 +48,14 @@ behind you.
 
 Below the map: indicated airspeed, altitude and heading.
 
+## Route profile
+
+**Profile**, on the map, shows your plan's altitude along the route, with the aircraft on it once
+you're flying. In flight you can show the whole route, or 250 or 100 nm around you. Each planned step
+climb has an arrow, labelled with the fix and the level, such as **DAGGA ↑ 37,000 ft**. These are
+your plan's levels, not ATC clearances. Where two labels would run into each other, point at, or tap,
+an arrow to see its label.
+
 ## Times
 
 | Readout | Meaning |

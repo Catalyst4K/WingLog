@@ -2,6 +2,9 @@
 
 ## Installing
 
+These steps are for Windows. To install on a Mac as a second computer, see
+[WingLog on two computers](09-two-computers.md).
+
 1. Download the installer, `WingLog-<version>-win-x64.exe`, from WingLog's GitHub releases page or
    from flightsim.to. Both always carry the same version.
 2. Run it. You can choose where WingLog is installed.
@@ -10,7 +13,8 @@
    doesn't recognise it yet. Choose **More info**, then **Run anyway**.
 
 WingLog can start before or after Microsoft Flight Simulator, in either order. It connects to the
-sim by itself and shows the connection in the top-right corner (**SimConnect: connected**).
+sim by itself and shows the connection in the top-right corner: **Sim** with three lights, green
+once it's connected.
 
 ## Updating
 

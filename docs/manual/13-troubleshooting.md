@@ -2,8 +2,8 @@
 
 ## The sim isn't connecting
 
-The top-right corner shows **SimConnect: connected** once WingLog can see MSFS. If it stays on
-**connecting** or **disconnected**:
+The top-right corner shows **Sim** with three lights, green once WingLog can see MSFS. If they
+stay amber (connecting) or red (disconnected):
 
 - Make sure MSFS 2024 is running and you've loaded into a flight (the main menu is enough to
   connect, but there's nothing to track there).
@@ -54,6 +54,10 @@ it. Nothing recorded before it closed is lost.
 - The page says "Can't reach the PC. Trying again…" when WingLog is closed or the second screen is
   off. It connects again by itself when WingLog is back.
 - A scanned QR code that does nothing has run out. Press **Add a device** for a new one.
+
+## The second computer won't connect
+
+See [If they won't connect](09-two-computers.md#if-they-wont-connect).
 
 ## The taxi chart is empty
 
