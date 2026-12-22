@@ -415,6 +415,60 @@ describe('useFlightPlan: a sync or twin command while a flight is already shown'
   })
 })
 
+describe('useFlightPlan: a plan for the next leg when the flight in progress ends', () => {
+  const NEXT = { ofpId: 'OFP-NEXT', ofpJson: SEEDED_OFP_JSON } as DispatchOfp
+
+  /**
+   * A flight shown as in progress, with a plan for the next leg fetched over it and a procedure chosen for that plan.
+   *
+   * @returns The hook's result, and the way to send the flight's shutdown point.
+   */
+  async function flyingWithANextPlan() {
+    let point: (value: unknown) => void = () => undefined
+    window.winglog = {
+      dispatchGetInProgressFlight: vi.fn().mockResolvedValue({
+        flight: { id: 7, ofpId: 'OFP-PC', status: 'active', ofpJson: '{}' },
+        ofp: { ofpId: 'OFP-PC', ofpJson: '{}' }
+      }),
+      onTrackingPoint: vi.fn((listener) => {
+        point = listener
+        return () => undefined
+      }),
+      trackingGetProcedureSelection: vi.fn().mockResolvedValue(null),
+      trackingSetProcedureSelection: vi.fn().mockResolvedValue(undefined),
+      onProcedureSelection: vi.fn(() => () => undefined),
+      onDataChanged: vi.fn(() => () => undefined)
+    } as unknown as WingLogApi
+    const { result } = renderHook(() => useFlightPlan())
+    await act(async () => undefined)
+    act(() => result.current.onDispatchOfpChange(NEXT))
+    act(() => result.current.setProcedureSelection({ ...emptyProcedureSelection(), sidIdent: 'NEXT1A' }))
+    return { result, shutdown: () => act(() => point({ flightId: 7, phase: 'shutdown' })) }
+  }
+
+  it.each([
+    ['finishes itself at shutdown', 'shutdown'],
+    ['is cancelled or finished by hand', 'button']
+  ])('keeps it, with its procedures, when the flight %s', async (_how, way) => {
+    const { result, shutdown } = await flyingWithANextPlan()
+    if (way === 'shutdown') shutdown()
+    else act(() => result.current.onFlightEnded())
+    expect(result.current.unflownOfp).toEqual(NEXT)
+    expect(result.current.procedureSelection.sidIdent).toBe('NEXT1A')
+    expect(result.current.dispatchedOfpId).toBeNull()
+  })
+
+  it('clears the plan, so the next one can be flown, when the plan shown is the flight that ended', async () => {
+    const { result, shutdown } = await flyingWithANextPlan()
+    await act(async () => result.current.onDiscardPlan())
+    expect(result.current.dispatchOfp?.ofpId).toBe('OFP-PC')
+    shutdown()
+    expect(result.current.dispatchOfp).toBeNull()
+    expect(result.current.dispatchedOfpId).toBeNull()
+    expect(result.current.procedureSelection).toEqual(emptyProcedureSelection())
+  })
+})
+
 describe('useFlightPlan: starting a draft', () => {
   const route = { depIcao: 'EGLL', arrIcao: 'EGCC' }
 
