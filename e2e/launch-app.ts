@@ -137,6 +137,9 @@ export async function launchApp(options: LaunchAppOptions = {}): Promise<Launche
   env.WINGLOG_E2E_WINDOW = process.env.WINGLOG_E2E_WINDOW ?? 'inactive'
   // Closing asks first while a flight is tracked (main/window/CloseGuard.ts); a test that ends with a flight still running has no one to answer.
   env.WINGLOG_E2E_NO_CLOSE_PROMPT = '1'
+  // The tests are of the sim PC unless one chooses the other run mode: a Mac or CI's Linux would otherwise start as a second computer
+  // (src/main/e2e-sim-pc.ts). `WINGLOG_E2E_SIM_PC: ''` in a launch's env tests that start.
+  env.WINGLOG_E2E_SIM_PC = '1'
   Object.assign(env, options.env)
   if (process.platform === 'darwin') env.HOME = userDataDir
 

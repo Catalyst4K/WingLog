@@ -13,14 +13,14 @@ export function skipWithoutMultiDevice(multiDevice: boolean): void {
   if (multiDevice) return
   if (process.env['WINGLOG_E2E_MULTI'] === '1') {
     throw new Error(
-      'The multi-device run needs a build made with WINGLOG_MULTI_DEVICE=1, and this build has no such flag'
+      'The multi-device run needs a build with multi-device, and this one was made with WINGLOG_MULTI_DEVICE=0'
     )
   }
-  test.skip(true, 'needs a build with WINGLOG_MULTI_DEVICE=1')
+  test.skip(true, 'needs a build with multi-device (not WINGLOG_MULTI_DEVICE=0)')
 }
 
 /**
- * Enables the replay host on macOS for this suite. A profile with stored client mode still launches as a client.
+ * Gives a sim PC launched on macOS a replay for its sim and a loopback address. A profile with stored client mode still launches as a client.
  * @param options The isolated profile and any fixture the test needs.
  * @returns The launched app.
  */

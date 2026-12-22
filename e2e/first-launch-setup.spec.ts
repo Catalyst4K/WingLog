@@ -20,6 +20,10 @@ test('a new install gets the setup once, its choices stick, and About reopens it
       await expect(dialog.getByText(/For flight simulation use only/)).toBeVisible()
       await page.getByRole('button', { name: 'Get started' }).click()
 
+      // A sim PC is asked which computer it is, with itself already chosen.
+      await expect(page.getByRole('radio', { name: 'This PC runs the sim' })).toBeChecked()
+      await page.getByRole('button', { name: 'Next' }).click()
+
       await page.getByRole('textbox', { name: 'SimBrief username' }).fill('e2e-setup-pilot')
       await page.getByRole('button', { name: 'Save' }).click()
       await expect(page.getByText('Saved.')).toBeVisible()

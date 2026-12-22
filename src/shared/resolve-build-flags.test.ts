@@ -25,7 +25,7 @@ describe('resolveBuildFlags', () => {
   it('keeps cloud sync off in a release build with no flags', () => {
     expect(resolveBuildFlags('build', {})).toEqual({
       cloudSyncEnabled: false,
-      multiDeviceEnabled: false,
+      multiDeviceEnabled: true,
       devBuild: false,
       buildLabel: null,
       buildCommit: null
@@ -41,19 +41,19 @@ describe('resolveBuildFlags', () => {
   it('lets a private build opt in with WINGLOG_CLOUD_SYNC=1', () => {
     expect(resolveBuildFlags('build', { WINGLOG_CLOUD_SYNC: '1' })).toEqual({
       cloudSyncEnabled: true,
-      multiDeviceEnabled: false,
+      multiDeviceEnabled: true,
       devBuild: false,
       buildLabel: null,
       buildCommit: null
     })
   })
 
-  it('keeps multi-device off in a release build, and lets a private build opt in with WINGLOG_MULTI_DEVICE=1', () => {
-    expect(resolveBuildFlags('build', {}).multiDeviceEnabled).toBe(false)
-    expect(resolveBuildFlags('build', { WINGLOG_MULTI_DEVICE: 'true' }).multiDeviceEnabled).toBe(false)
-    expect(resolveBuildFlags('build', { WINGLOG_MULTI_DEVICE: '1' })).toEqual({
+  it('has multi-device in a release build, and leaves it out only for WINGLOG_MULTI_DEVICE=0', () => {
+    expect(resolveBuildFlags('build', {}).multiDeviceEnabled).toBe(true)
+    expect(resolveBuildFlags('build', { WINGLOG_MULTI_DEVICE: '1' }).multiDeviceEnabled).toBe(true)
+    expect(resolveBuildFlags('build', { WINGLOG_MULTI_DEVICE: '0' })).toEqual({
       cloudSyncEnabled: false,
-      multiDeviceEnabled: true,
+      multiDeviceEnabled: false,
       devBuild: false,
       buildLabel: null,
       buildCommit: null

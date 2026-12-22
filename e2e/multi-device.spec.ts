@@ -5,9 +5,9 @@ import { expect, test } from '@playwright/test'
 import { clickThatQuits } from './click-that-quits'
 import { launchMultiDeviceApp as launchApp, skipWithoutMultiDevice } from './multi-device-build'
 
-test('a Mac test build without a replay fixture still starts as a client', async () => {
-  test.skip(process.platform !== 'darwin', 'macOS host gating')
-  const app = await launchApp({ env: { WINGLOG_E2E_FIXTURE: '' } })
+test('a computer that cannot host the sim starts as a second computer, as a released Mac app does', async () => {
+  test.skip(process.platform === 'win32', 'Windows can host the sim')
+  const app = await launchApp({ env: { WINGLOG_E2E_SIM_PC: '' } })
   try {
     const capabilities = await app.window.evaluate(() => window.winglog.appGetCapabilities())
     skipWithoutMultiDevice(capabilities.multiDevice)

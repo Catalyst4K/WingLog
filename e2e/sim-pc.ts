@@ -123,7 +123,6 @@ async function buildCopy(): Promise<void> {
   mkdirSync(out)
   const flags = {
     WINGLOG_MULTI_DEVICE: '1',
-    WINGLOG_E2E_REPLAY_HOST_BUILD: '1',
     WINGLOG_CLOUD_SYNC: '0',
     WINGLOG_DEV_BUILD: '0'
   }

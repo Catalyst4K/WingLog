@@ -3,8 +3,8 @@
  * so a test can prove which kinds of build get cloud sync: `electron-vite dev` and the dev
  * build (`package:win:dev`) have it, a release or packaged build never does unless a private
  * build opts in with WINGLOG_CLOUD_SYNC=1 (docs: winglog-backend decisions.md,
- * "cloud sync is a parallel dev-build track"). Multi-device (winglog-backend's docs/plans/multi-device.md) follows the same rule with
- * WINGLOG_MULTI_DEVICE=1, so none of it is reachable in a release until it is meant to be.
+ * "cloud sync is a parallel dev-build track"). Multi-device (winglog-backend's docs/plans/multi-device.md) is in every build, release
+ * ones included, from 2.0 (2026-12-22); WINGLOG_MULTI_DEVICE=0 makes a build without it.
  */
 export interface BuildFlags {
   cloudSyncEnabled: boolean
@@ -32,6 +32,6 @@ export function resolveBuildFlags(
     buildLabel: (devBuild && env.WINGLOG_BUILD_LABEL) || null,
     buildCommit: (devBuild && env.WINGLOG_BUILD_COMMIT) || null,
     cloudSyncEnabled: command === 'serve' || devBuild || env.WINGLOG_CLOUD_SYNC === '1',
-    multiDeviceEnabled: command === 'serve' || devBuild || env.WINGLOG_MULTI_DEVICE === '1'
+    multiDeviceEnabled: env.WINGLOG_MULTI_DEVICE !== '0'
   }
 }
