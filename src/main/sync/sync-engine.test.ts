@@ -1,5 +1,4 @@
-import { readFileSync, rmSync } from 'node:fs'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { eq } from 'drizzle-orm'
@@ -19,6 +18,8 @@ import { setPullCursor } from '../db/sync-change-repo'
 import { runCursorSync, type PagedSyncClient } from './cursor-sync'
 import { setSetting } from '../db/settings-repo'
 import {
+  logSyncEvent,
+  MAX_CONFLICT_LOG_BYTES,
   applyPulledRow,
   MAX_PUSH_ROWS,
   MAX_ROW_DATA_BYTES,
@@ -1521,5 +1522,18 @@ describe('sync-engine', () => {
       expect(outcome).toMatchObject({ ok: true, applied: true, uuid: 'gone-from-here' })
       expect(db.select().from(aircraft).get()?.registration).toBe('G-NEWR')
     })
+  })
+})
+
+describe('sync-conflicts.log (security audit v2.0, A6)', () => {
+  it('starts again past its size, keeping one older file, and cuts a long value short', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'winglog-log-'))
+    const dbPath = join(dir, 'winglog.db')
+    const log = join(dir, 'sync-conflicts.log')
+    writeFileSync(log, 'x'.repeat(MAX_CONFLICT_LOG_BYTES + 1))
+    logSyncEvent(dbPath, { direction: 'pull', reason: 'y'.repeat(5000) })
+    expect(statSync(`${log}.1`).size).toBe(MAX_CONFLICT_LOG_BYTES + 1)
+    expect(JSON.parse(readFileSync(log, 'utf8')).reason).toHaveLength(300)
+    rmSync(dir, { recursive: true, force: true })
   })
 })

@@ -49,6 +49,7 @@ import { lanFlightKey, lanFlightSnapshot } from './lan-flight'
 import { LanServer, type LanServerDeps, type StaticFile } from './LanServer'
 import { PlannedRoutePublisher } from './PlannedRoutePublisher'
 import { staticFilesFrom } from './static-files'
+import { standsForDevices } from './stands-for-devices'
 import type { HostIdentity, HostIdentityStore } from './host-identity-store'
 import { logger } from '../logging/logger'
 import { localSyncVersion, SYNC_PROTOCOL_VERSION } from '../sync/sync-version'
@@ -183,6 +184,7 @@ export function lanQueries(
   navdata: CreateLanDeps['navdata'],
   local: LanLocalData
 ): Record<string, (...args: unknown[]) => unknown> {
+  const stands = standsForDevices(navdata, () => Date.now())
   return {
     airfields: () => listAirfields(),
     'settings.display': () => local.display(),
@@ -197,11 +199,11 @@ export function lanQueries(
     'online.atis': (requests) => local.atis(requests),
     'online.trafficWhole': () => local.trafficWhole(),
     'taxi.has': (icao) => navdata.hasTaxiNetwork(icaoArg(icao)),
-    // The PC fetches the shown flight's navdata itself (FlightNavdataFetcher); a device never makes it open a sim connection. The
-    // lookups stay, answering at once, for pages that still ask.
+    // The PC fetches the shown flight's navdata itself (FlightNavdataFetcher), so the refreshes only answer, for pages that still ask.
+    // `stands` may fetch an airport the PC has not got, one at a time and seldom for one that gave nothing (stands-for-devices.ts).
     'taxi.refresh': (icao) => void icaoArg(icao),
     'taxi.get': (icao) => navdata.getTaxiNetwork(icaoArg(icao)),
-    stands: (icao) => navdata.getStands(icaoArg(icao)),
+    stands: (icao) => stands(icaoArg(icao)),
     'navdata.refreshAirport': (icao) => void icaoArg(icao),
     'navdata.listRunways': (icao) => navdata.listRunways(icaoArg(icao)),
     'navdata.listSids': (icao, runway) => navdata.listSids(icaoArg(icao), nameArg(runway)),

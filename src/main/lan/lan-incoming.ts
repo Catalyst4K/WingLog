@@ -1,4 +1,5 @@
 /** What a device may send the second-screen server, and how a message from one is read (it is not trusted). */
+import { LookupRefusal } from '@shared/lan-refusal'
 
 /** What a device may send. Anything else is dropped. */
 export type Incoming =
@@ -39,4 +40,27 @@ export function parseIncoming(text: string): Incoming | null {
   if (record.t === 'report') return { t: 'report', code: record.code, detail: record.detail }
   if (record.t === 'asleep') return { t: 'asleep' }
   return null
+}
+
+/**
+ * @param message The message that was over the limit, or null when it was not one a device may send.
+ * @param retryAfterMs How long the device should wait.
+ * @returns What to tell it, or null: pairing and hello from a socket not yet let in have nobody to tell.
+ */
+export function busyReply(message: Incoming | null, retryAfterMs: number): object | null {
+  if (message?.t === 'query' && typeof message.id === 'number' && Number.isSafeInteger(message.id)) {
+    return { t: 'result', id: message.id, error: true, busy: true, retryAfterMs }
+  }
+  return message?.t === 'cmd' ? { t: 'error', message: 'busy', retryAfterMs } : null
+}
+
+/**
+ * @param id The query's number.
+ * @param error What the lookup threw.
+ * @returns What to tell the device: a refusal gives its reason, so it does not ask again; anything else is only a failure.
+ */
+export function failedReply(id: number, error: unknown): object {
+  return error instanceof LookupRefusal
+    ? { t: 'result', id, error: true, refused: true, reason: error.reason }
+    : { t: 'result', id, error: true }
 }

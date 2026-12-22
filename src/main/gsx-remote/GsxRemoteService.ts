@@ -121,6 +121,16 @@ function isIconMap(value: unknown): value is Record<string, string> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+/**
+ * An icon is drawn by every screen showing GSX, so only the picture itself is passed on, never an address to fetch.
+ *
+ * @param value What GSX sent for a command.
+ * @returns The picture as a data address, or null.
+ */
+function iconData(value: unknown): string | null {
+  return typeof value === 'string' && value.startsWith('data:image/') ? value : null
+}
+
 function isRawSimBrief(value: unknown): value is { status: string; error: string; gen: number } {
   return (
     typeof value === 'object' &&
@@ -219,14 +229,14 @@ export class GsxRemoteService extends EventEmitter<GsxRemoteServiceEvents> {
     const commands: GsxRemoteCommand[] = STATIC_COMMANDS.map((c) => ({
       id: c.id,
       label: c.label,
-      iconUri: svg[c.id] ?? png[c.id] ?? null,
+      iconUri: iconData(svg[c.id] ?? png[c.id]),
       confirm: c.confirm
     }))
     const simbrief = this.state.simbrief
     return {
       commands,
       simbrief: isRawSimBrief(simbrief) ? simbrief : null,
-      simbriefIconUri: svg.RELOAD_SIMBRIEF ?? png.RELOAD_SIMBRIEF ?? null
+      simbriefIconUri: iconData(svg.RELOAD_SIMBRIEF ?? png.RELOAD_SIMBRIEF)
     }
   }
 

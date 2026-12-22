@@ -5,6 +5,7 @@
  * twin is refused before any frame.
  */
 
+import { WebSocketServer } from 'ws'
 import type { LanDeviceKind } from '@shared/ipc'
 import { isDeviceToken } from '@shared/device-token'
 import { hashToken } from './pairing'
@@ -71,4 +72,28 @@ export function slotsRefusal(
     (c) => c.deviceId === null && c.address === address && c.headerTokenHash === null
   ).length
   return waiting >= MAX_UNAUTHENTICATED_PER_ADDRESS ? '429 Too Many Requests' : null
+}
+
+/** How long a socket that ignores a close is kept: `ws` waits half a minute unless told. */
+const CLOSE_TIMEOUT_MS = 2000
+
+/**
+ * The WebSocket servers an upgrade is handed to.
+ *
+ * @param maxBytes The largest message a phone or an unpaired socket may send.
+ * @param twinMaxBytes The largest a paired twin may.
+ * @returns One server per side.
+ */
+export function createSocketServers(
+  maxBytes: number,
+  twinMaxBytes: number
+): { plain: WebSocketServer; secure: WebSocketServer; pairing: WebSocketServer } {
+  const server = (maxPayload: number): WebSocketServer =>
+    new WebSocketServer({ noServer: true, maxPayload, ...{ closeTimeout: CLOSE_TIMEOUT_MS } })
+  return {
+    plain: server(maxBytes),
+    secure: server(twinMaxBytes),
+    // A stranger on the TLS side, with no token in its upgrade request, gets the small limit like a phone: it can only pair.
+    pairing: server(maxBytes)
+  }
 }

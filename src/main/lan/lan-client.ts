@@ -125,8 +125,24 @@ export function hasGoneQuiet(client: {
  * a minute if the device ignores the close, so it is marked and listened to no more.
  *
  * @param client The socket.
+ * @param code The close code, when the usual one is not wanted.
  */
-export function closeForGood(client: Client): void {
+export function closeForGood(client: Client, code?: number): void {
   client.closing = true
-  client.socket.close()
+  client.socket.close(code)
+}
+
+/**
+ * The answers for lists that never change while the app runs, each turned into text once: the airfields are megabytes, and a device may
+ * ask for them again and again.
+ *
+ * @returns Makes the result message for one query's id and list.
+ */
+export function keptAnswers(): (id: number, data: object) => string {
+  const texts = new WeakMap<object, string>()
+  return (id, data) => {
+    let text = texts.get(data)
+    if (text === undefined) texts.set(data, (text = JSON.stringify(data)))
+    return `{"t":"result","id":${id},"data":${text}}`
+  }
 }

@@ -1,7 +1,7 @@
 import { brotliCompressSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { compressText } from '../db/compressed-text'
-import { ofpFromWire, ofpToWire } from './ofp-wire'
+import { MAX_OFP_BYTES, ofpFromWire, ofpToWire } from './ofp-wire'
 
 describe('ofpToWire', () => {
   it('sends no OFP as null, and an OFP as the compressed bytes in base64', () => {
@@ -46,5 +46,16 @@ describe('ofpFromWire', () => {
     const bomb = compressText('0'.repeat(40 * 1024 * 1024))
     expect(bomb.length).toBeLessThan(100 * 1024)
     expect(ofpFromWire({ ofpJsonZ: bomb.toString('base64') })).toEqual({ ok: false, error: 'unreadable OFP' })
+  })
+})
+
+describe('the size an OFP may unpack to (security audit v2.0, A5)', () => {
+  it('takes one of the largest real size and refuses one far over it', () => {
+    const real = 'x'.repeat(3 * 1024 * 1024)
+    expect(ofpFromWire({ ofpJsonZ: ofpToWire(real) })).toEqual({ ok: true, fields: { ofpJson: real } })
+    expect(ofpFromWire({ ofpJsonZ: ofpToWire('x'.repeat(MAX_OFP_BYTES + 1)) })).toEqual({
+      ok: false,
+      error: 'unreadable OFP'
+    })
   })
 })
