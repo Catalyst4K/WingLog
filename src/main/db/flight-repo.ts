@@ -16,6 +16,7 @@ import { aircraft, flight, flightInvoice, landing, scheduledFlight, trackPoint }
 export type { NewFreeFlightInput, PausedInterval } from '@shared/ipc'
 import type { WingLogDb } from './client'
 import { mergeUpsert, type MergeOutcome } from './merge-upsert'
+import { nextStamp } from './stamp'
 
 /**
  * A database row as a Flight.
@@ -248,7 +249,8 @@ export const isFlightInProgress = (db: WingLogDb): boolean => getInProgressFligh
 
 // uuid/updatedAt (winglog-backend/docs/plans/cloud-sync.md) are set explicitly on every
 // write path here rather than left to a DB default — see schema.ts's aircraft.uuid
-// comment for why. An update that forgets to bump updatedAt would silently never sync.
+// comment for why. An update that forgets to bump updatedAt would silently never sync,
+// so one to a row that exists takes `nextStamp` (stamp.ts).
 /**
  * Creates a planned flight.
  *
@@ -285,7 +287,7 @@ export function createFlight(db: WingLogDb, input: NewFlight): Flight {
  */
 function setCurrentIcao(db: WingLogDb, aircraftId: number, currentIcao: string): void {
   db.update(aircraft)
-    .set({ currentIcao, updatedAt: new Date().toISOString() })
+    .set({ currentIcao, updatedAt: nextStamp(aircraft.updatedAt) })
     .where(eq(aircraft.id, aircraftId))
     .run()
 }
@@ -338,7 +340,10 @@ export function createFreeFlight(db: WingLogDb, input: NewFreeFlightInput): Flig
  * @param arrIcao Where it landed.
  */
 export function setArrIcao(db: WingLogDb, id: number, arrIcao: string): void {
-  db.update(flight).set({ arrIcao, updatedAt: new Date().toISOString() }).where(eq(flight.id, id)).run()
+  db.update(flight)
+    .set({ arrIcao, updatedAt: nextStamp(flight.updatedAt) })
+    .where(eq(flight.id, id))
+    .run()
 }
 
 /**
@@ -349,7 +354,10 @@ export function setArrIcao(db: WingLogDb, id: number, arrIcao: string): void {
  * @param depIcao The departure airport.
  */
 export function setDepIcao(db: WingLogDb, id: number, depIcao: string): void {
-  db.update(flight).set({ depIcao, updatedAt: new Date().toISOString() }).where(eq(flight.id, id)).run()
+  db.update(flight)
+    .set({ depIcao, updatedAt: nextStamp(flight.updatedAt) })
+    .where(eq(flight.id, id))
+    .run()
 }
 
 /**
@@ -380,7 +388,7 @@ export function linkAircraftToFlight(db: WingLogDb, id: number, aircraftId: numb
       simRegistration: null,
       simIcaoType: null,
       simTitle: null,
-      updatedAt: new Date().toISOString()
+      updatedAt: nextStamp(flight.updatedAt)
     })
     .where(eq(flight.id, id))
     .returning()
@@ -469,7 +477,7 @@ export function startFlight(
       actualOutUtc: new Date().toISOString(),
       fuelOutKg,
       simVersion,
-      updatedAt: new Date().toISOString()
+      updatedAt: nextStamp(flight.updatedAt)
     })
     .where(eq(flight.id, id))
     .returning()
@@ -492,7 +500,7 @@ export function startFlight(
 export function finalizeFuelOut(db: WingLogDb, id: number, fuelOutKg: number): Flight | undefined {
   const [row] = db
     .update(flight)
-    .set({ fuelOutKg, updatedAt: new Date().toISOString() })
+    .set({ fuelOutKg, updatedAt: nextStamp(flight.updatedAt) })
     .where(eq(flight.id, id))
     .returning()
     .all()
@@ -509,7 +517,7 @@ export function finalizeFuelOut(db: WingLogDb, id: number, fuelOutKg: number): F
 export function recordOff(db: WingLogDb, id: number): Flight | undefined {
   const [row] = db
     .update(flight)
-    .set({ actualOffUtc: new Date().toISOString(), updatedAt: new Date().toISOString() })
+    .set({ actualOffUtc: new Date().toISOString(), updatedAt: nextStamp(flight.updatedAt) })
     .where(eq(flight.id, id))
     .returning()
     .all()
@@ -526,7 +534,7 @@ export function recordOff(db: WingLogDb, id: number): Flight | undefined {
 export function recordOn(db: WingLogDb, id: number): Flight | undefined {
   const [row] = db
     .update(flight)
-    .set({ actualOnUtc: new Date().toISOString(), updatedAt: new Date().toISOString() })
+    .set({ actualOnUtc: new Date().toISOString(), updatedAt: nextStamp(flight.updatedAt) })
     .where(eq(flight.id, id))
     .returning()
     .all()
@@ -571,7 +579,7 @@ export function completeFlight(
           pausedIntervals
         ),
         fuelBurnKg: existing.fuelOutKg != null ? existing.fuelOutKg - fuelInKg : null,
-        updatedAt: actualInUtc
+        updatedAt: nextStamp(flight.updatedAt)
       })
       .where(eq(flight.id, id))
       .returning()
@@ -589,7 +597,7 @@ export function completeFlight(
     // uuid is matched here.
     if (completed.uuid) {
       tx.update(scheduledFlight)
-        .set({ deletedAt: actualInUtc, updatedAt: actualInUtc })
+        .set({ deletedAt: actualInUtc, updatedAt: nextStamp(scheduledFlight.updatedAt) })
         .where(and(eq(scheduledFlight.flightUuid, completed.uuid), isNull(scheduledFlight.deletedAt)))
         .run()
     }
@@ -692,17 +700,23 @@ export function deleteFlight(db: WingLogDb, id: number, revertLocation = false):
     const revert = revertLocation && existing ? findLocationRevert(tx, existing) : undefined
     if (revert) {
       tx.update(aircraft)
-        .set({ currentIcao: revert.revertIcao, updatedAt: now })
+        .set({ currentIcao: revert.revertIcao, updatedAt: nextStamp(aircraft.updatedAt) })
         .where(eq(aircraft.id, revert.aircraftId))
         .run()
     }
     tx.delete(trackPoint).where(eq(trackPoint.flightId, id)).run()
-    tx.update(landing).set({ deletedAt: now, updatedAt: now }).where(eq(landing.flightId, id)).run()
+    tx.update(landing)
+      .set({ deletedAt: now, updatedAt: nextStamp(landing.updatedAt) })
+      .where(eq(landing.flightId, id))
+      .run()
     tx.update(flightInvoice)
-      .set({ deletedAt: now, updatedAt: now })
+      .set({ deletedAt: now, updatedAt: nextStamp(flightInvoice.updatedAt) })
       .where(eq(flightInvoice.flightId, id))
       .run()
-    tx.update(flight).set({ deletedAt: now, updatedAt: now }).where(eq(flight.id, id)).run()
+    tx.update(flight)
+      .set({ deletedAt: now, updatedAt: nextStamp(flight.updatedAt) })
+      .where(eq(flight.id, id))
+      .run()
   })
 }
 
@@ -715,7 +729,7 @@ export function deleteFlight(db: WingLogDb, id: number, revertLocation = false):
  */
 export function abandonAllPlanned(db: WingLogDb): void {
   db.update(flight)
-    .set({ status: 'abandoned', updatedAt: new Date().toISOString() })
+    .set({ status: 'abandoned', updatedAt: nextStamp(flight.updatedAt) })
     .where(eq(flight.status, 'planned'))
     .run()
 }
@@ -731,34 +745,7 @@ export function abandonAllPlanned(db: WingLogDb): void {
  */
 export function setFlownRoute(db: WingLogDb, id: number, flownRouteJson: string): void {
   db.update(flight)
-    .set({ flownRouteJson, updatedAt: new Date().toISOString() })
-    .where(eq(flight.id, id))
-    .run()
-}
-
-/**
- * The stretches of this flight's path estimated from its flight plan, as stored (schema.ts's estimatedTrackJson).
- *
- * @param db The database.
- * @param id The flight.
- * @returns The stored JSON, or null when there are none or the flight doesn't exist.
- */
-export function getEstimatedTrackJson(db: WingLogDb, id: number): string | null {
-  return (
-    db.select({ json: flight.estimatedTrackJson }).from(flight).where(eq(flight.id, id)).get()?.json ?? null
-  )
-}
-
-/**
- * Stores, or with null removes, the flight's estimated stretches.
- *
- * @param db The database.
- * @param id The flight.
- * @param estimatedTrackJson The stretches as JSON, or null for none.
- */
-export function setEstimatedTrack(db: WingLogDb, id: number, estimatedTrackJson: string | null): void {
-  db.update(flight)
-    .set({ estimatedTrackJson, updatedAt: new Date().toISOString() })
+    .set({ flownRouteJson, updatedAt: nextStamp(flight.updatedAt) })
     .where(eq(flight.id, id))
     .run()
 }
@@ -783,7 +770,7 @@ export function setSelectedProcedures(db: WingLogDb, id: number, selection: Proc
       selectedApproachIdent: selection.approachIdent,
       selectedApproachTransition: selection.approachTransition,
       selectedArrivalIcao: selection.arrivalIcao,
-      updatedAt: new Date().toISOString()
+      updatedAt: nextStamp(flight.updatedAt)
     })
     .where(eq(flight.id, id))
     .run()
@@ -890,7 +877,7 @@ export function getFlightUuidById(db: WingLogDb, id: number): string | null | un
  */
 export function setParkedStand(db: WingLogDb, id: number, icao: string, stand: string): void {
   db.update(flight)
-    .set({ parkedStandIcao: icao, parkedStand: stand, updatedAt: new Date().toISOString() })
+    .set({ parkedStandIcao: icao, parkedStand: stand, updatedAt: nextStamp(flight.updatedAt) })
     .where(eq(flight.id, id))
     .run()
 }

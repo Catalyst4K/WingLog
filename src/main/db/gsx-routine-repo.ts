@@ -13,6 +13,7 @@ import {
 import { gsxRoutine } from './schema'
 import type { WingLogDb } from './client'
 import { shouldApplyPulledRow } from './sync-rows'
+import { nextStamp } from './stamp'
 
 /**
  * @param builtInId A built-in routine's id.
@@ -68,7 +69,10 @@ function write(
   const updatedAt = new Date().toISOString()
   db.insert(gsxRoutine)
     .values({ uuid, ...fields, updatedAt })
-    .onConflictDoUpdate({ target: gsxRoutine.uuid, set: { ...fields, updatedAt } })
+    .onConflictDoUpdate({
+      target: gsxRoutine.uuid,
+      set: { ...fields, updatedAt: nextStamp(gsxRoutine.updatedAt) }
+    })
     .run()
 }
 

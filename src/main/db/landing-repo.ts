@@ -9,6 +9,7 @@ import { aircraft, flight, landing } from './schema'
 import type { WingLogDb } from './client'
 import { keptScoreVersion, parseKeptScore } from './kept-landing-score'
 import { mergeUpsert, type MergeOutcome } from './merge-upsert'
+import { nextStamp } from './stamp'
 
 /**
  * A database row as a Landing.
@@ -130,7 +131,7 @@ export function createLanding(db: WingLogDb, input: NewLanding, scoreJson: strin
     .values({ ...input, scoreJson, uuid: randomUUID(), updatedAt: now })
     .onConflictDoUpdate({
       target: [landing.flightId, landing.seq],
-      set: { ...input, scoreJson, updatedAt: now }
+      set: { ...input, scoreJson, updatedAt: nextStamp(landing.updatedAt) }
     })
     .returning()
     .all()

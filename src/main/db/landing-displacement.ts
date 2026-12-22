@@ -9,6 +9,7 @@ import type { WingLogDb } from './client'
 import { scoreToKeep, scoringFlight } from './landing-score-store'
 import { listCachedRunways } from './navdata-repo'
 import { landing } from './schema'
+import { nextStamp } from './stamp'
 
 /**
  * Takes the displaced threshold off the stored distance of each landing at this airport that was measured against a sim runway. Run once,
@@ -50,7 +51,7 @@ export function correctLandingsForDisplacedThresholds(db: WingLogDb, icao: strin
       .set({
         distanceFromThresholdM,
         ...(scoreJson === null ? {} : { scoreJson }),
-        updatedAt: new Date().toISOString()
+        updatedAt: nextStamp(landing.updatedAt)
       })
       .where(eq(landing.id, row.id))
       .run()

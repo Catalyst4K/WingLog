@@ -9,6 +9,7 @@ import type { Airline, AirlineUpdate, DeleteAirlineOptions, NewAirline } from '@
 import type { WingLogDb } from './client'
 import { softDeleteScheduledFlightsOfAircraft } from './scheduled-flight-repo'
 import { aircraft, airline } from './schema'
+import { nextStamp } from './stamp'
 
 /**
  * @param row The `airline` row.
@@ -128,7 +129,7 @@ export function updateAirline(db: WingLogDb, input: AirlineUpdate): Airline | un
   const { id, ...values } = input
   const [row] = db
     .update(airline)
-    .set({ ...values, updatedAt: new Date().toISOString() })
+    .set({ ...values, updatedAt: nextStamp(airline.updatedAt) })
     .where(and(eq(airline.id, id), isNull(airline.deletedAt)))
     .returning()
     .all()
@@ -149,18 +150,24 @@ export function deleteAirline(db: WingLogDb, id: number, options: DeleteAirlineO
   if (!getLiveAirlineById(db, id)) throw new Error(`Airline ${id} not found`)
   const now = new Date().toISOString()
   db.transaction((tx) => {
-    tx.update(airline).set({ deletedAt: now, updatedAt: now }).where(eq(airline.id, id)).run()
+    tx.update(airline)
+      .set({ deletedAt: now, updatedAt: nextStamp(airline.updatedAt) })
+      .where(eq(airline.id, id))
+      .run()
     const own = and(eq(aircraft.airlineId, id), isNull(aircraft.deletedAt))
     for (const { aircraftId } of tx.select({ aircraftId: aircraft.id }).from(aircraft).where(own).all()) {
       softDeleteScheduledFlightsOfAircraft(tx, aircraftId, now)
     }
     if (!options.keepAircraftActive) {
       tx.update(aircraft)
-        .set({ retiredAt: now, updatedAt: now })
+        .set({ retiredAt: now, updatedAt: nextStamp(aircraft.updatedAt) })
         .where(and(own, isNull(aircraft.retiredAt), isNull(aircraft.replacedByAircraftId)))
         .run()
     }
-    tx.update(aircraft).set({ airlineId: null, updatedAt: now }).where(own).run()
+    tx.update(aircraft)
+      .set({ airlineId: null, updatedAt: nextStamp(aircraft.updatedAt) })
+      .where(own)
+      .run()
   })
 }
 

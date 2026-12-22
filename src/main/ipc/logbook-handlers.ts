@@ -13,10 +13,9 @@ import {
   listCompletedFlights,
   getLiveFlight,
   getFlight,
-  setFlownRoute,
-  getEstimatedTrackJson,
-  setEstimatedTrack
+  setFlownRoute
 } from '../db/flight-repo'
+import { getEstimatedTrackJson, setEstimatedTrack } from '../db/flight-estimated-track-repo'
 import { getFleetStats, getLogbookStats } from '../db/flight-stats-repo'
 import { importLogbookCsv, importLogbookJson, exportLogbook } from '../db/logbook-import'
 import { listInvoicesForFlight } from '../db/flight-invoice-repo'

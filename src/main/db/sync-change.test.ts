@@ -12,14 +12,55 @@ import {
   deleteAircraft,
   replaceAircraft,
   retireAircraft,
+  reviveAircraft,
+  unretireAircraft,
   updateAircraft
 } from './aircraft-repo'
 import { mergeEmptyAircraft } from './aircraft-merge-repo'
 import { createDb, type WingLogDb } from './client'
 import { addInvoicesForFlight } from './flight-invoice-repo'
-import { createFlight, deleteFlight, setFlownRoute } from './flight-repo'
+import { createAirline, deleteAirline, updateAirline } from './airline-repo'
+import { setEstimatedTrack } from './flight-estimated-track-repo'
+import { addGoAround } from './flight-go-arounds-repo'
+import {
+  abandonAllPlanned,
+  abandonFlight,
+  completeFlight,
+  createFlight,
+  deleteFlight,
+  finalizeFuelOut,
+  linkAircraftToFlight,
+  recordOff,
+  recordOn,
+  setArrIcao,
+  setDepIcao,
+  setFlownRoute,
+  setParkedStand,
+  setSelectedProcedures,
+  startFlight
+} from './flight-repo'
+import { deleteOwnRoutine, saveOwnRoutine } from './gsx-routine-repo'
+import { correctLandingsForDisplacedThresholds } from './landing-displacement'
 import { createLanding } from './landing-repo'
-import { aircraft, flight, flightInvoice, landing, syncChange } from './schema'
+import { rescoreLandings } from './landing-score-store'
+import { setFlightOnline } from '../online/flight-online'
+import {
+  createScheduledFlight,
+  deleteScheduledFlight,
+  linkScheduledFlightToFlight,
+  updateScheduledFlight
+} from './scheduled-flight-repo'
+import {
+  aircraft,
+  airline,
+  flight,
+  flightInvoice,
+  gsxRoutine,
+  landing,
+  navdataRunway,
+  scheduledFlight,
+  syncChange
+} from './schema'
 
 describe('the sync change counter', () => {
   let db: WingLogDb
@@ -195,6 +236,275 @@ describe('the sync change counter', () => {
       const before = seqOf('aircraft', uuidOf('aircraft', plane.id)) as number
       deleteAircraft(db, plane.id)
       expect(seqOf('aircraft', uuidOf('aircraft', plane.id))).toBeGreaterThan(before)
+    })
+  })
+
+  describe('an edit to a row stamped ahead of this clock is stamped later than it (sync-stamps.md)', () => {
+    /** What a computer with a fast clock left on a row: the edit that replaces it must still be the later one. */
+    const AHEAD = new Date(Date.now() + 60 * 60 * 1000).toISOString()
+    const tables = { aircraft, flight, landing, flightInvoice, gsxRoutine, airline, scheduledFlight }
+    type Name = keyof typeof tables
+
+    const stampAhead = (...names: Name[]): void => {
+      for (const name of names) db.update(tables[name]).set({ updatedAt: AHEAD }).run()
+    }
+    const rowsOf = (name: Name): { updatedAt: string | null; fieldTimes?: string | null }[] =>
+      db.select().from(tables[name]).all()
+
+    /**
+     * Every row of the table (each test makes one, or all it makes are edited) is later than AHEAD, and so is the time of each field named.
+     */
+    const expectLater = (name: Name, ...units: string[]): void => {
+      const rows = rowsOf(name)
+      expect(rows.length).toBeGreaterThan(0)
+      for (const row of rows) {
+        expect(row.updatedAt! > AHEAD, `${name} ${row.updatedAt}`).toBe(true)
+        const times = JSON.parse(row.fieldTimes ?? '{}') as Record<string, string>
+        for (const unit of units) expect(times[unit], `${name}.${unit}`).toBe(row.updatedAt)
+      }
+    }
+
+    const plane = (registration = 'G-ABCD') => createAircraft(db, { registration, icaoType: 'A320' })
+    const trip = (aircraftId: number) => createFlight(db, { aircraftId, depIcao: 'EGLL', arrIcao: 'EGCC' })
+    const company = () =>
+      createAirline(db, { name: 'Test Air', icao: 'TST', colour: '#112233', hubIcao: 'EGLL' })
+    const rota = (aircraftId: number) =>
+      createScheduledFlight(db, {
+        aircraftId,
+        depIcao: 'EGLL',
+        arrIcao: 'EGCC',
+        scheduledOutUtc: '2027-01-01T10:00:00.000Z'
+      })
+
+    it.each([
+      ['updateAircraft', (id: number) => updateAircraft(db, { id, operator: 'Other' }), 'operator'],
+      ['deleteAircraft', (id: number) => deleteAircraft(db, id), 'deletedAt'],
+      ['retireAircraft', (id: number) => retireAircraft(db, id), 'retiredAt']
+    ])('%s', (_name, edit, unit) => {
+      const { id } = plane()
+      stampAhead('aircraft')
+
+      edit(id)
+
+      expectLater('aircraft', unit)
+    })
+
+    it('unretireAircraft and reviveAircraft', () => {
+      const { id } = plane()
+      retireAircraft(db, id)
+      stampAhead('aircraft')
+      unretireAircraft(db, id)
+      expectLater('aircraft', 'retiredAt')
+
+      deleteAircraft(db, id)
+      stampAhead('aircraft')
+      reviveAircraft(db, uuidOf('aircraft', id))
+      expectLater('aircraft', 'deletedAt')
+    })
+
+    it('replaceAircraft: the retired aircraft, its flight and its scheduled flight', () => {
+      const old = plane()
+      trip(old.id)
+      rota(old.id)
+      const next = plane('G-NEXT')
+      stampAhead('aircraft', 'flight', 'scheduledFlight')
+
+      replaceAircraft(db, { retiredId: old.id, replacementId: next.id })
+
+      expect(db.select().from(aircraft).where(eq(aircraft.id, old.id)).get()!.updatedAt! > AHEAD).toBe(true)
+      expectLater('flight', 'aircraftId')
+      expectLater('scheduledFlight', 'aircraftId')
+    })
+
+    it.each([
+      ['setArrIcao', (id: number) => setArrIcao(db, id, 'EGPH'), 'arrIcao'],
+      ['setDepIcao', (id: number) => setDepIcao(db, id, 'EGPH'), 'depIcao'],
+      ['startFlight', (id: number) => startFlight(db, id, 5000), 'status'],
+      ['finalizeFuelOut', (id: number) => finalizeFuelOut(db, id, 5100), 'fuelOutKg'],
+      ['recordOff', (id: number) => recordOff(db, id), 'actualOffUtc'],
+      ['recordOn', (id: number) => recordOn(db, id), 'actualOnUtc'],
+      ['abandonAllPlanned', () => abandonAllPlanned(db), 'status'],
+      ['setFlownRoute', (id: number) => setFlownRoute(db, id, '[]'), 'flownRouteJson'],
+      ['setEstimatedTrack', (id: number) => setEstimatedTrack(db, id, '[]'), 'estimatedTrackJson'],
+      [
+        'setSelectedProcedures',
+        (id: number) =>
+          setSelectedProcedures(db, id, {
+            departureRunway: '27L',
+            sidIdent: null,
+            sidTransition: null,
+            starIdent: null,
+            starTransition: null,
+            approachIdent: null,
+            approachTransition: null,
+            arrivalIcao: 'EGCC'
+          }),
+        'procedures'
+      ],
+      ['setParkedStand', (id: number) => setParkedStand(db, id, 'EGCC', 'A1'), 'stand'],
+      ['setFlightOnline', (id: number) => setFlightOnline(db, id, 'vatsim', 'TST1'), 'online'],
+      [
+        'addGoAround',
+        (id: number) =>
+          addGoAround(db, id, { atUtc: '2026-04-12T23:00:00.000Z', kind: 'approach', icao: 'EGCC' }),
+        null // go-arounds travel with the row and have no field time
+      ]
+    ])('%s', (_name, edit, unit) => {
+      const { id } = trip(plane().id)
+      stampAhead('flight')
+
+      edit(id)
+
+      expectLater('flight', ...(unit ? [unit] : []))
+    })
+
+    it('linkAircraftToFlight', () => {
+      const first = plane()
+      const { id } = trip(first.id)
+      const other = plane('G-NEXT')
+      stampAhead('flight')
+
+      linkAircraftToFlight(db, id, other.id)
+
+      expectLater('flight', 'aircraftId')
+    })
+
+    it('completeFlight: the flight, the aircraft it parks and its scheduled flight', () => {
+      const own = plane()
+      const planned = rota(own.id)
+      const { id } = trip(own.id)
+      expect(linkScheduledFlightToFlight(db, planned.uuid, uuidOf('flight', id))).toBe(true)
+      startFlight(db, id, 5000)
+      stampAhead('flight', 'aircraft', 'scheduledFlight')
+
+      completeFlight(db, id, 3000)
+
+      expectLater('flight', 'status')
+      expectLater('aircraft', 'currentIcao')
+      expectLater('scheduledFlight', 'deletedAt')
+    })
+
+    it.each([
+      ['deleteFlight', (id: number) => deleteFlight(db, id, true)],
+      ['abandonFlight', (id: number) => abandonFlight(db, id)]
+    ])('%s: the flight, its landing and its receipt', (name, remove) => {
+      const own = plane()
+      const { id } = trip(own.id)
+      startFlight(db, id, 5000)
+      completeFlight(db, id, 3000)
+      createLanding(db, { flightId: id, ...LANDING })
+      addInvoicesForFlight(db, id, [RECEIPT])
+      stampAhead('flight', 'landing', 'flightInvoice', 'aircraft')
+
+      remove(id)
+
+      expectLater('flight', 'deletedAt')
+      expectLater('landing', 'deletedAt')
+      expectLater('flightInvoice')
+      // Only the delete that was asked to puts the aircraft back.
+      if (name === 'deleteFlight') expectLater('aircraft', 'currentIcao')
+    })
+
+    it('updateScheduledFlight, linkScheduledFlightToFlight and deleteScheduledFlight', () => {
+      const own = plane()
+      const planned = rota(own.id)
+      const { id } = trip(own.id)
+
+      stampAhead('scheduledFlight')
+      updateScheduledFlight(db, { id: planned.id, arrIcao: 'EGPH' })
+      expectLater('scheduledFlight', 'arrIcao')
+
+      stampAhead('scheduledFlight')
+      expect(linkScheduledFlightToFlight(db, planned.uuid, uuidOf('flight', id))).toBe(true)
+      expectLater('scheduledFlight', 'flightUuid')
+
+      stampAhead('scheduledFlight')
+      deleteScheduledFlight(db, planned.id)
+      expectLater('scheduledFlight', 'deletedAt')
+    })
+
+    it('updateAirline', () => {
+      const own = company()
+      stampAhead('airline')
+
+      updateAirline(db, { id: own.id, name: 'Renamed Air' })
+
+      expectLater('airline')
+    })
+
+    it.each([
+      ['keeping its aircraft', true],
+      ['retiring its aircraft', false]
+    ])(
+      'deleteAirline, %s: the airline, the aircraft and their scheduled flights',
+      (_name, keepAircraftActive) => {
+        const own = company()
+        const flown = createAircraft(db, { registration: 'G-ABCD', icaoType: 'A320', airlineId: own.id })
+        rota(flown.id)
+        stampAhead('airline', 'aircraft', 'scheduledFlight')
+
+        deleteAirline(db, own.id, { keepAircraftActive })
+
+        expectLater('airline')
+        expectLater('aircraft', 'airlineId')
+        expectLater('scheduledFlight', 'deletedAt')
+      }
+    )
+
+    it('a GSX routine saved again, and deleted', () => {
+      const routine = { id: 'own-1', name: 'Mine' } as unknown as Parameters<typeof saveOwnRoutine>[1]
+      saveOwnRoutine(db, routine)
+      stampAhead('gsxRoutine')
+      saveOwnRoutine(db, { ...routine, name: 'Mine too' })
+      expectLater('gsxRoutine')
+
+      stampAhead('gsxRoutine')
+      deleteOwnRoutine(db, 'own-1')
+      expectLater('gsxRoutine')
+    })
+
+    it('a landing written again, and scored again', () => {
+      const { id } = trip(plane().id)
+      createLanding(db, { flightId: id, ...LANDING })
+      stampAhead('landing')
+      createLanding(db, { flightId: id, ...LANDING, gForce: 1.5 })
+      expectLater('landing', 'gForce')
+
+      db.update(landing).set({ scoreJson: null, updatedAt: AHEAD }).run()
+      expect(rescoreLandings(db)).toBe(1)
+      expectLater('landing', 'scoreJson')
+    })
+
+    it('a landing moved for a displaced threshold', () => {
+      const { id } = trip(plane().id)
+      db.insert(navdataRunway)
+        .values({
+          icao: 'ENBR',
+          ident: '17',
+          headingTrueDeg: 170.56,
+          lengthM: 2982.91,
+          widthM: 45.24,
+          surface: 4,
+          thresholdLat: 60.3066,
+          thresholdLon: 5.2137,
+          displacedThresholdM: 270,
+          source: 'sim-facility',
+          fetchedAt: '2026-10-12T10:19:46.706Z'
+        })
+        .run()
+      createLanding(db, {
+        flightId: id,
+        ...LANDING,
+        icao: 'ENBR',
+        runwayIdent: '17',
+        distanceFromThresholdM: 730,
+        runwaySource: 'sim'
+      })
+      stampAhead('landing')
+
+      expect(correctLandingsForDisplacedThresholds(db, 'ENBR')).toBe(1)
+
+      expectLater('landing', 'runway')
     })
   })
 
