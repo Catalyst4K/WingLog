@@ -13,6 +13,7 @@ import { formatFlightLength } from '../track-times'
 import { msToFpm, msToKt } from '../units'
 import { formatDay } from '../format-day'
 import { runAsync } from '../report-error'
+import { useDataChanged } from '../app/use-data-changed'
 
 /**
  * An airline's logo and name.
@@ -141,12 +142,14 @@ export function LandingHistoryCard(props: {
   const times = useFlightTimes()
   const [landings, setLandings] = useState<AircraftLanding[]>([])
 
-  useEffect(() => {
+  const load = (): void =>
     runAsync(
       'FleetView fleetListLandings',
       winglogApi().fleetListLandings(props.aircraftId).then(setLandings)
     )
-  }, [props.aircraftId])
+  useEffect(load, [props.aircraftId])
+  // A score can arrive while the page is open (worked out here, or synced from the sim PC).
+  useDataChanged(load)
 
   return (
     <section aria-label={t('fleetView.landingHistory.cardTitle')}>

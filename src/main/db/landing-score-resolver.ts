@@ -1,41 +1,22 @@
 /**
- * Scores stored landings: each landing with its aircraft's wake category and its runway end, run
- * through the shared scoring maths (src/shared/landing-score.ts).
+ * Scores one landing: its measurements, its runway and its aircraft's wake category, run through the shared scoring maths
+ * (src/shared/landing-score.ts). Also the Logbook's one score per flight, read from what each landing keeps.
  */
-import type {
-  Landing,
-  LandingScoreCategory,
-  LandingScoreCategoryKey,
-  LandingScoreResult,
-  LandingScoreSummary
-} from '@shared/ipc'
+import type { Landing, LandingScoreCategory, LandingScoreResult, LandingScoreSummary } from '@shared/ipc'
 import {
   classifyLanding,
   computeLandingScore,
   deriveLandingThresholds,
+  LANDING_SCORE_CATEGORY_KEYS,
   type LandingScoreBreakdown,
-  type LandingScoreInputs
+  type LandingScoreInputs,
+  type WakeCategory
 } from '@shared/landing-score'
-import { getWakeCategory } from '../aircraft-lookup/icao-types'
 import { FALLBACK_LATERAL_TOLERANCE_M } from '../airports/runway-lookup'
-import { runwayEndForLanding } from './landing-runway'
-import { getAircraftById } from './aircraft-repo'
 import type { WingLogDb } from './client'
 import { listCompletedFlights } from './flight-repo'
-import { listLiveLandings } from './landing-repo'
-
-// Order matches the landing card's own field order (touchdown rate, G-force, pitch, bank,
-// crab, then the two runway-dependent inputs) — the breakdown popup and the card's warning
-// icons both read top-to-bottom the same way the raw fields already do.
-const CATEGORY_LABELS: Record<LandingScoreCategoryKey, string> = {
-  verticalSpeed: 'Vertical speed',
-  gForce: 'G-force',
-  pitch: 'Pitch',
-  bank: 'Bank',
-  crab: 'Crab',
-  distanceFromAimingPoint: 'Distance from aiming point',
-  centrelineOffset: 'Centreline offset'
-}
+import { parseKeptScore, type ScoringRunway } from './kept-landing-score'
+import { listLiveLandings, type StoredLanding } from './landing-repo'
 
 /**
  * The breakdown as the categories the breakdown popup lists.
@@ -44,20 +25,10 @@ const CATEGORY_LABELS: Record<LandingScoreCategoryKey, string> = {
  * @returns One entry per category, in the landing card's order.
  */
 function toCategories(breakdown: LandingScoreBreakdown): LandingScoreCategory[] {
-  const keys: LandingScoreCategoryKey[] = [
-    'verticalSpeed',
-    'gForce',
-    'pitch',
-    'bank',
-    'crab',
-    'distanceFromAimingPoint',
-    'centrelineOffset'
-  ]
-  return keys.map((key) => {
+  return LANDING_SCORE_CATEGORY_KEYS.map((key) => {
     const detail = breakdown.details[key]
     return {
       key,
-      label: CATEGORY_LABELS[key],
       score: breakdown.inputs[key],
       ideal: detail?.ideal ?? null,
       tolerance: detail?.tolerance ?? null,
@@ -69,33 +40,24 @@ function toCategories(breakdown: LandingScoreBreakdown): LandingScoreCategory[] 
 }
 
 /**
- * Assembles a stored landing's real, already-vendored context (the aircraft's wake
- * category, and its runway end for the aiming-point/centreline inputs) into
- * computeLandingScore's inputs, and pairs that with the derived firm/hard classification —
- * see landing-score.ts and docs/decisions.md for the design this implements.
- * `icaoType` is the owning aircraft's `icao_type` — null only for a landing whose aircraft
- * has since been deleted (a genuine, if rare, orphan), in which case the score falls back
- * to the M baseline like any other unrecognised type.
+ * Assembles a landing's context (the aircraft's wake category, and its runway for the aiming-point and centreline inputs) into
+ * computeLandingScore's inputs, and pairs that with the firm/hard classification: see landing-score.ts and docs/decisions.md for the
+ * design this implements. An unknown wake category (an unrecognised type, or an aircraft since deleted) scores against the M baseline.
  *
- * @param db The database, for the sim's cached runways.
  * @param landingRecord The landing.
- * @param arrIcao The airport it was at.
- * @param icaoType The aircraft's ICAO type, or null.
+ * @param runway The runway it is judged against, or null.
+ * @param category The aircraft's wake category, or null.
  * @returns The score (floored at 0), firm or hard, and the categories.
  */
 export function resolveLandingScore(
-  db: WingLogDb,
-  landingRecord: Landing,
-  arrIcao: string,
-  icaoType: string | null
+  landingRecord: Omit<Landing, 'id'>,
+  runway: ScoringRunway | null,
+  category: WakeCategory | null
 ): LandingScoreResult {
-  const category = icaoType ? getWakeCategory(icaoType) : null
-  const runwayEnd = runwayEndForLanding(db, landingRecord, arrIcao)
-
-  const aimingPointToleranceM = runwayEnd?.aimingPointDistanceM ?? null
-  const centrelineToleranceM = runwayEnd
-    ? runwayEnd.widthM !== null
-      ? runwayEnd.widthM / 2
+  const aimingPointToleranceM = runway?.aimingPointDistanceM ?? null
+  const centrelineToleranceM = runway
+    ? runway.widthM !== null
+      ? runway.widthM / 2
       : FALLBACK_LATERAL_TOLERANCE_M
     : null
 
@@ -110,7 +72,7 @@ export function resolveLandingScore(
       landingRecord.distanceFromThresholdM !== null && aimingPointToleranceM !== null
         ? landingRecord.distanceFromThresholdM - aimingPointToleranceM
         : null,
-    runwayLengthM: landingRecord.distanceFromThresholdM !== null ? (runwayEnd?.lengthM ?? null) : null,
+    runwayLengthM: landingRecord.distanceFromThresholdM !== null ? (runway?.lengthM ?? null) : null,
     aimingPointDistanceM: landingRecord.distanceFromThresholdM !== null ? aimingPointToleranceM : null,
     centrelineOffsetM: landingRecord.centrelineOffsetM,
     centrelineToleranceM: landingRecord.centrelineOffsetM !== null ? centrelineToleranceM : null
@@ -130,53 +92,28 @@ export function resolveLandingScore(
 }
 
 /**
- * Logbook's list-view score column (docs/plans/landing-scoring.md's "Logbook UI" section)
- * — one summary per completed flight that actually has a landing row; a CSV-imported
- * flight or one tracked before landing capture shipped simply isn't in the result, so the
- * list shows "—" for those rather than a fabricated score. Deliberately not one query with
- * every join inlined — completed-flights-with-a-landing is a small, bounded set, and
- * reusing the existing repo functions here keeps this in step with them automatically.
+ * Logbook's list-view score column (docs/plans/landing-scoring.md's "Logbook UI" section): one summary per completed flight that has a
+ * landing; a CSV-imported flight or one tracked before landing capture simply isn't in the result, so the list shows "—" for those.
  *
- * Scores against the *final* touchdown (winglog-backend's docs/plans/
- * multiple-landings.md) — the one that ended the flight, matching LandingCard's own
- * default — with `landingCount` alongside it so the list can show a "×3" badge for a flight
- * with several without a second round trip.
+ * The score is the *final* touchdown's kept one (winglog-backend's docs/plans/multiple-landings.md), null while the sim PC has not worked
+ * it out, with `landingCount` alongside it so the list can show a "×3" badge without a second round trip.
  *
  * @param db The database.
  * @returns One summary per completed flight that has a landing.
  */
 export function getLandingScoresForCompletedFlights(db: WingLogDb): LandingScoreSummary[] {
-  const icaoTypeByAircraftId = new Map<number, string | null>()
-  const summaries: LandingScoreSummary[] = []
-
   // One query for every landing, grouped here, rather than one query per flight.
-  const landingsByFlight = new Map<number, Landing[]>()
+  const landingsByFlight = new Map<number, StoredLanding[]>()
   for (const l of listLiveLandings(db)) {
     const list = landingsByFlight.get(l.flightId)
     if (list) list.push(l)
     else landingsByFlight.set(l.flightId, [l])
   }
 
-  for (const f of listCompletedFlights(db)) {
-    const landings = landingsByFlight.get(f.id) ?? []
-    if (landings.length === 0) continue
-    const finalLanding = landings[landings.length - 1]
-
-    // A free flight tracked with no fleet aircraft has no aircraftId to look up — its own
-    // simIcaoType (the sim-reported type, recorded at free-flight start) stands in instead.
-    let icaoType: string | null
-    if (f.aircraftId != null) {
-      if (!icaoTypeByAircraftId.has(f.aircraftId)) {
-        icaoTypeByAircraftId.set(f.aircraftId, getAircraftById(db, f.aircraftId)?.icaoType ?? null)
-      }
-      icaoType = icaoTypeByAircraftId.get(f.aircraftId) ?? null
-    } else {
-      icaoType = f.simIcaoType
-    }
-    const icao = finalLanding.icao ?? f.arrIcao
-    const { score } = resolveLandingScore(db, finalLanding, icao, icaoType)
-    summaries.push({ flightId: f.id, score, landingCount: landings.length })
-  }
-
-  return summaries
+  return listCompletedFlights(db).flatMap((f) => {
+    const landings = landingsByFlight.get(f.id)
+    if (!landings) return []
+    const final = parseKeptScore(landings[landings.length - 1].scoreJson)
+    return [{ flightId: f.id, score: final?.result.score ?? null, landingCount: landings.length }]
+  })
 }

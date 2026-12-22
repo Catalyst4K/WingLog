@@ -1,12 +1,22 @@
 {
   "landingScoreBreakdown": {
     "title": "Desglose de la puntuación de aterrizaje — {{score}}/100",
-    "whatsIdealFor": "¿Qué es ideal para {{label}}?",
+    "whatsIdealFor": "{{label}}: ¿qué es lo ideal?",
     "outOfTen": " / 10",
     "dangerousBanner_one": "Límite seguro superado: {{list}} — ya se ha incluido arriba una penalización de {{penalty}} punto.",
     "dangerousBanner_other": "Límite seguro superado: {{list}} — ya se ha incluido arriba una penalización de {{penalty}} puntos.",
     "dangerousBanner_many": "Límite seguro superado: {{list}} — ya se ha incluido arriba una penalización de {{penalty}} puntos.",
     "dangerousBadge": "Peligroso (-{{penalty}})",
+    "notAvailable": "N/D",
+    "category": {
+      "verticalSpeed": "Velocidad vertical",
+      "gForce": "Fuerza G",
+      "pitch": "Cabeceo",
+      "bank": "Alabeo",
+      "crab": "Cangrejo",
+      "distanceFromAimingPoint": "Distancia al punto de visada",
+      "centrelineOffset": "Desviación del eje de pista"
+    },
     "tolerance": {
       "noRunway": "No disponible para este aterrizaje: no se identificó la pista.",
       "verticalSpeed": "Valor óptimo: {{ideal}} fpm para la categoría de estela de esta aeronave. Una toma más suave apenas penaliza; la puntuación solo llega a 0 si es demasiado dura, a {{zero}} fpm.",
@@ -1038,7 +1048,8 @@
       "scoreBreakdown": "Desglose de la puntuación",
       "outOf": "de 100",
       "pitchBankCrab": "Cabeceo · alabeo · cangrejo",
-      "touchdownPoint": "Punto de toma"
+      "touchdownPoint": "Punto de toma",
+      "notScoredYet": "Aún sin puntuar"
     },
     "deleteFlightConfirmTitle": "¿Eliminar este vuelo?",
     "deleteFlightConfirmDescription_one": "Su trayectoria ({{count}} punto), el informe de aterrizaje y los recibos de servicios en tierra se eliminarán también. Esto no se puede deshacer.",

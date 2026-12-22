@@ -6,6 +6,16 @@
     "dangerousBanner_one": "Safe limit exceeded: {{list}} — a {{penalty}}-point penalty is already included above.",
     "dangerousBanner_other": "Safe limit exceeded: {{list}} — a {{penalty}}-point penalty is already included above.",
     "dangerousBadge": "Dangerous (-{{penalty}})",
+    "notAvailable": "N/A",
+    "category": {
+      "verticalSpeed": "Vertical speed",
+      "gForce": "G-force",
+      "pitch": "Pitch",
+      "bank": "Bank",
+      "crab": "Crab",
+      "distanceFromAimingPoint": "Distance from aiming point",
+      "centrelineOffset": "Centreline offset"
+    },
     "tolerance": {
       "noRunway": "Not available for this landing — no matched runway.",
       "verticalSpeed": "Sweet spot: {{ideal}} fpm for this aircraft's wake category. A softer touchdown is barely penalized — score only reaches 0 if too firm, at {{zero}} fpm.",
@@ -1035,7 +1045,8 @@
       "scoreBreakdown": "Score breakdown",
       "outOf": "of 100",
       "pitchBankCrab": "Pitch · bank · crab",
-      "touchdownPoint": "Touchdown point"
+      "touchdownPoint": "Touchdown point",
+      "notScoredYet": "Not scored yet"
     },
     "deleteFlightConfirmTitle": "Delete this flight?",
     "deleteFlightConfirmDescription_one": "Its track ({{count}} point), landing report and ground-service invoices go with it. This cannot be undone.",

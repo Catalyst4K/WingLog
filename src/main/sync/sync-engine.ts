@@ -32,7 +32,7 @@ import {
 } from '../db/flight-repo'
 import { normaliseFieldTimes } from '../db/field-merge'
 import { fieldUnits, type MergedTable } from '../db/field-units'
-import { hasLandingUnderOtherUuid, upsertLandingByUuid } from '../db/landing-repo'
+import { adoptLandingScore, hasLandingUnderOtherUuid, upsertLandingByUuid } from '../db/landing-repo'
 import { markOrigin } from '../db/sync-change-repo'
 import { deferRow } from '../db/sync-deferred-repo'
 import { checkedPeerTime, isoSendTime, isPeerTimeAhead } from '../db/sync-rows'
@@ -442,7 +442,11 @@ function applyLanding(db: WingLogDb, row: SyncRow): ApplyResult {
   const flightId = getFlightIdByUuid(db, resolveFlightUuid(db, data.flightUuid))
   if (flightId === undefined) return { ok: false, error: `unknown flight ${data.flightUuid}` }
   // The flight is one that both devices already had: a landing it already has under another uuid is the same touchdown.
-  if (hasLandingUnderOtherUuid(db, flightId, typeof data.seq === 'number' ? data.seq : 1, row.uuid)) {
+  const seq = typeof data.seq === 'number' ? data.seq : 1
+  if (hasLandingUnderOtherUuid(db, flightId, seq, row.uuid)) {
+    if (data.deletedAt == null) {
+      adoptLandingScore(db, flightId, seq, { updatedAt: row.updatedAt, scoreJson: data.scoreJson })
+    }
     return { ok: true, applied: false, uuid: row.uuid }
   }
   const checked = validateSyncFields(landing, data, ['flightId'])

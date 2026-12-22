@@ -178,11 +178,10 @@ describe('landing repo', () => {
       expect(rows[0].touchdownTsUtc).toBe('2026-09-06T12:00:00.000Z')
       expect(rows[0].aircraftRegistration).toBe('G-WXYZ')
       expect(rows[0].flightNumber).toBe('BA200')
-      expect(rows[0].icaoType).toBe('B738')
       expect(rows[1].aircraftRegistration).toBe('G-ABCD')
     })
 
-    it("falls back to the flight's own sim-reported registration/type for a free flight tracked with no fleet aircraft", () => {
+    it("falls back to the flight's own sim-reported registration for a free flight tracked with no fleet aircraft", () => {
       const freeFlight = createFreeFlight(db, {
         aircraftId: null,
         simRegistration: 'G-TEST',
@@ -196,7 +195,6 @@ describe('landing repo', () => {
 
       const row = listAllLandings(db).find((r) => r.flightId === freeFlight.id)
       expect(row?.aircraftRegistration).toBe('G-TEST')
-      expect(row?.icaoType).toBe('C172')
     })
 
     it('returns every landing for a flight with several, not just the last one', () => {

@@ -92,4 +92,15 @@ describe('validateSyncFields', () => {
       error: 'invalid flight data: ofpJson is too long'
     })
   })
+
+  // A landing's score is worked out from the rest of the row, so a bad one must not cost the landing.
+  it.each([
+    ['too long', 'x'.repeat(16 * 1024 + 1)],
+    ['not text', 87]
+  ])('leaves out a landing score that is %s and keeps the row', (_what, scoreJson) => {
+    expect(validateSyncFields(landing, { gForce: 1.4, scoreJson })).toEqual({
+      ok: true,
+      fields: { gForce: 1.4 }
+    })
+  })
 })

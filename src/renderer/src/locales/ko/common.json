@@ -5,6 +5,16 @@
     "outOfTen": " / 10",
     "dangerousBanner_other": "안전 한계 초과: {{list}}. 위 점수에 {{penalty}}점 감점이 반영되었습니다.",
     "dangerousBadge": "위험(-{{penalty}})",
+    "notAvailable": "N/A",
+    "category": {
+      "verticalSpeed": "수직 속도",
+      "gForce": "하중 배수",
+      "pitch": "피치",
+      "bank": "뱅크",
+      "crab": "크랩각",
+      "distanceFromAimingPoint": "조준점으로부터의 거리",
+      "centrelineOffset": "중심선 이탈"
+    },
     "tolerance": {
       "noRunway": "이 착륙에는 제공되지 않습니다. 확인된 활주로가 없습니다.",
       "verticalSpeed": "최적값: 이 항공기의 후류 등급 기준 {{ideal}} fpm. 더 부드러운 접지는 거의 감점되지 않으며, 너무 강한 경우에만 {{zero}} fpm에서 0점이 됩니다.",
@@ -1025,7 +1035,8 @@
       "scoreBreakdown": "점수 상세",
       "outOf": "/ 100",
       "pitchBankCrab": "피치 · 뱅크 · 크랩각",
-      "touchdownPoint": "접지 지점"
+      "touchdownPoint": "접지 지점",
+      "notScoredYet": "아직 채점되지 않음"
     },
     "deleteFlightConfirmTitle": "이 비행을 삭제할까요?",
     "deleteFlightConfirmDescription_other": "항적({{count}}개 지점), 착륙 보고서와 지상 조업 청구서도 삭제됩니다. 되돌릴 수 없습니다.",

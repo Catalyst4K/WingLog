@@ -103,13 +103,15 @@ export class SimFacilitiesProvider implements NavdataProvider {
    * @param signature What the sim's navigation data is. The default says nothing is known (the calendar alone), so a test never reads
    *   the machine's own Community folder; the app passes the real reader.
    * @param onWrite Called after a flight's landings are corrected here, so a twin and the cloud hear of it (`scheduleBackgroundSync`).
+   * @param isSimPc Whether this computer is the sim PC, the only one that works a corrected landing's score out again.
    */
   constructor(
     private readonly db: WingLogDb,
     private readonly openSimConnect: OpenSimConnect = defaultOpen,
     private readonly now: () => Date = () => new Date(),
     private readonly signature: () => NavdataSignature = () => ({ source: 'default' }),
-    private readonly onWrite: () => void = () => undefined
+    private readonly onWrite: () => void = () => undefined,
+    private readonly isSimPc: boolean = true
   ) {}
 
   /**
@@ -191,7 +193,7 @@ export class SimFacilitiesProvider implements NavdataProvider {
       const firstWithThresholds = runwaysLackDisplacedThresholds(this.db, icao)
       replaceAirportNavdata(this.db, icao, fetched, this.now().toISOString())
       if (firstWithThresholds) {
-        const corrected = correctLandingsForDisplacedThresholds(this.db, icao)
+        const corrected = correctLandingsForDisplacedThresholds(this.db, icao, this.isSimPc)
         if (corrected > 0) {
           logger.info(`[navdata] ${icao}: ${corrected} landing(s) corrected for displaced thresholds`)
           this.onWrite()

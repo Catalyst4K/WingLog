@@ -6,6 +6,7 @@
 
 import { and, eq, isNotNull, isNull } from 'drizzle-orm'
 import type { WingLogDb } from './client'
+import { scoreToKeep, scoringFlight } from './landing-score-store'
 import { listCachedRunways } from './navdata-repo'
 import { landing } from './schema'
 
@@ -16,9 +17,10 @@ import { landing } from './schema'
  *
  * @param db The database.
  * @param icao The airport whose runways were just fetched.
+ * @param isSimPc Whether this computer is the sim PC, which also works each corrected landing's score out again, in the same write.
  * @returns How many landings were corrected.
  */
-export function correctLandingsForDisplacedThresholds(db: WingLogDb, icao: string): number {
+export function correctLandingsForDisplacedThresholds(db: WingLogDb, icao: string, isSimPc = true): number {
   const displacedByIdent = new Map(
     listCachedRunways(db, icao).map((runway) => [runway.ident, runway.displacedThresholdM ?? 0])
   )
@@ -39,9 +41,15 @@ export function correctLandingsForDisplacedThresholds(db: WingLogDb, icao: strin
   for (const row of rows) {
     const displaced = displacedByIdent.get(row.runwayIdent ?? '') ?? 0
     if (displaced <= 0 || row.distanceFromThresholdM === null) continue
+    const distanceFromThresholdM = row.distanceFromThresholdM - displaced
+    const context = isSimPc ? scoringFlight(db, row.flightId) : null
+    const scoreJson = context
+      ? scoreToKeep(db, { ...row, distanceFromThresholdM }, context, row.scoreJson)
+      : null
     db.update(landing)
       .set({
-        distanceFromThresholdM: row.distanceFromThresholdM - displaced,
+        distanceFromThresholdM,
+        ...(scoreJson === null ? {} : { scoreJson }),
         updatedAt: new Date().toISOString()
       })
       .where(eq(landing.id, row.id))

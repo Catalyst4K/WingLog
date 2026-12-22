@@ -5,6 +5,16 @@
     "outOfTen": " / 10",
     "dangerousBanner_other": "安全限界を超過：{{list}}。上のスコアには {{penalty}} 点の減点が反映されています。",
     "dangerousBadge": "危険（-{{penalty}}）",
+    "notAvailable": "N/A",
+    "category": {
+      "verticalSpeed": "昇降率",
+      "gForce": "荷重倍数",
+      "pitch": "ピッチ",
+      "bank": "バンク",
+      "crab": "クラブ角",
+      "distanceFromAimingPoint": "目標点からの距離",
+      "centrelineOffset": "中心線からのずれ"
+    },
     "tolerance": {
       "noRunway": "この着陸では使えません。滑走路が特定できていません。",
       "verticalSpeed": "理想値：この機体の後方乱気流区分では {{ideal}} fpm。これより柔らかい接地はほとんど減点されません。硬すぎる場合のみ、{{zero}} fpm で0点になります。",
@@ -1025,7 +1035,8 @@
       "scoreBreakdown": "スコア内訳",
       "outOf": "/ 100",
       "pitchBankCrab": "ピッチ・バンク・クラブ角",
-      "touchdownPoint": "接地点"
+      "touchdownPoint": "接地点",
+      "notScoredYet": "未採点"
     },
     "deleteFlightConfirmTitle": "このフライトを削除しますか？",
     "deleteFlightConfirmDescription_other": "航跡（{{count}} 地点）、着陸レポート、地上支援の請求書も削除されます。取り消せません。",

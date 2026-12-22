@@ -301,16 +301,6 @@ function makeLandingListRow(overrides: Partial<LandingListRow> = {}): LandingLis
   }
 }
 
-const CATEGORY_LABELS: Record<LandingScoreCategoryKey, string> = {
-  verticalSpeed: 'Vertical speed',
-  gForce: 'G-force',
-  pitch: 'Pitch',
-  bank: 'Bank',
-  crab: 'Crab',
-  distanceFromAimingPoint: 'Distance from aiming point',
-  centrelineOffset: 'Centreline offset'
-}
-
 function makeCategories(
   overrides: Partial<Record<LandingScoreCategoryKey, number | null>> = {}
 ): LandingScoreCategory[] {
@@ -326,7 +316,6 @@ function makeCategories(
   }
   return (Object.keys(scores) as LandingScoreCategoryKey[]).map((key) => ({
     key,
-    label: CATEGORY_LABELS[key],
     score: scores[key],
     ideal: scores[key] === null ? null : 0,
     tolerance: scores[key] === null ? null : 10,
@@ -985,16 +974,44 @@ describe('LandingCard', () => {
     await waitFor(() => expect(container).toBeEmptyDOMElement())
   })
 
-  it('shows a dash for the score while none/hard badge is absent for a "none" severity landing', async () => {
+  // Only the sim PC works a score out, so a landing can be here before its score is (a client, or an older sim PC).
+  it('says a landing is not scored yet, with no badge, breakdown or runway drawing', async () => {
     setWinglog({
       logbookListLandings: vi.fn().mockResolvedValue([makeLandingWithDetails()])
     })
     render(<LandingCard flightId={1} landingDistanceUnit="ft" />)
 
-    await screen.findByText('Touchdown rate')
-    expect(screen.getByText('—')).toBeInTheDocument()
+    expect(await screen.findByText('Not scored yet')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Score breakdown' })).not.toBeInTheDocument()
+    expect(screen.queryByText('of 100')).not.toBeInTheDocument()
     expect(screen.queryByText('Firm')).not.toBeInTheDocument()
     expect(screen.queryByText('Hard')).not.toBeInTheDocument()
+  })
+
+  it('reads the landings again when data changes, staying on the landing picked', async () => {
+    const listeners: (() => void)[] = []
+    const landings = (first: number | null): LandingWithDetails[] => [
+      makeLandingWithDetails({
+        id: 1,
+        seq: 1,
+        verticalSpeedMs: -0.5,
+        score: first === null ? null : { score: first, severity: 'none', categories: makeCategories() }
+      }),
+      makeLandingWithDetails({ id: 2, seq: 2, verticalSpeedMs: -3.5 })
+    ]
+    const list = vi.fn().mockResolvedValueOnce(landings(null)).mockResolvedValue(landings(64))
+    setWinglog({
+      logbookListLandings: list,
+      onDataChanged: vi.fn((listener: () => void) => (listeners.push(listener), () => {}))
+    })
+    const user = userEvent.setup()
+    render(<LandingCard flightId={1} landingDistanceUnit="ft" />)
+    await user.click(await screen.findByRole('tab', { name: 'EGKK 1' }))
+
+    act(() => listeners.forEach((listener) => listener()))
+
+    expect(await screen.findByText('64')).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'EGKK 1' })).toHaveAttribute('aria-selected', 'true')
   })
 
   it('shows a warning icon next to a field whose own category scored badly, not next to a good one', async () => {

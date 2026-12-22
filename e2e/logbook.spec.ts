@@ -323,6 +323,15 @@ test('browses to a completed flight, sees its landing/track detail, and deletes 
     await expect(window.getByText('Touchdown rate')).toBeVisible()
     await expect(window.getByRole('heading', { name: /Landing · .* 23R/ })).toBeVisible()
 
+    // The score kept on the landing when it was captured (landing-score-on-row.md), and its breakdown.
+    const card = window.getByRole('region', { name: 'Landing', exact: true })
+    await expect(card.getByText('of 100')).toBeVisible()
+    await expect(card.getByText('Not scored yet')).toHaveCount(0)
+    await card.getByRole('button', { name: 'Score breakdown' }).click()
+    await expect(window.getByRole('dialog').getByText('Vertical speed', { exact: true })).toBeVisible()
+    await window.keyboard.press('Escape')
+    await expect(window.getByRole('dialog')).toHaveCount(0)
+
     // "Fill gaps from the flight plan": the seeded flight has no OFP, so the app says there is no route to follow
     // (the gap logic itself is unit-tested against flight 239's real route).
     // The three track tools sit behind one Track tools menu (v2).

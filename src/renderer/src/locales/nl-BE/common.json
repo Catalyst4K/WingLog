@@ -1,11 +1,21 @@
 {
   "landingScoreBreakdown": {
     "title": "Landingsscore in detail — {{score}}/100",
-    "whatsIdealFor": "Wat is ideaal voor {{label}}?",
+    "whatsIdealFor": "{{label}}: wat is ideaal?",
     "outOfTen": " / 10",
     "dangerousBanner_one": "Veiligheidslimiet overschreden: {{list}}. De bovenstaande score is al verlaagd met {{penalty}} punt.",
     "dangerousBanner_other": "Veiligheidslimiet overschreden: {{list}}. Er zijn hierboven al {{penalty}} punten afgetrokken.",
     "dangerousBadge": "Gevaarlijk (-{{penalty}})",
+    "notAvailable": "N.v.t.",
+    "category": {
+      "verticalSpeed": "Verticale snelheid",
+      "gForce": "G-kracht",
+      "pitch": "Neusstand",
+      "bank": "Dwarshelling",
+      "crab": "Opstuurhoek",
+      "distanceFromAimingPoint": "Afstand tot het richtpunt",
+      "centrelineOffset": "Afwijking van de hartlijn"
+    },
     "tolerance": {
       "noRunway": "Niet beschikbaar voor deze landing: geen baan herkend.",
       "verticalSpeed": "Ideale waarde: {{ideal}} fpm voor de zogturbulentiecategorie van dit toestel. Een zachtere touchdown kost nauwelijks punten; de score wordt pas 0 bij een te harde landing van {{zero}} fpm.",
@@ -1035,7 +1045,8 @@
       "scoreBreakdown": "Scoreopbouw",
       "outOf": "van 100",
       "pitchBankCrab": "Neusstand · dwarshelling · opstuurhoek",
-      "touchdownPoint": "Raakpunt"
+      "touchdownPoint": "Raakpunt",
+      "notScoredYet": "Nog niet beoordeeld"
     },
     "deleteFlightConfirmTitle": "Deze vlucht verwijderen?",
     "deleteFlightConfirmDescription_one": "Ook het vliegspoor ({{count}} punt), het landingsrapport en de facturen voor grondafhandeling worden verwijderd. Dit kan niet ongedaan worden gemaakt.",

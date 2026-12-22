@@ -16,6 +16,7 @@ import { isCategoryBad } from '../landing-score-ui'
 import { TouchdownDiagram } from '../TouchdownDiagram'
 import { formatCentrelineOffset, formatPitchDeg, formatRunwayDistance, msToFpm, msToKt } from '../units'
 import { runAsync } from '../report-error'
+import { useDataChanged } from '../app/use-data-changed'
 import { DETAIL_GRID_CLASS, DetailField } from './DetailField'
 import { SectionHeading } from '@/components/SectionHeading'
 import { formatNumber } from '../app-locale'
@@ -185,19 +186,23 @@ export function LandingCard(props: {
   // previous flight's selected index against the new one's (possibly shorter) list.
   const [selectedIndex, setSelectedIndex] = useState(0)
 
-  useEffect(() => {
+  const load = (onLoaded: (result: LandingWithDetails[]) => void): void =>
     runAsync(
       'LogbookView logbookListLandings',
-      winglogApi()
-        .logbookListLandings(props.flightId)
-        .then((result) => {
-          setLandings(result)
-          // Defaults to the final touchdown — the one that ended the flight — matching
-          // Logbook's own flights-list score column.
-          setSelectedIndex(Math.max(0, result.length - 1))
-        })
+      winglogApi().logbookListLandings(props.flightId).then(onLoaded)
     )
+
+  useEffect(() => {
+    load((result) => {
+      setLandings(result)
+      // Defaults to the final touchdown — the one that ended the flight — matching
+      // Logbook's own flights-list score column.
+      setSelectedIndex(Math.max(0, result.length - 1))
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only another flight loads afresh; `load` is new each render
   }, [props.flightId])
+  // A score can arrive while the card is open (worked out here, or synced from the sim PC): the picked landing stays picked.
+  useDataChanged(() => load(setLandings))
 
   // Still loading — render a skeleton at roughly the card's final height rather than
   // nothing, so the layout doesn't jump once the fetch resolves.
@@ -257,7 +262,13 @@ export function LandingCard(props: {
       />
       <div className="flex items-baseline gap-3 pb-2.5">
         <span className="sr-only">{t('logbookView.landingCard.landingScore')}</span>
-        <span className="font-mono text-[44px] leading-none font-medium">{scoreResult?.score ?? '—'}</span>
+        {scoreResult ? (
+          <span className="font-mono text-[44px] leading-none font-medium">{scoreResult.score}</span>
+        ) : (
+          <span className="text-xl leading-[44px] text-muted-foreground">
+            {t('logbookView.landingCard.notScoredYet')}
+          </span>
+        )}
         {scoreResult && (
           <span className="flex items-center gap-2 text-sm text-muted-foreground">
             {t('logbookView.landingCard.outOf')}

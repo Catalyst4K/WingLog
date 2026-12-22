@@ -41,11 +41,12 @@ export function categoryScoreOutOf10(score: number): number {
 /**
  * A category's rating as shown in the breakdown.
  *
+ * @param t The translator.
  * @param score The category's 0-100 score, or null.
- * @returns The rating out of 10, or "N/A".
+ * @returns The rating out of 10, or the word for none.
  */
-export function formatCategoryScore(score: number | null): string {
-  return score === null ? 'N/A' : String(categoryScoreOutOf10(score))
+export function formatCategoryScore(t: TFunction, score: number | null): string {
+  return score === null ? t('landingScoreBreakdown.notAvailable') : String(categoryScoreOutOf10(score))
 }
 
 /**

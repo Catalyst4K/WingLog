@@ -6,6 +6,16 @@
     "dangerousBanner_one": "Sicherer Grenzwert überschritten: {{list}} — ein Abzug von {{penalty}} Punkt ist oben bereits enthalten.",
     "dangerousBanner_other": "Sicherer Grenzwert überschritten: {{list}} — ein Abzug von {{penalty}} Punkten ist oben bereits enthalten.",
     "dangerousBadge": "Gefährlich (-{{penalty}})",
+    "notAvailable": "k. A.",
+    "category": {
+      "verticalSpeed": "Vertikalgeschwindigkeit",
+      "gForce": "G-Kraft",
+      "pitch": "Nickwinkel",
+      "bank": "Querneigung",
+      "crab": "Vorhaltewinkel",
+      "distanceFromAimingPoint": "Abstand zum Zielpunkt",
+      "centrelineOffset": "Abweichung von der Mittellinie"
+    },
     "tolerance": {
       "noRunway": "Für diese Landung nicht verfügbar — keine Piste zugeordnet.",
       "verticalSpeed": "Idealwert: {{ideal}} fpm für die Wirbelschleppenkategorie dieses Flugzeugs. Ein weicheres Aufsetzen wird kaum abgewertet — 0 Punkte gibt es erst bei zu hartem Aufsetzen mit {{zero}} fpm.",
@@ -1035,7 +1045,8 @@
       "scoreBreakdown": "Bewertungsdetails",
       "outOf": "von 100",
       "pitchBankCrab": "Nick · Querneigung · Vorhaltewinkel",
-      "touchdownPoint": "Aufsetzpunkt"
+      "touchdownPoint": "Aufsetzpunkt",
+      "notScoredYet": "Noch nicht bewertet"
     },
     "deleteFlightConfirmTitle": "Diesen Flug löschen?",
     "deleteFlightConfirmDescription_one": "Die Flugspur ({{count}} Punkt), der Landungsbericht und die Bodenservice-Belege werden mit gelöscht. Dies kann nicht rückgängig gemacht werden.",

@@ -4,8 +4,10 @@ import { eq } from 'drizzle-orm'
 import { createDb, type WingLogDb } from './client'
 import { createAircraft } from './aircraft-repo'
 import { createFlight } from './flight-repo'
+import { parseKeptScore } from './kept-landing-score'
 import { correctLandingsForDisplacedThresholds } from './landing-displacement'
 import { createLanding, listLandingsByFlight, type NewLanding } from './landing-repo'
+import { rescoreLandings } from './landing-score-store'
 import { landing, navdataRunway } from './schema'
 
 // Bergen 17 as the sim has it (2026-10-17): the whole strip, with the displaced threshold the sim states, 270 m. Flight 242 touched
@@ -114,5 +116,26 @@ describe('correctLandingsForDisplacedThresholds', () => {
       .where(eq(landing.flightId, flightId))
       .run()
     expect(correctLandingsForDisplacedThresholds(db, 'ENBR')).toBe(0)
+  })
+
+  it('writes the score for the corrected distance in the same update as the distance', () => {
+    createLanding(db, landingAt(flightId, {}))
+    rescoreLandings(db)
+
+    correctLandingsForDisplacedThresholds(db, 'ENBR')
+
+    // Nothing left to score again: the score already belongs to the corrected distance.
+    expect(rescoreLandings(db)).toBe(0)
+    const stored = db.select().from(landing).get()!
+    expect(parseKeptScore(stored.scoreJson)!.runway!.displacedThresholdM).toBe(270)
+    expect(JSON.parse(stored.fieldTimes!).scoreJson).toBe(stored.updatedAt)
+  })
+
+  it('corrects the distance on a client and leaves its score to the sim PC', () => {
+    createLanding(db, landingAt(flightId, {}), '{"v":1,"score":55}')
+
+    expect(correctLandingsForDisplacedThresholds(db, 'ENBR', false)).toBe(1)
+
+    expect(db.select().from(landing).get()!.scoreJson).toBe('{"v":1,"score":55}')
   })
 })

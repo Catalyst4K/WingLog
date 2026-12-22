@@ -99,7 +99,7 @@ describe('SimFacilitiesProvider', () => {
       const onWrite = vi.fn()
       const provider = new SimFacilitiesProvider(db, openSimConnect, undefined, undefined, onWrite)
       await provider.refreshAirport('EGLL')
-      expect(correctLandingsForDisplacedThresholds).toHaveBeenCalledWith(db, 'EGLL')
+      expect(correctLandingsForDisplacedThresholds).toHaveBeenCalledWith(db, 'EGLL', true)
       expect(onWrite).toHaveBeenCalledTimes(1)
     })
 

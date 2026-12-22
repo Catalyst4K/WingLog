@@ -1266,6 +1266,27 @@ describe('FleetView', () => {
     })
   })
 
+  describe('LandingHistoryCard and kept scores', () => {
+    it('shows a dash for a landing not scored yet, and its score once data changes', async () => {
+      const listeners: (() => void)[] = []
+      setWinglog({
+        aircraftList: vi.fn().mockResolvedValue([makeAircraft()]),
+        fleetListLandings: vi
+          .fn()
+          .mockResolvedValueOnce([makeLanding({ score: null, severity: null })])
+          .mockResolvedValue([makeLanding({ score: 73 })]),
+        onDataChanged: vi.fn((listener: () => void) => (listeners.push(listener), () => {}))
+      })
+      render(<FleetView onOpenFlightInLogbook={vi.fn()} initialAircraftId={1} />)
+      const row = await screen.findByRole('button', { name: /27L/ })
+      expect(within(row).getByText('—')).toBeInTheDocument()
+
+      act(() => listeners.forEach((listener) => listener()))
+
+      expect(await screen.findByText('73')).toBeInTheDocument()
+    })
+  })
+
   describe('AircraftFlightsCard', () => {
     it('shows the empty state with no completed flights', async () => {
       setWinglog({ aircraftList: vi.fn().mockResolvedValue([makeAircraft()]) })

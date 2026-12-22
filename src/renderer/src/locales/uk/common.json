@@ -1,13 +1,23 @@
 {
   "landingScoreBreakdown": {
     "title": "Складові оцінки посадки — {{score}}/100",
-    "whatsIdealFor": "Яке значення оптимальне для {{label}}?",
+    "whatsIdealFor": "{{label}}: яке значення оптимальне?",
     "outOfTen": " / 10",
     "dangerousBanner_one": "Перевищено безпечну межу: {{list}}. В оцінці вище вже враховано штраф (−{{penalty}}).",
     "dangerousBanner_other": "Перевищено безпечну межу: {{list}}. В оцінці вище вже враховано штраф (−{{penalty}}).",
     "dangerousBanner_few": "Перевищено безпечну межу: {{list}}. В оцінці вище вже враховано штраф (−{{penalty}}).",
     "dangerousBanner_many": "Перевищено безпечну межу: {{list}}. В оцінці вище вже враховано штраф (−{{penalty}}).",
     "dangerousBadge": "Небезпечно (-{{penalty}})",
+    "notAvailable": "Н/Д",
+    "category": {
+      "verticalSpeed": "Вертикальна швидкість",
+      "gForce": "Перевантаження",
+      "pitch": "Тангаж",
+      "bank": "Крен",
+      "crab": "Кут зносу",
+      "distanceFromAimingPoint": "Відстань від точки прицілювання",
+      "centrelineOffset": "Відхилення від осьової лінії"
+    },
     "tolerance": {
       "noRunway": "Для цієї посадки недоступно: ЗПС не визначено.",
       "verticalSpeed": "Оптимум: {{ideal}} fpm для категорії супутного сліду цього літака. М’якше торкання майже не штрафується; оцінка падає до 0 лише за надто жорсткого — на {{zero}} fpm.",
@@ -1055,7 +1065,8 @@
       "scoreBreakdown": "Складові оцінки",
       "outOf": "зі 100",
       "pitchBankCrab": "Тангаж · крен · кут зносу",
-      "touchdownPoint": "Точка торкання"
+      "touchdownPoint": "Точка торкання",
+      "notScoredYet": "Ще не оцінено"
     },
     "deleteFlightConfirmTitle": "Видалити цей політ?",
     "deleteFlightConfirmDescription_one": "Трек ({{count}} точка), звіт про посадку й рахунки за наземне обслуговування також буде видалено. Цю дію не можна скасувати.",

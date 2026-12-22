@@ -21,11 +21,9 @@ import { getFleetStats, getLogbookStats } from '../db/flight-stats-repo'
 import { importLogbookCsv, importLogbookJson, exportLogbook } from '../db/logbook-import'
 import { listInvoicesForFlight } from '../db/flight-invoice-repo'
 import { extractOfpPdfUrl } from '../simbrief/ofp-pdf'
-import { getAircraftById } from '../db/aircraft-repo'
 import { listLandingsByFlight, listAllLandings } from '../db/landing-repo'
-import { toLandingRunway } from '../airports/runway-lookup'
-import { runwayEndForLanding } from '../db/landing-runway'
-import { resolveLandingScore, getLandingScoresForCompletedFlights } from '../db/landing-score-resolver'
+import { readLandingScore } from '../db/kept-landing-score'
+import { getLandingScoresForCompletedFlights } from '../db/landing-score-resolver'
 import { greatCircleWaypoints } from '../airports/airport-search'
 import { simplifyTrackPoints } from '../tracking/track-simplify'
 import { listTrackPoints } from '../db/track-point-repo'
@@ -99,32 +97,17 @@ export function registerLogbookHandlers(
     return true
   })
 
-  ipcMain.handle(IpcChannels.logbookListLandings, (_event, flightId: number) => {
-    const landingFlight = getFlight(db, flightId)
-    if (!landingFlight) return []
-    const icaoType =
-      landingFlight.aircraftId != null
-        ? (getAircraftById(db, landingFlight.aircraftId)?.icaoType ?? null)
-        : landingFlight.simIcaoType
-    return listLandingsByFlight(db, flightId).map((landingRecord) => {
-      // This touchdown's own resolved airport, falling back to the flight's filed
-      // arrival — same icao the capture itself narrowed the runway search by
-      // (TrackingController), so the read side can never disagree with what was
-      // actually measured.
-      const icao = landingRecord.icao ?? landingFlight.arrIcao
-      return {
-        ...landingRecord,
-        runway: toLandingRunway(runwayEndForLanding(db, landingRecord, icao)),
-        score: resolveLandingScore(db, landingRecord, icao, icaoType)
-      }
-    })
-  })
+  ipcMain.handle(IpcChannels.logbookListLandings, (_event, flightId: number) =>
+    listLandingsByFlight(db, flightId).map(({ scoreJson, ...landingRecord }) => ({
+      ...landingRecord,
+      ...readLandingScore(scoreJson)
+    }))
+  )
 
   ipcMain.handle(IpcChannels.logbookListAllLandings, () =>
-    listAllLandings(db).map(({ icaoType, ...row }) => {
-      const icao = row.icao ?? row.arrIcao
-      const { score, severity } = resolveLandingScore(db, row, icao, icaoType)
-      return { ...row, score, severity }
+    listAllLandings(db).map(({ scoreJson, ...row }) => {
+      const { score } = readLandingScore(scoreJson)
+      return { ...row, score: score?.score ?? null, severity: score?.severity ?? null }
     })
   )
 

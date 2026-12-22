@@ -7,6 +7,7 @@ import { and, asc, desc, eq, isNull, ne } from 'drizzle-orm'
 import type { AircraftLandingRow, Landing, NewLanding } from '@shared/ipc'
 import { aircraft, flight, landing } from './schema'
 import type { WingLogDb } from './client'
+import { keptScoreVersion, parseKeptScore } from './kept-landing-score'
 import { mergeUpsert, type MergeOutcome } from './merge-upsert'
 
 /**
@@ -43,6 +44,17 @@ function toLanding(row: typeof landing.$inferSelect): Landing {
   }
 }
 
+/** A landing with the score its row keeps (db/kept-landing-score.ts), which the screens are sent parsed, never as text. */
+export type StoredLanding = Landing & { scoreJson: string | null }
+
+/**
+ * @param row The `landing` row.
+ * @returns The landing with its kept score.
+ */
+function toStoredLanding(row: typeof landing.$inferSelect): StoredLanding {
+  return { ...toLanding(row), scoreJson: row.scoreJson }
+}
+
 // Lives in src/shared so the host-side landing capture can use it without importing the database.
 export type { NewLanding } from '@shared/ipc'
 
@@ -70,14 +82,14 @@ export function getLandingByFlight(db: WingLogDb, flightId: number): Landing | u
  * @param db The database.
  * @returns The landings.
  */
-export function listLiveLandings(db: WingLogDb): Landing[] {
+export function listLiveLandings(db: WingLogDb): StoredLanding[] {
   return db
     .select()
     .from(landing)
     .where(isNull(landing.deletedAt))
     .orderBy(asc(landing.flightId), asc(landing.seq))
     .all()
-    .map(toLanding)
+    .map(toStoredLanding)
 }
 
 /**
@@ -87,14 +99,14 @@ export function listLiveLandings(db: WingLogDb): Landing[] {
  * @param flightId The flight.
  * @returns Its landings, first touchdown first.
  */
-export function listLandingsByFlight(db: WingLogDb, flightId: number): Landing[] {
+export function listLandingsByFlight(db: WingLogDb, flightId: number): StoredLanding[] {
   return db
     .select()
     .from(landing)
     .where(and(eq(landing.flightId, flightId), isNull(landing.deletedAt)))
     .orderBy(asc(landing.seq))
     .all()
-    .map(toLanding)
+    .map(toStoredLanding)
 }
 
 /**
@@ -108,14 +120,18 @@ export function listLandingsByFlight(db: WingLogDb, flightId: number): Landing[]
  *
  * @param db The database.
  * @param input The touchdown, with its flight and sequence number.
+ * @param scoreJson Its score as kept, written with it; a re-captured landing never keeps the score of what it replaced.
  * @returns The stored landing.
  */
-export function createLanding(db: WingLogDb, input: NewLanding): Landing {
+export function createLanding(db: WingLogDb, input: NewLanding, scoreJson: string | null = null): Landing {
   const now = new Date().toISOString()
   const [row] = db
     .insert(landing)
-    .values({ ...input, uuid: randomUUID(), updatedAt: now })
-    .onConflictDoUpdate({ target: [landing.flightId, landing.seq], set: { ...input, updatedAt: now } })
+    .values({ ...input, scoreJson, uuid: randomUUID(), updatedAt: now })
+    .onConflictDoUpdate({
+      target: [landing.flightId, landing.seq],
+      set: { ...input, scoreJson, updatedAt: now }
+    })
     .returning()
     .all()
   return toLanding(row)
@@ -128,7 +144,10 @@ export function createLanding(db: WingLogDb, input: NewLanding): Landing {
  * @param aircraftId The fleet aircraft.
  * @returns Its landings, with each flight's number and airports.
  */
-export function listLandingsByAircraft(db: WingLogDb, aircraftId: number): AircraftLandingRow[] {
+export function listLandingsByAircraft(
+  db: WingLogDb,
+  aircraftId: number
+): (AircraftLandingRow & { scoreJson: string | null })[] {
   return db
     .select({
       landing: landing,
@@ -142,7 +161,7 @@ export function listLandingsByAircraft(db: WingLogDb, aircraftId: number): Aircr
     .orderBy(desc(landing.touchdownTsUtc))
     .all()
     .map((row) => ({
-      ...toLanding(row.landing),
+      ...toStoredLanding(row.landing),
       flightNumber: row.flightNumber,
       depIcao: row.depIcao,
       arrIcao: row.arrIcao
@@ -151,19 +170,14 @@ export function listLandingsByAircraft(db: WingLogDb, aircraftId: number): Aircr
 
 /** Every touchdown across every non-deleted flight, newest first — the Logbook Landings
  *  sub-tab (winglog-backend's docs/plans/multiple-landings.md Phase 2/3), spanning the
- *  whole fleet rather than one aircraft (listLandingsByAircraft above). Score is resolved
- *  by the caller (main/index.ts), same composition as listLandingsByAircraft's own
- *  fleetListLandings handler.
+ *  whole fleet rather than one aircraft (listLandingsByAircraft above).
  *
  * @param db The database.
  * @returns The landings, with each flight's number, airports and aircraft.
  */
-export function listAllLandings(db: WingLogDb): (Landing & {
+export function listAllLandings(db: WingLogDb): (StoredLanding & {
   flightNumber: string | null
   aircraftRegistration: string
-  /** Not part of the IPC-facing shape — only here so the caller can resolve a score
-   *  against this landing's own aircraft without a second query per row. */
-  icaoType: string | null
   depIcao: string
   arrIcao: string
 })[] {
@@ -175,26 +189,23 @@ export function listAllLandings(db: WingLogDb): (Landing & {
         depIcao: flight.depIcao,
         arrIcao: flight.arrIcao,
         aircraftRegistration: aircraft.registration,
-        icaoType: aircraft.icaoType,
-        simRegistration: flight.simRegistration,
-        simIcaoType: flight.simIcaoType
+        simRegistration: flight.simRegistration
       })
       .from(landing)
       .innerJoin(flight, eq(landing.flightId, flight.id))
       // Left, not inner — a free flight tracked with no fleet aircraft has a null
       // flight.aircraftId, which would otherwise silently drop its landings from this list
-      // entirely. simRegistration/simIcaoType (below) stand in for the missing join instead.
+      // entirely. simRegistration (below) stands in for the missing join instead.
       .leftJoin(aircraft, eq(flight.aircraftId, aircraft.id))
       .where(and(isNull(landing.deletedAt), isNull(flight.deletedAt)))
       .orderBy(desc(landing.touchdownTsUtc))
       .all()
       .map((row) => ({
-        ...toLanding(row.landing),
+        ...toStoredLanding(row.landing),
         flightNumber: row.flightNumber,
         depIcao: row.depIcao,
         arrIcao: row.arrIcao,
-        aircraftRegistration: row.aircraftRegistration ?? row.simRegistration ?? '—',
-        icaoType: row.icaoType ?? row.simIcaoType
+        aircraftRegistration: row.aircraftRegistration ?? row.simRegistration ?? '—'
       }))
   )
 }
@@ -260,4 +271,38 @@ export function hasLandingUnderOtherUuid(
       )
       .get() !== undefined
   )
+}
+
+/**
+ * Takes the score of another device's copy of a landing this computer holds under its own uuid: that copy is never applied, so
+ * without this a computer that imported the landing would never be given its score. Taken when the landing here has none, or the
+ * other row is the newer one and its score is not an older version's. `updatedAt` is left alone, so nothing is sent back for it.
+ *
+ * @param db The database.
+ * @param flightId The local flight.
+ * @param seq The touchdown number on the flight.
+ * @param incoming The other copy's time (checked, in `toISOString`'s form) and score, the latter as it arrived.
+ * @param incoming.updatedAt When the other row last changed.
+ * @param incoming.scoreJson Its score text, or anything else it sent.
+ */
+export function adoptLandingScore(
+  db: WingLogDb,
+  flightId: number,
+  seq: number,
+  incoming: { updatedAt: string; scoreJson: unknown }
+): void {
+  const { scoreJson, updatedAt } = incoming
+  if (typeof scoreJson !== 'string' || !parseKeptScore(scoreJson)) return
+  const place = and(eq(landing.flightId, flightId), eq(landing.seq, seq), isNull(landing.deletedAt))
+  const local = db
+    .select({ scoreJson: landing.scoreJson, updatedAt: landing.updatedAt })
+    .from(landing)
+    .where(place)
+    .get()
+  if (!local || local.scoreJson === scoreJson) return
+  const isNewer =
+    updatedAt > (local.updatedAt ?? '') &&
+    (keptScoreVersion(scoreJson) ?? 0) >= (keptScoreVersion(local.scoreJson) ?? 0)
+  if (local.scoreJson !== null && !isNewer) return
+  db.update(landing).set({ scoreJson }).where(place).run()
 }

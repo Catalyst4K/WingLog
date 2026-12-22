@@ -50,7 +50,7 @@ function checkedId(value: unknown): number {
  */
 export function registerAirlineHandlers(
   ipc: IpcMain,
-  { db, window, scheduleBackgroundSync }: FleetHandlerDeps
+  { db, window, scheduleBackgroundSync }: Omit<FleetHandlerDeps, 'rescoreLandings'>
 ): void {
   let picked: string | null = null
   ipc.handle(IpcChannels.fleetAirlines, (_, history: unknown) =>

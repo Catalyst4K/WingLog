@@ -1,13 +1,23 @@
 {
   "landingScoreBreakdown": {
     "title": "Разбор оценки посадки — {{score}}/100",
-    "whatsIdealFor": "Что является идеалом для {{label}}?",
+    "whatsIdealFor": "{{label}}: что считается идеалом?",
     "outOfTen": " / 10",
     "dangerousBanner_one": "Превышен безопасный предел: {{list}} — штраф в {{penalty}} очко уже включён выше.",
     "dangerousBanner_other": "Превышен безопасный предел: {{list}} — штраф в {{penalty}} очка уже включён выше.",
     "dangerousBanner_few": "Превышен безопасный предел: {{list}} — штраф в {{penalty}} очка уже включён выше.",
     "dangerousBanner_many": "Превышен безопасный предел: {{list}} — штраф в {{penalty}} очков уже включён выше.",
     "dangerousBadge": "Опасно (-{{penalty}})",
+    "notAvailable": "Н/Д",
+    "category": {
+      "verticalSpeed": "Вертикальная скорость",
+      "gForce": "Перегрузка",
+      "pitch": "Тангаж",
+      "bank": "Крен",
+      "crab": "Снос",
+      "distanceFromAimingPoint": "Расстояние от точки прицеливания",
+      "centrelineOffset": "Отклонение от осевой линии"
+    },
     "tolerance": {
       "noRunway": "Для этой посадки недоступно: ВПП не определена.",
       "verticalSpeed": "Оптимум: {{ideal}} fpm для категории спутного следа этого самолёта. Более мягкое касание почти не штрафуется; оценка падает до 0 только при слишком жёстком — на {{zero}} fpm.",
@@ -1064,7 +1074,8 @@
       "scoreBreakdown": "Детализация оценки",
       "outOf": "из 100",
       "pitchBankCrab": "Тангаж · крен · снос",
-      "touchdownPoint": "Точка приземления"
+      "touchdownPoint": "Точка приземления",
+      "notScoredYet": "Пока без оценки"
     },
     "deleteFlightConfirmTitle": "Удалить этот рейс?",
     "deleteFlightConfirmDescription_one": "Его трек ({{count}} точка), отчёт о посадке и чеки наземного обслуживания будут удалены вместе с ним. Это действие нельзя отменить.",

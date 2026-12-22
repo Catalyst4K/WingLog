@@ -521,6 +521,7 @@ describe('sync-engine', () => {
     expect(data.flightId).toBeUndefined()
     // Which runway source the touchdown was measured against travels with it.
     expect(data.runwaySource).toBe('sim')
+    expect(data.scoreJson).toBeNull()
   })
 
   it('does not push a landing or flightInvoice whose parent flight has no uuid yet, and retries it next sync', async () => {
@@ -1179,6 +1180,35 @@ describe('sync-engine', () => {
       expect(result.tables.flightInvoice.skipped).toEqual([])
       expect(getLandingByFlight(db, mine.flightId)).toBeDefined()
       expect(listInvoicesForFlight(db, mine.flightId)).toHaveLength(1)
+    })
+
+    it('takes the score from the other device’s copy of a landing it already holds under its own uuid', async () => {
+      const mine = myFlight()
+      createLanding(db, {
+        flightId: mine.flightId,
+        ...LANDING,
+        headwindMs: null,
+        crosswindMs: null,
+        crabDeg: null,
+        runwayIdent: null,
+        distanceFromThresholdM: null,
+        centrelineOffsetM: null,
+        flapSetting: null,
+        runwaySource: null
+      })
+      const scoreJson = '{"v":1,"score":82}'
+      server.seed('flight', theirFlight(null))
+      server.seed('landing', {
+        uuid: 'their-landing',
+        updatedAt: LATER,
+        data: JSON.stringify({ ...LANDING, flightUuid: 'their-flight', scoreJson })
+      })
+
+      await runSync(db, server, SESSION, dbPath)
+
+      const held = db.select().from(landing).all()
+      expect(held).toHaveLength(1)
+      expect(held[0].scoreJson).toBe(scoreJson)
     })
 
     it('does not add a second landing or receipt the merged flight already has', async () => {

@@ -5,9 +5,12 @@ import { computeLandingScore, type LandingScoreInputs } from '@shared/landing-sc
 import { createAircraft } from './aircraft-repo'
 import { createDb, type WingLogDb } from './client'
 import { completeFlight, createFlight, createFreeFlight } from './flight-repo'
+import { getWakeCategory } from '../aircraft-lookup/icao-types'
 import { createLanding, type NewLanding } from './landing-repo'
-import { navdataRunway } from './schema'
+import { runwayForLanding } from './landing-runway'
 import { getLandingScoresForCompletedFlights, resolveLandingScore } from './landing-score-resolver'
+import { rescoreLandings } from './landing-score-store'
+import { navdataRunway } from './schema'
 
 function makeLanding(flightId: number, overrides: Partial<NewLanding> = {}): NewLanding {
   return {
@@ -57,12 +60,23 @@ function toLanding(newLanding: NewLanding): Landing {
   return { id: 1, ...newLanding }
 }
 
+/** A landing scored as the app scores it: against its runway, for its aircraft type's wake category. */
+function scored(
+  db: WingLogDb,
+  record: Landing,
+  icao: string,
+  icaoType: string | null
+): ReturnType<typeof resolveLandingScore> {
+  const category = icaoType ? getWakeCategory(icaoType) : null
+  return resolveLandingScore(record, runwayForLanding(db, record, icao), category)
+}
+
 describe('resolveLandingScore', () => {
   it('assembles real runway data (EGLL/27L) into the same score computeLandingScore would produce', () => {
     const landingRecord = toLanding(
       makeLanding(1, { distanceFromThresholdM: 420, centrelineOffsetM: 5, crabDeg: 2 })
     )
-    const result = resolveLandingScore(scoreDb, landingRecord, 'EGLL', 'A320')
+    const result = scored(scoreDb, landingRecord, 'EGLL', 'A320')
 
     const expectedInputs: LandingScoreInputs = {
       category: 'M',
@@ -85,7 +99,7 @@ describe('resolveLandingScore', () => {
     const landingRecord = toLanding(
       makeLanding(1, { distanceFromThresholdM: 420, centrelineOffsetM: 5, crabDeg: 2 })
     )
-    const result = resolveLandingScore(scoreDb, landingRecord, 'EGLL', 'A320')
+    const result = scored(scoreDb, landingRecord, 'EGLL', 'A320')
 
     const verticalSpeed = result.categories.find((c) => c.key === 'verticalSpeed')!
     expect(verticalSpeed).toMatchObject({ ideal: 120, tolerance: 360 }) // M category
@@ -114,7 +128,7 @@ describe('resolveLandingScore', () => {
         crabDeg: null
       })
     )
-    const result = resolveLandingScore(scoreDb, landingRecord, 'EGLL', 'A320')
+    const result = scored(scoreDb, landingRecord, 'EGLL', 'A320')
 
     for (const key of ['crab', 'distanceFromAimingPoint', 'centrelineOffset'] as const) {
       const category = result.categories.find((c) => c.key === key)!
@@ -133,28 +147,23 @@ describe('resolveLandingScore', () => {
         crabDeg: null
       })
     )
-    const result = resolveLandingScore(scoreDb, landingRecord, 'EGLL', 'A320')
+    const result = scored(scoreDb, landingRecord, 'EGLL', 'A320')
     expect(result.score).toBeGreaterThan(0)
     expect(result.score).toBeLessThanOrEqual(100)
   })
 
   it('drops the runway-dependent inputs when the runway ident does not match any vendored data', () => {
     const landingRecord = toLanding(makeLanding(1, { runwayIdent: '99Z' }))
-    const result = resolveLandingScore(scoreDb, landingRecord, 'EGLL', 'A320')
-    const withoutRunway = resolveLandingScore(
-      scoreDb,
-      toLanding(makeLanding(1, { runwayIdent: null })),
-      'EGLL',
-      'A320'
-    )
+    const result = scored(scoreDb, landingRecord, 'EGLL', 'A320')
+    const withoutRunway = scored(scoreDb, toLanding(makeLanding(1, { runwayIdent: null })), 'EGLL', 'A320')
     expect(result.score).toBe(withoutRunway.score)
   })
 
   it('falls back to the M baseline, without throwing, for a type absent from the vendored CSV', () => {
     const landingRecord = toLanding(makeLanding(1))
-    expect(() => resolveLandingScore(scoreDb, landingRecord, 'EGLL', 'NOTATYPE')).not.toThrow()
-    expect(resolveLandingScore(scoreDb, landingRecord, 'EGLL', 'NOTATYPE')).toEqual(
-      resolveLandingScore(scoreDb, landingRecord, 'EGLL', null)
+    expect(() => scored(scoreDb, landingRecord, 'EGLL', 'NOTATYPE')).not.toThrow()
+    expect(scored(scoreDb, landingRecord, 'EGLL', 'NOTATYPE')).toEqual(
+      scored(scoreDb, landingRecord, 'EGLL', null)
     )
   })
 
@@ -179,7 +188,7 @@ describe('resolveLandingScore', () => {
           centrelineOffsetM: 100
         })
       )
-      const result = resolveLandingScore(scoreDb, landingRecord, 'EGLL', 'C172') // C172 -> L, lowest thresholds
+      const result = scored(scoreDb, landingRecord, 'EGLL', 'C172') // C172 -> L, lowest thresholds
       // Every one of the 7 categories is pushed past its own tolerance here, not just
       // vertical speed (— see LandingScoreCategory.dangerousPenalty's own doc
       // comment for why this generalised beyond hard landings).
@@ -206,7 +215,7 @@ describe('resolveLandingScore', () => {
     // one category dangerous — overridden here to the exact ideal instead; this test is
     // about there being no dangerous exceedance at all, not about pitch specifically.
     const landingRecord = toLanding(makeLanding(1, { pitchDeg: -4 }))
-    const result = resolveLandingScore(scoreDb, landingRecord, 'EGLL', 'A320')
+    const result = scored(scoreDb, landingRecord, 'EGLL', 'A320')
     expect(result.categories.every((c) => c.dangerousPenalty === 0)).toBe(true)
   })
 
@@ -215,9 +224,9 @@ describe('resolveLandingScore', () => {
     // — a light aircraft's much lower sweet spot means the same absolute fpm reads as far
     // more violent for it than for a widebody (Landing Rate Sweet Spots table).
     const landingRecord = toLanding(makeLanding(1, { verticalSpeedMs: -2.286 }))
-    expect(resolveLandingScore(scoreDb, landingRecord, 'EGLL', 'A320').severity).toBe('firm') // A320 -> M
-    expect(resolveLandingScore(scoreDb, landingRecord, 'EGLL', 'A35K').severity).toBe('firm') // A35K -> H
-    expect(resolveLandingScore(scoreDb, landingRecord, 'EGLL', 'C172').severity).toBe('hard') // C172 -> L
+    expect(scored(scoreDb, landingRecord, 'EGLL', 'A320').severity).toBe('firm') // A320 -> M
+    expect(scored(scoreDb, landingRecord, 'EGLL', 'A35K').severity).toBe('firm') // A35K -> H
+    expect(scored(scoreDb, landingRecord, 'EGLL', 'C172').severity).toBe('hard') // C172 -> L
   })
 })
 
@@ -242,6 +251,7 @@ describe('getLandingScoresForCompletedFlights', () => {
 
     const stillPlanned = createFlight(db, { aircraftId, depIcao: 'EGLL', arrIcao: 'EGKK' })
     createLanding(db, makeLanding(stillPlanned.id))
+    rescoreLandings(db)
 
     const summaries = getLandingScoresForCompletedFlights(db)
     expect(summaries).toHaveLength(1)
@@ -249,6 +259,16 @@ describe('getLandingScoresForCompletedFlights', () => {
     expect(summaries[0].score).toBeGreaterThanOrEqual(0)
     expect(summaries[0].score).toBeLessThanOrEqual(100)
     expect(summaries[0].landingCount).toBe(1)
+  })
+
+  it('lists a flight whose final landing has no score yet with none, never one worked out here', () => {
+    const flight = createFlight(db, { aircraftId, depIcao: 'EGCC', arrIcao: 'EGLL' })
+    createLanding(db, makeLanding(flight.id))
+    completeFlight(db, flight.id, 4000)
+
+    expect(getLandingScoresForCompletedFlights(db)).toEqual([
+      { flightId: flight.id, score: null, landingCount: 1 }
+    ])
   })
 
   it('returns an empty array when there are no completed flights with a landing', () => {
@@ -267,6 +287,7 @@ describe('getLandingScoresForCompletedFlights', () => {
     })
     createLanding(db, makeLanding(freeFlight.id))
     completeFlight(db, freeFlight.id, 400)
+    rescoreLandings(db)
 
     const summaries = getLandingScoresForCompletedFlights(db)
     expect(summaries).toHaveLength(1)
@@ -282,6 +303,7 @@ describe('getLandingScoresForCompletedFlights', () => {
     // ...then a firm final one — the score should reflect this one, not the first.
     createLanding(db, makeLanding(flight.id, { seq: 2, verticalSpeedMs: -3.5, gForce: 1.9 }))
     completeFlight(db, flight.id, 4000)
+    rescoreLandings(db)
 
     const summaries = getLandingScoresForCompletedFlights(db)
     expect(summaries).toHaveLength(1)
@@ -289,7 +311,7 @@ describe('getLandingScoresForCompletedFlights', () => {
 
     // Matches the landing's own icao ('EGCC', the makeLanding default — not the flight's
     // filed EGLL arrival), same as getLandingScoresForCompletedFlights itself resolves.
-    const finalOnlyScore = resolveLandingScore(
+    const finalOnlyScore = scored(
       scoreDb,
       { ...makeLanding(flight.id), id: 2, seq: 2, verticalSpeedMs: -3.5, gForce: 1.9 } as Landing,
       'EGCC',
@@ -322,12 +344,7 @@ describe('resolveLandingScore with a runway from the sim', () => {
     toLanding(makeLanding(1, { icao: 'WSSS', runwayIdent: '20R', distanceFromThresholdM: 949, ...overrides }))
 
   it("scores the centreline against the sim's runway when the landing was measured against it", () => {
-    const fromSim = resolveLandingScore(
-      wsssDb,
-      landing({ runwaySource: 'sim', centrelineOffsetM: -1.9 }),
-      'WSSS',
-      'A388'
-    )
+    const fromSim = scored(wsssDb, landing({ runwaySource: 'sim', centrelineOffsetM: -1.9 }), 'WSSS', 'A388')
     // The runway is 60 m wide, so 1.9 m off is well inside half its width: the centreline category is near full marks.
     const centreline = fromSim.categories.find((c) => c.key === 'centrelineOffset')
     expect(centreline?.tolerance).toBe(30)
@@ -335,7 +352,7 @@ describe('resolveLandingScore with a runway from the sim', () => {
   })
 
   it('reads a landing with no stored source from the airport database, as it always did', () => {
-    const fromDatabase = resolveLandingScore(
+    const fromDatabase = scored(
       wsssDb,
       landing({ runwaySource: null, centrelineOffsetM: 38.3 }),
       'WSSS',
@@ -347,12 +364,7 @@ describe('resolveLandingScore with a runway from the sim', () => {
   })
 
   it('falls back to the airport database when a sim runway is no longer cached', () => {
-    const uncached = resolveLandingScore(
-      scoreDb,
-      landing({ runwaySource: 'sim', centrelineOffsetM: 0 }),
-      'WSSS',
-      'A388'
-    )
+    const uncached = scored(scoreDb, landing({ runwaySource: 'sim', centrelineOffsetM: 0 }), 'WSSS', 'A388')
     expect(uncached.categories.find((c) => c.key === 'centrelineOffset')?.tolerance).toBeCloseTo(29.99, 1)
   })
 })
