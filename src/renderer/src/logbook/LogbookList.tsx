@@ -87,12 +87,16 @@ export function LogbookList({
   const hasFlights = !props.loading && props.flights.length > 0
   const isStats = props.tab === 'stats'
   const listGlobe = hasFlights && !isStats ? globe : null
-  const countCard = hasFlights && props.stats && <LogbookCountCard stats={props.stats} />
+  // Stacked, the totals share a line with the preview actions; wide, they are the card at the top right.
+  const countCard = hasFlights && !isStats && props.stats && (
+    <LogbookCountCard stats={props.stats} stacked={!narrow} />
+  )
 
   const header = (
     <LogbookListHeader
       filters={props.filters}
       preview={narrow}
+      totals={narrow ? countCard : null}
       count={currentCount}
       previewRows={previewRows}
       expanded={props.expanded}
@@ -108,7 +112,7 @@ export function LogbookList({
     <ListColumn
       label={t('logbookView.title')}
       header={header}
-      countCard={countCard}
+      countCard={narrow ? undefined : countCard}
       wide={isStats}
       narrow={narrow}
     >
@@ -178,6 +182,7 @@ export function LogbookList({
 function LogbookListHeader(
   props: React.ComponentProps<typeof ListPreviewActions> & {
     preview: boolean
+    totals: React.ReactNode
     filters: React.ReactNode
     tab: LogbookTab
     flights: LogbookFlight[]
@@ -194,7 +199,12 @@ function LogbookListHeader(
         <FolderTabsTrigger value="landings">{t('logbookView.tabs.landings')}</FolderTabsTrigger>
         <FolderTabsTrigger value="stats">{t('logbookView.tabs.stats')}</FolderTabsTrigger>
       </FolderTabsList>
-      {props.preview && props.tab !== 'stats' && <ListPreviewActions {...props} />}
+      {props.preview && props.tab !== 'stats' && (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 empty:hidden">
+          {props.totals && <div data-testid="list-count-card">{props.totals}</div>}
+          <ListPreviewActions {...props} />
+        </div>
+      )}
       {props.tab === 'flights' && hasOnlineFlights(props.flights) && (
         <OnlineFilterBar value={props.onlineFilter} onChange={props.onOnlineFilterChange} />
       )}
@@ -277,19 +287,19 @@ function pinnedFocus(flight: LogbookFlight | null, landing: LandingListRow | nul
 }
 
 /**
- * The Logbook's count card (board 12): flights, block hours and distance, stacked.
+ * The Logbook's count card (board 12): flights, block hours and distance, stacked in a wide window.
  *
- * @param props The logbook's totals.
+ * @param props The logbook's totals, and whether they stack.
  * @returns The element.
  */
-function LogbookCountCard(props: { stats: LogbookStats }): React.JSX.Element {
+function LogbookCountCard(props: { stats: LogbookStats; stacked: boolean }): React.JSX.Element {
   const { t, i18n } = useTranslation()
   const number = new Intl.NumberFormat(i18n.language)
   const hours = Math.floor(props.stats.totalBlockMinutes / MINUTES_PER_HOUR)
   const nm = Math.round(props.stats.totalNm)
   return (
     <CountCard
-      stacked
+      stacked={props.stacked}
       items={[
         {
           value: number.format(props.stats.totalFlights),
