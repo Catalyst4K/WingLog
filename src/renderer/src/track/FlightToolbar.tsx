@@ -83,7 +83,7 @@ export function FlightToolbar(props: {
               {t('trackView.weatherEllipsis')}
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-h-[calc(var(--below-buttons)-2rem)] overflow-y-auto sm:max-w-xl">
+          <DialogContent className="sm:max-w-xl">
             <DialogHeader>
               <DialogTitle>{t('trackView.weather')}</DialogTitle>
             </DialogHeader>

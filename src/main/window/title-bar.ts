@@ -5,6 +5,7 @@
  */
 
 import type { BrowserWindow, BrowserWindowConstructorOptions } from 'electron'
+import log from 'electron-log/main'
 import type { Platform } from '../platform/platform'
 
 /** The header's height in CSS pixels (AppHeader's 56 px): the system centres its buttons in it. */
@@ -43,7 +44,8 @@ export function titleBarOptions(platform: Platform, isDark: boolean): BrowserWin
 }
 
 /**
- * Draws Windows' buttons in the theme's ink. Only for the main window: Electron throws for one without an overlay.
+ * Draws Windows' buttons in the theme's ink. Only for the main window: Electron throws for one without an overlay. A failure is only logged:
+ * the colour is decoration, and this runs while the app starts.
  *
  * @param window The main window.
  * @param platform The operating system. macOS colours its own buttons.
@@ -51,5 +53,9 @@ export function titleBarOptions(platform: Platform, isDark: boolean): BrowserWin
  */
 export function applyTitleBarInk(window: BrowserWindow, platform: Platform, isDark: boolean): void {
   if (platform !== 'win32' || window.isDestroyed()) return
-  window.setTitleBarOverlay({ color: SEE_THROUGH, symbolColor: isDark ? INK_DARK : INK_LIGHT })
+  try {
+    window.setTitleBarOverlay({ color: SEE_THROUGH, symbolColor: isDark ? INK_DARK : INK_LIGHT })
+  } catch (error) {
+    log.warn('[window] could not colour the window buttons:', error)
+  }
 }

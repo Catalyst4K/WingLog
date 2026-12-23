@@ -281,7 +281,7 @@ test('the tabs keep to one line at every width, on their own row if need be, in 
         language
       )
       await page.reload()
-      for (const width of [640, 700, 760, 800, 852, 960, 1024, 1100, 1280, 852]) {
+      for (const width of [640, 700, 760, 800, 852, 960, 1024, 1100, 1280, 640, 960]) {
         await resizeWindow(app, width, 740)
         await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width)
         await expect
@@ -294,6 +294,8 @@ test('the tabs keep to one line at every width, on their own row if need be, in 
             { message: `${language} at ${width} px` }
           )
           .toBeLessThan(60)
+        // The second row takes room from the page, so it is only for a window that needs it, and goes again in a wider one.
+        if (width >= 960) await expect(page.locator('header').first()).toHaveAttribute('data-rows', '1')
         await expectNoHorizontalScroll(page)
       }
     }

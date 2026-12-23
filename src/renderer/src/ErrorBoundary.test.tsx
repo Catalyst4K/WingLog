@@ -48,6 +48,17 @@ describe('ErrorBoundary', () => {
     expect(screen.getByText('the footer')).toBeInTheDocument()
   })
 
+  it('leaves a bar to move the window by when the whole window failed, header included', () => {
+    quiet()
+    const { container } = render(
+      <ErrorBoundary name="app" wholeWindow>
+        <Part explode />
+      </ErrorBoundary>
+    )
+    expect(container.querySelector('.title-bar')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reload' }).closest('.title-bar')).toBeNull()
+  })
+
   it('tells the reporter which part failed, with the error and the component that threw', () => {
     quiet()
     const report = vi.fn()

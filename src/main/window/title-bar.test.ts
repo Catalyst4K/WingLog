@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { applyTitleBarInk, titleBarOptions } from './title-bar'
 
+const warn = vi.hoisted(() => vi.fn())
+vi.mock('electron-log/main', () => ({ default: { warn } }))
+
 describe('titleBarOptions', () => {
   it('hides the title bar on macOS and leaves the buttons where the system puts them', () => {
     expect(titleBarOptions('darwin', false)).toEqual({
@@ -40,5 +43,14 @@ describe('applyTitleBarInk', () => {
     const closing = window(true)
     applyTitleBarInk(closing as never, 'win32', true)
     expect(closing.setTitleBarOverlay).not.toHaveBeenCalled()
+  })
+
+  it('logs a refusal instead of stopping the app from starting', () => {
+    const refusing = window()
+    refusing.setTitleBarOverlay.mockImplementation(() => {
+      throw new Error('Titlebar overlay is not enabled')
+    })
+    expect(() => applyTitleBarInk(refusing as never, 'win32', false)).not.toThrow()
+    expect(warn).toHaveBeenCalledTimes(1)
   })
 })

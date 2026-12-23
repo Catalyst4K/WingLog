@@ -13,7 +13,7 @@ import { useRef, useState } from 'react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useNarrowWindow, useWindowMatches } from '../hooks/use-narrow-window'
-import { useTabsWrap } from '../hooks/use-tabs-wrap'
+import { useRoomBesideTabs, useTabsWrap } from '../hooks/use-tabs-wrap'
 import { cn } from '@/lib/utils'
 import { DevBuildBadge } from '../DevBuildBadge'
 import { OnlineBadge } from '../online/OnlineBadge'
@@ -196,20 +196,28 @@ function SimPcLight(props: { link: HostLinkStatus | null }): React.JSX.Element {
  *
  * @param tabs Every tab, in order.
  * @param narrow Whether the window is narrow.
- * @returns The tab list's ref, the tabs shown, the folded ones, and whether the header has two rows.
+ * @returns The refs of the tab list and of the badges beside it, the tabs shown, the folded ones, and whether the header has two rows.
  */
 function useTabLayout<T extends { page: AppPage; label: string }>(
   tabs: T[],
   narrow: boolean
-): { listRef: React.RefObject<HTMLDivElement | null>; shown: T[]; folded: T[]; twoRows: boolean } {
+): {
+  listRef: React.RefObject<HTMLDivElement | null>
+  badgesRef: React.RefObject<HTMLDivElement | null>
+  shown: T[]
+  folded: T[]
+  twoRows: boolean
+} {
   const listRef = useRef<HTMLDivElement>(null)
-  const labels = tabs.map((tab) => tab.label).join('|')
-  const wraps = useTabsWrap(listRef, labels)
+  const badgesRef = useRef<HTMLDivElement>(null)
+  const room = useRoomBesideTabs(badgesRef)
+  const contents = [...tabs.map((tab) => tab.label), room].join('|')
+  const wraps = useTabsWrap(listRef, contents)
   const { shown, folded } = splitTabs(tabs, narrow || wraps)
   const hasNoneToFold = splitTabs(tabs, true).folded.length === 0
-  const stillWraps = useTabsWrap(listRef, labels, folded.length > 0 || hasNoneToFold)
+  const stillWraps = useTabsWrap(listRef, contents, folded.length > 0 || hasNoneToFold)
   const isSmall = useWindowMatches(TWO_ROWS_QUERY)
-  return { listRef, shown, folded, twoRows: isSmall || stillWraps }
+  return { listRef, badgesRef, shown, folded, twoRows: isSmall || stillWraps }
 }
 
 /**
@@ -232,7 +240,7 @@ export function AppHeader(props: {
   const hostLink = useHostLinkStatus(isClient)
   const narrow = useNarrowWindow()
   const tabs = appTabs(t, props.gsxRemoteEnabled, props.beyondAtcEnabled)
-  const { listRef, shown, folded, twoRows } = useTabLayout(tabs, narrow)
+  const { listRef, badgesRef, shown, folded, twoRows } = useTabLayout(tabs, narrow)
   return (
     // A glass bar over the sky, 56 px from sm up (glass-shell.md step 3, board 01). Text-only tabs (v2). In a narrow window the
     // less-used ones fold behind a "More" menu (D9), and tabs that still don't fit get a row of their own under the status lights.
@@ -275,31 +283,33 @@ export function AppHeader(props: {
       </div>
       <div
         className={cn(
-          'clear-of-buttons-right flex shrink-0 items-center gap-2',
+          'clear-of-buttons-right flex shrink-0 items-center',
           twoRows && 'clear-of-buttons-left h-14 w-full justify-end'
         )}
       >
-        <DevBuildBadge />
-        {/* Not below sm: the tabs and the sim light only just fit at 360 px. Narrow, the network alone (the callsign on hover). */}
-        <OnlineBadge compact={narrow} className="hidden sm:inline-flex" />
-        {isClient ? (
-          <SimPcLight link={hostLink} />
-        ) : (
-          <span
-            title={connectionStatusLabel(simStatus, t)}
-            className={cn(
-              'flex shrink-0 items-center gap-2 text-sm',
-              simStatus.state === 'disconnected' ? 'text-destructive' : 'text-muted-foreground'
-            )}
-          >
-            {/* The word and the lights only; the state is in the lights' colour, the tooltip and, for a screen reader, here. */}
-            <span aria-hidden="true">{t('app.connection.label')}</span>
-            <StatusLight state={connectionLight(simStatus)} count={3} />
-            <span className="sr-only">
-              {t('app.connection.badge', { state: connectionStateLabel(simStatus, t) })}
+        <div ref={badgesRef} className="flex shrink-0 items-center gap-2">
+          <DevBuildBadge />
+          {/* Not below sm: the tabs and the sim light only just fit at 360 px. Narrow, the network alone (the callsign on hover). */}
+          <OnlineBadge compact={narrow} className="hidden sm:inline-flex" />
+          {isClient ? (
+            <SimPcLight link={hostLink} />
+          ) : (
+            <span
+              title={connectionStatusLabel(simStatus, t)}
+              className={cn(
+                'flex shrink-0 items-center gap-2 text-sm',
+                simStatus.state === 'disconnected' ? 'text-destructive' : 'text-muted-foreground'
+              )}
+            >
+              {/* The word and the lights only; the state is in the lights' colour, the tooltip and, for a screen reader, here. */}
+              <span aria-hidden="true">{t('app.connection.label')}</span>
+              <StatusLight state={connectionLight(simStatus)} count={3} />
+              <span className="sr-only">
+                {t('app.connection.badge', { state: connectionStateLabel(simStatus, t) })}
+              </span>
             </span>
-          </span>
-        )}
+          )}
+        </div>
       </div>
     </header>
   )

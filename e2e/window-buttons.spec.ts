@@ -71,8 +71,13 @@ test('the header clears the window’s buttons at every width, and has a second 
 })
 
 test('the header moves the window, and its tabs, lights and any dialog do not', async () => {
-  const { window: page, cleanup } = await launchApp({ keepSetup: true })
+  const { app, window: page, cleanup } = await launchApp({ keepSetup: true })
   try {
+    // Narrow, with the add-on tabs on, so that More is there too.
+    await page.evaluate(() => window.winglog.settingsSetBeyondAtc({ enabled: true, host: '127.0.0.1' }))
+    await page.reload()
+    await resizeWindow(app, 780, 720)
+    await expect(page.getByRole('button', { name: 'More', includeHidden: true })).toBeAttached()
     const region = (selector: string): Promise<string[]> =>
       page
         .locator(selector)
@@ -120,6 +125,23 @@ test('an editor that fills a small window starts below the window’s buttons', 
       })
       .toEqual([56, await page.evaluate(() => window.innerHeight)])
     expect(await underTheButtons(page, '[role="dialog"] button')).toEqual([])
+  } finally {
+    await cleanup()
+  }
+})
+
+test('a list that opens upwards stops below the window’s buttons', async () => {
+  test.skip(!HAS_BUTTONS, 'Linux keeps the standard frame')
+  const { app, window: page, cleanup } = await launchApp()
+  try {
+    await page.getByRole('tab', { name: 'Settings' }).click()
+    await resizeWindow(app, 1100, 420)
+    const language = page.getByRole('combobox', { name: /language/i }).first()
+    await language.evaluate((node) => node.scrollIntoView({ block: 'end' }))
+    await language.click()
+    const list = page.locator('[data-slot="select-content"]')
+    await expect(list).toHaveAttribute('data-side', 'top')
+    await expect.poll(async () => (await list.boundingBox())!.y).toBeGreaterThanOrEqual(56)
   } finally {
     await cleanup()
   }

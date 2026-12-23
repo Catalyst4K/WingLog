@@ -12,7 +12,7 @@ import './index.css'
 createRoot(document.getElementById('root') as HTMLElement).render(
   <StrictMode>
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
-      <ErrorBoundary name="app">
+      <ErrorBoundary name="app" wholeWindow>
         <CapabilitiesProvider>
           <App />
         </CapabilitiesProvider>

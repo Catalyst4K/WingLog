@@ -15,6 +15,8 @@ interface Props {
   resetKey?: string
   /** Shows nothing in place of the part that failed: for a dialog or a banner, which has no place of its own to say it in. */
   quiet?: boolean
+  /** The part is the whole window, header included: the message comes with a bar to move the window by. */
+  wholeWindow?: boolean
   children: ReactNode
 }
 
@@ -67,6 +69,13 @@ export class ErrorBoundary extends Component<Props, State> {
 
   render(): ReactNode {
     if (!this.state.failed) return this.props.children
-    return this.props.quiet ? null : <Failed />
+    if (this.props.quiet) return null
+    if (!this.props.wholeWindow) return <Failed />
+    return (
+      <div className="flex h-dvh flex-col">
+        <div className="title-bar h-14 shrink-0" />
+        <Failed />
+      </div>
+    )
   }
 }
