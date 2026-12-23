@@ -112,6 +112,24 @@
   & :is(button, [title]) {
     app-region: no-drag;
   }
+  /*
+   * macOS draws its three buttons see-through while another window is in front, which on a light header all but hides them, and offers no
+   * setting for it. A grey disc behind each makes them show; the coloured ones cover it. The sizes are macOS 26's, whose buttons take 78 px:
+   * anywhere else (an older macOS, Windows, full screen) the width comes to nothing.
+   */
+  &::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: clamp(0px, (env(titlebar-area-x, 0px) - 77px) * 100, 78px);
+    height: 3.5rem;
+    pointer-events: none;
+    background:
+      radial-gradient(circle at 16px 28px, var(--button-disc) 6.5px, transparent 7px 11px),
+      radial-gradient(circle at 39px 28px, var(--button-disc) 6.5px, transparent 7px 11px),
+      radial-gradient(circle at 62px 28px, var(--button-disc) 6.5px, transparent 7px 11px);
+  }
 }
 @utility clear-of-buttons-left {
   padding-left: max(var(--bar-pad), env(titlebar-area-x, 0px));
@@ -172,6 +190,8 @@
   --glass-shadow: 0 8px 28px rgba(40, 50, 60, 0.16);
   --glass-solid: rgba(255, 254, 251, 0.94);
 
+  /* Behind macOS's buttons in the header (title-bar). */
+  --button-disc: rgba(22, 21, 18, 0.17);
   /* The window's own buttons are drawn over everything, dialogs included, so dialogs keep to the height below them. */
   --buttons-height: env(titlebar-area-height, 0px);
   --below-buttons: calc(100dvh - var(--buttons-height));
@@ -179,6 +199,7 @@
 
 .dark {
   --background: #100f0e;
+  --button-disc: transparent;
   --foreground: #f1eee6;
   --card: #1d1c1a;
   --card-foreground: #f1eee6;

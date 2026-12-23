@@ -146,3 +146,24 @@ test('a list that opens upwards stops below the window’s buttons', async () =>
     await cleanup()
   }
 })
+
+test('macOS’s three buttons get a grey disc behind them on a light header, and nothing else does', async () => {
+  const { window: page, cleanup } = await launchApp()
+  try {
+    const discs = (): Promise<{ width: string; colour: string }> =>
+      page
+        .locator('header')
+        .first()
+        .evaluate((header) => ({
+          width: getComputedStyle(header, '::before').width,
+          colour: getComputedStyle(header).getPropertyValue('--button-disc')
+        }))
+    // An older macOS places its buttons elsewhere, and gets none.
+    expect(['0px', ...(process.platform === 'darwin' ? ['78px'] : [])]).toContain((await discs()).width)
+    expect((await discs()).colour).not.toBe('transparent')
+    await page.evaluate(() => document.documentElement.classList.add('dark'))
+    expect((await discs()).colour).toBe('transparent')
+  } finally {
+    await cleanup()
+  }
+})
