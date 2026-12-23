@@ -848,6 +848,149 @@ describe('TrackingController', () => {
       })
     })
 
+    describe('finishing keeps an arrival set after the last touchdown (v2-merge.md R12)', () => {
+      const heathrow = { latitude: 51.4775, longitude: -0.4614 }
+      const hongKong = { latitude: 22.308, longitude: 113.918 } // VHHH
+      const kaiTak = { latitude: 22.3148, longitude: 114.2043, headingTrueDeg: 134 } // not in the vendored list
+
+      function airborne(at: Partial<SimTelemetry>): void {
+        const tick = {
+          engineCombustion1: true,
+          onGround: false,
+          groundSpeedMs: 90,
+          verticalSpeedMs: 12,
+          ...at
+        }
+        for (let i = 0; i < 5; i++) sim.emit('telemetry', telemetry(tick))
+      }
+
+      function touchDown(at: Partial<SimTelemetry>): void {
+        const tick = { engineCombustion1: true, groundSpeedMs: 60, verticalSpeedMs: -1.5, ...at }
+        sim.emit('telemetry', telemetry(tick))
+      }
+
+      /** A free flight that has taken off and touched down once at `at`, still tracked. */
+      function landedFreeFlight(
+        at: Partial<SimTelemetry>,
+        resolveSimAirfield?: ConstructorParameters<typeof TrackingController>[2]
+      ): { controller: TrackingController; id: number } {
+        sim.setLastTelemetry(telemetry(at))
+        const controller = new TrackingController(dbFlightStore(db), sim, resolveSimAirfield)
+        const id = controller.startFree({
+          aircraftId: freeAircraftId,
+          depIcao: 'ZZZZ',
+          arrIcao: 'ZZZZ',
+          flightNumber: null
+        })
+        sim.emit('telemetry', telemetry({ engineCombustion1: true, ...at }))
+        sim.emit('telemetry', telemetry({ engineCombustion1: true, groundSpeedMs: 40, ...at }))
+        airborne(at)
+        touchDown(at)
+        return { controller, id }
+      }
+
+      function finishAt(controller: TrackingController, at: Partial<SimTelemetry>): void {
+        sim.setLastTelemetry(telemetry(at))
+        controller.finish()
+      }
+
+      it("keeps the pilot's correction", () => {
+        const { controller, id } = landedFreeFlight(heathrow)
+        controller.setDestination('EGKK')
+        finishAt(controller, heathrow)
+        expect(getFlight(db, id)?.arrIcao).toBe('EGKK')
+      })
+
+      it("keeps the pilot's correction when the flight finishes on its own at shutdown", () => {
+        // Tracked from the descent, so the phase machine sees the landing and then the shutdown.
+        const descending = {
+          engineCombustion1: true,
+          onGround: false,
+          groundSpeedMs: 90,
+          verticalSpeedMs: -5
+        }
+        sim.setLastTelemetry(telemetry(descending))
+        const controller = new TrackingController(dbFlightStore(db), sim)
+        const id = controller.startFree({
+          aircraftId: freeAircraftId,
+          depIcao: 'ZZZZ',
+          arrIcao: 'ZZZZ',
+          flightNumber: null
+        })
+        airborne({ verticalSpeedMs: -5 })
+        touchDown(heathrow)
+        expect(listLandingsByFlight(db, id)).toHaveLength(1)
+        controller.setDestination('EGKK')
+        sim.emit('telemetry', telemetry({ engineCombustion1: true, groundSpeedMs: 10 }))
+        sim.emit('telemetry', telemetry({ parkingBrakeOn: true }))
+        expect(getFlight(db, id)?.status).toBe('completed')
+        expect(getFlight(db, id)?.arrIcao).toBe('EGKK')
+      })
+
+      it("keeps the sim's answer for a field the vendored list doesn't know", async () => {
+        const resolveSimAirfield = vi.fn().mockResolvedValue({
+          icao: 'VHHX',
+          runway: {
+            icao: 'VHHX',
+            ident: '13',
+            lat: kaiTak.latitude,
+            lon: kaiTak.longitude,
+            headingTrueDeg: 134,
+            lengthM: 3479,
+            widthM: 50,
+            displacedThresholdM: 0,
+            elevationM: null,
+            surface: null,
+            aimingPointDistanceM: 400
+          }
+        })
+        const { controller, id } = landedFreeFlight(kaiTak, resolveSimAirfield)
+        await vi.waitFor(() => expect(getFlight(db, id)?.arrIcao).toBe('VHHX'))
+        finishAt(controller, kaiTak)
+        expect(getFlight(db, id)?.arrIcao).toBe('VHHX')
+        expect(getLandingByFlight(db, id)?.icao).toBe('VHHX')
+      })
+
+      it('takes the field the aircraft has since moved to', () => {
+        const { controller, id } = landedFreeFlight(heathrow)
+        controller.setDestination('EGKK')
+        finishAt(controller, hongKong)
+        expect(getFlight(db, id)?.arrIcao).toBe('VHHH')
+      })
+
+      it('resolves the arrival from position after the pilot clears it', () => {
+        const { controller, id } = landedFreeFlight(heathrow)
+        controller.setDestination('EGKK')
+        controller.setDestination(null)
+        finishAt(controller, heathrow)
+        expect(getFlight(db, id)?.arrIcao).toBe('EGLL')
+      })
+
+      it('forgets the correction at the next touchdown', () => {
+        // Two fields within 5 NM of each other, so only the touchdown can tell them apart.
+        const seaTac = { latitude: 47.449, longitude: -122.309 }
+        const boeingField = { latitude: 47.53, longitude: -122.302 }
+        const { controller, id } = landedFreeFlight(seaTac)
+        controller.setDestination('EGKK')
+        airborne(boeingField)
+        touchDown(boeingField)
+        expect(getFlight(db, id)?.arrIcao).toBe('KBFI')
+        finishAt(controller, seaTac)
+        expect(getFlight(db, id)?.arrIcao).toBe('KSEA')
+      })
+
+      it('still keeps the correction after a restart', () => {
+        const { controller, id } = landedFreeFlight(heathrow)
+        controller.setDestination('EGKK')
+        // WingLog restarts: a new controller on a new sim connection, the flight still active.
+        sim = fakeSimConnectService()
+        const after = new TrackingController(dbFlightStore(db), sim)
+        after.resume(id)
+        finishAt(after, heathrow)
+        expect(getFlight(db, id)?.arrIcao).toBe('EGKK')
+      })
+    })
+
     it('leaves off-block time unset for a flight seeded on the ground, same as a normal dispatched start', () => {
       sim.setLastTelemetry(telemetry({ onGround: true, groundSpeedMs: 0 }))
       const controller = new TrackingController(dbFlightStore(db), sim)

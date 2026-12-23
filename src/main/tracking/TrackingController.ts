@@ -9,6 +9,7 @@ import { EventEmitter } from 'node:events'
 import type { ActiveTracking, FlightPhase, NewTrackPoint, SimTelemetry, TrackPoint } from '@shared/ipc'
 import { t } from '../i18n'
 import { nearestAirport } from '../airports/airport-search'
+import { greatCircleNm, type LatLon } from '@shared/geo'
 import { nearestVendoredRunway } from '../airports/nearest-runway'
 import type { PausedInterval } from '@shared/ipc'
 import type { FlightStore } from './flight-store'
@@ -53,6 +54,14 @@ const LIFTOFF_FROM: ReadonlySet<FlightPhase> = new Set<FlightPhase>([
   'taxi',
   'takeoff'
 ])
+
+/**
+ * @param telemetry A sim tick.
+ * @returns Where the aircraft was.
+ */
+function positionOf(telemetry: SimTelemetry): LatLon {
+  return { lat: telemetry.latitude, lon: telemetry.longitude }
+}
 
 interface TrackingControllerEvents {
   point: [TrackPoint]
@@ -108,6 +117,9 @@ export class TrackingController extends EventEmitter<TrackingControllerEvents> {
   // normally dispatched flight keeps its filed arr_icao exactly as before, even on a real
   // diversion (a separate, already-known gap this doesn't touch).
   private isFreeFlight = false
+  // Where the aircraft was when the pilot or the sim set a free flight's arrival after its last touchdown: finishing keeps that
+  // arrival while the aircraft is still there (resolveFreeFlightArrival). Cleared by the next touchdown.
+  private arrivalSetAt: LatLon | undefined
   // Mirrors FlightRecorder's own `paused` flag — detectTouchdown needs the same guard the
   // phase machine applies internally, since it now runs independently of it.
   private paused = false
@@ -360,6 +372,7 @@ export class TrackingController extends EventEmitter<TrackingControllerEvents> {
     // not stop counting at the first one a circuit flies.
     this.store.recordOn(flightId)
     this.landingSeq += 1
+    this.arrivalSetAt = undefined
     const flight = this.store.getFlight(flightId)
     if (!flight) return
     // This touchdown's own airport, not assumed to be the flight's filed arrival — a
@@ -463,6 +476,7 @@ export class TrackingController extends EventEmitter<TrackingControllerEvents> {
       // later landing's arrival.
       if (this.isFreeFlight && this.recorder?.getFlightId() === flightId && this.landingSeq === seq) {
         this.store.setArrIcao(flightId, match.icao)
+        this.arrivalSetAt = positionOf(telemetry)
       }
     } catch {
       // Best effort only.
@@ -471,15 +485,19 @@ export class TrackingController extends EventEmitter<TrackingControllerEvents> {
 
   /** Re-resolves a free flight's arrival at completion, in case of a taxi to a different
    *  field after the final touchdown already set one — must run before completeFlight,
-   *  which copies arr_icao into aircraft.current_icao. A no-op for a dispatched flight or
-   *  when there's no live telemetry to resolve from (finish() called with the sim
-   *  disconnected).
+   *  which copies arr_icao into aircraft.current_icao. An arrival the pilot or the sim set
+   *  after that touchdown is kept unless the aircraft has since moved to another field,
+   *  taken to mean further than the landing airport search reaches. A no-op for a
+   *  dispatched flight or when there's no live telemetry to resolve from (finish() called
+   *  with the sim disconnected).
    *
    * @param flightId The flight.
    * @param telemetry The latest tick, or undefined with no sim.
    */
   private resolveFreeFlightArrival(flightId: number, telemetry: SimTelemetry | undefined): void {
     if (!this.isFreeFlight || !telemetry) return
+    const here = positionOf(telemetry)
+    if (this.arrivalSetAt && greatCircleNm(this.arrivalSetAt, here) <= LANDING_ICAO_SEARCH_RADIUS_NM) return
     const icao = nearestAirport(telemetry.latitude, telemetry.longitude, LANDING_ICAO_SEARCH_RADIUS_NM)
     if (icao) this.store.setArrIcao(flightId, icao)
   }
@@ -577,6 +595,7 @@ export class TrackingController extends EventEmitter<TrackingControllerEvents> {
     this.touchdown = initialTouchdownState()
     this.fuelOutFinalized = false
     this.isFreeFlight = false
+    this.arrivalSetAt = undefined
     this.pausedIntervals = []
     this.openPauseStartIso = undefined
     this.lastPersistedPoint = undefined
@@ -667,6 +686,7 @@ export class TrackingController extends EventEmitter<TrackingControllerEvents> {
     this.touchdown = initialTouchdownState()
     this.fuelOutFinalized = false
     this.isFreeFlight = true
+    this.arrivalSetAt = undefined
     this.pausedIntervals = []
     this.openPauseStartIso = undefined
     this.lastPersistedPoint = undefined
@@ -722,6 +742,11 @@ export class TrackingController extends EventEmitter<TrackingControllerEvents> {
     // "What's confirmed" #2), so a null ofpJson on an 'active' flight can only be a free
     // flight. Keeps arrival resolution working across an app restart mid-free-flight.
     this.isFreeFlight = flight.ofpJson == null
+    // A landed flight's arrival may have been corrected before the restart, which memory doesn't keep: hold on to the stored one
+    // while the aircraft is still where it was last recorded.
+    const last = points.at(-1)
+    const landed = flight.actualOnUtc != null && flight.arrIcao !== 'ZZZZ'
+    this.arrivalSetAt = landed && last ? { lat: last.latitude, lon: last.longitude } : undefined
     this.pausedIntervals = []
     this.openPauseStartIso = undefined
     // Seeded with the anchor (the last point before this boundary) rather than left
@@ -739,9 +764,10 @@ export class TrackingController extends EventEmitter<TrackingControllerEvents> {
   /**
    * Sets the destination of the free flight being tracked (blank/null = "not set", stored as
    * ZZZZ like the start dialog does). Only a free flight — a dispatched flight's arrival is
-   * its filed one. Deliberately a plan rather than a promise: the touchdown still resolves
-   * the real arrival from position, so a diversion is recorded truthfully whatever was
-   * entered here.
+   * its filed one. Before a touchdown it is deliberately a plan rather than a promise: the
+   * touchdown still resolves the real arrival from position, so a diversion is recorded
+   * truthfully whatever was entered here. After one it is a correction, kept when the flight
+   * finishes (resolveFreeFlightArrival).
    *
    * @param icao The ICAO, or blank or null for none.
    * @throws With no free flight being tracked, or an invalid code.
@@ -752,6 +778,9 @@ export class TrackingController extends EventEmitter<TrackingControllerEvents> {
     const normalized = icao?.trim().toUpperCase() || 'ZZZZ'
     if (!/^[A-Z0-9]{2,5}$/.test(normalized)) throw new Error(t('errors.notValidAirportCode'))
     this.store.setArrIcao(this.recorder.getFlightId(), normalized)
+    const at = this.previousTelemetry ?? this.simConnectService.getLastTelemetry()
+    const correction = this.landingSeq > 0 && normalized !== 'ZZZZ'
+    this.arrivalSetAt = correction && at ? positionOf(at) : undefined
   }
 
   /** Sets the departure of the free flight being tracked (blank/null = "not set", ZZZZ) —
