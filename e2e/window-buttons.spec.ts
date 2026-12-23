@@ -112,9 +112,14 @@ test('an editor that fills a small window starts below the window’s buttons', 
     await page.getByRole('button', { name: /New airline/ }).click()
     await expect(page.getByRole('dialog')).toBeVisible()
     await resizeWindow(app, 420, 600)
+    // Polled: it grows into place as it opens.
+    await expect
+      .poll(async () => {
+        const box = (await page.getByRole('dialog').boundingBox())!
+        return [box.y, box.y + box.height]
+      })
+      .toEqual([56, await page.evaluate(() => window.innerHeight)])
     expect(await underTheButtons(page, '[role="dialog"] button')).toEqual([])
-    const box = (await page.getByRole('dialog').boundingBox())!
-    expect([box.y, box.y + box.height]).toEqual([56, await page.evaluate(() => window.innerHeight)])
   } finally {
     await cleanup()
   }
