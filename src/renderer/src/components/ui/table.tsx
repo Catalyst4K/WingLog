@@ -4,7 +4,9 @@ import { cn } from '@/lib/utils'
 
 function Table({ className, ...props }: React.ComponentProps<'table'>) {
   return (
-    <div data-slot="table-container" className="relative w-full overflow-x-auto">
+    // Sideways only. With overflow-x alone this box also scrolls down, by a fraction of a pixel of rounding, and takes the first
+    // wheel or two-finger gesture from the list around it.
+    <div data-slot="table-container" className="relative w-full overflow-x-auto overflow-y-hidden">
       <table data-slot="table" className={cn('w-full caption-bottom text-sm', className)} {...props} />
     </div>
   )
