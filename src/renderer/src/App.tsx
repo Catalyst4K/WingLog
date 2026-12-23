@@ -339,13 +339,9 @@ export default function App(): React.JSX.Element {
   return (
     <FlightTimesContext.Provider value={settings.flightTimes}>
       <SkyGround background={settings.background} dark={settings.dark}>
-        {/* Apart from the banners: closing during a flight waits for this one's answer. */}
+        {/* Closing during a flight waits for this one's answer. */}
         <ErrorBoundary name="close-question" quiet>
           <CloseConfirm />
-        </ErrorBoundary>
-        <ErrorBoundary name="banners" quiet>
-          <StorageBanner />
-          <UpdateBanner airborne={airborne} />
         </ErrorBoundary>
         <Tabs
           value={nav.effectivePage}
@@ -359,6 +355,11 @@ export default function App(): React.JSX.Element {
             current={nav.effectivePage}
             simStatus={simStatus}
           />
+          {/* Under the header, which is the window's title bar: above it they would sit under the window's buttons. */}
+          <ErrorBoundary name="banners" quiet>
+            <StorageBanner />
+            <UpdateBanner airborne={airborne} />
+          </ErrorBoundary>
 
           {/* min-h-0 overrides the flex-item default of min-height:auto — without it, a
               tall page (e.g. Logbook's full flight list) forces this div past its 100vh

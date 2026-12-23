@@ -111,7 +111,7 @@ export function SetupDialog(props: SetupDialogProps): React.JSX.Element {
 
   return (
     <Dialog open={props.open} onOpenChange={(open) => !open && close()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+      <DialogContent className="max-h-[calc(var(--below-buttons)*0.9)] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{t(`setup.${step}.title`)}</DialogTitle>
           <DialogDescription>

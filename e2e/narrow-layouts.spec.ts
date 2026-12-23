@@ -46,8 +46,9 @@ async function openFromMore(page: Page, name: string): Promise<void> {
   await page.getByRole('button', { name, exact: true }).click()
 }
 
+// The narrow one is a 780 px tall window: its title bar's 28 px are the page's since the window buttons moved into the header.
 for (const [width, height] of [
-  [360, 780],
+  [360, 808],
   [768, 1024]
 ] as const) {
   test(`Track, BeyondATC and Ground services fit a ${width} px window`, async () => {
@@ -265,7 +266,7 @@ test('Track is a map page: the map fills the window under the header, and its ca
   }
 })
 
-test('all nine tabs keep to one line at every width, in the longest languages too', async () => {
+test('the tabs keep to one line at every width, on their own row if need be, in the longest languages too', async () => {
   test.setTimeout(60_000)
   const { app, window: page, cleanup } = await launchApp()
   try {
@@ -280,15 +281,21 @@ test('all nine tabs keep to one line at every width, in the longest languages to
         language
       )
       await page.reload()
-      for (const width of [760, 800, 852, 960, 1024, 1100, 1280, 852]) {
+      for (const width of [640, 700, 760, 800, 852, 960, 1024, 1100, 1280, 640, 960]) {
         await resizeWindow(app, width, 740)
         await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width)
         await expect
           .poll(
-            () => page.locator('header').evaluate((node) => Math.round(node.getBoundingClientRect().height)),
+            () =>
+              page
+                .getByRole('tablist')
+                .first()
+                .evaluate((node) => Math.round(node.getBoundingClientRect().height)),
             { message: `${language} at ${width} px` }
           )
           .toBeLessThan(60)
+        // The second row takes room from the page, so it is only for a window that needs it, and goes again in a wider one.
+        if (width >= 960) await expect(page.locator('header').first()).toHaveAttribute('data-rows', '1')
         await expectNoHorizontalScroll(page)
       }
     }

@@ -106,7 +106,7 @@ export function OnlineAtcButton(): React.JSX.Element | null {
           <DialogTitle>{t('online.atc.title', { network: atc.network })}</DialogTitle>
         </DialogHeader>
         {/* A busy event's three airports can be long: the list scrolls inside the pop-up. */}
-        <div className="max-h-[70vh] overflow-y-auto pr-1">
+        <div className="max-h-[calc(var(--below-buttons)*0.7)] overflow-y-auto pr-1">
           <AtcList airports={atc.airports} />
         </div>
       </DialogContent>
