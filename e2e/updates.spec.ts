@@ -48,6 +48,9 @@ test('"Check now" finds a newer release, the banner offers it, and "Skip this ve
 
       const banner = page.getByRole('region', { name: 'Update available' })
       await expect(banner.getByText('WingLog 99.0.0 is available.')).toBeVisible()
+      // Under the header: the window's own buttons are drawn over the top of the page.
+      const [header, offer] = [await page.locator('header').first().boundingBox(), await banner.boundingBox()]
+      expect(offer!.y).toBeGreaterThanOrEqual(header!.y + header!.height - 1)
       await banner.getByRole('button', { name: "What's new" }).click()
       await expect(banner.getByText('- Everything')).toBeVisible()
       await banner.getByRole('button', { name: 'Skip this version' }).click()

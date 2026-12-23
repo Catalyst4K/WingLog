@@ -199,6 +199,36 @@ describe('AppHeader on a client', () => {
   })
 })
 
+describe('AppHeader as the title bar', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('moves the window, and marks everything with a tooltip or a click as not moving it', () => {
+    renderHeader({ state: 'connected', simConnectVersion: '1' })
+    // The rules themselves are title-bar's in index.css: buttons and anything with a title are left out of the drag region.
+    expect(screen.getByRole('banner')).toHaveClass('title-bar')
+    expect(screen.getAllByRole('tab').every((tab) => tab.tagName === 'BUTTON')).toBe(true)
+    expect(screen.getByText('Sim').closest('[title]')).not.toBeNull()
+  })
+
+  it('has one row where the tabs fit, both ends clear of the window’s buttons', () => {
+    renderHeader({ state: 'connected', simConnectVersion: '1' })
+    expect(screen.getByRole('banner')).toHaveAttribute('data-rows', '1')
+    expect(screen.getByRole('tablist').parentElement).toHaveClass('clear-of-buttons-left')
+    expect(screen.getByText('Sim').closest('.clear-of-buttons-right')).not.toBeNull()
+  })
+
+  it('has two rows in a small window: only the lights’ row leaves room for the buttons', () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }))
+    )
+    renderHeader({ state: 'connected', simConnectVersion: '1' })
+    expect(screen.getByRole('banner')).toHaveAttribute('data-rows', '2')
+    expect(screen.getByRole('tablist').parentElement).not.toHaveClass('clear-of-buttons-left')
+    expect(screen.getByText('Sim').closest('.clear-of-buttons-left.clear-of-buttons-right')).not.toBeNull()
+  })
+})
+
 describe('AppHeader in a narrow window', () => {
   afterEach(() => vi.unstubAllGlobals())
   const narrow = (): void => {

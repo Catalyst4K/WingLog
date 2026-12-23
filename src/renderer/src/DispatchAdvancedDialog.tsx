@@ -108,7 +108,7 @@ export function DispatchAdvancedDialog(props: {
 
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] grid-cols-1 overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[calc(var(--below-buttons)-2rem)] grid-cols-1 overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="pr-7">{t('dispatchAdvancedDialog.title')}</DialogTitle>
           <DialogDescription>{t('dispatchAdvancedDialog.description')}</DialogDescription>

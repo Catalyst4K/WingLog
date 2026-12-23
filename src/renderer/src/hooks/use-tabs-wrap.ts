@@ -1,23 +1,30 @@
-/** Whether the header's tabs need a second line at this window width, which depends on the language and on which tabs are turned on. */
+/** Whether the header's tabs need a second line at this window width, which depends on the language, on which tabs are turned on and on the room
+ * the window's buttons take. */
 
-import { useEffect, useRef, useState, type RefObject } from 'react'
+import { useEffect, useState, type RefObject } from 'react'
 import { useWindowMatches } from './use-narrow-window'
 
 /**
- * Folding the tabs hides what made them wrap, so the widest window that wrapped is kept: they unfold only in a wider one.
+ * What the header does about a wrap (folding tabs, giving them their own row) hides what made them wrap, so the widest window that wrapped is
+ * kept: it is undone only in a wider one.
  *
+ * @param listRef The tab list.
  * @param tabs What the tabs say: other tabs are measured afresh.
- * @returns The tab list's ref, and whether its less-used tabs should fold.
+ * @param isMeasuring False while the answer isn't wanted yet: nothing is measured, and what was measured before is kept.
+ * @returns Whether the tabs wrap at this window width.
  */
-export function useTabsWrap(tabs: string): { listRef: RefObject<HTMLDivElement | null>; wraps: boolean } {
-  const listRef = useRef<HTMLDivElement>(null)
+export function useTabsWrap(
+  listRef: RefObject<HTMLDivElement | null>,
+  tabs: string,
+  isMeasuring = true
+): boolean {
   const [wrapped, setWrapped] = useState({ tabs, width: 0 })
   const width = wrapped.tabs === tabs ? wrapped.width : 0
   const wraps = useWindowMatches(`(max-width: ${width}px)`)
 
   useEffect(() => {
     const list = listRef.current
-    if (!list || typeof ResizeObserver === 'undefined') return undefined
+    if (!isMeasuring || !list || typeof ResizeObserver === 'undefined') return undefined
     const measure = (): void => {
       // The fallback font is wider: what it measures is not what the pilot sees.
       if (document.fonts?.status === 'loading') return
@@ -36,7 +43,7 @@ export function useTabsWrap(tabs: string): { listRef: RefObject<HTMLDivElement |
       observer.disconnect()
       document.fonts?.removeEventListener?.('loadingdone', measure)
     }
-  }, [tabs, wraps])
+  }, [listRef, tabs, wraps, isMeasuring])
 
-  return { listRef, wraps }
+  return wraps
 }

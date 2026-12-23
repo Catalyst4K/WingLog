@@ -1,4 +1,5 @@
 import { act, render, screen } from '@testing-library/react'
+import { useRef } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useTabsWrap } from './use-tabs-wrap'
 
@@ -14,8 +15,9 @@ function setWidth(width: number): void {
   resize()
 }
 
-function Tabs(props: { tabs: string }): React.JSX.Element {
-  const { listRef, wraps } = useTabsWrap(props.tabs)
+function Tabs(props: { tabs: string; isMeasuring?: boolean }): React.JSX.Element {
+  const listRef = useRef<HTMLDivElement>(null)
+  const wraps = useTabsWrap(listRef, props.tabs, props.isMeasuring)
   return (
     <div ref={listRef} data-testid="list" data-folded={wraps} data-tabs={props.tabs}>
       <span />
@@ -72,4 +74,12 @@ it('folds while the tabs would need a second line, and unfolds once they fit', (
   // Another language, or a tab turned off: measured afresh.
   rerender(<Tabs tabs="short" />)
   expect(folded()).toBe('false')
+})
+
+it('measures nothing until it is asked to', () => {
+  window.innerWidth = 900
+  const { rerender } = render(<Tabs tabs="long" isMeasuring={false} />)
+  expect(screen.getByTestId('list').dataset.folded).toBe('false')
+  rerender(<Tabs tabs="long" />)
+  expect(screen.getByTestId('list').dataset.folded).toBe('true')
 })

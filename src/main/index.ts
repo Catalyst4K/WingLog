@@ -34,8 +34,8 @@ import { upgradeFailure } from './upgrade-failure'
 import { backUpAtLaunch, UpdateDeclinedError } from './launch-backup'
 import { isSystemDark, keepAppIconsInStep } from './window/electron-app-icons'
 import { E2E_DISPLAY_ENV, E2E_WINDOW_ENV, chooseDisplay, windowShow } from './e2e-window'
-import { app, BrowserWindow, dialog, ipcMain, screen, shell } from 'electron'
-import { IpcChannels } from '@shared/ipc'
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, screen, shell } from 'electron'
+import { IpcChannels, type Theme } from '@shared/ipc'
 import { initLogger, logger } from './logging/logger'
 import { installProcessGuards } from './logging/process-guards'
 import { DiskSpaceMonitor } from './storage/disk-space'
@@ -68,7 +68,8 @@ import { startLogbookServices } from './logbook-services'
 import { registerLookupHandlers } from './ipc/lookup-handlers'
 import { registerAppHandlers } from './ipc/app-handlers'
 import { registerSettingsHandlers } from './ipc/settings-handlers'
-import { keepWindowEdgesInStep } from './window-edge'
+import { isPageDark, keepWindowEdgesInStep } from './window-edge'
+import { titleBarOptions } from './window/title-bar'
 import { backgroundOffer, startsHidden, type BackgroundOffer } from './window/background'
 import { registerDispatchHandlers } from './ipc/dispatch-handlers'
 import { registerNavdataHandlers } from './ipc/navdata-handlers'
@@ -240,8 +241,8 @@ function registerAppAreas(deps: {
   capabilities: AppCapabilities
 }): void {
   const { db, window, trackingController, capabilities } = deps
-  // The window's edge takes the page's ground colour instead of the system accent (window-edge.ts).
-  const refreshWindowEdges = keepWindowEdgesInStep(() => getTheme(db))
+  // The window's edge takes the page's ground colour instead of the system accent, and its buttons the page's ink (window-edge.ts).
+  const refreshWindowEdges = keepWindowEdgesInStep(() => getTheme(db), window)
   refreshWindowEdges()
   const updateService = startUpdates(db, window, () => isFlightInProgress(db))
   onQuit(app, 'update service stop', () => updateService.stop())
@@ -383,7 +384,7 @@ function startApp(cloudSession: StoredSession | null): void {
   setMainLanguage(getAppLanguage(db), app.getLocale())
 
   setApplicationMenu()
-  const window = createWindow(startHiddenAtLaunch(db, capabilities))
+  const window = createWindow(startHiddenAtLaunch(db, capabilities), getTheme(db))
   startStorageMaintenance(sqlite, backedUp)
   // Live state (sim, tracking, GSX Remote, BeyondATC) goes through one hub, and the window
   // is its first subscriber (winglog-backend's docs/plans/live-data-seam.md, part A).
@@ -617,16 +618,18 @@ function showWindow(window: BrowserWindow): void {
 
 /**
  * Creates the main window, hidden until it is ready to show, with the preload script, and loads
- * the renderer: the dev server while developing, the built page otherwise.
+ * the renderer: the dev server while developing, the built page otherwise. Its buttons sit in the page's header (window/title-bar.ts).
  *
  * @param startHidden True when running in the background: the window stays hidden until the tray icon opens it.
+ * @param theme The theme setting, for the colour of its buttons.
  * @returns The window.
  */
-function createWindow(startHidden: boolean): BrowserWindow {
+function createWindow(startHidden: boolean, theme: Theme): BrowserWindow {
   const window = new BrowserWindow({
     width: 1100,
     height: 720,
     show: false,
+    ...titleBarOptions(currentPlatform(), isPageDark(theme, nativeTheme.shouldUseDarkColors)),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: false
