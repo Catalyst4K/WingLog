@@ -217,6 +217,24 @@ describe('AppHeader as the title bar', () => {
     expect(screen.getByText('Sim').closest('.clear-of-buttons-right')).not.toBeNull()
   })
 
+  it('shows the logo once at every width: before the tabs, or on the upper row when there are two', () => {
+    const mark = (): Element => {
+      const marks = screen.getByRole('banner').querySelectorAll('[data-slot="winglog-mark"]')
+      expect(marks).toHaveLength(1)
+      expect(marks[0]!.className).not.toContain('hidden')
+      return marks[0]!
+    }
+    const { unmount } = renderHeader({ state: 'connected', simConnectVersion: '1' })
+    expect(mark().nextElementSibling).toBe(screen.getByRole('tablist'))
+    unmount()
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }))
+    )
+    renderHeader({ state: 'connected', simConnectVersion: '1' })
+    expect(mark().parentElement).toContainElement(screen.getByText('Sim'))
+  })
+
   it('has two rows in a small window: only the lights’ row leaves room for the buttons', () => {
     vi.stubGlobal(
       'matchMedia',

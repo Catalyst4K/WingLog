@@ -63,6 +63,7 @@ test('the header clears the window’s buttons at every width, and has a second 
     ] as const) {
       await resizeWindow(app, width, 720)
       await expect(page.locator('header')).toHaveAttribute('data-rows', rows)
+      await expect(page.locator('header [data-slot=winglog-mark]')).toBeInViewport({ ratio: 1 })
       expect(await underTheButtons(page, 'header :is(button, [title], img)'), `at ${width} px`).toEqual([])
     }
   } finally {

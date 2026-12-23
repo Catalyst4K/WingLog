@@ -221,6 +221,16 @@ function useTabLayout<T extends { page: AppPage; label: string }>(
 }
 
 /**
+ * The app's logo at the header's left end, at every width: the window has no title bar to show it in. It keeps a gap from macOS's buttons.
+ *
+ * @param props The space after it.
+ * @returns The logo.
+ */
+function HeaderMark(props: { className?: string }): React.JSX.Element {
+  return <WingLogMark className={cn('ml-[min(env(titlebar-area-x,0px),0.5rem)]', props.className)} />
+}
+
+/**
  * The header: one tab per enabled page, then the dev-build and online badges and the sim connection light.
  *
  * @param props Which optional tabs exist, the tab-click handler, and the sim connection status.
@@ -252,7 +262,7 @@ export function AppHeader(props: {
       )}
     >
       <div className={cn('flex min-w-0 items-center', twoRows ? 'w-full px-2' : 'clear-of-buttons-left')}>
-        <WingLogMark className="mr-2 ml-[min(env(titlebar-area-x,0px),0.5rem)] hidden min-[1280px]:inline-block" />
+        {!twoRows && <HeaderMark className="mr-1 min-[1024px]:mr-2" />}
         <TabsList
           ref={listRef}
           variant="line"
@@ -284,9 +294,11 @@ export function AppHeader(props: {
       <div
         className={cn(
           'clear-of-buttons-right flex shrink-0 items-center',
-          twoRows && 'clear-of-buttons-left h-14 w-full justify-end'
+          twoRows && 'clear-of-buttons-left h-14 w-full justify-between'
         )}
       >
+        {/* On the upper row, where there is room to spare, so that it costs the tabs none. */}
+        {twoRows && <HeaderMark />}
         <div ref={badgesRef} className="flex shrink-0 items-center gap-2">
           <DevBuildBadge />
           {/* Not below sm: the tabs and the sim light only just fit at 360 px. Narrow, the network alone (the callsign on hover). */}
