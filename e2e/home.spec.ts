@@ -179,10 +179,14 @@ test('each suggestion on Home opens Dispatch with its own two airports', async (
       await window.getByRole('tab', { name: 'Home' }).click()
       await window.getByTestId('home-flight-pane').getByRole('button', { name: icao }).click()
       await expect(window.getByRole('tab', { name: 'Dispatch' })).toHaveAttribute('aria-selected', 'true')
-      const values = await window
-        .getByRole('textbox')
-        .evaluateAll((nodes) => nodes.map((node) => (node as HTMLInputElement).value))
-      expect(values).toEqual(expect.arrayContaining(['EGLL', icao]))
+      // Dispatch is loaded when first opened, so on a slow machine its boxes are not there yet, and evaluateAll does not wait.
+      await expect
+        .poll(() =>
+          window
+            .getByRole('textbox')
+            .evaluateAll((nodes) => nodes.map((node) => (node as HTMLInputElement).value))
+        )
+        .toEqual(expect.arrayContaining(['EGLL', icao]))
     }
   } finally {
     await cleanup()

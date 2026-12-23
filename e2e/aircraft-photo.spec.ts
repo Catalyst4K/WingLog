@@ -218,7 +218,8 @@ test('a Planespotters photo is shown with its photographer and links to its page
 
     const photo = window.getByRole('img', { name: 'G-EZTK A320' })
     await expect(photo).toBeVisible()
-    expect(await photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+    // Visible before it has loaded: the box has its size either way.
+    await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
     await expect(window.getByText(/Photo: John Robert Murdoch/)).toBeVisible()
     await expect(window.getByText('Photo via airport-data.com')).toHaveCount(0)
 
