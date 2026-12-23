@@ -1,5 +1,5 @@
 /** Loading a tab's code on demand without the 300 ms Suspense hold on the first visit. */
-import { createElement, lazy, type FunctionComponent } from 'react'
+import { createElement, lazy, useState, type FunctionComponent } from 'react'
 
 /** A view loaded on demand: the component to render, and a way to load it ahead of time. */
 export interface LazyView<P extends object> {
@@ -16,6 +16,9 @@ export interface LazyView<P extends object> {
  * second, even after the idle prefetch had loaded the code (measured by `npm run perf:tabs`). Here the prefetch records the
  * loaded component, and `View` uses it directly, so nothing suspends.
  *
+ * A mounted view keeps whichever of the two it started with. To React they are different components, so changing over on a
+ * later redraw would build the page again and lose what it holds: a page opened before the preload lost what it was handed.
+ *
  * @param load Dynamic import of the view's component.
  * @returns The view and its preload.
  */
@@ -28,8 +31,12 @@ export function lazyView<P extends object>(
     return module
   }
   const Lazy = lazy(() => load().then(remember))
+  function View(props: P): React.ReactElement {
+    const [Chosen] = useState(() => loaded ?? Lazy)
+    return createElement(Chosen, props)
+  }
   return {
-    View: (props) => createElement(loaded ?? Lazy, props),
+    View,
     preload: () => load().then((module) => void remember(module))
   }
 }
