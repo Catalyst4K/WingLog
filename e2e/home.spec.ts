@@ -24,8 +24,7 @@ test('a fresh install opens on Home at zero, and its totals open the Stats tab',
     for (const width of [760, 1280]) {
       await resizeWindow(app, width, 740)
       await expect.poll(() => window.evaluate(() => innerWidth)).toBe(width)
-      if (width === 760) await expect(headerMark).toBeHidden()
-      else await expect(headerMark).toBeInViewport({ ratio: 1 })
+      await expect(headerMark).toBeInViewport({ ratio: 1 })
       const tabs = window.locator('header [role="tab"]')
       const tabTops = await tabs.evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().top))
       expect(new Set(tabTops).size).toBe(1)
