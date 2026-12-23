@@ -11,6 +11,11 @@ import { PLAN } from './offline-ofp'
  * Before this, the header's seven labelled tabs were ~1,010 px wide and pushed every page
  * sideways at any width below that.
  */
+/**
+ * Resizes the window and waits for the page to have the new width. The resize lands after the call returns, later on Linux, and a layout
+ * read before it is the old width's: a locator that is visible at both widths passes meanwhile. Only the width is waited for, since a
+ * screen shorter than the height asked for caps the height.
+ */
 async function setWidth(app: ElectronApplication, width: number, height: number): Promise<void> {
   await app.evaluate(
     ({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]!.setContentSize(size.width, size.height),
@@ -18,6 +23,12 @@ async function setWidth(app: ElectronApplication, width: number, height: number)
       width,
       height
     }
+  )
+  const page = await app.firstWindow()
+  // A pixel either way for a scaled display; then two frames, so the layout has followed the new width.
+  await page.waitForFunction((asked) => Math.abs(window.innerWidth - asked) <= 1, width)
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
   )
 }
 
