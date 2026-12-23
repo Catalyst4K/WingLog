@@ -129,8 +129,9 @@ test('choose your own photo, see it large on the detail page, then remove it', a
     const photo = window.getByRole('img', { name: 'G-PHOT A320' })
     await expect(photo).toBeVisible()
     await expect(photo).toHaveAttribute('src', /^data:image\/jpeg;base64,/)
-    const naturalWidth = await photo.evaluate((img: HTMLImageElement) => img.naturalWidth)
-    expect(naturalWidth).toBeGreaterThan(600)
+    const loadedWidth = (): Promise<number> => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)
+    await expect.poll(loadedWidth).toBeGreaterThan(600)
+    const naturalWidth = await loadedWidth()
     expect(naturalWidth).toBeLessThanOrEqual(SHRUNK_EDGE_PX)
     const box = await photo.boundingBox()
     expect(box?.width).toBeGreaterThan(300)
@@ -218,7 +219,8 @@ test('a Planespotters photo is shown with its photographer and links to its page
 
     const photo = window.getByRole('img', { name: 'G-EZTK A320' })
     await expect(photo).toBeVisible()
-    expect(await photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
+    // Visible before it has loaded: the box has its size either way.
+    await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0)
     await expect(window.getByText(/Photo: John Robert Murdoch/)).toBeVisible()
     await expect(window.getByText('Photo via airport-data.com')).toHaveCount(0)
 

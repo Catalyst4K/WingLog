@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { launchApp } from './launch-app'
+import { resizeWindow } from './resize-window'
 
 test('Fleet totals clear the list or sit above its rows from 760 to 1280 px', async () => {
   // Some forty window sizes in two languages: 30 to 40 s on CI's software rendering.
@@ -14,7 +15,7 @@ test('Fleet totals clear the list or sit above its rows from 760 to 1280 px', as
         })
       }
     })
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(960, 822))
+    await resizeWindow(app, 960, 822)
     await expect.poll(() => page.evaluate(() => innerWidth)).toBe(960)
     await page.getByRole('tab', { name: 'Fleet' }).click()
 
@@ -38,7 +39,7 @@ test('Fleet totals clear the list or sit above its rows from 760 to 1280 px', as
     await expect(aircraftRows).toHaveCount(7)
     await column.getByRole('button', { name: 'View globe' }).click()
     await expect(page.getByTestId('route-globe')).toBeInViewport()
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(960, 640))
+    await resizeWindow(app, 960, 640)
     await expect(aircraftRows).toHaveCount(4)
     const widths = [
       ...new Set([
@@ -66,10 +67,7 @@ test('Fleet totals clear the list or sit above its rows from 760 to 1280 px', as
         name: locale === 'de' ? 'Neues Flugzeug' : 'New aircraft'
       })
       for (const width of widths) {
-        await app.evaluate(
-          ({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0]!.setContentSize(width, 822),
-          width
-        )
+        await resizeWindow(app, width, 822)
         await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width)
         await expect(totals).toBeVisible()
         await expect(totals).toContainText('16')
@@ -117,10 +115,7 @@ test('the globe reaches the page’s edges on a very wide window, with the list 
     await page.evaluate(() => window.winglog.aircraftCreate({ registration: 'G-WIDE', icaoType: 'B77W' }))
     await page.getByRole('tab', { name: 'Fleet' }).click()
     for (const width of [1600, 1920, 2200]) {
-      await app.evaluate(
-        ({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0]!.setContentSize(width, 822),
-        width
-      )
+      await resizeWindow(app, width, 822)
       const side = Math.max(0, (width - 1600) / 2) + 16
       await expect
         .poll(async () => {

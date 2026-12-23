@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 import { electronBinary } from './electron-binary'
 import { launchApp } from './launch-app'
+import { resizeWindow } from './resize-window'
 
 test('Logbook frames the short hop and uses a direction caption for a route that cannot fit', async () => {
   const userDataDir = mkdtempSync(join(tmpdir(), 'winglog-e2e-globe-'))
@@ -30,7 +31,7 @@ test('Logbook frames the short hop and uses a direction caption for a route that
     const { app, window, cleanup } = await launchApp({ userDataDir })
     try {
       await window.emulateMedia({ reducedMotion: 'reduce' })
-      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1080, 822))
+      await resizeWindow(app, 1080, 822)
       await window.getByRole('tab', { name: 'Logbook' }).click()
       const globe = window.getByTestId('route-globe')
       const short = window.getByRole('row', { name: /EGLL.*EGCC/ })
@@ -46,7 +47,7 @@ test('Logbook frames the short hop and uses a direction caption for a route that
       const totals = window.getByTestId('list-count-card')
       const [captionBox, totalsBox] = await Promise.all([caption.boundingBox(), totals.boundingBox()])
       expect(captionBox!.y).toBeGreaterThanOrEqual(totalsBox!.y + totalsBox!.height + 8)
-      await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1920, 822))
+      await resizeWindow(app, 1920, 822)
       await expect(globe).toHaveAttribute('data-destination-only', 'false')
       await expect(globe.locator('..').getByText('EGLL → WSSS')).toBeHidden()
     } finally {

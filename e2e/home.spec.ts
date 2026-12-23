@@ -6,6 +6,7 @@ import { test, expect } from '@playwright/test'
 import { launchApp } from './launch-app'
 import { electronBinary } from './electron-binary'
 import { HOME_STATS, ROUTE_MAP } from '../src/renderer/src/home/test-home-data'
+import { resizeWindow } from './resize-window'
 
 /**
  * Home as the first page (DevVault Projects/WingLog/plans/home-page.md, step 2): a fresh
@@ -21,10 +22,7 @@ test('a fresh install opens on Home at zero, and its totals open the Stats tab',
     await expect(totals.getByText('WingLog', { exact: true })).toBeVisible()
     const headerMark = window.locator('header [data-slot="winglog-mark"]')
     for (const width of [760, 1280]) {
-      await app.evaluate(
-        ({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0]!.setContentSize(w, 740),
-        width
-      )
+      await resizeWindow(app, width, 740)
       await expect.poll(() => window.evaluate(() => innerWidth)).toBe(width)
       if (width === 760) await expect(headerMark).toBeHidden()
       else await expect(headerMark).toBeInViewport({ ratio: 1 })
@@ -131,10 +129,7 @@ test('a seeded logbook shows its totals on Home, and they open the Stats tab wit
       await expect(window.getByText('None yet. Plan your first flight in Dispatch')).toHaveCount(0)
 
       for (const width of [1280, 960, 852, 801, 800, 799, 760]) {
-        await app.evaluate(
-          ({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0]!.setContentSize(width, 822),
-          width
-        )
+        await resizeWindow(app, width, 822)
         await expect.poll(() => window.evaluate(() => innerWidth)).toBe(width)
         await expect
           .poll(async () => {
@@ -184,10 +179,14 @@ test('each suggestion on Home opens Dispatch with its own two airports', async (
       await window.getByRole('tab', { name: 'Home' }).click()
       await window.getByTestId('home-flight-pane').getByRole('button', { name: icao }).click()
       await expect(window.getByRole('tab', { name: 'Dispatch' })).toHaveAttribute('aria-selected', 'true')
-      const values = await window
-        .getByRole('textbox')
-        .evaluateAll((nodes) => nodes.map((node) => (node as HTMLInputElement).value))
-      expect(values).toEqual(expect.arrayContaining(['EGLL', icao]))
+      // Dispatch is loaded when first opened, so on a slow machine its boxes are not there yet, and evaluateAll does not wait.
+      await expect
+        .poll(() =>
+          window
+            .getByRole('textbox')
+            .evaluateAll((nodes) => nodes.map((node) => (node as HTMLInputElement).value))
+        )
+        .toEqual(expect.arrayContaining(['EGLL', icao]))
     }
   } finally {
     await cleanup()
@@ -261,10 +260,7 @@ test('the current airport and its ring stay clear of the panels, with every fact
         return hidden ? 'code covered' : 'clear'
       })
     const check = async (width: number, fact: string) => {
-      await app.evaluate(
-        ({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0]!.setContentSize(w, 773),
-        width
-      )
+      await resizeWindow(app, width, 773)
       await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width)
       await expect.poll(clear, { message: `${fact} at ${width}` }).toBe('clear')
     }

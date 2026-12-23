@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { launchApp } from './launch-app'
+import { resizeWindow } from './resize-window'
 
 /**
  * Settings has one layout (winglog-backend's docs/plans/settings-layout.md): on every page the cards are one column of equal
@@ -51,7 +52,7 @@ test('every Settings page is one column of equal-width cards', async () => {
 test('the Settings rail stays pinned and can scroll on short windows', async () => {
   const { app, window: page, cleanup } = await launchApp()
   try {
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1280, 400))
+    await resizeWindow(app, 1280, 400)
     await expect.poll(() => page.evaluate(() => innerHeight)).toBe(400)
     await page.getByRole('tab', { name: 'Settings' }).click()
     const rail = page.locator('[data-slot="settings-category-rail"]')
@@ -86,7 +87,7 @@ test('the Settings rail stays pinned and can scroll on short windows', async () 
 test('the narrow picker stays reachable, restores keyboard focus and resets content scroll', async () => {
   const { app, window: page, cleanup } = await launchApp({ env: { WINGLOG_E2E_LAN_ADDRESS: '127.0.0.1' } })
   try {
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(760, 470))
+    await resizeWindow(app, 760, 470)
     await expect.poll(() => page.evaluate(() => innerWidth)).toBe(760)
     await page.getByRole('tab', { name: 'Settings' }).click()
     const picker = page.getByRole('combobox', { name: 'Settings page' })

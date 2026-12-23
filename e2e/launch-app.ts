@@ -71,6 +71,43 @@ async function unusedPort(): Promise<number> {
 /** How long to wait for the app to close before killing it. */
 const CLOSE_TIMEOUT_MS = 10_000
 
+/** How long a quitting app's helper processes get to go by themselves before they're killed. */
+const GROUP_EXIT_TIMEOUT_MS = 5_000
+
+/**
+ * Signals the app's process group: Playwright launches the app as the leader of one, everywhere but Windows.
+ *
+ * @param pid The app's main process.
+ * @param signal The signal, or 0 to ask only whether anything is left.
+ * @returns Whether the group still had a process to signal.
+ */
+function signalGroup(pid: number, signal: NodeJS.Signals | 0): boolean {
+  try {
+    process.kill(-pid, signal)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Waits for the app's helper processes to go, and kills any that stay. They outlive the main process for a moment: Chromium's network
+ * service saves `Network Persistent State` into the profile on its way out, measured up to 2 ms after the main process had exited on
+ * Linux. That made the profile's removal fail (ENOTEMPTY), or wrote the folder back after it.
+ *
+ * @param pid The app's main process, already gone.
+ */
+async function endProcessGroup(pid: number): Promise<void> {
+  for (const force of [false, true]) {
+    if (force) signalGroup(pid, 'SIGKILL')
+    const deadline = Date.now() + GROUP_EXIT_TIMEOUT_MS
+    while (Date.now() < deadline) {
+      if (!signalGroup(pid, 0)) return
+      await new Promise((resolve) => setTimeout(resolve, 20))
+    }
+  }
+}
+
 /**
  * electron-log uses the app name under the home directory on macOS. launchApp gives
  * each Mac process its profile as HOME so no run reads or writes a personal log.
@@ -163,14 +200,16 @@ export async function launchApp(options: LaunchAppOptions = {}): Promise<Launche
       new Promise<boolean>((resolve) => setTimeout(() => resolve(false), CLOSE_TIMEOUT_MS))
     ])
     // A graceful termination can ask the same close question again. Only force
-    // the child we launched, and wait for its exit before removing its profile.
+    // the app we launched, and wait for all of it to exit before removing its profile.
     if (!closed && child.exitCode === null && child.signalCode === null) {
       const exited = once(child, 'exit')
       child.kill('SIGKILL')
       await exited
     }
+    // Windows has no process group to ask about, and won't remove a file still held open: rmSync retries there.
+    if (process.platform !== 'win32' && child.pid !== undefined) await endProcessGroup(child.pid)
     keepErrorLog(userDataDir)
-    if (ownedUserDataDir) rmSync(userDataDir, { recursive: true, force: true })
+    if (ownedUserDataDir) rmSync(userDataDir, { recursive: true, force: true, maxRetries: 5 })
   }
   try {
     const window = await app.firstWindow()

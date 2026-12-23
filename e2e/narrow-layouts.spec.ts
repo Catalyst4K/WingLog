@@ -1,8 +1,9 @@
-import { test, expect, type ElectronApplication, type Page } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { launchApp } from './launch-app'
 import { FakeBeyondAtcServer, LARGE_REAL_SNAPSHOT } from './beyondatc-server'
 import { FakeGsxRemoteServer, VHHH_BOOT_SNAPSHOT } from './gsx-remote-server'
 import { PLAN } from './offline-ofp'
+import { resizeWindow } from './resize-window'
 
 /**
  * Track, BeyondATC and Ground services at phone and tablet widths (winglog-backend's
@@ -11,16 +12,6 @@ import { PLAN } from './offline-ofp'
  * Before this, the header's seven labelled tabs were ~1,010 px wide and pushed every page
  * sideways at any width below that.
  */
-async function setWidth(app: ElectronApplication, width: number, height: number): Promise<void> {
-  await app.evaluate(
-    ({ BrowserWindow }, size) => BrowserWindow.getAllWindows()[0]!.setContentSize(size.width, size.height),
-    {
-      width,
-      height
-    }
-  )
-}
-
 /**
  * Nothing scrolls sideways: not the window, not the header, not the tab row inside it, not the
  * page area under it. The tab row is checked on its own because it scrolls inside itself
@@ -76,7 +67,7 @@ for (const [width, height] of [
       beyondAtc.sendLines(...LARGE_REAL_SNAPSHOT)
       gsx.sendSnapshot(VHHH_BOOT_SNAPSHOT)
       await page.reload()
-      await setWidth(app, width, height)
+      await resizeWindow(app, width, height)
 
       // Below 800 px Home, Fleet, Schedule, Dispatch, Track and Logbook stay in the bar and the rest (Ground services, BeyondATC, Settings) are behind
       // More: the whole bar fits, with nothing scrolled.
@@ -134,7 +125,7 @@ test('at the default window width every tab label sits on one line, under its un
     await gsx.waitForConnection()
     await beyondAtc.waitForConnection()
     await page.reload()
-    await setWidth(app, 1100, 720)
+    await resizeWindow(app, 1100, 720)
     await page.getByRole('tab', { name: 'Ground services' }).click()
     const heights = await page
       .getByRole('tab')
@@ -176,7 +167,7 @@ test('the wrap rule: one width for the whole app, with the pages stacked in the 
       (await page.getByRole('region', { name }).boundingBox())!.x
 
     // Wide: the services on the left, the routines and commands on the right.
-    await setWidth(app, 1200, 900)
+    await resizeWindow(app, 1200, 900)
     await page.getByRole('tab', { name: 'Ground services' }).click()
     await expect(page.getByRole('region', { name: 'Services' })).toBeVisible()
     expect(await leftOf('Services')).toBeLessThan(await leftOf('Routines'))
@@ -186,18 +177,18 @@ test('the wrap rule: one width for the whole app, with the pages stacked in the 
     expect((await leftOf('Routines')) - services.x - services.width).toBeLessThan(32)
 
     // Narrow: one column, Routines, then Services, then Commands.
-    await setWidth(app, 760, 1100)
+    await resizeWindow(app, 760, 1100)
     await expect(page.getByRole('region', { name: 'Services' })).toBeVisible()
     expect(await topOf('Routines')).toBeLessThan(await topOf('Services'))
     expect(await topOf('Services')).toBeLessThan(await topOf('Commands'))
     expect(await leftOf('Routines')).toBeCloseTo(await leftOf('Services'), 0)
 
     // Settings: the list of pages down the side when wide, a picker above the page when narrow.
-    await setWidth(app, 1200, 900)
+    await resizeWindow(app, 1200, 900)
     await page.getByRole('tab', { name: 'Settings' }).click()
     await expect(page.getByRole('combobox', { name: 'Settings page' })).toBeHidden()
     await expect(page.getByRole('tab', { name: 'General' })).toBeVisible()
-    await setWidth(app, 760, 900)
+    await resizeWindow(app, 760, 900)
     await expect(page.getByRole('combobox', { name: 'Settings page' })).toBeVisible()
     await expect(page.getByRole('tab', { name: 'General' })).toBeHidden()
   } finally {
@@ -210,7 +201,7 @@ test('at 760 px with no add-ons set up, Settings stays a tab and there is no Mor
   // glass-shell.md step 3, glass round 4 decision 2: More shows only when it would hold two or more pages.
   const { app, window: page, cleanup } = await launchApp()
   try {
-    await setWidth(app, 760, 900)
+    await resizeWindow(app, 760, 900)
     await expect(page.getByRole('tab', { name: 'Settings', exact: true })).toBeVisible()
     await expect(page.locator('header button[aria-haspopup="dialog"]')).toHaveCount(0)
     await expectNoHorizontalScroll(page)
@@ -249,7 +240,7 @@ test('Track is a map page: the map fills the window under the header, and its ca
       [1280, 800],
       [760, 1000]
     ] as const) {
-      await setWidth(app, width, height)
+      await resizeWindow(app, width, height)
       await expect(page.getByTestId('map-readout')).toBeVisible()
       // Wait for the cards' height to reach the overlays (a ResizeObserver).
       await page.waitForTimeout(300)
@@ -290,7 +281,7 @@ test('all nine tabs keep to one line at every width, in the longest languages to
       )
       await page.reload()
       for (const width of [760, 800, 852, 960, 1024, 1100, 1280, 852]) {
-        await setWidth(app, width, 740)
+        await resizeWindow(app, width, 740)
         await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width)
         await expect
           .poll(
@@ -366,7 +357,7 @@ test('the route profile names each step climb, its labels never over each other 
       [760, 1000],
       [360, 780]
     ] as const) {
-      await setWidth(app, width, height)
+      await resizeWindow(app, width, height)
       await expect(arrows).toHaveCount(3)
       // The row's width reaches the labels through a ResizeObserver.
       await page.waitForTimeout(300)

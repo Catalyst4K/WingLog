@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { PLAN } from './offline-ofp'
 import { launchApp } from './launch-app'
+import { resizeWindow } from './resize-window'
 
 test('add a UTC departure and prefill Dispatch from Schedule', async () => {
   const { app, window: page, cleanup } = await launchApp()
@@ -24,8 +25,7 @@ test('add a UTC departure and prefill Dispatch from Schedule', async () => {
     // Fly now waits for the row to be pointed at in a wide window, and is always there in a narrow one.
     const flyNow = page.getByRole('button', { name: 'Fly now' })
     const shownAs = () => flyNow.evaluate((button) => getComputedStyle(button.parentElement!).opacity)
-    const setWidth = (width: number) =>
-      app.evaluate(({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0]!.setContentSize(w, 822), width)
+    const setWidth = (width: number) => resizeWindow(app, width, 822)
     await setWidth(1280)
     await page.getByRole('tab', { name: 'Schedule' }).hover()
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
@@ -115,10 +115,7 @@ test('tabbing to Show on globe never covers either airport code', async () => {
     const touch = await page.evaluate(() => matchMedia('(any-pointer: coarse)').matches)
 
     for (const width of [960, 1080, 1081, 1280]) {
-      await app.evaluate(
-        ({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0]!.setContentSize(w, 773),
-        width
-      )
+      await resizeWindow(app, width, 773)
       await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width)
       await page.mouse.move(0, 0)
       await add.focus()
@@ -148,7 +145,7 @@ test('tabbing to Show on globe never covers either airport code', async () => {
       if (!touch) expect((await column.boundingBox())!.x, `next column at ${width}`).toBe(focused)
     }
 
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(960, 773))
+    await resizeWindow(app, 960, 773)
     await expect.poll(() => page.evaluate(() => innerWidth)).toBe(960)
     await globeButton.focus()
     await page.keyboard.press('Enter')

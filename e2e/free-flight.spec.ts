@@ -103,7 +103,15 @@ test('starts a free flight from Track and finds it, completed, in the Logbook', 
       .getByRole('button', { name: 'More' })
       .click()
     const destinationBox = window.getByText('Destination', { exact: true }).locator('..').getByRole('textbox')
-    await expect(destinationBox).toHaveValue('')
+    // A touchdown fills in the airfield landed at, over anything entered before it, on purpose. So wait for the replayed flight's (HK07 in
+    // this capture): it lands a few seconds after "Start tracking", which on a slow runner was between setting a destination and reading it
+    // back. The off time, which the Free flight badge needs, was recorded on the climb before it.
+    await window.evaluate(() => (globalThis as unknown as { landed: Promise<void> }).landed)
+    // Nothing tells the card about a touchdown until the next point with a new phase, and a slow replay may record none. Leaving Track and
+    // coming back reads the flight again; More stays open.
+    await window.getByRole('tab', { name: 'Logbook' }).click()
+    await window.getByRole('tab', { name: 'Track' }).click()
+    await expect(destinationBox).toHaveValue('HK07')
     await destinationBox.fill('VHHH')
     await window.getByRole('button', { name: 'Set destination' }).click()
     await expect(destinationBox).toHaveValue('VHHH')
@@ -112,8 +120,6 @@ test('starts a free flight from Track and finds it, completed, in the Logbook', 
     // brake never set (flight-replay.test.ts's own describe block has the same real-data
     // quirk) — shutdown detection never fires on its own, so a pilot presses "Finish & save"
     // here, same as this does.
-    // Wait for the replayed flight to land before finishing: the off time, which the Free flight badge needs, is recorded on climb.
-    await window.evaluate(() => (globalThis as unknown as { landed: Promise<void> }).landed)
     await window.getByRole('button', { name: 'Finish & save' }).click()
     const confirmDialog = window.getByRole('alertdialog')
     await confirmDialog.getByRole('button', { name: 'Finish & save' }).click()
