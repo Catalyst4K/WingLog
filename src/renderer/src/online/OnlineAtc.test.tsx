@@ -84,7 +84,7 @@ describe('OnlineAtcButton', () => {
   it('scrolls inside the pop-up, so a busy event’s three airports never run off the screen', async () => {
     const popup = await openPopup(HEATHROW)
     expect(within(popup).getByRole('region', { name: 'EGLL' }).closest('.overflow-y-auto')).toHaveClass(
-      'max-h-[70vh]'
+      'max-h-[calc(var(--below-buttons)*0.7)]'
     )
   })
 

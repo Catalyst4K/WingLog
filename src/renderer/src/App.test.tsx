@@ -629,6 +629,23 @@ describe('App', () => {
     expect(screen.getByText('Sim: disconnected')).toBeInTheDocument()
   })
 
+  it('shows the update banner under the header, clear of the window’s buttons', async () => {
+    setWinglog({
+      updatesGetStatus: vi.fn().mockResolvedValue({
+        state: 'available',
+        currentVersion: '1.0.0',
+        latest: { version: '99.0.0', notes: '', url: 'https://example.com', publishedAt: null },
+        checkedAt: null,
+        skippedVersion: null,
+        install: { supported: false }
+      })
+    })
+    render(<App />)
+    const banner = await screen.findByText('WingLog 99.0.0 is available.')
+    const header = screen.getByRole('tablist').closest('header')!
+    expect(header.compareDocumentPosition(banner)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
   it("opens the Logbook's Stats tab from Home's totals", async () => {
     setWinglog()
     render(<App />)

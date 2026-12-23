@@ -3,7 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const { windows, handlers, nativeTheme, platform } = vi.hoisted(() => {
   const handlers: Record<string, () => void> = {}
   return {
-    windows: [] as { isDestroyed: () => boolean; setAccentColor: ReturnType<typeof vi.fn> }[],
+    windows: [] as {
+      isDestroyed: () => boolean
+      setAccentColor: ReturnType<typeof vi.fn>
+      setTitleBarOverlay?: ReturnType<typeof vi.fn>
+    }[],
     handlers,
     nativeTheme: {
       shouldUseDarkColors: false,
@@ -67,18 +71,26 @@ describe('applying the edge to windows', () => {
   it('re-applies the edge to every window when asked, and when the system changes between light and dark', () => {
     let theme: 'light' | 'dark' | 'system' = 'light'
     const first = window()
-    const second = window()
+    const second = { ...window(), setTitleBarOverlay: vi.fn() }
     windows.push(first, second)
-    const apply = keepWindowEdgesInStep(() => theme)
+    const apply = keepWindowEdgesInStep(() => theme, second as never)
 
     apply()
     expect(first.setAccentColor).toHaveBeenLastCalledWith('#ebe8de')
     expect(second.setAccentColor).toHaveBeenLastCalledWith('#ebe8de')
+
+    expect(second.setTitleBarOverlay).toHaveBeenLastCalledWith(
+      expect.objectContaining({ symbolColor: '#161512' })
+    )
 
     theme = 'system'
     nativeTheme.shouldUseDarkColors = true
     handlers.updated()
     expect(first.setAccentColor).toHaveBeenLastCalledWith('#100f0e')
     expect(second.setAccentColor).toHaveBeenLastCalledWith('#100f0e')
+    // Only the main window has its buttons in the page: `first`, like SimBrief's, has no overlay to colour.
+    expect(second.setTitleBarOverlay).toHaveBeenLastCalledWith(
+      expect.objectContaining({ symbolColor: '#f1eee6' })
+    )
   })
 })
