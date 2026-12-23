@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { launchApp } from './launch-app'
+import { resizeWindow } from './resize-window'
 
 test('Fleet keeps a long SimBrief profile readable and gives the aircraft form room', async () => {
   const { app, window: page, cleanup } = await launchApp()
@@ -19,10 +20,7 @@ test('Fleet keeps a long SimBrief profile readable and gives the aircraft form r
     const description = page.getByText(/General Electric GE90-115B/)
     const card = page.getByRole('region', { name: 'G-CTRL' })
     for (const width of [1280, 840, 760]) {
-      await app.evaluate(
-        ({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0]!.setContentSize(width, 822),
-        width
-      )
+      await resizeWindow(app, width, 822)
       await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width)
       await expect
         .poll(async () => {
@@ -57,10 +55,7 @@ test('Layers switches share their right edge and retain focus while toggling', a
   try {
     await page.getByRole('tab', { name: 'Track' }).click()
     for (const width of [1280, 760]) {
-      await app.evaluate(
-        ({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0]!.setContentSize(width, 822),
-        width
-      )
+      await resizeWindow(app, width, 822)
       await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width)
       await page.getByRole('button', { name: 'Layers', exact: true }).click()
       const vfr = page.getByRole('switch', { name: 'VFR overlay' })

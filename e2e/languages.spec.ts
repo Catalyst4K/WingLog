@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import { launchApp } from './launch-app'
 import { mkdirSync } from 'node:fs'
+import { resizeWindow } from './resize-window'
 
 for (const [locale, label, language, settings, track, dispatch, advanced, payload] of [
   [
@@ -64,10 +65,7 @@ for (const [locale, label, language, settings, track, dispatch, advanced, payloa
     const { app, window: page, cleanup } = await launchApp({ userDataDir, keepSetup: true })
     try {
       const resize = async (width: number): Promise<void> => {
-        await app.evaluate(
-          ({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0]!.setContentSize(w, 810),
-          width
-        )
+        await resizeWindow(app, width, 810)
         await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width)
       }
       await resize(1200)

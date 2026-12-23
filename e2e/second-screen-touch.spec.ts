@@ -131,6 +131,7 @@ test('the phone page has thumb-sized controls and no sideways scrolling at phone
           const window = BrowserWindow.getAllWindows().find((w) =>
             w.webContents.getURL().startsWith(s.origin)
           )!
+          // eslint-disable-next-line no-restricted-syntax -- the second screen's window, not the app's; the poll below waits for it
           window.setContentSize(s.width, s.height)
         },
         { width: size.width, height: size.height, origin: `http://127.0.0.1:${port}` }

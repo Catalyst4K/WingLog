@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { launchApp } from './launch-app'
 import { electronBinary } from './electron-binary'
+import { resizeWindow } from './resize-window'
 
 /**
  * No column heading of a list prints over another or runs out of its column, in any language (DevVault Projects/WingLog/plans/glass-round-5-polish.md,
@@ -103,10 +104,7 @@ test('no list heading overlaps another or is cut off, in any language or width',
         await page.evaluate((language) => window.winglog.settingsSetAppLanguage(language), locale)
         await page.reload()
         for (const width of WIDTHS) {
-          await app.evaluate(
-            ({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0]!.setContentSize(w, 773),
-            width
-          )
+          await resizeWindow(app, width, 773)
           await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width)
           const at = async (list: string, selector: string) => {
             await expect(page.locator(selector).first()).toBeAttached()

@@ -15,6 +15,8 @@ test('cleanup stops a test app that refuses to quit and removes its isolated pro
     expect(existsSync(profile)).toBe(true)
     await cleanup()
     expect(exited()).toBe(true)
+    // Nothing of the app is left to write into the profile: its helper processes go too. Signal 0 to the group only asks.
+    if (process.platform !== 'win32') expect(() => process.kill(-child.pid!, 0)).toThrow()
     expect(existsSync(profile)).toBe(false)
   } finally {
     // A regression in cleanup must not strand the test process itself.

@@ -236,5 +236,20 @@ export default tseslint.config(
       ]
     }
   },
+  {
+    // A test that resizes on its own reads the old layout on a slow machine: CI failed on it (2026-12-23).
+    files: ['e2e/**/*.ts'],
+    ignores: ['e2e/resize-window.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "CallExpression[callee.property.name='setContentSize']",
+          message:
+            'Resize with resizeWindow() (e2e/resize-window.ts), which waits for the page to have the new width.'
+        }
+      ]
+    }
+  },
   eslintConfigPrettier
 )

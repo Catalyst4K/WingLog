@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { test, expect, type Page } from '@playwright/test'
 import { launchApp } from './launch-app'
 import { electronBinary } from './electron-binary'
+import { resizeWindow } from './resize-window'
 
 /**
  * Logbook's browse/detail/delete flow against the real built app, per winglog-backend's
@@ -51,7 +52,7 @@ test('a narrow window’s list rows say what their figures are, since they have 
   const { app, window, cleanup } = await launchApp({ userDataDir })
   try {
     // 760 px of page is the wrap width (v2-design.md, "Wrapping"); a 700 px window is well inside it.
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(700, 900))
+    await resizeWindow(app, 700, 900)
     await window.getByRole('tab', { name: 'Logbook' }).click()
     const flight = window.getByRole('row', { name: /EGLL.*EGCC/ })
     // \s: the word and its figure are joined by a no-break space.
@@ -62,15 +63,15 @@ test('a narrow window’s list rows say what their figures are, since they have 
     await expect(aircraft.getByText(/\sh$/)).toBeVisible()
 
     await window.getByRole('tab', { name: 'Logbook' }).click()
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1100, 900))
+    await resizeWindow(app, 1100, 900)
     await expect(window.getByRole('columnheader', { name: 'Fuel burn' })).toBeHidden()
     await expect(window.getByRole('columnheader', { name: 'Route' })).toBeVisible()
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1280, 900))
+    await resizeWindow(app, 1280, 900)
     await expect(window.getByRole('columnheader', { name: 'Fuel burn' })).toBeVisible()
     await window.getByRole('tab', { name: 'Fleet' }).click()
 
     // Wide again: the headings say what the figures are, so the words go and the bare figures show under them.
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1280, 900))
+    await resizeWindow(app, 1280, 900)
     await expect(window.getByRole('columnheader', { name: 'Flights' })).toBeVisible()
     await expect(aircraft.getByText(/\sflights?$/)).toBeHidden()
     await expect(aircraft.getByText(/\sh$/)).toBeHidden()
@@ -169,10 +170,7 @@ test('a flight’s badges stay inside their own columns at every list width', as
     await page.getByRole('tab', { name: 'Logbook' }).click()
     await expect(page.getByText('VATSIM').last()).toBeVisible()
     for (const width of [800, 860, 880, 960, 1079, 1080, 1280, 1281, 1479, 1480, 1920]) {
-      await app.evaluate(
-        ({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0]!.setContentSize(width, 822),
-        width
-      )
+      await resizeWindow(app, width, 822)
       await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width)
       // The window has its new width before the columns have been laid out to it: wait for them to settle.
       const spilling = (): Promise<(string | null)[]> =>
@@ -193,7 +191,7 @@ test('a flight’s badges stay inside their own columns at every list width', as
 test('explicit globe selection keeps the row openable and reveals the stacked globe', async () => {
   const { app, window, cleanup } = await launchApp({ userDataDir })
   try {
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(960, 822))
+    await resizeWindow(app, 960, 822)
     await window.getByRole('tab', { name: 'Logbook' }).click()
     const row = window.getByRole('row', { name: /EGLL.*EGCC/ })
     const action = row.getByRole('button', { name: 'Show on globe' })
@@ -213,7 +211,7 @@ test('explicit globe selection keeps the row openable and reveals the stacked gl
 test('touching Show on globe selects the row without opening its detail', async () => {
   const { app, window, cleanup } = await launchApp({ userDataDir })
   try {
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(960, 822))
+    await resizeWindow(app, 960, 822)
     const session = await window.context().newCDPSession(window)
     await session.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 })
     await window.getByRole('tab', { name: 'Fleet' }).click()
@@ -238,7 +236,7 @@ test('touching Show on globe selects the row without opening its detail', async 
 test('a flight is a map page: the sheet scrolls up over the map, which stays put, down to the receipts (glass-map-pages.md step 2)', async () => {
   const { app, window, cleanup } = await launchApp({ userDataDir })
   try {
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(1280, 800))
+    await resizeWindow(app, 1280, 800)
     await window.getByRole('tab', { name: 'Logbook' }).click()
     await window.getByRole('row', { name: /EGLL.*EGCC/ }).click()
     const sheet = window.getByTestId('flight-sheet')
@@ -276,10 +274,7 @@ test('a flight’s headline is the same size from the moment it shows, at a wide
   const { app, window, cleanup } = await launchApp({ userDataDir })
   try {
     for (const width of [1280, 760]) {
-      await app.evaluate(
-        ({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0]!.setContentSize(w, 900),
-        width
-      )
+      await resizeWindow(app, width, 900)
       await window.getByRole('tab', { name: 'Logbook' }).click()
       const row = window.getByRole('row', { name: /EGLL.*EGCC/ })
       await expect(row).toBeVisible()
@@ -437,10 +432,7 @@ test('a stacked Logbook puts its totals on one line beside the preview actions',
     const globe = page.getByRole('button', { name: 'View globe' })
     const table = page.getByRole('table')
     for (const width of [760, 960, 1079, 1080, 1280]) {
-      await app.evaluate(
-        ({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0]!.setContentSize(w, 773),
-        width
-      )
+      await resizeWindow(app, width, 773)
       await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width)
       await expect(card).toContainText('12,408')
       await expect(card).toContainText('8,215,330')
@@ -466,10 +458,7 @@ test('a stacked Logbook puts its totals on one line beside the preview actions',
     await page.reload()
     await page.getByRole('tab', { name: 'Logbuch' }).click()
     for (const width of [760, 960]) {
-      await app.evaluate(
-        ({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0]!.setContentSize(w, 773),
-        width
-      )
+      await resizeWindow(app, width, 773)
       await expect.poll(() => page.evaluate(() => innerWidth)).toBe(width)
       await expect(card).toBeVisible()
       const box = (await card.boundingBox())!
@@ -480,7 +469,7 @@ test('a stacked Logbook puts its totals on one line beside the preview actions',
     await page.reload()
     await page.getByRole('tab', { name: 'Logbook' }).click()
 
-    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.setContentSize(960, 773))
+    await resizeWindow(app, 960, 773)
     await page.getByRole('tab', { name: 'Stats' }).click()
     await expect(card).toHaveCount(0)
     await page.getByRole('tab', { name: 'Landings' }).click()

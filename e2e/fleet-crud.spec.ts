@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { launchApp } from './launch-app'
+import { resizeWindow } from './resize-window'
 
 /**
  * Fleet's full CRUD path against the real built app — create, view detail, edit, delete —
@@ -107,10 +108,7 @@ test('move an aircraft from Personal into a new airline', async () => {
       [760, true],
       [1280, false]
     ] as const) {
-      await app.evaluate(
-        ({ BrowserWindow }, w) => BrowserWindow.getAllWindows()[0]!.setContentSize(w, 822),
-        width
-      )
+      await resizeWindow(app, width, 822)
       await expect.poll(async () => (await sheet.boundingBox())!.width >= width - 1).toBe(fills)
     }
     await sheet.getByLabel('Name', { exact: true }).fill('Kestrel Atlantic')
