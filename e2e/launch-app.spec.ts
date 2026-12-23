@@ -10,6 +10,10 @@ test('cleanup stops a test app that refuses to quit and removes its isolated pro
     const profile = await app.evaluate(({ app: electronApp }) => {
       // A blocked shutdown without opening a real confirmation dialog on the desktop.
       electronApp.on('before-quit', (event) => event.preventDefault())
+      // A helper that stays after the main process, as Electron's own do for a moment: in the app's process group, holding no pipe.
+      if (process.platform !== 'win32') {
+        process.getBuiltinModule('node:child_process').spawn('sleep', ['60'], { stdio: 'ignore' }).unref()
+      }
       return electronApp.getPath('userData')
     })
     expect(existsSync(profile)).toBe(true)

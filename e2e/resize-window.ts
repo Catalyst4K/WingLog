@@ -18,7 +18,8 @@ export async function resizeWindow(app: ElectronApplication, width: number, heig
   )
   const page = await app.firstWindow()
   // A pixel either way for a scaled display.
-  await page.waitForFunction((asked) => Math.abs(window.innerWidth - asked) <= 1, width)
+  // Asked on a timer: by default it asks each frame, and a hidden window draws none.
+  await page.waitForFunction((asked) => Math.abs(window.innerWidth - asked) <= 1, width, { polling: 50 })
   // Then two frames, for a layout that follows in script. A hidden window draws none, so not for ever.
   await page.evaluate(
     () =>
