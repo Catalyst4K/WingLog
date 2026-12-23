@@ -16,6 +16,7 @@ import { getLandingByFlight, listLandingsByFlight } from '../db/landing-repo'
 import { getAircraftIdForTitle } from '../db/settings-repo'
 import { createTrackPoint, listTrackPoints } from '../db/track-point-repo'
 import type { SimConnectSource } from '../sim/SimConnectSource'
+import type { SimAirfieldMatch } from '../airports/sim-airfield'
 import { navdataRunway } from '../db/schema'
 import { logger } from '../logging/logger'
 import { TrackingController } from './TrackingController'
@@ -845,6 +846,222 @@ describe('TrackingController', () => {
           telemetry({ engineCombustion1: true, onGround: true, groundSpeedMs: 60, verticalSpeedMs: -1.5 })
         )
         expect(getFlight(db, id)?.arrIcao).toBe('EGLL')
+      })
+    })
+
+    describe('finishing keeps an arrival set after the last touchdown (v2-merge.md R12)', () => {
+      const heathrow = { latitude: 51.4775, longitude: -0.4614 }
+      const hongKong = { latitude: 22.308, longitude: 113.918 } // VHHH
+      const kaiTak = { latitude: 22.3148, longitude: 114.2043, headingTrueDeg: 134 } // not in the vendored list
+
+      function airborne(at: Partial<SimTelemetry>): void {
+        const tick = {
+          engineCombustion1: true,
+          onGround: false,
+          groundSpeedMs: 90,
+          verticalSpeedMs: 12,
+          ...at
+        }
+        for (let i = 0; i < 5; i++) sim.emit('telemetry', telemetry(tick))
+      }
+
+      function touchDown(at: Partial<SimTelemetry>): void {
+        const tick = { engineCombustion1: true, groundSpeedMs: 60, verticalSpeedMs: -1.5, ...at }
+        sim.emit('telemetry', telemetry(tick))
+      }
+
+      /** A free flight that has taken off and touched down once at `at`, still tracked. */
+      function landedFreeFlight(
+        at: Partial<SimTelemetry>,
+        resolveSimAirfield?: ConstructorParameters<typeof TrackingController>[2]
+      ): { controller: TrackingController; id: number } {
+        sim.setLastTelemetry(telemetry(at))
+        const controller = new TrackingController(dbFlightStore(db), sim, resolveSimAirfield)
+        const id = controller.startFree({
+          aircraftId: freeAircraftId,
+          depIcao: 'ZZZZ',
+          arrIcao: 'ZZZZ',
+          flightNumber: null
+        })
+        sim.emit('telemetry', telemetry({ engineCombustion1: true, ...at }))
+        sim.emit('telemetry', telemetry({ engineCombustion1: true, groundSpeedMs: 40, ...at }))
+        airborne(at)
+        touchDown(at)
+        return { controller, id }
+      }
+
+      function finishAt(controller: TrackingController, at: Partial<SimTelemetry>): void {
+        sim.setLastTelemetry(telemetry(at))
+        controller.finish()
+      }
+
+      function simMatch(icao: string): SimAirfieldMatch {
+        return {
+          icao,
+          runway: {
+            icao,
+            ident: '13',
+            source: 'sim',
+            lat: kaiTak.latitude,
+            lon: kaiTak.longitude,
+            headingTrueDeg: 134,
+            lengthM: 3479,
+            widthM: 50,
+            displacedThresholdM: 0,
+            elevationM: null,
+            surface: null,
+            aimingPointDistanceM: 400
+          }
+        }
+      }
+
+      /** A tick late enough after the last one to be stored as a track point (needs fake timers). */
+      function recorded(at: Partial<SimTelemetry>): void {
+        vi.advanceTimersByTime(60_000)
+        sim.emit('telemetry', telemetry({ engineCombustion1: true, ...at }))
+      }
+
+      /** WingLog restarts: a new controller on a new sim connection, the flight still active. */
+      function restart(id: number): TrackingController {
+        sim = fakeSimConnectService()
+        const after = new TrackingController(dbFlightStore(db), sim)
+        after.resume(id)
+        return after
+      }
+
+      it("keeps the pilot's correction", () => {
+        const { controller, id } = landedFreeFlight(heathrow)
+        controller.setDestination('EGKK')
+        finishAt(controller, heathrow)
+        expect(getFlight(db, id)?.arrIcao).toBe('EGKK')
+      })
+
+      it("keeps the pilot's correction when the flight finishes on its own at shutdown", () => {
+        // Tracked from the descent, so the phase machine sees the landing and then the shutdown.
+        const descending = {
+          engineCombustion1: true,
+          onGround: false,
+          groundSpeedMs: 90,
+          verticalSpeedMs: -5
+        }
+        sim.setLastTelemetry(telemetry(descending))
+        const controller = new TrackingController(dbFlightStore(db), sim)
+        const id = controller.startFree({
+          aircraftId: freeAircraftId,
+          depIcao: 'ZZZZ',
+          arrIcao: 'ZZZZ',
+          flightNumber: null
+        })
+        airborne({ verticalSpeedMs: -5 })
+        touchDown(heathrow)
+        expect(listLandingsByFlight(db, id)).toHaveLength(1)
+        controller.setDestination('EGKK')
+        sim.emit('telemetry', telemetry({ engineCombustion1: true, groundSpeedMs: 10 }))
+        sim.emit('telemetry', telemetry({ parkingBrakeOn: true }))
+        expect(getFlight(db, id)?.status).toBe('completed')
+        expect(getFlight(db, id)?.arrIcao).toBe('EGKK')
+      })
+
+      it("keeps the sim's answer for a field the vendored list doesn't know", async () => {
+        const resolveSimAirfield = vi.fn().mockResolvedValue(simMatch('VHHX'))
+        const { controller, id } = landedFreeFlight(kaiTak, resolveSimAirfield)
+        await vi.waitFor(() => expect(getFlight(db, id)?.arrIcao).toBe('VHHX'))
+        finishAt(controller, kaiTak)
+        expect(getFlight(db, id)?.arrIcao).toBe('VHHX')
+        expect(getLandingByFlight(db, id)?.icao).toBe('VHHX')
+      })
+
+      it('takes the field the aircraft has since moved to', () => {
+        const { controller, id } = landedFreeFlight(heathrow)
+        controller.setDestination('EGKK')
+        finishAt(controller, hongKong)
+        expect(getFlight(db, id)?.arrIcao).toBe('VHHH')
+      })
+
+      it('resolves the arrival from position after the pilot clears it', () => {
+        const { controller, id } = landedFreeFlight(heathrow)
+        controller.setDestination('EGKK')
+        controller.setDestination(null)
+        finishAt(controller, heathrow)
+        expect(getFlight(db, id)?.arrIcao).toBe('EGLL')
+      })
+
+      it('forgets the correction at the next touchdown', () => {
+        // Two fields within 5 NM of each other, so only the touchdown can tell them apart.
+        const seaTac = { latitude: 47.449, longitude: -122.309 }
+        const boeingField = { latitude: 47.53, longitude: -122.302 }
+        const { controller, id } = landedFreeFlight(seaTac)
+        controller.setDestination('EGKK')
+        airborne(boeingField)
+        touchDown(boeingField)
+        expect(getFlight(db, id)?.arrIcao).toBe('KBFI')
+        finishAt(controller, seaTac)
+        expect(getFlight(db, id)?.arrIcao).toBe('KSEA')
+      })
+
+      it("keeps the pilot's correction over the sim's later answer", async () => {
+        let answer: (match: SimAirfieldMatch) => void = () => {}
+        const resolveSimAirfield = vi.fn(() => new Promise<SimAirfieldMatch>((resolve) => (answer = resolve)))
+        const { controller, id } = landedFreeFlight(kaiTak, resolveSimAirfield)
+        controller.setDestination('VHHX')
+        answer(simMatch('ZZZ9'))
+        await vi.waitFor(() => expect(getLandingByFlight(db, id)?.icao).toBe('ZZZ9'))
+        expect(getFlight(db, id)?.arrIcao).toBe('VHHX')
+      })
+
+      it('treats a destination entered in the air after a touch-and-go as a plan', () => {
+        const { controller, id } = landedFreeFlight(heathrow)
+        airborne(heathrow)
+        controller.setDestination('KJFK')
+        finishAt(controller, { ...heathrow, onGround: false })
+        expect(getFlight(db, id)?.arrIcao).toBe('EGLL')
+      })
+
+      it('still keeps the correction after a restart', () => {
+        vi.useFakeTimers()
+        const { controller, id } = landedFreeFlight(heathrow)
+        controller.setDestination('EGKK')
+        recorded(heathrow)
+        finishAt(restart(id), heathrow)
+        expect(getFlight(db, id)?.arrIcao).toBe('EGKK')
+      })
+
+      it('keeps a correction entered after a restart, before the sim has sent anything', () => {
+        vi.useFakeTimers()
+        const { id } = landedFreeFlight(heathrow)
+        recorded(heathrow)
+        const after = restart(id)
+        after.setDestination('EGKK')
+        finishAt(after, heathrow)
+        expect(getFlight(db, id)?.arrIcao).toBe('EGKK')
+      })
+
+      it('keeps a correction after a landing made while WingLog was closed', () => {
+        const inTheAir = { engineCombustion1: true, onGround: false, groundSpeedMs: 90 }
+        sim.setLastTelemetry(telemetry(inTheAir))
+        const before = new TrackingController(dbFlightStore(db), sim)
+        const id = before.startFree({
+          aircraftId: freeAircraftId,
+          depIcao: 'ZZZZ',
+          arrIcao: 'ZZZZ',
+          flightNumber: null
+        })
+        sim.emit('telemetry', telemetry(inTheAir))
+        const after = restart(id)
+        sim.emit('telemetry', telemetry({ engineCombustion1: true }))
+        after.setDestination('EGKK')
+        finishAt(after, heathrow)
+        expect(listLandingsByFlight(db, id)).toHaveLength(0)
+        expect(getFlight(db, id)?.arrIcao).toBe('EGKK')
+      })
+
+      it('resolves the arrival again after a restart when WingLog closed in the air', () => {
+        vi.useFakeTimers()
+        const gatwick = { latitude: 51.1537, longitude: -0.1821 }
+        const { id } = landedFreeFlight(heathrow) // a touch-and-go, then on to Gatwick
+        recorded({ ...gatwick, onGround: false, groundSpeedMs: 70 })
+        finishAt(restart(id), gatwick)
+        expect(getFlight(db, id)?.arrIcao).toBe('EGKK')
       })
     })
 
