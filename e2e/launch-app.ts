@@ -91,8 +91,9 @@ function signalGroup(pid: number, signal: NodeJS.Signals | 0): boolean {
 }
 
 /**
- * Waits for the app's helper processes to go, and kills any that stay. They outlive the main process for a moment and can still be
- * writing into the profile: on Linux CI its removal failed, or the folder was written back afterwards.
+ * Waits for the app's helper processes to go, and kills any that stay. They outlive the main process for a moment: Chromium's network
+ * service saves `Network Persistent State` into the profile on its way out, measured up to 2 ms after the main process had exited on
+ * Linux. That made the profile's removal fail (ENOTEMPTY), or wrote the folder back after it.
  *
  * @param pid The app's main process, already gone.
  */
