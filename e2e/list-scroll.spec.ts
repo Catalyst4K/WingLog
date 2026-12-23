@@ -26,7 +26,10 @@ test('the first scroll over a list row scrolls the list, not the table inside it
     await window.mouse.wheel(0, 400)
 
     await expect.poll(() => list.evaluate((el) => el.scrollTop)).toBeGreaterThan(100)
-    expect(await list.locator('[data-slot="table-container"]').evaluate((el) => el.scrollTop)).toBe(0)
+    const table = list.locator('[data-slot="table-container"]')
+    expect(await table.evaluate((el) => el.scrollTop)).toBe(0)
+    // Whether the rounding leaves anything to scroll depends on the display's scale, so also hold the setting that stops it.
+    expect(await table.evaluate((el) => getComputedStyle(el).overflowY)).toBe('hidden')
   } finally {
     await cleanup()
   }
