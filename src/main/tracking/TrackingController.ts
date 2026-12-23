@@ -56,11 +56,11 @@ const LIFTOFF_FROM: ReadonlySet<FlightPhase> = new Set<FlightPhase>([
 ])
 
 /**
- * @param telemetry A sim tick.
+ * @param at A sim tick, or a stored track point.
  * @returns Where the aircraft was.
  */
-function positionOf(telemetry: SimTelemetry): LatLon {
-  return { lat: telemetry.latitude, lon: telemetry.longitude }
+function positionOf(at: { latitude: number; longitude: number }): LatLon {
+  return { lat: at.latitude, lon: at.longitude }
 }
 
 interface TrackingControllerEvents {
@@ -473,8 +473,9 @@ export class TrackingController extends EventEmitter<TrackingControllerEvents> {
       )
       // Free flight: the arrival was set from the (wrong) vendored guess — correct it, but
       // only while this is still the latest touchdown, so a late answer never overwrites a
-      // later landing's arrival.
-      if (this.isFreeFlight && this.recorder?.getFlightId() === flightId && this.landingSeq === seq) {
+      // later landing's arrival, nor a destination the pilot has corrected since (arrivalSetAt).
+      const stillLatest = this.recorder?.getFlightId() === flightId && this.landingSeq === seq
+      if (this.isFreeFlight && stillLatest && !this.arrivalSetAt) {
         this.store.setArrIcao(flightId, match.icao)
         this.arrivalSetAt = positionOf(telemetry)
       }
@@ -743,10 +744,11 @@ export class TrackingController extends EventEmitter<TrackingControllerEvents> {
     // flight. Keeps arrival resolution working across an app restart mid-free-flight.
     this.isFreeFlight = flight.ofpJson == null
     // A landed flight's arrival may have been corrected before the restart, which memory doesn't keep: hold on to the stored one
-    // while the aircraft is still where it was last recorded.
+    // while the aircraft is still where it was last recorded on the ground. That holds an uncorrected one too, which an
+    // uninterrupted flight would resolve again at the end. Last recorded in the air, there may have been another landing since.
     const last = points.at(-1)
     const landed = flight.actualOnUtc != null && flight.arrIcao !== 'ZZZZ'
-    this.arrivalSetAt = landed && last ? { lat: last.latitude, lon: last.longitude } : undefined
+    this.arrivalSetAt = landed && last?.onGround ? positionOf(last) : undefined
     this.pausedIntervals = []
     this.openPauseStartIso = undefined
     // Seeded with the anchor (the last point before this boundary) rather than left
@@ -764,10 +766,10 @@ export class TrackingController extends EventEmitter<TrackingControllerEvents> {
   /**
    * Sets the destination of the free flight being tracked (blank/null = "not set", stored as
    * ZZZZ like the start dialog does). Only a free flight — a dispatched flight's arrival is
-   * its filed one. Before a touchdown it is deliberately a plan rather than a promise: the
-   * touchdown still resolves the real arrival from position, so a diversion is recorded
-   * truthfully whatever was entered here. After one it is a correction, kept when the flight
-   * finishes (resolveFreeFlightArrival).
+   * its filed one. Entered on the ground after flying it is a correction, kept when the flight
+   * finishes (resolveFreeFlightArrival). Otherwise it is deliberately a plan rather than a
+   * promise: the touchdown still resolves the real arrival from position, so a diversion is
+   * recorded truthfully whatever was entered here.
    *
    * @param icao The ICAO, or blank or null for none.
    * @throws With no free flight being tracked, or an invalid code.
@@ -778,9 +780,11 @@ export class TrackingController extends EventEmitter<TrackingControllerEvents> {
     const normalized = icao?.trim().toUpperCase() || 'ZZZZ'
     if (!/^[A-Z0-9]{2,5}$/.test(normalized)) throw new Error(t('errors.notValidAirportCode'))
     this.store.setArrIcao(this.recorder.getFlightId(), normalized)
-    const at = this.previousTelemetry ?? this.simConnectService.getLastTelemetry()
-    const correction = this.landingSeq > 0 && normalized !== 'ZZZZ'
-    this.arrivalSetAt = correction && at ? positionOf(at) : undefined
+    // With no tick yet since a restart, the last recorded point says where the aircraft is. offRecorded covers a landing that
+    // happened while WingLog was closed.
+    const at = this.previousTelemetry ?? this.simConnectService.getLastTelemetry() ?? this.lastPersistedPoint
+    const flown = this.landingSeq > 0 || this.offRecorded
+    this.arrivalSetAt = flown && normalized !== 'ZZZZ' && at?.onGround ? positionOf(at) : undefined
   }
 
   /** Sets the departure of the free flight being tracked (blank/null = "not set", ZZZZ) —

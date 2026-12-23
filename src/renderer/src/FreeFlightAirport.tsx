@@ -14,7 +14,8 @@ const VALID_ICAO = /^[A-Z0-9]{2,5}$/
  * The departure or destination of a free flight that's already being tracked — the start
  * dialog leaves either optional, and this is how one is added or changed afterwards
  * (v1.1.1 destination, v1.1.2 departure). Both feed the Weather (METAR) dialog. The
- * destination is only a plan: the real touchdown still resolves the actual arrival.
+ * destination is a plan until the aircraft lands, since the touchdown resolves the actual
+ * arrival; changed on the ground afterwards, it is a correction and is kept.
  *
  * @param props Which end, the flight, and the save handler.
  * @returns The element.
