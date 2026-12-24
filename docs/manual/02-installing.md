@@ -24,16 +24,22 @@ switch this off in **Settings → About and updates**). When there is one, a ban
 - **What's new** shows the release notes.
 - **Download and install** downloads the new version in the background, with its progress shown on
   the button. When it's ready the button becomes **Restart to update**: WingLog closes, installs the
-  update quietly into the same folder, and starts again.
+  update quietly into the same folder, and starts again. This works on Windows and on a Mac.
 - **Restart to update** won't run while a flight is in progress (loaded with Fly, or being tracked). Finish or cancel the flight first.
+- On a Mac, WingLog must be in your **Applications** folder to update itself. It can't while you run
+  it from the downloaded `.dmg`. After **Restart to update** the button reads **Installing…** for a
+  few seconds before WingLog closes.
+- If the update can't be installed, the banner says so. **Try again** downloads it again, and
+  **Release page** opens the download page.
 - On a copy of WingLog that can't install itself, **Download** opens the release page instead.
 - **Skip this version** hides the banner until a newer version comes out.
 - The **×** hides it until you next start WingLog.
 
 The banner never appears while you're in the air.
 
-Updating never touches your fleet, logbook or settings. You can also update by hand by running the new
-installer over the old one. Nothing installs unless you press the button.
+Updating never touches your fleet, logbook or settings. You can also update by hand: on Windows, run the
+new installer over the old one; on a Mac, download the new `.dmg`, quit WingLog and drag it into
+**Applications** again. Nothing installs unless you press the button.
 **Settings → About and updates → Check now** checks straight away.
 
 ## Where your data lives
