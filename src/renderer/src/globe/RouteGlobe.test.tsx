@@ -1,7 +1,9 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RouteGlobe, type GlobeLayout } from './RouteGlobe'
 import type { LonLat } from './globe-geometry'
+import { globeRelief } from './globe-relief'
+import { BackgroundMinute } from '../sky/background-minute'
 
 const EGLL: LonLat = [-0.4619, 51.4706]
 const VHHH: LonLat = [113.915, 22.3089]
@@ -19,7 +21,7 @@ function countingContext(): { ctx: CanvasRenderingContext2D; frames: () => numbe
         if (key in target) return target[key]
         if (key === 'clearRect') return () => frames++
         if (key === 'fillText') return (text: string) => labels.push(text)
-        if (key === 'createRadialGradient') return () => gradient
+        if (key === 'createRadialGradient' || key === 'createLinearGradient') return () => gradient
         return () => {}
       },
       set: (target: Record<string, unknown>, key: string, value: unknown) => {
@@ -250,6 +252,61 @@ describe('RouteGlobe', () => {
       />
     )
     expect(context.frames()).toBeGreaterThan(before)
+  })
+
+  it('draws again in the new colours as the hour moves on, and keeps the pilot’s view', () => {
+    const globe = (minute: number): React.JSX.Element => (
+      <BackgroundMinute.Provider value={minute}>
+        <RouteGlobe
+          routes={[]}
+          planned={null}
+          airports={[]}
+          openingCentre={[0, 30]}
+          layout={LAYOUT}
+          label="globe"
+        />
+      </BackgroundMinute.Provider>
+    )
+    const { rerender } = render(globe(780))
+    const canvas = screen.getByRole('img', { name: 'globe' })
+    fireEvent.pointerDown(canvas, { pointerId: 1, button: 0, clientX: 100, clientY: 100 })
+    fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 160, clientY: 100 })
+    fireEvent.pointerUp(canvas, { pointerId: 1 })
+    const view = canvas.dataset.view
+    const before = context.frames()
+    rerender(globe(1140))
+    expect(context.frames()).toBe(before + 1)
+    expect(canvas.dataset.view).toBe(view)
+  })
+
+  it('draws again when the terrain is ready, and says whether it drew it', () => {
+    let ready = (): void => {}
+    vi.spyOn(globeRelief(), 'onChange').mockImplementation((listener) => {
+      ready = listener
+      return () => {}
+    })
+    const draw = vi.spyOn(globeRelief(), 'draw').mockReturnValue(false)
+    const { canvas } = renderGlobe()
+    expect(canvas.dataset.relief).toBe('false')
+    draw.mockReturnValue(true)
+    const before = context.frames()
+    act(() => ready())
+    expect(context.frames()).toBe(before + 1)
+    expect(canvas.dataset.relief).toBe('true')
+  })
+
+  it('draws the finer coastlines once a globe zoomed in has loaded them', async () => {
+    let coastPoints = 0
+    context.ctx.lineTo = () => coastPoints++
+    const { canvas } = renderGlobe({ layout: () => ({ cx: 300, cy: 300, r: 690 }), routes: [] })
+    const plain = coastPoints
+    const before = context.frames()
+    act(() => {
+      canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, cancelable: true }))
+    })
+    await waitFor(() => expect(context.frames()).toBe(before + 2))
+    // Three frames: the plain outlines twice, then the finer ones, with several times the points.
+    expect(coastPoints).toBeGreaterThan(plain * 5)
   })
 
   it('draws nothing where the canvas has no 2D context', () => {
