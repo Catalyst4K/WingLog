@@ -1,6 +1,6 @@
 /**
  * Downloads and installs a release from inside WingLog (winglog-backend's
- * docs/plans/one-click-update.md). The update check (update-check.ts) stays the source of truth
+ * docs/plans/one-click-update.md, and mac-auto-update.md for the Mac). The update check (update-check.ts) stays the source of truth
  * for whether there is an update; this is only the download-and-install mechanism, wrapping
  * electron-updater behind a small interface so it can be tested without a real installer.
  *
@@ -17,19 +17,22 @@ export interface UpdaterEngine {
   downloadUpdate(): Promise<string[]>
   quitAndInstall(isSilent: boolean, isForceRunAfter: boolean): void
   on(event: 'download-progress', listener: (progress: { percent: number }) => void): unknown
+  on(event: 'error', listener: (error: Error) => void): unknown
 }
 
 export interface UpdateInstallerOptions {
-  /** Null on a build that can't install by itself (unpackaged, dev build, not Windows). */
+  /** Null on a build that can't install by itself (unpackaged, dev build, Linux). */
   engine: UpdaterEngine | null
   isFlightActive: () => boolean
+  /** True on a Mac, where macOS can only replace an app that isn't on a read-only volume. */
+  needsApplicationsFolder?: boolean
   log?: (message: string) => void
 }
 
 /**
- * Whether this build can install an update itself: an installed Windows build of a release. The
- * dev build would replace itself with the public release, and an unpackaged or non-Windows build
- * has no installer to run, so those keep "Download" opening the release page.
+ * Whether this build can install an update itself: an installed Windows or Mac build of a release.
+ * The dev build would replace itself with the public release, and an unpackaged or Linux build
+ * has nothing to install with, so those keep "Download" opening the release page.
  *
  * @param build What kind of build is running.
  * @returns True if the in-app install is available.
@@ -39,7 +42,8 @@ export function canInstallInApp(build: {
   isDevBuild: boolean
   platform: string
 }): boolean {
-  return build.isPackaged && !build.isDevBuild && build.platform === 'win32'
+  const canPlatformInstall = build.platform === 'win32' || build.platform === 'darwin'
+  return build.isPackaged && !build.isDevBuild && canPlatformInstall
 }
 
 const IDLE: UpdateInstallState = { supported: false, phase: 'idle', percent: 0 }
@@ -54,10 +58,21 @@ export class UpdateInstaller extends EventEmitter<{ state: [UpdateInstallState] 
   constructor(private readonly options: UpdateInstallerOptions) {
     super()
     this.log = options.log ?? (() => {})
-    this.state = { ...IDLE, supported: options.engine !== null }
+    this.state = {
+      ...IDLE,
+      supported: options.engine !== null,
+      ...(options.needsApplicationsFolder && { needsApplicationsFolder: true })
+    }
     options.engine?.on('download-progress', (progress) => {
       if (this.state.phase === 'downloading')
         this.setState({ ...this.state, percent: toPercent(progress.percent) })
+    })
+    // A failed download rejects in download(). This is for what goes wrong after "Restart to update": on a Mac that is when the file
+    // is handed to macOS, which refuses a bad signature or a read-only folder.
+    options.engine?.on('error', (error) => {
+      if (this.state.phase !== 'installing') return
+      this.log(`install failed: ${error.message}`)
+      this.setState({ ...this.state, phase: 'installFailed', percent: 0 })
     })
   }
 
@@ -69,7 +84,8 @@ export class UpdateInstaller extends EventEmitter<{ state: [UpdateInstallState] 
   }
 
   /**
-   * Downloads `version` in the background. Does nothing if it is already downloading or ready.
+   * Downloads `version` in the background. Does nothing if it is already downloading, ready or installing. After a failed install this
+   * is "Try again".
    * The updater looks at the release itself; if it finds a different version from the one the
    * update check found, nothing is downloaded.
    *
@@ -77,7 +93,7 @@ export class UpdateInstaller extends EventEmitter<{ state: [UpdateInstallState] 
    */
   async download(version: string): Promise<void> {
     const { engine } = this.options
-    if (!engine || this.state.phase === 'downloading' || this.state.phase === 'ready') return
+    if (!engine || ['downloading', 'ready', 'installing'].includes(this.state.phase)) return
     this.setState({ ...this.state, phase: 'downloading', percent: 0 })
     try {
       const found = await engine.checkForUpdates()
@@ -102,8 +118,15 @@ export class UpdateInstaller extends EventEmitter<{ state: [UpdateInstallState] 
     const { engine } = this.options
     if (!engine || this.state.phase !== 'ready') return 'notReady'
     if (this.options.isFlightActive()) return 'flightActive'
+    // Set first: on Windows a failure is reported while quitAndInstall is still running.
+    this.setState({ ...this.state, phase: 'installing' })
     engine.quitAndInstall(true, true)
     return 'started'
+  }
+
+  /** The restart's quit was cancelled at the close question: the update is still downloaded, so it is offered again. */
+  quitCancelled(): void {
+    if (this.state.phase === 'installing') this.setState({ ...this.state, phase: 'ready', percent: 100 })
   }
 
   private setState(state: UpdateInstallState): void {

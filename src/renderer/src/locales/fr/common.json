@@ -1435,7 +1435,10 @@
       "retry": "Réessayer",
       "failed": "Le téléchargement n'a pas abouti. Réessayez, ou téléchargez-la depuis la page de la version.",
       "flightActive": "Un vol est en cours. Terminez-le ou annulez-le d'abord, puis redémarrez pour mettre à jour.",
-      "releasePage": "Page de la version"
+      "releasePage": "Page de la version",
+      "installing": "Installation…",
+      "installFailed": "La mise à jour n'a pas pu être installée. Réessayez, ou téléchargez-la depuis la page de la version.",
+      "installFailedApplications": "La mise à jour n'a pas pu être installée. Vérifiez que WingLog se trouve dans votre dossier Applications, puis réessayez, ou téléchargez-la depuis la page de la version."
     },
     "settings": {
       "title": "Mises à jour",

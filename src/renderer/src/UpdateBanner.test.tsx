@@ -163,6 +163,35 @@ describe('in-app install', () => {
     expect(api.updatesOpenRelease).toHaveBeenCalled()
   })
 
+  it('shows a disabled Installing button once the restart is under way', async () => {
+    withWinglog(installing('installing'))
+    render(<UpdateBanner airborne={false} />)
+    expect(await screen.findByRole('button', { name: 'Installing…' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Restart to update' })).not.toBeInTheDocument()
+  })
+
+  it('after a failed install, says so and offers a retry and the release page', async () => {
+    const { api } = withWinglog(installing('installFailed'))
+    const user = userEvent.setup()
+    render(<UpdateBanner airborne={false} />)
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      "The update couldn't be installed. Try again, or download it from the release page."
+    )
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(api.updatesDownload).toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Release page' }))
+    expect(api.updatesOpenRelease).toHaveBeenCalled()
+  })
+
+  it('on a Mac, a failed install also says to check WingLog is in Applications', async () => {
+    const status = installing('installFailed')
+    withWinglog({ ...status, install: { ...status.install, needsApplicationsFolder: true } })
+    render(<UpdateBanner airborne={false} />)
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      "The update couldn't be installed. Check WingLog is in your Applications folder, then try again, or download it from the release page."
+    )
+  })
+
   it('offers the same steps in Settings → About', async () => {
     const { api } = withWinglog(installing('idle'))
     const user = userEvent.setup()

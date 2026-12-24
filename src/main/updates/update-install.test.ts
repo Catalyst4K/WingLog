@@ -19,6 +19,7 @@ const RELEASE = {
 
 interface FakeEngine extends UpdaterEngine {
   progress: (percent: number) => void
+  fail: (message: string) => void
   checkForUpdates: Mock<UpdaterEngine['checkForUpdates']>
   downloadUpdate: Mock<UpdaterEngine['downloadUpdate']>
   quitAndInstall: Mock<UpdaterEngine['quitAndInstall']>
@@ -26,24 +27,29 @@ interface FakeEngine extends UpdaterEngine {
 
 function fakeEngine(found: string | null = '1.5.0'): FakeEngine {
   let listener: (progress: { percent: number }) => void = () => {}
+  let onError: (error: Error) => void = () => {}
   return {
     checkForUpdates: vi.fn(async () => (found ? { updateInfo: { version: found } } : null)),
     downloadUpdate: vi.fn(async () => ['C:/pending/WingLog-1.5.0-win-x64.exe']),
     quitAndInstall: vi.fn(),
-    on: (_event, l) => {
-      listener = l
-      return undefined
-    },
-    progress: (percent) => listener({ percent })
+    on: ((event: string, l: unknown) => {
+      if (event === 'error') onError = l as (error: Error) => void
+      else listener = l as (progress: { percent: number }) => void
+    }) as UpdaterEngine['on'],
+    progress: (percent) => listener({ percent }),
+    fail: (message) => onError(new Error(message))
   }
 }
 
 describe('canInstallInApp', () => {
-  it('is only true for an installed Windows build that is not the dev build', () => {
+  it('is only true for an installed Windows or Mac build that is not the dev build', () => {
     expect(canInstallInApp({ isPackaged: true, isDevBuild: false, platform: 'win32' })).toBe(true)
     expect(canInstallInApp({ isPackaged: false, isDevBuild: false, platform: 'win32' })).toBe(false)
     expect(canInstallInApp({ isPackaged: true, isDevBuild: true, platform: 'win32' })).toBe(false)
-    expect(canInstallInApp({ isPackaged: true, isDevBuild: false, platform: 'darwin' })).toBe(false)
+    expect(canInstallInApp({ isPackaged: true, isDevBuild: false, platform: 'darwin' })).toBe(true)
+    expect(canInstallInApp({ isPackaged: false, isDevBuild: false, platform: 'darwin' })).toBe(false)
+    expect(canInstallInApp({ isPackaged: true, isDevBuild: true, platform: 'darwin' })).toBe(false)
+    expect(canInstallInApp({ isPackaged: true, isDevBuild: false, platform: 'linux' })).toBe(false)
   })
 })
 
@@ -159,6 +165,79 @@ describe('UpdateInstaller', () => {
     expect(engine.quitAndInstall).toHaveBeenCalledWith(true, true)
   })
 
+  /** An installer with its download finished. */
+  async function downloaded(engine: FakeEngine, log = vi.fn()): Promise<UpdateInstaller> {
+    const installer = new UpdateInstaller({ engine, isFlightActive: () => false, log })
+    await installer.download('1.5.0')
+    return installer
+  }
+
+  it('is installing once Restart to update is pressed, and takes no second press or download', async () => {
+    const engine = fakeEngine()
+    const installer = await downloaded(engine)
+    installer.installAndRestart()
+    expect(installer.getState().phase).toBe('installing')
+    expect(installer.installAndRestart()).toBe('notReady')
+    await installer.download('1.5.0')
+    expect(installer.getState().phase).toBe('installing')
+    expect(engine.downloadUpdate).toHaveBeenCalledTimes(1)
+    expect(engine.quitAndInstall).toHaveBeenCalledTimes(1)
+  })
+
+  it('says the install failed when the updater reports an error, and Try again downloads it again', async () => {
+    const engine = fakeEngine()
+    const log = vi.fn()
+    const installer = await downloaded(engine, log)
+    installer.installAndRestart()
+
+    engine.fail('Code signature did not pass validation')
+    expect(installer.getState()).toEqual({ supported: true, phase: 'installFailed', percent: 0 })
+    expect(log).toHaveBeenCalledWith('install failed: Code signature did not pass validation')
+
+    await installer.download('1.5.0')
+    expect(installer.getState().phase).toBe('ready')
+    expect(installer.installAndRestart()).toBe('started')
+  })
+
+  // On Windows the library reports a failure to start the installer while quitAndInstall is still running.
+  it('catches an error reported from inside quitAndInstall', async () => {
+    const engine = fakeEngine()
+    engine.quitAndInstall.mockImplementation(() => engine.fail('spawn ENOENT'))
+    const installer = await downloaded(engine)
+    installer.installAndRestart()
+    expect(installer.getState().phase).toBe('installFailed')
+  })
+
+  it('changes nothing for an error in any other phase', async () => {
+    const engine = fakeEngine()
+    const installer = new UpdateInstaller({ engine, isFlightActive: () => false })
+    engine.fail('offline')
+    expect(installer.getState().phase).toBe('idle')
+    await installer.download('1.5.0')
+    engine.fail('late')
+    expect(installer.getState().phase).toBe('ready')
+  })
+
+  it("offers the restart again when the restart's quit is cancelled, and only then", async () => {
+    const engine = fakeEngine()
+    const installer = new UpdateInstaller({ engine, isFlightActive: () => false })
+    installer.quitCancelled()
+    expect(installer.getState().phase).toBe('idle')
+    await installer.download('1.5.0')
+    installer.installAndRestart()
+    installer.quitCancelled()
+    expect(installer.getState()).toEqual({ supported: true, phase: 'ready', percent: 100 })
+  })
+
+  it('says on a Mac that WingLog must be in the Applications folder', () => {
+    const installer = new UpdateInstaller({
+      engine: fakeEngine(),
+      isFlightActive: () => false,
+      needsApplicationsFolder: true
+    })
+    expect(installer.getState().needsApplicationsFolder).toBe(true)
+  })
+
   it('ignores progress that arrives when nothing is downloading', () => {
     const engine = fakeEngine()
     const installer = new UpdateInstaller({ engine, isFlightActive: () => false })
@@ -194,6 +273,8 @@ describe('UpdateService with the installer', () => {
     expect(phases).toEqual(['idle', 'idle', 'downloading', 'ready'])
     expect(engine.checkForUpdates).toHaveBeenCalledTimes(1)
     expect(s.restartToUpdate()).toBe('started')
+    s.quitCancelled()
+    expect(s.getStatus().install.phase).toBe('ready')
   })
 
   it('downloads nothing until the check has found a newer release', async () => {

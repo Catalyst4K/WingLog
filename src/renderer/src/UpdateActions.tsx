@@ -71,22 +71,41 @@ export function UpdateActions(props: { status: UpdateStatus }): React.JSX.Elemen
     )
   }
 
+  if (install.phase === 'installing') {
+    return (
+      <Button type="button" size="sm" disabled>
+        <RefreshCw aria-hidden="true" />
+        {t('updates.install.installing')}
+      </Button>
+    )
+  }
+
+  const installFailedText = install.needsApplicationsFolder
+    ? t('updates.install.installFailedApplications')
+    : t('updates.install.installFailed')
+  const failure =
+    install.phase === 'error'
+      ? t('updates.install.failed')
+      : install.phase === 'installFailed'
+        ? installFailedText
+        : null
+
   return (
     <>
-      {install.phase === 'error' && (
-        <span role="status" className="text-xs text-muted-foreground">
-          {t('updates.install.failed')}
-        </span>
-      )}
-      {install.phase === 'error' && (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => runAsync('UpdateActions updatesOpenRelease', winglogApi().updatesOpenRelease())}
-        >
-          {t('updates.install.releasePage')}
-        </Button>
+      {failure && (
+        <>
+          <span role="status" className="text-xs text-muted-foreground">
+            {failure}
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => runAsync('UpdateActions updatesOpenRelease', winglogApi().updatesOpenRelease())}
+          >
+            {t('updates.install.releasePage')}
+          </Button>
+        </>
       )}
       <Button
         type="button"
@@ -94,7 +113,7 @@ export function UpdateActions(props: { status: UpdateStatus }): React.JSX.Elemen
         onClick={() => runAsync('UpdateActions updatesDownload', winglogApi().updatesDownload())}
       >
         <Download aria-hidden="true" />
-        {install.phase === 'error' ? t('updates.install.retry') : t('updates.install.downloadAndInstall')}
+        {failure ? t('updates.install.retry') : t('updates.install.downloadAndInstall')}
       </Button>
     </>
   )

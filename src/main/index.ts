@@ -56,10 +56,7 @@ import {
   getRunMode,
   getMinimizeToTray,
   getHostOnly,
-  getSkippedUpdateVersion,
-  getTrackingSettings,
-  getUpdateSettings,
-  setSkippedUpdateVersion
+  getTrackingSettings
 } from './db/settings-repo'
 import { SimConnectService } from './sim/SimConnectService'
 import { ReplaySimConnectService } from './sim/ReplaySimConnectService'
@@ -78,9 +75,7 @@ import { registerFlightHandlers, registerTrackingHandlers } from './ipc/tracking
 import { registerGsxHandlers } from './ipc/gsx-handlers'
 import { registerSimHandlers } from './ipc/sim-handlers'
 import { createBackgroundSync, registerSyncHandlers, startPeriodicSync } from './ipc/sync-handlers'
-import { UpdateService } from './updates/update-check'
-import { canInstallInApp, UpdateInstaller } from './updates/update-install'
-import { createUpdaterEngine } from './updates/updater-engine'
+import { startUpdates } from './updates/start-updates'
 import { LiveHub } from './live/LiveHub'
 import { connectSim, recordParkedStandOnCompletion, startTracking } from './sim-and-tracking'
 import { SimFacilitiesProvider } from './navdata/sim-facilities-provider'
@@ -158,43 +153,6 @@ function startDiskSpaceWarning(liveHub: LiveHub, trackingController: TrackingCon
 }
 
 /**
- * The update check (winglog-backend's docs/plans/update-check.md, Part A; agreed):
- * asks GitHub for the latest published release, on by default, switchable off in Settings →
- * About. The endpoint can only be overridden in an unpackaged build, for the Playwright
- * acceptance test's fake release server.
- *
- * @param db The database, for the settings and the skipped version.
- * @param window The window its status goes to.
- * @param isFlightActive Whether a flight is in progress (loaded with Fly or tracked: the CloseGuard test): an update never installs then.
- *   The installer starts before the quit, so a cancelled close question could not undo it.
- * @returns The started service.
- */
-function startUpdates(db: WingLogDb, window: BrowserWindow, isFlightActive: () => boolean): UpdateService {
-  const canInstall = canInstallInApp({
-    isPackaged: app.isPackaged,
-    isDevBuild: __WINGLOG_DEV_BUILD__,
-    platform: currentPlatform()
-  })
-  const updateService = new UpdateService({
-    installer: new UpdateInstaller({
-      engine: canInstall ? createUpdaterEngine() : null,
-      isFlightActive,
-      log: (message) => logger.warn(`[updates] ${message}`)
-    }),
-    currentVersion: app.getVersion(),
-    isEnabled: () => getUpdateSettings(db).checkEnabled,
-    getSkippedVersion: () => getSkippedUpdateVersion(db),
-    setSkippedVersion: (version) => setSkippedUpdateVersion(db, version),
-    url: !app.isPackaged && process.env.WINGLOG_UPDATE_URL ? process.env.WINGLOG_UPDATE_URL : undefined
-  })
-  updateService.on('status', (status) => {
-    if (!window.isDestroyed()) window.webContents.send(IpcChannels.updatesStatus, status)
-  })
-  updateService.start()
-  return updateService
-}
-
-/**
  * Registers the fleet and lookup channels, and starts the one-time pass that gives the aircraft already in the fleet their newer photos
  * (docs/plans/aircraft-photos.md), in the background.
  *
@@ -247,7 +205,11 @@ function registerAppAreas(deps: {
   const updateService = startUpdates(db, window, () => isFlightInProgress(db))
   onQuit(app, 'update service stop', () => updateService.stop())
   const offer = backgroundOfferFor(capabilities)
-  const trayController = startWindowBehaviour(db, window, trackingController, { offer, capabilities })
+  const trayController = startWindowBehaviour(db, window, trackingController, {
+    offer,
+    capabilities,
+    onQuitCancelled: () => updateService.quitCancelled()
+  })
   registerSettingsHandlers(ipcMain, {
     db,
     trackingController,
@@ -514,13 +476,18 @@ function startApp(cloudSession: StoredSession | null): void {
  * @param run What this run is and offers.
  * @param run.offer Whether running in the background is offered, which keeps the tray icon up.
  * @param run.capabilities Whether this is a client, which never asks before closing: its flight is the sim PC's, and goes on without it.
+ * @param run.onQuitCancelled Called when a quit is answered "Keep open", so an update's restart can be offered again.
  * @returns The controller, so Settings can apply a change at once.
  */
 function startWindowBehaviour(
   db: WingLogDb,
   window: BrowserWindow,
   trackingController: TrackingController,
-  { offer, capabilities }: { offer: BackgroundOffer; capabilities: AppCapabilities }
+  {
+    offer,
+    capabilities,
+    onQuitCancelled
+  }: { offer: BackgroundOffer; capabilities: AppCapabilities; onQuitCancelled: () => void }
 ): TrayController {
   const currentIconPath = (): string =>
     appIconPath(app.isPackaged, process.resourcesPath, app.getAppPath(), isSystemDark(), currentPlatform())
@@ -557,7 +524,10 @@ function startWindowBehaviour(
     onError: (error) => logger.warn('close confirmation failed:', error),
     quit: () => app.quit(),
     closeOnlyHides: () => keeper?.hidesOnClose() ?? false,
-    onQuitCancelled: () => keeper?.cancelQuitting()
+    onQuitCancelled: () => {
+      keeper?.cancelQuitting()
+      onQuitCancelled()
+    }
   }).start()
   onQuitRequested(app, autoUpdater, 'close guard notes the quit', () => closeGuard.noteQuitRequested())
   // macOS: closing hides the window and the Dock shows it again. After the guard, so a close the guard holds is not hidden first.

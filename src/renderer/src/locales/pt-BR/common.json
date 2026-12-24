@@ -1445,7 +1445,10 @@
       "retry": "Tentar novamente",
       "failed": "O download não foi concluído. Tente novamente ou baixe pela página da versão.",
       "flightActive": "Há um voo em andamento. Conclua ou cancele o voo e reinicie para atualizar.",
-      "releasePage": "Página da versão"
+      "releasePage": "Página da versão",
+      "installing": "Instalando…",
+      "installFailed": "Não foi possível instalar a atualização. Tente novamente ou baixe pela página da versão.",
+      "installFailedApplications": "Não foi possível instalar a atualização. Verifique se o WingLog está na pasta Aplicativos e tente novamente, ou baixe pela página da versão."
     },
     "settings": {
       "title": "Atualizações",
