@@ -199,10 +199,12 @@ describe('UpdateInstaller', () => {
     expect(installer.installAndRestart()).toBe('started')
   })
 
-  // On Windows the library reports a failure to start the installer while quitAndInstall is still running.
+  // On Windows the library reports a missing installer while quitAndInstall is still running.
   it('catches an error reported from inside quitAndInstall', async () => {
     const engine = fakeEngine()
-    engine.quitAndInstall.mockImplementation(() => engine.fail('spawn ENOENT'))
+    engine.quitAndInstall.mockImplementation(() =>
+      engine.fail("No update filepath provided, can't quit and install")
+    )
     const installer = await downloaded(engine)
     installer.installAndRestart()
     expect(installer.getState().phase).toBe('installFailed')

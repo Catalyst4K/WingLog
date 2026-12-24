@@ -1,5 +1,5 @@
 /**
- * An update's restart on a Mac (docs/plans/mac-auto-update.md, winglog-backend). Closing the window there only hides it, unless a quit
+ * An update's restart on a Mac (DevVault Projects/WingLog/plans/mac-auto-update.md). Closing the window there only hides it, unless a quit
  * has been asked for, and an update closes the windows before `before-quit`: it says so with `before-quit-for-update` instead. This sends
  * that event in the built app, so no real update is needed.
  */

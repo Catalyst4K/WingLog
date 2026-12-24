@@ -1,6 +1,6 @@
 /**
  * Downloads and installs a release from inside WingLog (winglog-backend's
- * docs/plans/one-click-update.md, and mac-auto-update.md for the Mac). The update check (update-check.ts) stays the source of truth
+ * docs/plans/one-click-update.md; the Mac's is DevVault Projects/WingLog/plans/mac-auto-update.md). The update check (update-check.ts) stays the source of truth
  * for whether there is an update; this is only the download-and-install mechanism, wrapping
  * electron-updater behind a small interface so it can be tested without a real installer.
  *
@@ -118,7 +118,7 @@ export class UpdateInstaller extends EventEmitter<{ state: [UpdateInstallState] 
     const { engine } = this.options
     if (!engine || this.state.phase !== 'ready') return 'notReady'
     if (this.options.isFlightActive()) return 'flightActive'
-    // Set first: on Windows a failure is reported while quitAndInstall is still running.
+    // Set first: the library can report an error from inside quitAndInstall (on Windows, with no downloaded installer to run).
     this.setState({ ...this.state, phase: 'installing' })
     engine.quitAndInstall(true, true)
     return 'started'
