@@ -358,7 +358,7 @@ function OfpAircraftPicker(props: {
   const chosen = props.aircraft.find((a) => a.id === selectedAircraftId)
   const matches = chosen != null && chosen.registration === ofp.aircraftRegistration
   return (
-    <div className="flex min-w-60 flex-[1_1_16rem] flex-col gap-1.5">
+    <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between gap-2">
         <Label className={LABEL_CLASS}>{t('dispatchView.fleetAircraft')}</Label>
         {matches && (

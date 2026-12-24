@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { launchApp } from './launch-app'
+import { resizeWindow } from './resize-window'
 
 import { PLAN } from './offline-ofp'
 
@@ -152,6 +153,40 @@ test('a failed fetch, a failed Generate and a discarded new plan all leave the f
     await page.getByRole('alertdialog').getByRole('button', { name: 'Discard plan' }).click()
     await expect(flights).toBeVisible()
     await expect(flying).toBeVisible()
+  } finally {
+    await cleanup()
+  }
+})
+
+test('the plan’s Fleet aircraft box sits just above Discard plan and Fly, wide or narrow', async () => {
+  const { app, window: page, cleanup } = await launchApp()
+  try {
+    const aircraft = await page.evaluate(() =>
+      window.winglog.aircraftCreate({ registration: 'G-DISP', icaoType: 'A320', currentIcao: 'EGLL' })
+    )
+    await app.evaluate(
+      ({ ipcMain }, ofp) => {
+        ipcMain.removeHandler('dispatch:fetch-ofp')
+        ipcMain.handle('dispatch:fetch-ofp', () => ofp)
+      },
+      { ...PLAN, matchedAircraftId: aircraft.id }
+    )
+    await page.getByRole('tab', { name: 'Dispatch' }).click()
+    await page.getByRole('button', { name: 'Fetch latest OFP' }).click()
+    const actions = page.getByTestId('ofp-actions')
+    await expect(actions).toBeVisible()
+    // The plan card's own aircraft box, not the plan form's.
+    const picker = page.locator('[data-slot="card"]', { has: actions }).getByRole('combobox')
+
+    for (const width of [1400, 1000, 600]) {
+      await resizeWindow(app, width, 900)
+      const box = await picker.boundingBox()
+      const row = await actions.boundingBox()
+      expect(box && row, `both drawn at ${width} px`).toBeTruthy()
+      const gapPx = row!.y - (box!.y + box!.height)
+      expect(gapPx, `gap at ${width} px`).toBeGreaterThan(0)
+      expect(gapPx, `gap at ${width} px`).toBeLessThan(32)
+    }
   } finally {
     await cleanup()
   }
