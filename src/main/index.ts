@@ -34,7 +34,7 @@ import { upgradeFailure } from './upgrade-failure'
 import { backUpAtLaunch, UpdateDeclinedError } from './launch-backup'
 import { isSystemDark, keepAppIconsInStep } from './window/electron-app-icons'
 import { E2E_DISPLAY_ENV, E2E_WINDOW_ENV, chooseDisplay, windowShow } from './e2e-window'
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, screen, shell } from 'electron'
+import { app, autoUpdater, BrowserWindow, dialog, ipcMain, nativeTheme, screen, shell } from 'electron'
 import { IpcChannels, type Theme } from '@shared/ipc'
 import { initLogger, logger } from './logging/logger'
 import { installProcessGuards } from './logging/process-guards'
@@ -559,9 +559,9 @@ function startWindowBehaviour(
     closeOnlyHides: () => keeper?.hidesOnClose() ?? false,
     onQuitCancelled: () => keeper?.cancelQuitting()
   }).start()
-  onQuitRequested(app, 'close guard notes the quit', () => closeGuard.noteQuitRequested())
+  onQuitRequested(app, autoUpdater, 'close guard notes the quit', () => closeGuard.noteQuitRequested())
   // macOS: closing hides the window and the Dock shows it again. After the guard, so a close the guard holds is not hidden first.
-  const keeper = keepWindowWhenClosed(app, window)
+  const keeper = keepWindowWhenClosed(app, window, autoUpdater)
   return controller
 }
 
