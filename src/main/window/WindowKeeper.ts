@@ -6,7 +6,7 @@
  */
 
 import { keepsWindowWhenClosed, type Platform } from '../platform/platform'
-import { onQuitRequested, type QuitEmitter } from '../logging/on-quit'
+import { onQuitRequested, type QuitEmitter, type UpdateQuitEmitter } from '../logging/on-quit'
 
 /** The close event, which can be cancelled. */
 export interface KeeperCloseEvent {
@@ -77,18 +77,20 @@ export interface KeeperApp extends QuitEmitter {
  *
  * @param app Electron's app.
  * @param window The main window.
+ * @param updater Electron's autoUpdater, whose restart closes the window before `before-quit`.
  * @param platform The platform to ask about; defaults to this machine's.
  * @returns The keeper, or undefined where windows are not kept (so a cancelled quit has nothing to undo).
  */
 export function keepWindowWhenClosed(
   app: KeeperApp,
   window: KeptWindow,
+  updater: UpdateQuitEmitter,
   platform?: Platform
 ): WindowKeeper | undefined {
   if (!keepsWindowWhenClosed(platform)) return undefined
   const keeper = new WindowKeeper(window)
   keeper.start()
-  onQuitRequested(app, 'window keeper marks quitting', () => keeper.markQuitting())
+  onQuitRequested(app, updater, 'window keeper marks quitting', () => keeper.markQuitting())
   app.on('activate', () => keeper.reopen())
   return keeper
 }

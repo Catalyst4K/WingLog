@@ -43,12 +43,13 @@ describe('onQuit', () => {
   it('runs a step of onQuitRequested on before-quit, not on will-quit, and a throwing one lets the next run', () => {
     const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {})
     const app = new EventEmitter()
+    const updater = new EventEmitter()
     const ran: string[] = []
-    onQuitRequested(app, 'mark', () => {
+    onQuitRequested(app, updater, 'mark', () => {
       ran.push('mark')
       throw new Error('boom')
     })
-    onQuitRequested(app, 'note', () => ran.push('note'))
+    onQuitRequested(app, updater, 'note', () => ran.push('note'))
 
     app.emit('will-quit')
     expect(ran).toEqual([])
@@ -57,5 +58,19 @@ describe('onQuit', () => {
     expect(ran).toEqual(['mark', 'note'])
     expect(warn).toHaveBeenCalledWith('[quit: mark] failed: Error: boom')
     warn.mockRestore()
+  })
+
+  // An update's restart closes the windows before `before-quit`, so the steps have to run on the updater's own event.
+  it('runs a step of onQuitRequested on before-quit-for-update too, as often as it fires', () => {
+    const app = new EventEmitter()
+    const updater = new EventEmitter()
+    const ran: string[] = []
+    onQuitRequested(app, updater, 'mark', () => ran.push('mark'))
+
+    updater.emit('before-quit-for-update')
+    updater.emit('before-quit-for-update')
+    app.emit('before-quit')
+
+    expect(ran).toEqual(['mark', 'mark', 'mark'])
   })
 })

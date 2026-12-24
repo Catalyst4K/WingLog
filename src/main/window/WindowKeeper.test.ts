@@ -6,6 +6,7 @@ import {
   type KeeperCloseEvent,
   type KeptWindow
 } from './WindowKeeper'
+import type { UpdateQuitEmitter } from '../logging/on-quit'
 
 /** A window that records what was done to it and lets a test fire its close event. */
 function fakeWindow(minimized = false): KeptWindow & { close(): { prevented: boolean }; destroy(): void } {
@@ -121,11 +122,32 @@ function fakeApp(): KeeperApp & { emit(event: 'before-quit' | 'activate'): void 
   }
 }
 
+/** Electron's autoUpdater, as far as the keeper listens to it. */
+function fakeUpdater(): UpdateQuitEmitter & { restart(): void } {
+  let onRestart = (): void => {}
+  return { on: (_event, listener) => void (onRestart = listener), restart: () => onRestart() }
+}
+
 describe('keepWindowWhenClosed', () => {
+  // An update's restart closes the window before `before-quit`: without this the window hides and the restart waits for it for ever.
+  it("on macOS lets the window close for an update's restart, and hides it again if that quit is cancelled", () => {
+    const window = fakeWindow()
+    const updater = fakeUpdater()
+    const keeper = keepWindowWhenClosed(fakeApp(), window, updater, 'darwin')
+
+    updater.restart()
+    expect(window.close().prevented).toBe(false)
+    expect(window.hide).not.toHaveBeenCalled()
+
+    keeper?.cancelQuitting()
+    expect(window.close().prevented).toBe(true)
+    expect(window.hide).toHaveBeenCalledTimes(1)
+  })
+
   it('on macOS hides on close, shows the same window for the Dock, and lets it close when quitting', () => {
     const app = fakeApp()
     const window = fakeWindow()
-    keepWindowWhenClosed(app, window, 'darwin')
+    keepWindowWhenClosed(app, window, fakeUpdater(), 'darwin')
     expect(window.close().prevented).toBe(true)
     app.emit('activate')
     expect(window.show).toHaveBeenCalledTimes(1)
@@ -134,15 +156,17 @@ describe('keepWindowWhenClosed', () => {
   })
 
   it('hands back its keeper on macOS, and none where windows are not kept', () => {
-    expect(keepWindowWhenClosed(fakeApp(), fakeWindow(), 'darwin')).toBeInstanceOf(WindowKeeper)
-    expect(keepWindowWhenClosed(fakeApp(), fakeWindow(), 'win32')).toBeUndefined()
+    expect(keepWindowWhenClosed(fakeApp(), fakeWindow(), fakeUpdater(), 'darwin')).toBeInstanceOf(
+      WindowKeeper
+    )
+    expect(keepWindowWhenClosed(fakeApp(), fakeWindow(), fakeUpdater(), 'win32')).toBeUndefined()
   })
 
   it('does nothing on Windows or Linux, where closing the window quits', () => {
     for (const platform of ['win32', 'linux'] as const) {
       const app = fakeApp()
       const window = fakeWindow()
-      keepWindowWhenClosed(app, window, platform)
+      keepWindowWhenClosed(app, window, fakeUpdater(), platform)
       expect(window.close().prevented).toBe(false)
       app.emit('activate')
       expect(window.show).not.toHaveBeenCalled()

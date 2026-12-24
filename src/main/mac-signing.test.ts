@@ -30,6 +30,11 @@ describe('Mac signing', () => {
     expect(keys).toEqual(['com.apple.security.cs.allow-jit'])
   })
 
+  // The in-app update on a Mac installs from the .zip and picks it by processor; with only a .dmg it fails (mac-auto-update.md).
+  it('builds a zip for both processors, which the in-app update installs from', () => {
+    expect(mac).toMatch(/^ {4}- target: zip\n {6}arch:\n {8}- x64\n {8}- arm64$/m)
+  })
+
   it('turns signing off in CI, which has no certificate', () => {
     expect(read('.github/workflows/package.yml')).toMatch(
       /run: npx electron-builder --mac .*-c\.mac\.identity=null$/m

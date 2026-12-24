@@ -27,8 +27,8 @@ It talks to the sim, records your flights and runs GSX and BeyondATC.
 2. Open it and drag **WingLog** into **Applications**.
 3. Open WingLog. If macOS says it can't open it because it can't check the app, open **System
    Settings → Privacy & Security**, scroll to **Security** and press **Open Anyway**. The button is
-   there for about an hour after you try to open WingLog. You may need to do this again after
-   installing a new version.
+   there for about an hour after you try to open WingLog. Updates installed from inside WingLog
+   don't ask again; you may need to do this again if you download a new version yourself.
 
 On a Mac, closing the window leaves WingLog running and connected; click its Dock icon to bring the
 window back. Press **Cmd+Q** to quit.
@@ -151,9 +151,9 @@ Closing the window still quits WingLog; minimise it to keep it running.
 
 ## Updating
 
-Each computer updates itself separately. A Windows PC installs updates as described in
-[Installing and updating](02-installing.md). On a Mac, the update banner's **Download** button opens
-the release page: download the new `.dmg`, quit WingLog and drag it into **Applications** again.
+Each computer updates itself separately, from the update banner, as described in
+[Installing and updating](02-installing.md). On a Mac, WingLog must be in **Applications** before it
+can update itself.
 
 If one computer is updated and the other isn't, they may stop keeping in step. **Settings →
 Devices** on both then says which one to update. Until you do, new flights don't reach the second

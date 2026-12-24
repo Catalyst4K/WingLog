@@ -1432,7 +1432,10 @@
       "retry": "Opnieuw proberen",
       "failed": "De download is niet voltooid. Probeer het opnieuw of download de update van de releasepagina.",
       "flightActive": "Er is een vlucht bezig. Rond die af of annuleer de vlucht en start daarna opnieuw om bij te werken.",
-      "releasePage": "Releasepagina"
+      "releasePage": "Releasepagina",
+      "installing": "Installeren…",
+      "installFailed": "De update kon niet worden geïnstalleerd. Probeer het opnieuw of download de update van de releasepagina.",
+      "installFailedApplications": "De update kon niet worden geïnstalleerd. Controleer of WingLog in de map Apps staat en probeer het opnieuw, of download de update van de releasepagina."
     },
     "settings": {
       "title": "Updates",

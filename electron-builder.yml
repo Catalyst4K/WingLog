@@ -58,7 +58,8 @@ nsis:
 
 # Where the in-app updater looks (it writes resources/app-update.yml). `--publish=never` stays on
 # every script: nothing is uploaded by the build, releases are published by hand with the .exe,
-# latest.yml and the .blockmap from release/ (WingLog's private rules, "Release notes").
+# latest.yml and the .blockmap from release/, and for the Mac both .dmg files, both .zip files,
+# their .blockmap files and latest-mac.yml (WingLog's private rules, "Release notes").
 publish:
   provider: github
   owner: Catalyst4K

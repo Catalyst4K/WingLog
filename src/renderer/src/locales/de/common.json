@@ -1432,7 +1432,10 @@
       "retry": "Erneut versuchen",
       "failed": "Der Download wurde nicht abgeschlossen. Versuche es erneut oder lade das Update von der Release-Seite herunter.",
       "flightActive": "Ein Flug läuft. Beende ihn oder brich ihn ab und starte dann zum Aktualisieren neu.",
-      "releasePage": "Release-Seite"
+      "releasePage": "Release-Seite",
+      "installing": "Wird installiert …",
+      "installFailed": "Das Update konnte nicht installiert werden. Versuche es erneut oder lade es von der Release-Seite herunter.",
+      "installFailedApplications": "Das Update konnte nicht installiert werden. Prüfe, ob WingLog im Ordner „Programme“ liegt, und versuche es dann erneut oder lade das Update von der Release-Seite herunter."
     },
     "settings": {
       "title": "Updates",

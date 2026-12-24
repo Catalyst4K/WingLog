@@ -203,6 +203,11 @@ export class UpdateService extends EventEmitter<{ status: [UpdateStatus] }> {
     return this.options.installer?.installAndRestart() ?? 'notReady'
   }
 
+  /** A quit was cancelled at the close question, which may have been an update's restart. */
+  quitCancelled(): void {
+    this.options.installer?.quitCancelled()
+  }
+
   private installState(): UpdateStatus['install'] {
     return this.options.installer?.getState() ?? { supported: false, phase: 'idle', percent: 0 }
   }

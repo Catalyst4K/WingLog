@@ -22,11 +22,14 @@ export interface UpdateRelease {
 
 /** The in-app download and install of a found update (main/updates/update-install.ts). */
 export interface UpdateInstallState {
-  /** False on a build that can't install itself (unpackaged, the dev build, not Windows): Download opens the release page. */
+  /** False on a build that can't install itself (unpackaged, the dev build, Linux): Download opens the release page. */
   supported: boolean
-  phase: 'idle' | 'downloading' | 'ready' | 'error'
+  /** `error` is a failed download; `installFailed` is a failure after "Restart to update" was pressed. */
+  phase: 'idle' | 'downloading' | 'ready' | 'installing' | 'installFailed' | 'error'
   /** 0 to 100, while downloading. */
   percent: number
+  /** True where an update can only be installed with WingLog in the Applications folder (a Mac). */
+  needsApplicationsFolder?: boolean
 }
 
 /** What "Restart to update" did: it never runs while a flight is being tracked. */
