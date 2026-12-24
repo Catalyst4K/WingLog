@@ -1421,8 +1421,8 @@
       "flightActive": "有一個航班正在進行。請先結束或取消該航班，再重新啟動以更新。",
       "releasePage": "發布頁面",
       "installing": "正在安裝…",
-      "installFailed": "無法安裝更新。請重試，或前往發布頁面下載。",
-      "installFailedApplications": "無法安裝更新。請確認 WingLog 位於「應用程式」資料夾中，然後重試，或前往發布頁面下載。"
+      "installFailed": "未能安裝更新。請重試，或前往發布頁面下載。",
+      "installFailedApplications": "未能安裝更新。請確認 WingLog 位於「應用程式」資料夾中，然後重試，或前往發布頁面下載。"
     },
     "settings": {
       "title": "更新",
