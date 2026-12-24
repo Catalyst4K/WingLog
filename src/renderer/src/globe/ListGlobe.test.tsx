@@ -24,7 +24,7 @@ function recordingContext(): { ctx: CanvasRenderingContext2D; labelX: (text: str
         if (key in target) return target[key]
         if (key === 'clearRect') return () => at.clear()
         if (key === 'fillText') return (text: string, x: number) => at.set(text, x)
-        if (key === 'createRadialGradient') return () => gradient
+        if (key === 'createRadialGradient' || key === 'createLinearGradient') return () => gradient
         return () => {}
       },
       set: (target: Record<string, unknown>, key: string, value: unknown) => {

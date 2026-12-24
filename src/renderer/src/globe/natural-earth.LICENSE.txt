@@ -1,14 +1,17 @@
-land-110m.json
+land-110m.json, land-50m.json and relief.webp
 
-Source: Natural Earth 1:110m land, https://www.naturalearthdata.com/,
-        by way of the world-atlas 2.0.2 package's land-110m.json (TopoJSON, ISC)
+Source: Natural Earth, https://www.naturalearthdata.com/: its 1:110m and 1:50m land, by way of the
+        world-atlas 2.0.2 package's land-110m.json and land-50m.json (TopoJSON, ISC), and its 1:50m
+        shaded relief, SR_50M, from https://naciscdn.org/naturalearth/50m/raster/SR_50M.zip
 License: Public domain (Natural Earth). Credited beside the globe on a wide Home, and in the manual's licences page.
 
-Converted once from TopoJSON to a single GeoJSON MultiPolygon with topojson-client, and its
-coordinates rounded to 0.01 degrees, for Home's globe of logbook routes. 76 KB. Nothing else
-from Natural Earth or world-atlas is bundled.
+The land was converted once from TopoJSON to a single GeoJSON MultiPolygon for each scale, and its
+coordinates rounded to 0.01 degrees; the 1:50m land was also simplified (Douglas-Peucker, 0.03
+degrees). The relief was made smaller once, from 10800 x 5400 to
+4096 x 2048 pixels, and saved as WebP (quality 75). Nothing else from Natural Earth or world-atlas
+is bundled.
 
-world-atlas's licence (ISC), reproduced since the file is converted from its land-110m.json:
+world-atlas's licence (ISC), reproduced since the land files are converted from its own:
 
 Copyright 2013-2019 Michael Bostock
 

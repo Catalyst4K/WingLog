@@ -1,10 +1,11 @@
 /**
- * Draws one frame of the route globe on a canvas (docs home-page.md, step 2, D3, and the boards' round 2 look): the glow, the shaded sea,
- * the graticule and land through d3-geo's orthographic projection, the darkened edge, then the routes in six weight bands (each band's
- * pale edging, then its lines), the planned flight as a dashed magenta arc, and the airports with a few labels. No ground shadows.
+ * Draws one frame of the route globe on a canvas (docs globe-look.md for the globe itself, home-page.md for what is on it): its shadow and
+ * glow, the sea, the land through d3-geo's orthographic projection with its terrain, all lit from the upper left; then the routes in six
+ * weight bands (each band's pale edging, then its lines), the planned flight as a dashed magenta arc, and the airports with a few labels.
+ * No ground shadows.
  */
 
-import { geoGraticule10, geoOrthographic, geoPath, type GeoPermissibleObjects } from 'd3-geo'
+import { geoOrthographic, geoPath, type GeoPermissibleObjects } from 'd3-geo'
 import {
   WEIGHT_BANDS,
   isVisible,
@@ -33,10 +34,23 @@ export interface DrawnAirport {
   shared?: boolean
 }
 
+/** The canvas's size, in CSS pixels. */
+interface CanvasSize {
+  width: number
+  height: number
+}
+
 /** Everything one frame shows. */
 export interface GlobeScene {
   frame: GlobeFrame
   land: GeoPermissibleObjects
+  /** Draws the terrain, clipped to the land; absent, or drawing nothing, for flat land. */
+  drawRelief?: (
+    ctx: CanvasRenderingContext2D,
+    frame: GlobeFrame,
+    size: CanvasSize,
+    palette: GlobePalette
+  ) => void
   routes: readonly DrawnRoute[]
   planned: PreparedArc | null
   /** One route drawn bold over the others: the row a list rests on (docs glass-lists.md, board 22); null for none. */
@@ -50,19 +64,23 @@ export interface GlobeScene {
   destinationOnly?: boolean
 }
 
-/** The glow reaches this far past the globe's edge, as a multiple of its radius. */
-const HALO_REACH = 1.066
-/** Where the glow starts inside it, as a share of its reach. */
-const HALO_START = 0.938
-/** Where the sea is lit from, as a share of the radius left of and above the centre, and how far its light spreads. */
-const SEA_LIGHT_X = 0.35
-const SEA_LIGHT_Y = 0.4
-const SEA_LIGHT_SPREAD = 1.45
-/** Where the edge starts darkening, as a share of the radius. */
-const LIMB_START = 0.72
+/** Where the light falls, as a share of the radius left of and above the centre, and how far it spreads over the sea. */
+const LIGHT_X = 0.4
+const LIGHT_Y = 0.5
+const SEA_LIGHT_SPREAD = 1.7
+/** Where the shading away from the light starts and is strongest, as a share of the radius from the light. */
+const SHADE_START = 0.85
+const SHADE_END = 1.65
+/** The glow: its centre towards the light, where it starts inside the globe's edge and how far it reaches, as shares of the radius. */
+const GLOW = { x: -0.03, y: -0.04, start: 0.95, reach: 1.055 }
+/** The shadow on the sky, the same way, away from the light. */
+const SHADOW = { x: 0.05, y: 0.07, start: 0.9, reach: 1.13 }
+/** The edge line's gradient runs between these, as shares of the radius from the centre. */
+const RIM_LIT = { x: -0.7, y: -0.8 }
+const RIM_FAR = { x: 0.6, y: 0.7 }
+const RIM_WIDTH_PX = 1.5
 
-const GRATICULE_WIDTH_PX = 0.8
-const COAST_WIDTH_PX = 0.7
+const COAST_WIDTH_PX = 0.8
 /** A route's line width in its lightest band, and how much each band adds, in pixels; its edging is this much wider. */
 const ROUTE_WIDTH_PX = 0.9
 const ROUTE_WIDTH_PER_BAND_PX = 0.38
@@ -91,17 +109,17 @@ const LABEL_LINE_PX = 13
  * @param ctx The canvas's 2D context.
  * @param size The canvas's size in CSS pixels.
  * @param scene What to draw.
- * @param palette The theme's colours.
+ * @param palette The colours of the theme and the hour.
  * @returns Where the current airport's code was written, or null when it wasn't.
  */
 export function drawGlobe(
   ctx: CanvasRenderingContext2D,
-  size: { width: number; height: number },
+  size: CanvasSize,
   scene: GlobeScene,
   palette: GlobePalette
 ): GlobeBounds | null {
   ctx.clearRect(0, 0, size.width, size.height)
-  drawSphere(ctx, scene, palette)
+  drawSphere(ctx, size, scene, palette)
   drawRoutes(ctx, scene, palette)
   return drawAirports(
     ctx,
@@ -112,24 +130,25 @@ export function drawGlobe(
 }
 
 /**
- * The glow, the shaded sea, the graticule, the land and the darkened edge.
+ * The globe itself: its shadow and glow on the sky, the sea, the land with its terrain, the shading and the edge line.
  *
  * @param ctx The context.
- * @param scene The frame and the land.
+ * @param size The canvas's size in CSS pixels.
+ * @param scene The frame, the land and the terrain.
  * @param palette The colours.
  */
-function drawSphere(ctx: CanvasRenderingContext2D, scene: GlobeScene, palette: GlobePalette): void {
-  const { cx, cy, r, rotation } = scene.frame
-  const halo = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * HALO_REACH)
-  halo.addColorStop(HALO_START, palette.halo)
-  // Fades to the glow's own colour: fading to clear black greys it on the way, which shows as a ring in light mode.
-  halo.addColorStop(1, palette.halo.replace(/[\d.]+\)$/, '0)'))
-  ctx.fillStyle = halo
-  circle(ctx, cx, cy, r * HALO_REACH)
-  ctx.fill()
+function drawSphere(
+  ctx: CanvasRenderingContext2D,
+  size: CanvasSize,
+  scene: GlobeScene,
+  palette: GlobePalette
+): void {
+  const { cx, cy, r } = scene.frame
+  drawHalo(ctx, scene.frame, SHADOW, palette.shadow, palette.shadowClear)
+  drawHalo(ctx, scene.frame, GLOW, palette.glow, palette.glowClear)
 
-  const litX = cx - r * SEA_LIGHT_X
-  const litY = cy - r * SEA_LIGHT_Y
+  const litX = cx - r * LIGHT_X
+  const litY = cy - r * LIGHT_Y
   const sea = ctx.createRadialGradient(litX, litY, 0, litX, litY, r * SEA_LIGHT_SPREAD)
   sea.addColorStop(0, palette.seaLit)
   sea.addColorStop(1, palette.seaDeep)
@@ -137,34 +156,95 @@ function drawSphere(ctx: CanvasRenderingContext2D, scene: GlobeScene, palette: G
   circle(ctx, cx, cy, r)
   ctx.fill()
 
+  drawLand(ctx, size, scene, palette)
+
+  const shade = ctx.createRadialGradient(litX, litY, r * SHADE_START, litX, litY, r * SHADE_END)
+  shade.addColorStop(0, palette.shadeClear)
+  shade.addColorStop(1, palette.shade)
+  ctx.fillStyle = shade
+  circle(ctx, cx, cy, r)
+  ctx.fill()
+
+  const rim = ctx.createLinearGradient(
+    cx + r * RIM_LIT.x,
+    cy + r * RIM_LIT.y,
+    cx + r * RIM_FAR.x,
+    cy + r * RIM_FAR.y
+  )
+  rim.addColorStop(0, palette.rimLit)
+  rim.addColorStop(1, palette.rimFar)
+  ctx.strokeStyle = rim
+  ctx.lineWidth = RIM_WIDTH_PX
+  ctx.stroke()
+}
+
+/**
+ * A soft ring of light or shadow round the globe, stronger on one side. The globe is drawn over its middle.
+ *
+ * @param ctx The context.
+ * @param frame Where the globe is.
+ * @param ring The ring's centre from the globe's, and where it starts and ends, as shares of the radius.
+ * @param ring.x How far right of the globe's centre.
+ * @param ring.y How far below it.
+ * @param ring.start Where the ring starts to fade.
+ * @param ring.reach Where it has gone.
+ * @param colour Its colour against the globe.
+ * @param clear The same colour at no strength.
+ */
+function drawHalo(
+  ctx: CanvasRenderingContext2D,
+  frame: GlobeFrame,
+  ring: { x: number; y: number; start: number; reach: number },
+  colour: string,
+  clear: string
+): void {
+  const { r } = frame
+  const x = frame.cx + r * ring.x
+  const y = frame.cy + r * ring.y
+  const halo = ctx.createRadialGradient(x, y, r * ring.start, x, y, r * ring.reach)
+  halo.addColorStop(0, colour)
+  halo.addColorStop(1, clear)
+  ctx.fillStyle = halo
+  circle(ctx, x, y, r * ring.reach)
+  ctx.fill()
+}
+
+/**
+ * The land, its coast and its terrain. The terrain is clipped to the land: it holds small islands the outlines leave out, which would show
+ * as specks in the sea.
+ *
+ * @param ctx The context.
+ * @param size The canvas's size in CSS pixels.
+ * @param scene The frame, the land and the terrain.
+ * @param palette The colours.
+ */
+function drawLand(
+  ctx: CanvasRenderingContext2D,
+  size: CanvasSize,
+  scene: GlobeScene,
+  palette: GlobePalette
+): void {
+  const { cx, cy, r, rotation } = scene.frame
   const projection = geoOrthographic()
     .scale(r)
     .translate([cx, cy])
     .rotate(rotation)
     .clipAngle(90)
     .precision(0.3)
-  const path = geoPath(projection, ctx)
   ctx.beginPath()
-  path(geoGraticule10())
-  ctx.strokeStyle = palette.graticule
-  ctx.lineWidth = GRATICULE_WIDTH_PX
-  ctx.stroke()
-
-  ctx.beginPath()
-  path(scene.land)
+  geoPath(projection, ctx)(scene.land)
   ctx.fillStyle = palette.land
   ctx.fill()
   ctx.strokeStyle = palette.coast
   ctx.lineWidth = COAST_WIDTH_PX
   ctx.lineJoin = 'round'
   ctx.stroke()
-
-  const limb = ctx.createRadialGradient(cx, cy, 0, cx, cy, r)
-  limb.addColorStop(LIMB_START, 'rgba(0, 0, 0, 0)')
-  limb.addColorStop(1, palette.limb)
-  ctx.fillStyle = limb
-  circle(ctx, cx, cy, r)
-  ctx.fill()
+  if (scene.drawRelief) {
+    ctx.save()
+    ctx.clip()
+    scene.drawRelief(ctx, scene.frame, size, palette)
+    ctx.restore()
+  }
 }
 
 /**

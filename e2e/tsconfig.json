@@ -40,6 +40,7 @@
     "../src/shared/gsx-routine-progress.ts",
     "../src/shared/units.ts",
     "../src/main/platform/*.ts",
+    "../src/renderer/src/globe/globe-geometry.ts",
     "../src/renderer/src/home/test-home-data.ts"
   ]
 }

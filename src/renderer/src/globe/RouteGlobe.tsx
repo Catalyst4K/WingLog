@@ -1,13 +1,15 @@
 /**
- * The route globe (docs home-page.md, step 2, D3): every logbook route as an arc over a shaded globe, drawn with d3-geo on a canvas, with
+ * The route globe (docs home-page.md, step 2, D3; its look, globe-look.md): every logbook route as an arc over a shaded globe, drawn with d3-geo on a canvas, with
  * no network needed. Drag turns it (the tilt fixed), scrolling zooms within limits, a double-click goes back to the opening view. Home
  * puts it behind its glass; `glass-lists.md` puts the same component behind Fleet, the Schedule and the Logbook, so it knows nothing of
  * any page: the page gives it the routes, the airports, the opening view and where it sits.
  */
 
 import { useRedrawOnScreenChange } from './use-redraw-on-screen-change'
-import { useEffect, useMemo, useRef } from 'react'
+import { useContext, useEffect, useMemo, useRef } from 'react'
+import type { MultiPolygon } from 'geojson'
 import { useDarkTheme } from '../flight-map/use-dark-theme'
+import { BackgroundMinute } from '../sky/background-minute'
 import { drawGlobe, type DrawnAirport, type DrawnRoute } from './draw-globe'
 import {
   dragRotation,
@@ -19,7 +21,8 @@ import {
   type GlobeRotation,
   type LonLat
 } from './globe-geometry'
-import { globePalette } from './globe-palette'
+import { globePalette, type GlobePalette } from './globe-palette'
+import { globeRelief } from './globe-relief'
 import {
   clearGlobeBounds,
   type GlobeBounds,
@@ -29,7 +32,8 @@ import {
   homeGlobeObstacles,
   type GlobeFit
 } from './globe-bounds'
-import { LAND } from './globe-land'
+import { useCanvasSize, useWheelZoom } from './use-globe-canvas'
+import { useGlobeDetail } from './use-globe-detail'
 import { FADE_MS, TURN_MS, easeOutCubic, turnAt } from './globe-turn'
 
 /** A route on the globe: an airport pair, both directions as one, and how often it has been flown. */
@@ -111,6 +115,8 @@ export function RouteGlobe(props: {
   const boxRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const dark = useDarkTheme()
+  const minute = useContext(BackgroundMinute)
+  const palette = useMemo(() => globePalette(dark, minute), [dark, minute])
   const [openingLon, openingLat] = props.openingCentre
   const view = useRef<GlobeView>({ rotation: rotationFor(props.openingCentre), zoom: 1 })
 
@@ -140,7 +146,7 @@ export function RouteGlobe(props: {
     planned,
     highlight,
     airports,
-    dark,
+    palette,
     layout: props.layout,
     openingLon,
     openingLat,
@@ -153,7 +159,7 @@ export function RouteGlobe(props: {
       planned,
       highlight,
       airports,
-      dark,
+      palette,
       layout: props.layout,
       openingLon,
       openingLat,
@@ -168,6 +174,7 @@ export function RouteGlobe(props: {
   // One frame at a time: a request while one is waiting changes nothing, since the frame reads everything when it is drawn.
   const frame = useRef<{ waiting: boolean; id: number }>({ waiting: false, id: 0 })
   const requestDraw = useRef(() => {})
+  const landFor = useGlobeDetail(requestDraw)
   useEffect(() => {
     // The same object for the component's life, never a rendered node.
     const waiting = frame.current
@@ -177,7 +184,7 @@ export function RouteGlobe(props: {
       waiting.id = requestAnimationFrame(() => {
         waiting.waiting = false
         if (!moved.current) view.current = clearOfPanels(boxRef.current, view.current, latest.current)
-        paint(canvasRef.current, boxRef.current, view.current, latest.current)
+        paint(canvasRef.current, boxRef.current, view.current, latest.current, landFor.current)
       })
     }
     return () => {
@@ -185,7 +192,7 @@ export function RouteGlobe(props: {
       waiting.waiting = false
       requestDraw.current = () => {}
     }
-  }, [])
+  }, [landFor])
 
   useRedrawOnScreenChange(requestDraw)
 
@@ -200,7 +207,7 @@ export function RouteGlobe(props: {
   }, [openingLon, openingLat])
   useEffect(
     () => requestDraw.current(),
-    [routes, planned, highlight, airports, dark, props.layout, props.quietRoutes, props.highlightScheduled]
+    [routes, planned, highlight, airports, palette, props.layout, props.quietRoutes, props.highlightScheduled]
   )
 
   // A turn to a place a page asked for: from the view as it is now (so a second turn mid-way bends from there), over 450 ms, easing out;
@@ -431,14 +438,15 @@ function clearOfPanels(
  * @param canvas The canvas, if mounted.
  * @param box Its box, if mounted.
  * @param view The rotation and zoom.
- * @param latest The routes, the planned arc, the airports, the theme and the layout.
+ * @param latest The routes, the planned arc, the airports, the colours and the layout.
  * @param latest.routes The routes, prepared.
  * @param latest.planned The planned arc, prepared.
  * @param latest.highlight The highlighted route, prepared.
  * @param latest.highlightScheduled Whether that route is a scheduled one.
  * @param latest.airports The airports.
- * @param latest.dark Whether the dark theme is on.
+ * @param latest.palette The colours.
  * @param latest.layout Where the globe sits.
+ * @param landFor The outlines for a globe of a radius, in CSS pixels.
  */
 function paint(
   canvas: HTMLCanvasElement | null,
@@ -449,11 +457,12 @@ function paint(
     planned: DrawnRoute['arc'] | null
     highlight: DrawnRoute['arc'] | null
     airports: readonly DrawnAirport[]
-    dark: boolean
+    palette: GlobePalette
     quietRoutes?: boolean
     highlightScheduled?: boolean
     layout: (width: number, height: number) => GlobeLayout
-  }
+  },
+  landFor: (radiusPx: number) => MultiPolygon
 ): void {
   if (!canvas || !box) return
   // The view as drawn, for the end-to-end tests to watch a turn (a canvas shows nothing else they can read).
@@ -480,6 +489,7 @@ function paint(
   markCurrent(canvas, latest.airports, frame)
   const labelBounds = clearGlobeBounds(box)
   if (view.destinationOnly) box.style.setProperty('--globe-caption-top', `${labelBounds.top}px`)
+  let hasRelief = false
   const currentLabel = drawGlobe(
     ctx,
     { width, height },
@@ -489,15 +499,20 @@ function paint(
       labelObstacles: homeGlobeObstacles(box),
       quietRoutes: latest.quietRoutes,
       destinationOnly: view.destinationOnly,
-      land: LAND,
+      land: landFor(frame.r),
+      drawRelief: (...args) => {
+        hasRelief = globeRelief().draw(...args)
+      },
       routes: latest.routes,
       planned: latest.planned,
       highlight: latest.highlight,
       highlightScheduled: latest.highlightScheduled,
       airports: latest.airports
     },
-    globePalette(latest.dark)
+    latest.palette
   )
+  canvas.dataset.relief = String(hasRelief)
+  canvas.dataset.frame = [frame.cx, frame.cy, frame.r].map((n) => n.toFixed(1)).join(' ')
   noteCurrentLabel(canvas, currentLabel)
 }
 
@@ -544,61 +559,6 @@ function currentRadius(
 ): number {
   if (!box) return 1
   return layout(box.clientWidth, box.clientHeight).r * zoom
-}
-
-/**
- * Draws again whenever the globe's box changes size.
- *
- * @param boxRef The box.
- * @param canvasRef The canvas in it.
- * @param onResize Draws the globe again.
- */
-function useCanvasSize(
-  boxRef: React.RefObject<HTMLDivElement | null>,
-  canvasRef: React.RefObject<HTMLCanvasElement | null>,
-  onResize: () => void
-): void {
-  const latest = useRef(onResize)
-  useEffect(() => {
-    latest.current = onResize
-  })
-  useEffect(() => {
-    const box = boxRef.current
-    if (!box || !canvasRef.current) return undefined
-    latest.current()
-    if (typeof ResizeObserver === 'undefined') return undefined
-    const observer = new ResizeObserver(() => latest.current())
-    observer.observe(box)
-    // Home's panels cover part of the globe, and one can grow after it is drawn (the next flight arriving).
-    box
-      .closest('[data-home-globe-page]')
-      ?.querySelectorAll('[data-home-globe-panel]')
-      .forEach((panel) => observer.observe(panel))
-    return () => observer.disconnect()
-  }, [boxRef, canvasRef])
-}
-
-/**
- * Zooms on a scroll over the canvas. Listened for directly, not through React, whose wheel listener can't stop the page scrolling too.
- *
- * @param canvasRef The canvas.
- * @param onZoom Called with each wheel event, to zoom (and stop the page scrolling) or to let it scroll.
- */
-function useWheelZoom(
-  canvasRef: React.RefObject<HTMLCanvasElement | null>,
-  onZoom: (event: WheelEvent) => void
-): void {
-  const latest = useRef(onZoom)
-  useEffect(() => {
-    latest.current = onZoom
-  })
-  useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return undefined
-    const onWheel = (event: WheelEvent): void => latest.current(event)
-    canvas.addEventListener('wheel', onWheel, { passive: false })
-    return () => canvas.removeEventListener('wheel', onWheel)
-  }, [canvasRef])
 }
 
 /**

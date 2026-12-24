@@ -12,7 +12,7 @@ particular:
 - **Map tiles** come from OpenFreeMap, with map data © OpenStreetMap contributors (Open Database
   License).
 - **Airport and runway data**: OurAirports (public domain).
-- **Land outlines** on Home's globe: Natural Earth (public domain).
+- **Land outlines and shaded terrain** on the globe: Natural Earth (public domain).
 - **ATC coverage areas** (the shapes of the centres and approach areas drawn on the map): the VAT-Spy
   Data Project and the SimAware TRACON Project, VATSIM community data under the Creative Commons
   Attribution-ShareAlike 4.0 licence. WingLog trims and rounds them, and keeps a newer copy up to date from the projects' releases on GitHub (Settings, Online

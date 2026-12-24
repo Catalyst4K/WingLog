@@ -22,3 +22,4 @@ resources/atc-areas.json
 
 # Natural Earth's land for the route globe (src/renderer/src/globe/globe-land.ts), compact on purpose.
 src/renderer/src/globe/land-110m.json
+src/renderer/src/globe/land-50m.json

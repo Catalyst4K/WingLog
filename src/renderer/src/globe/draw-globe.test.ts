@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { drawGlobe, type GlobeScene } from './draw-globe'
 import { prepareArc, rotationFor, weightBand, type LonLat } from './globe-geometry'
 import { globePalette } from './globe-palette'
@@ -24,7 +24,7 @@ function recordingContext(): { ctx: CanvasRenderingContext2D; log: Entry[] } {
   const ctx = new Proxy(state, {
     get: (_target, key: string) => {
       if (key in state) return state[key]
-      if (key === 'createRadialGradient')
+      if (key === 'createRadialGradient' || key === 'createLinearGradient')
         return (...args: unknown[]) => {
           log.push({ call: key, args })
           return gradient
@@ -73,35 +73,54 @@ function scene(overrides: Partial<GlobeScene> = {}): GlobeScene {
 }
 
 describe('drawGlobe', () => {
-  it('draws the glow, the shaded sea and the darkened edge in the theme’s colours', () => {
+  it('draws the shadow, the glow, the sea, the land and the shading in the palette’s colours, in that order', () => {
     const { ctx, log } = recordingContext()
-    drawGlobe(ctx, { width: 1280, height: 824 }, scene(), globePalette(false))
+    const palette = globePalette(false, 780)
+    drawGlobe(ctx, { width: 1280, height: 824 }, scene(), palette)
     expect(callsOf(log, 'clearRect')[0]).toEqual([0, 0, 1280, 824])
-    expect(callsOf(log, 'createRadialGradient')).toHaveLength(3)
-    const stops = callsOf(log, 'addColorStop').map((args) => args[1])
-    expect(stops).toEqual(expect.arrayContaining(['#cfe4f2', '#86afcf', 'rgba(60, 90, 115, 0.28)']))
-    // Land in the land colour with its coast, through d3's path drawing straight onto the context.
-    expect(setsOf(log, 'fillStyle')).toContain('#f1eee6')
-    expect(setsOf(log, 'strokeStyle')).toContain('#8fa6b6')
+    expect(callsOf(log, 'addColorStop').map((args) => args[1])).toEqual([
+      palette.shadow,
+      palette.shadowClear,
+      palette.glow,
+      palette.glowClear,
+      palette.seaLit,
+      palette.seaDeep,
+      palette.shadeClear,
+      palette.shade,
+      palette.rimLit,
+      palette.rimFar
+    ])
+    expect(setsOf(log, 'fillStyle')).toContain(palette.land)
     expect(callsOf(log, 'lineTo').length).toBeGreaterThan(500)
   })
 
-  it.each([false, true])(
-    'fades the glow to its own colour at no strength, never to grey (dark: %s)',
-    (dark) => {
-      const { ctx, log } = recordingContext()
-      const palette = globePalette(dark)
-      drawGlobe(ctx, { width: 1280, height: 824 }, scene(), palette)
-      // The glow is the first gradient drawn: its two stops come first.
-      const [inner, outer] = callsOf(log, 'addColorStop').map((args) => String(args[1]))
-      expect(inner).toBe(palette.halo)
-      expect(outer).toBe(dark ? 'rgba(61, 125, 191, 0)' : 'rgba(156, 196, 228, 0)')
-    }
-  )
+  it('draws no gridlines: with nothing on the globe, the only lines are the coast and the edge', () => {
+    const { ctx, log } = recordingContext()
+    drawGlobe(
+      ctx,
+      { width: 1280, height: 824 },
+      scene({ routes: [], airports: [] }),
+      globePalette(false, 780)
+    )
+    expect(callsOf(log, 'stroke')).toHaveLength(2)
+  })
+
+  it('clips the terrain to the land, over its fill and its coast', () => {
+    const { ctx, log } = recordingContext()
+    const palette = globePalette(true, 1320)
+    const size = { width: 1280, height: 824 }
+    const drawRelief = vi.fn<NonNullable<GlobeScene['drawRelief']>>(() => ctx.fillText('terrain', 0, 0))
+    const globe = scene({ routes: [], airports: [], drawRelief })
+    drawGlobe(ctx, size, globe, palette)
+    expect(drawRelief.mock.calls[0].slice(1)).toEqual([globe.frame, size, palette])
+    const calls = log.flatMap((entry) => ('call' in entry ? [entry.call] : []))
+    const at = calls.indexOf('fillText')
+    expect(calls.slice(at - 4, at + 2)).toEqual(['fill', 'stroke', 'save', 'clip', 'fillText', 'restore'])
+  })
 
   it('draws each route’s pale edging under its ink line, heavier for the route flown more', () => {
     const { ctx, log } = recordingContext()
-    drawGlobe(ctx, { width: 1280, height: 824 }, scene({ airports: [] }), globePalette(false))
+    drawGlobe(ctx, { width: 1280, height: 824 }, scene({ airports: [] }), globePalette(false, 780))
     const strokes = log.filter(
       (entry) => 'set' in entry && (entry.set === 'strokeStyle' || entry.set === 'lineWidth')
     )
@@ -127,7 +146,7 @@ describe('drawGlobe', () => {
       ctx,
       { width: 1280, height: 824 },
       scene({ planned: prepareArc(EGLL, VHHH, 1.15) }),
-      globePalette(true)
+      globePalette(true, 1320)
     )
     expect(callsOf(log, 'setLineDash')).toEqual([[[7, 5]], [[]]])
     expect(setsOf(log, 'strokeStyle')).toContain('#e26aae')
@@ -135,7 +154,7 @@ describe('drawGlobe', () => {
 
   it('labels the airports that have a label, rings the current one, and leaves out those round the back', () => {
     const { ctx, log } = recordingContext()
-    drawGlobe(ctx, { width: 1280, height: 824 }, scene({ routes: [] }), globePalette(false))
+    drawGlobe(ctx, { width: 1280, height: 824 }, scene({ routes: [] }), globePalette(false, 780))
     // Looking at 62°E, New York is round the back: only Hong Kong's label is drawn.
     expect(callsOf(log, 'fillText').map((args) => args[0])).toEqual(['VHHH'])
     // A ring (7 px) for the current airport, a labelled dot (3.6 px) for it and a plain one (2.2 px) for Singapore.
@@ -150,7 +169,7 @@ describe('drawGlobe', () => {
         ctx,
         { width: 1280, height: 824 },
         scene({ routes: [], airports: [], highlight }),
-        globePalette(false)
+        globePalette(false, 780)
       )
       return setsOf(log, 'lineWidth')
     }
@@ -160,7 +179,7 @@ describe('drawGlobe', () => {
 
   it('draws scheduled routes dashed in the plan colour, and the one a row rests on solid in it', () => {
     const { ctx, log } = recordingContext()
-    const palette = globePalette(false)
+    const palette = globePalette(false, 780)
     const arc = prepareArc(EGLL, VHHH)!
     drawGlobe(
       ctx,
@@ -184,7 +203,7 @@ describe('drawGlobe', () => {
       ctx,
       { width: 1280, height: 824 },
       scene({ routes: [], airports: [{ position: VHHH, label: 'VHHH\nB-HSL\nF-WWTD', isCurrent: false }] }),
-      globePalette(false)
+      globePalette(false, 780)
     )
     const lines = callsOf(log, 'fillText')
     expect(lines.map((args) => args[0])).toEqual(['VHHH', 'B-HSL', 'F-WWTD'])
