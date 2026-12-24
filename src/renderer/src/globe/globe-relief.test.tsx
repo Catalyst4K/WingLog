@@ -92,6 +92,25 @@ describe('GlobeRelief', () => {
     expect(listener).toHaveBeenCalledTimes(1)
   })
 
+  it('hands the graphics card the globe’s square, its rotation in radians and the theme’s strengths', () => {
+    const viewport = vi.fn()
+    const uniform2f = vi.fn()
+    gl = fakeGl({ viewport, uniform2f, getUniformLocation: (_program: unknown, name: string) => name })
+    const relief = new GlobeRelief()
+    image.onload()
+    relief.draw(
+      page as unknown as CanvasRenderingContext2D,
+      { cx: 300, cy: 320, r: 750, rotation: [-90, 45] },
+      SIZE,
+      { reliefShadow: 1.9, reliefHighlight: 2.6 }
+    )
+    expect(viewport).toHaveBeenCalledWith(-450, -470, 1500, 1500)
+    expect(uniform2f.mock.calls).toEqual([
+      ['rotation', -Math.PI / 2, Math.PI / 4],
+      ['strength', 1.9, 2.6]
+    ])
+  })
+
   it.each([
     ['there is no WebGL2', () => null],
     ['the graphics card takes no picture this large', () => fakeGl({ getParameter: () => 2048 })],

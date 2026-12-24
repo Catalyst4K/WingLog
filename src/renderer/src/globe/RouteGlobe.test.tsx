@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RouteGlobe, type GlobeLayout } from './RouteGlobe'
 import type { LonLat } from './globe-geometry'
+import * as globeLand from './globe-land'
 import { globeRelief } from './globe-relief'
 import { BackgroundMinute } from '../sky/background-minute'
 
@@ -295,18 +296,38 @@ describe('RouteGlobe', () => {
     expect(canvas.dataset.relief).toBe('true')
   })
 
-  it('draws the finer coastlines once a globe zoomed in has loaded them', async () => {
-    let coastPoints = 0
-    context.ctx.lineTo = () => coastPoints++
-    const { canvas } = renderGlobe({ layout: () => ({ cx: 300, cy: 300, r: 690 }), routes: [] })
-    const plain = coastPoints
-    const before = context.frames()
-    act(() => {
-      canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, cancelable: true }))
-    })
-    await waitFor(() => expect(context.frames()).toBe(before + 2))
-    // Three frames: the plain outlines twice, then the finer ones, with several times the points.
-    expect(coastPoints).toBeGreaterThan(plain * 5)
+  /** The line points of each frame drawn from here on: with no routes, all but none are the coast's. */
+  function countPointsPerFrame(): number[] {
+    const points: number[] = []
+    const { clearRect } = context.ctx
+    context.ctx.clearRect = (...args) => {
+      points.push(0)
+      clearRect(...args)
+    }
+    context.ctx.lineTo = () => points[points.length - 1]++
+    return points
+  }
+
+  const ZOOMED_IN = { layout: () => ({ cx: 300, cy: 300, r: 750 }), routes: [] }
+
+  it('draws the plain coastlines until the finer ones a large globe needs have loaded', async () => {
+    const points = countPointsPerFrame()
+    renderGlobe(ZOOMED_IN)
+    const plain = points[0]
+    expect(plain).toBeGreaterThan(500)
+    await waitFor(() => expect(points.at(-1)).toBeGreaterThan(plain * 3))
+  })
+
+  it('keeps the plain coastlines, and logs it once, when the finer ones do not load', async () => {
+    vi.spyOn(globeLand, 'loadFineLand').mockRejectedValue(new Error('missing'))
+    const logged = vi.fn(() => Promise.resolve())
+    vi.stubGlobal('winglog', { appLogRendererError: logged })
+    const points = countPointsPerFrame()
+    const { canvas } = renderGlobe(ZOOMED_IN)
+    await waitFor(() => expect(logged).toHaveBeenCalledTimes(1))
+    fireEvent.doubleClick(canvas)
+    expect(points.at(-1)).toBe(points[0])
+    expect(logged).toHaveBeenCalledTimes(1)
   })
 
   it('draws nothing where the canvas has no 2D context', () => {

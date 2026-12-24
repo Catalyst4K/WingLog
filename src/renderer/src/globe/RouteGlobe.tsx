@@ -512,6 +512,7 @@ function paint(
     latest.palette
   )
   canvas.dataset.relief = String(hasRelief)
+  canvas.dataset.frame = [frame.cx, frame.cy, frame.r].map((n) => n.toFixed(1)).join(' ')
   noteCurrentLabel(canvas, currentLabel)
 }
 
