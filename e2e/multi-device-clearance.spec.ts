@@ -8,7 +8,7 @@ import { launchMultiDeviceApp as launchApp, skipWithoutMultiDevice } from './mul
 
 // Step 4 of flight-456-notes.md (the WingLog plans): "Update procedure from ATC clearance?" is shown by every screen, and
 // answering it on one closes it on the others. Three screens on loopback: the sim PC's window, a phone's page and a twin, with a fake
-// BeyondATC sending the sim PC real InfoBoxes (needs the multi-device build: `npm run test:e2e:multi`).
+// BeyondATC sending the sim PC real InfoBoxes (needs a multi-device build, as a normal one is).
 
 /**
  * @param page A screen.
