@@ -33,6 +33,9 @@ export default defineConfig({
     __WINGLOG_BUILD_COMMIT__: JSON.stringify(null)
   },
   test: {
+    // Behind the test progress window (a local tool that sets TESTWATCH), show each file as it ends. Vitest hides the files that pass
+    // from an AI session, so the window would have nothing to count until the end.
+    ...(process.env.TESTWATCH ? { reporters: ['default'], silent: 'passed-only' as const } : {}),
     // Under coverage the suite is slow enough that tests which take a few seconds idle can pass 5 s when another heavy file shares the machine
     // (the taxi suite, scripts/sim/taxi-suite.test.ts): a timeout there says nothing about the code.
     testTimeout: 15_000,
