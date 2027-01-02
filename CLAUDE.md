@@ -263,7 +263,7 @@ test:coverage` across every test file each time. Run the complete battery —
 once per branch, when its work is finished and its PR is about to open (without a PR, before the merge), before any dev installer or
 `npm run package:win`, and when cutting a release. CI runs only on release PRs. Each runs once: `test:coverage` runs the same tests as
 `test`, and `test:e2e` includes the two-computer specs, which fail rather than skip when a build lacks them (2027-01-01 timings: DevVault
-`System/plans/faster-tests.md`). If genuinely unsure whether a change is small enough to skip the full battery,
+`System/plans/done/faster-tests.md`). If genuinely unsure whether a change is small enough to skip the full battery,
 run it rather than guess wrong on something that gates a release.
 
 `npm run test:e2e:multi` runs only the two-computer specs, for work on them. Run it, and `test:e2e`, on macOS or Windows. On macOS the suite launches an isolated replay host on loopback.
