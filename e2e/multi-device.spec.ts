@@ -19,7 +19,7 @@ test('a computer that cannot host the sim starts as a second computer, as a rele
 })
 
 // Part 1 of winglog-backend's docs/plans/multi-device.md: a client starts none of the host's services. In a build made with
-// WINGLOG_MULTI_DEVICE=0 the run mode cannot be chosen and the test skips itself.
+// WINGLOG_MULTI_DEVICE=0 the run mode cannot be chosen, and the test fails under `npm run test:e2e` (see multi-device-build.ts).
 test('a client starts none of the host services and offers none of their settings, and the host comes back', async () => {
   const userDataDir = mkdtempSync(join(tmpdir(), 'winglog-e2e-runmode-'))
   try {

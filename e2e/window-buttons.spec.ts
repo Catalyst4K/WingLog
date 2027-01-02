@@ -102,6 +102,10 @@ test('a dialog in a small window keeps below the window’s buttons and inside t
     await expect(dialog).toBeVisible()
     await resizeWindow(app, 420, 400)
     expect(await underTheButtons(page, '[role="dialog"] button')).toEqual([])
+    // Its size limits ease to the new window's for a moment after the resize, and until then it is taller and higher up.
+    await dialog.evaluate((node) =>
+      Promise.allSettled(node.getAnimations().map((animation) => animation.finished))
+    )
     const box = (await dialog.boundingBox())!
     expect(box.y).toBeGreaterThanOrEqual(56)
     expect(box.y + box.height).toBeLessThanOrEqual(await page.evaluate(() => window.innerHeight))

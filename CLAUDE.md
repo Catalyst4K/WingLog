@@ -259,13 +259,12 @@ every change still needs its own real, relevant tests, every time. This rule is 
 often the *whole* suite gets *re-run*: during day-to-day iteration on a change, run only the
 test file(s) actually relevant to what changed, not a full `npm test` / `npm run
 test:coverage` across every test file each time. Run the complete battery —
-`typecheck` + `lint` + `test` + `test:coverage` + `build`, plus `test:e2e` before merging
-into `develop` (CI runs only on release PRs), plus `test:e2e:multi` on every branch (v2 is on `develop`) and before any dev installer (plain
-`test:e2e` runs the two-computer specs too, but only `test:e2e:multi` fails rather than skips when a build lacks them; the private
-rules, binding here) — at a real checkpoint instead:
-opening or updating a PR, merging a branch, running `npm run package:win`, or cutting a
-release. If genuinely unsure whether a change is small enough to skip the full battery,
+`typecheck` + `lint` + `test:coverage` + `test:e2e` (which builds first) — at a real checkpoint instead:
+once per branch, when its work is finished and its PR is about to open (without a PR, before the merge), before any dev installer or
+`npm run package:win`, and when cutting a release. CI runs only on release PRs. Each runs once: `test:coverage` runs the same tests as
+`test`, and `test:e2e` includes the two-computer specs, which fail rather than skip when a build lacks them (2027-01-01 timings: DevVault
+`System/plans/done/faster-tests.md`). If genuinely unsure whether a change is small enough to skip the full battery,
 run it rather than guess wrong on something that gates a release.
 
-Run `npm run test:e2e:multi` on macOS or Windows. On macOS the suite launches an isolated replay host on loopback.
+`npm run test:e2e:multi` runs only the two-computer specs, for work on them. Run it, and `test:e2e`, on macOS or Windows. On macOS the suite launches an isolated replay host on loopback.
 See DevVault `Projects/WingLog/plans/multi-device.md` (Tests) for coverage and the live Windows checks.

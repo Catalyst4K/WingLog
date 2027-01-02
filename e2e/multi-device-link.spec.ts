@@ -183,7 +183,7 @@ test('a computer pairs with the sim PC through Add a device on both sides, after
 
 // Part 2 of winglog-backend's docs/plans/multi-device.md, through two real launched apps on loopback: a host replaying a recorded flight and
 // serving its second screen, and a client that pairs with it and follows its live data. In a build made with
-// WINGLOG_MULTI_DEVICE=0 the run mode cannot be chosen and the test skips itself.
+// WINGLOG_MULTI_DEVICE=0 the run mode cannot be chosen, and the test fails under `npm run test:e2e` (see multi-device-build.ts).
 test('a client pairs with the host by address and code, follows its sim and keeps the link across a restart', async () => {
   // Four launches and a sync each way: more than the default 30 s on CI's software rendering.
   test.setTimeout(120_000)

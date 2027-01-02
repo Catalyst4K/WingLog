@@ -1,3 +1,6 @@
+# Other Claude sessions' worktrees: whole copies of this repo.
+.claude
+
 node_modules
 dist
 out

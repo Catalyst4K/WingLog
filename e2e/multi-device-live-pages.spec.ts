@@ -8,8 +8,8 @@ import { ScriptedGsx } from './gsx-routine-session'
 import { launchMultiDeviceApp as launchApp, skipWithoutMultiDevice } from './multi-device-build'
 
 // Findings F2, F5 and F6 of winglog-backend's docs/plans/multi-device.md: a page that is open on the client must follow the host's live data
-// without the pilot leaving the page and coming back. Two real apps on loopback, as in multi-device-link.spec.ts (needs the multi-device
-// build: `npm run test:e2e:multi`).
+// without the pilot leaving the page and coming back. Two real apps on loopback, as in multi-device-link.spec.ts (needs a
+// multi-device build, as a normal one is).
 test('a GSX routine started on the client shows as running on the client page without a page change', async () => {
   const clientDir = mkdtempSync(join(tmpdir(), 'winglog-e2e-client-'))
   const fixture = join(process.cwd(), 'src/main/tracking/__fixtures__/short-hop-egll-egcc.ndjson')

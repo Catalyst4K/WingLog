@@ -50,7 +50,8 @@ const RESTRICTED_SYNTAX = [
 ]
 
 export default tseslint.config(
-  { ignores: ['dist', 'out', 'out-manual', 'release', 'node_modules', 'drizzle'] },
+  // .claude holds other sessions' worktrees: whole copies of this repo.
+  { ignores: ['.claude', 'dist', 'out', 'out-manual', 'release', 'node_modules', 'drizzle'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
